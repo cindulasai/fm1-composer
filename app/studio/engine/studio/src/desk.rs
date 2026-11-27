@@ -12,6 +12,8 @@ pub struct Desk {
     session: Session,
     engine: Mixer,
     loaded: bool,
+    /// US-44: the last regenerate, for its one-step undo.
+    regen: Option<crate::regen::Done>,
 }
 
 fn s(v: &Value, k: &str) -> Result<String, String> {
@@ -40,7 +42,7 @@ fn offline_note(why: Option<&str>) -> String {
 
 impl Desk {
     pub fn new(sample_rate: u32) -> Result<Desk, String> {
-        Ok(Desk { session: Session::new().map_err(|e| e.to_string())?, engine: Mixer::new(sample_rate), loaded: false })
+        Ok(Desk { session: Session::new().map_err(|e| e.to_string())?, engine: Mixer::new(sample_rate), loaded: false, regen: None })
     }
 
     fn reload(&mut self) {
@@ -137,6 +139,19 @@ impl Desk {
                                                                           "sampled": set.map(|i| crate::samples::SOUNDS[i]) })).collect::<Vec<_>>(),
                         "playing": self.engine.sampled().iter().map(|x| x.map(|i| crate::samples::SOUNDS[i])).collect::<Vec<_>>(), "note": note })
             }
+            // US-44: regenerate bars from..=to of one part from take 1-3; its one-step undo; the bar lines
+            "regen_bars" => {
+                let take = u8::try_from(n(&a, "take")?).map_err(|_| "take is 1, 2 or 3".to_string())?;
+                let done = crate::regen::regen_bars(&mut self.session, &s(&a, "track")?, n(&a, "from_bar")? as i64, n(&a, "to_bar")? as i64, take)?;
+                self.regen = Some(done);
+                to(self.session.view().map_err(e)?)?
+            }
+            "regen_undo" => {
+                let done = self.regen.take().ok_or("nothing to undo")?;
+                if let Err(x) = crate::regen::regen_undo(&mut self.session, &done) { self.regen = Some(done); return Err(x); }
+                to(self.session.view().map_err(e)?)?
+            }
+            "bars" => to(crate::regen::bar_lines(&self.session)?)?,
             "mixer" => json!({ "strips": to(self.engine.strips())?, "master": self.engine.master() }),
             other => return Err(format!("unknown command {other:?}")),
         };
