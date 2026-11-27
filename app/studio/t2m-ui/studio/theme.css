@@ -50,3 +50,12 @@ div.mixer[role="group"] > .strip input[type="range"] { flex: 1; min-width: 40px;
 div.mixer[role="group"] > .studio-master { display: flex; min-width: 0; }
 div.mixer[role="group"] > .studio-master input[type="range"] { flex: 1; min-width: 40px; width: auto; }
 div.mixer[role="group"] > .loop { display: flex; align-items: center; gap: 4px; }
+
+/* US-43: the bar ruler over the arrangement */
+.studio-ruler { position: relative; display: flex; align-items: stretch; height: 22px; margin: 0 0 4px; box-sizing: border-box; user-select: none; }
+.studio-ruler button { flex: none; min-width: 0; height: 100%; padding: 0 0 0 2px; border: 0; border-left: 1px solid var(--line); border-radius: 0;
+  background: transparent; color: var(--muted, #888); font: 11px/22px system-ui, sans-serif; text-align: left; overflow: hidden; cursor: pointer; }
+.studio-ruler button.sect { border-left: 2px solid var(--accent); color: inherit; }
+.studio-ruler button.in { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.studio-ruler button:hover, .studio-ruler button:focus-visible { background: color-mix(in srgb, var(--accent) 12%, transparent); outline: none; }
+.studio-pos { position: absolute; left: 0; top: 0; width: 160px; font: 12px/22px system-ui, sans-serif; font-variant-numeric: tabular-nums; }

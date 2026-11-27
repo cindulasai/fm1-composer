@@ -14,6 +14,9 @@ pub struct Desk {
     loaded: bool,
     /// US-44: the last regenerate, for its one-step undo.
     regen: Option<crate::regen::Done>,
+    /// US-43: the ruler's loop region (ticks), and whether Loop is on (text2midi's checkbox): the region, else the piece.
+    region: Option<(i64, i64)>,
+    looping: bool,
 }
 
 fn s(v: &Value, k: &str) -> Result<String, String> {
@@ -42,14 +45,23 @@ fn offline_note(why: Option<&str>) -> String {
 
 impl Desk {
     pub fn new(sample_rate: u32) -> Result<Desk, String> {
-        Ok(Desk { session: Session::new().map_err(|e| e.to_string())?, engine: Mixer::new(sample_rate), loaded: false, regen: None })
+        Ok(Desk { session: Session::new().map_err(|e| e.to_string())?, engine: Mixer::new(sample_rate), loaded: false, regen: None, region: None, looping: false })
     }
 
     fn reload(&mut self) {
         if let Ok(piece) = self.session.piece() {
+            let end = piece.end;
             self.engine.load(piece);
             self.loaded = true;
+            self.apply_loop(end);
         }
+    }
+
+    /// US-43: the engine loops the region (clipped to the piece; one starting past its end is dropped) when Loop is on,
+    /// else the whole piece; Loop off: no loop.
+    fn apply_loop(&mut self, end: i64) {
+        self.region = self.region.filter(|r| r.0 < end).map(|(f, t)| (f, t.min(end)));
+        self.engine.set_loop(if self.looping { Some(self.region.unwrap_or((0, end))) } else { None });
     }
 
     /// One command: `cmd` with `args` (JSON) → its result (JSON), or the error text the window shows.
@@ -102,6 +114,8 @@ impl Desk {
                 self.loaded = true;
                 let sets = self.voices().map(|v| v.into_iter().map(|x| x.2).collect::<Vec<_>>()).unwrap_or_default();
                 self.engine.set_sampled(&sets);   // US-36: the parts the FM-1 plays sampled, sampled here too
+                let end = self.session.view().map_err(e)?.end;
+                self.apply_loop(end);
                 if let Some(t) = a.get("from").and_then(Value::as_i64) { self.engine.seek(t); }
                 self.engine.play();
                 self.transport()
@@ -115,7 +129,8 @@ impl Desk {
                     self.engine.set_mute(t, muted.get(t).copied().unwrap_or(false));
                     self.engine.set_solo(t, soloed.get(t).copied().unwrap_or(false));
                 }
-                self.engine.set_loop(if b(&a, "looping")? { Some((0, piece.end)) } else { None });
+                self.looping = b(&a, "looping")?;
+                self.apply_loop(piece.end);
                 Value::Null
             }
             // Studio's mixer (US-41): one channel's fader / pan / EQ / compressor / reverb send, the master fader
@@ -152,10 +167,24 @@ impl Desk {
                 to(self.session.view().map_err(e)?)?
             }
             "bars" => to(crate::regen::bar_lines(&self.session)?)?,
+            // US-43: the ruler's region {from, to} (ticks), or {} to clear it
+            "loop" => {
+                let end = self.session.view().map_err(e)?.end;
+                match (a.get("from"), a.get("to")) {
+                    (None, None) => self.region = None,
+                    (Some(f), Some(t)) => match (f.as_i64(), t.as_i64()) {
+                        (Some(f), Some(t)) if f >= 0 && t > f && f < end => self.region = Some((f, t.min(end))),
+                        _ => return Err("not a region: from and to are ticks, from < to, inside the piece".into()),
+                    },
+                    _ => return Err("not a region: from and to are ticks, from < to, inside the piece".into()),
+                }
+                self.apply_loop(end);
+                json!({ "region": self.region, "looping": self.looping })
+            }
             "mixer" => json!({ "strips": to(self.engine.strips())?, "master": self.engine.master() }),
             other => return Err(format!("unknown command {other:?}")),
         };
-        if !matches!(cmd, "play" | "stop" | "transport" | "mix" | "strip" | "master" | "mixer" | "voices" | "gallery" | "make" | "save" | "view" | "takes") {
+        if !matches!(cmd, "play" | "stop" | "transport" | "mix" | "strip" | "master" | "mixer" | "voices" | "bars" | "loop" | "gallery" | "make" | "save" | "view" | "takes") {
             self.reload();
         }
         Ok(out.to_string())

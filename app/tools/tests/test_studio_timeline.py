@@ -1,0 +1,86 @@
+"""US-43: Studio's bar ruler over text2midi's arrangement (timeline.js; desk `bars`, `loop`): click a bar to play from
+it, drag across bars to loop them, a Bar · beat readout."""
+from test_studio import studio, studio_url  # noqa: F401  (fixtures)
+from test_studio_look import browser, open_piece, look  # noqa: F401
+
+T = "() => window.studioDesk.call('transport')"
+CALL = "([c, a]) => { try { return window.studioDesk.call(c, a) } catch (e) { return 'ERR ' + e } }"
+
+
+def ruler(f):
+    return f.locator(".studio-ruler")
+
+
+def test_43_1_click_a_bar_plays_from_it_and_the_readout_follows(studio):
+    page, _, _ = studio()
+    look(page, "light")
+    f = open_piece(page)                                                     # funk suite 1: 40 bars of 4/4 at 108
+    bars = f.evaluate("() => window.studioDesk.call('bars')")
+    assert len(bars) == 41 and bars[4] == 4 * 3840
+    r = ruler(f)
+    assert r.is_visible() and r.locator("button").count() == 40
+    box, canvas = r.bounding_box(), f.locator("canvas[aria-label^=Arrangement]").bounding_box()
+    assert abs(box["width"] - canvas["width"]) < 2                          # as wide as the arrangement
+    b5 = r.get_by_role("button", name="Play from bar 5", exact=True)
+    b5x, b6x = b5.bounding_box()["x"], r.get_by_role("button", name="Play from bar 6", exact=True).bounding_box()["x"]
+    assert abs((b6x - b5x) - (canvas["width"] - 168) / 40) < 1.5           # a bar's width: the arrangement's scale
+    b5.click()
+    f.get_by_role("button", name="Stop", exact=True).wait_for()               # text2midi's Play button follows
+    t = f.evaluate(T)
+    assert t["playing"] and bars[4] <= t["position"] < bars[5], t
+    f.wait_for_function("() => document.querySelector('.studio-pos').textContent.startsWith('Bar 5 · beat ')")
+    f.wait_for_function("() => document.querySelector('.studio-pos').textContent === 'Bar 6 · beat 1'", timeout=6000)   # it follows
+    assert "sect" in r.get_by_role("button", name="Play from bar 5", exact=True).get_attribute("class")   # verse1 starts there
+
+
+def test_43_2_drag_loops_the_region_esc_clears_it(studio):
+    page, _, _ = studio()
+    look(page, "light")
+    f = open_piece(page)
+    bars = f.evaluate("() => window.studioDesk.call('bars')")
+    r = ruler(f)
+    a, b = (r.get_by_role("button", name=f"Play from bar {k}", exact=True).bounding_box() for k in (6, 3))
+    page.mouse.move(a["x"] + 3, a["y"] + 5)
+    page.mouse.down()
+    page.mouse.move(b["x"] + 3, b["y"] + 5, steps=8)                          # right to left: the same region
+    page.mouse.up()
+    assert f.evaluate("() => window.studioTimeline.region()") == [3, 6]
+    assert f.locator(".mixer .loop input").is_checked()                       # Loop turned on
+    f.get_by_role("button", name="Play from bar 3", exact=True).click()
+    lo, hi = bars[2], bars[6]
+    seen = []
+    for _ in range(3):                                                        # 3 passes of 4 bars at 108 BPM (~8.9 s each)
+        seen += [f.evaluate("() => window.studioDesk.bench(2.2)") and f.evaluate(T)["position"] for _ in range(4)]
+    assert all(lo <= p < hi for p in seen), seen
+    assert len(set(p // 3840 for p in seen)) >= 3                             # it went round, inside the region
+    f.locator(".mixer .loop input").uncheck()                                 # Loop off: on past it
+    f.evaluate("() => window.studioDesk.bench(10)")
+    assert f.evaluate(T)["position"] >= hi
+    page.keyboard.press("Escape")
+    assert f.evaluate("() => window.studioTimeline.region()") is None
+    assert f.evaluate(CALL, ["loop", {}]) == {"region": None, "looping": False}
+
+
+def test_43_3_refusals_clips_zero_width_and_keyboard(studio):
+    page, _, _ = studio()
+    look(page, "light")
+    f = open_piece(page)
+    bars = f.evaluate("() => window.studioDesk.call('bars')")
+    end = bars[-1]
+    for bad in ({"from": 10, "to": 10}, {"from": 20, "to": 10}, {"from": -1, "to": 10}, {"from": "a", "to": 10},
+                {"from": end, "to": end + 10}, {"from": 5}):
+        assert f.evaluate(CALL, ["loop", bad]).startswith("ERR not a region"), bad
+    assert f.evaluate(CALL, ["loop", {"from": bars[38], "to": end + 99999}])["region"] == [bars[38], end]   # clipped to the end
+    r = ruler(f)
+    b = r.get_by_role("button", name="Play from bar 9", exact=True).bounding_box()
+    page.mouse.move(b["x"] + 4, b["y"] + 5)
+    page.mouse.down()
+    page.mouse.up()                                                           # no width: a click
+    f.get_by_role("button", name="Stop", exact=True).wait_for()
+    assert bars[8] <= f.evaluate(T)["position"] < bars[9]
+    f.get_by_role("button", name="Stop", exact=True).click()
+    r.get_by_role("button", name="Play from bar 40", exact=True).focus()
+    page.keyboard.press("Enter")                                              # keyboard: Enter plays from the focused bar
+    f.get_by_role("button", name="Stop", exact=True).wait_for()
+    assert bars[39] <= f.evaluate(T)["position"] < end
+    assert r.get_attribute("aria-label").startswith("Bars:")

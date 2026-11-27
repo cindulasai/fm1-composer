@@ -55,6 +55,7 @@ One page, two apps you may already know, joined by a MIDI cable:
   the FM-1 has its own. Double-click a fader to put it back; settings stay with each piece while the page is open.
   The mix is soft-clipped, never past full scale.
 - **The FM-1's sampled sounds in Play.** A part that Send puts on the FM-1 as PIANO, STRINGS or HORNS plays those very samples in Studio too: the tables are built from the firmware's own `engines/felucca_samples.h`, and Studio decodes them exactly as the firmware does (tested sample for sample). The envelope and the mix around them are Studio's own, so Play sounds like the FM-1's sampled sets without being identical to them. A part on another sound plays Studio's preview sound; a build without the tables says so and uses the preview.
+- **The bar ruler**, above the arrangement: click a bar to play from it (Tab to a bar and press Enter works too); the readout shows where you are (`Bar 5 · beat 2`). Drag across bars to loop just those (Loop turns on); double-click the ruler or press Esc to clear the region, and Loop goes back to looping the whole piece. Clicking a section on the coloured ribbon still plays from that section.
 - **Right: [fm1-emu](https://github.com/joakimeriksson/fm1-emu)'s own page**, the FM-1 emulator, running COMPOSER.
   Studio shows up in its **MIDI in** list as "COMPOSER Studio", like a MIDI keyboard would.
 - **Send to FM-1** fits text2midi's piece to the FM-1 (every change is listed) and plays it into that cable, into the
