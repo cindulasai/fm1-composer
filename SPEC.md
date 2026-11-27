@@ -56,6 +56,8 @@ S8. `./fm1c studio` opens COMPOSER Studio: left, text2midi's own window; I type 
 | F36 | Channels on the FM-1: add a channel (up to 8: role + sound, empty) or remove one (its notes go, after a confirm) in any piece, sent or made on the device; the piece stays editable and Studio-compatible (same format) | v13 | planned |
 | F37 | Studio looks like one app: text2midi's window (left) blends with fm1-emu's page (right): one palette, type and spacing; slim modern scrollbars; today's simple layout and controls kept | v12 | planned |
 | F38 | Studio mixer in the notes panel: per-channel volume, mute / solo, pan and effects (EQ, reverb, compressor: SoundCraft's DSP, MIT OR Apache-2.0, copied with notices) + a master volume by Play; heard in Play; volume / pan / mute go to the FM-1 on Send | v12 | planned |
+| F39 | Studio timeline: a bar ruler over the arrangement; click a bar to play from it, drag to loop a region, a position readout (bar · beat) | v14 | planned |
+| F40 | Regenerate a bar range of one part in Studio: 3 takes of just those bars, keep one; the rest of the piece unchanged; one undo | v14 | planned |
 
 ## Design
 piece (`app/firmware/src/piece.h`, `app/tools/fm1c/piece.py`) — interface: `piece_check(buf,len)->err`, `piece_view(buf)->{name,tempo_x10,len_ticks,nch,ch[i]{role,sound,vol,pan,nev}}`, `piece_events(view,ch)->iter{tick,dur,pitch,vel}`; py `encode(Piece)->bytes`, `decode(bytes)->Piece` — hides: binary layout (LE, 96 PPQ, delta ticks), CRC32, version checks.
@@ -149,6 +151,8 @@ ui (`app/firmware/src/composer.c`, `ui.c`) — app_main/app_audio; screens LIBRA
 | 61 | After v12: v13 = Studio DAW (wishlist B2 mixer: per-channel volume / mute / solo / pan / EQ / FX + master; B3 transport: click-to-play timeline, loop region, position; B1 modern look with it; B4 regenerate a bar range of one channel built into the timeline; soundcraft DSP reused, B6). Energy / swing + setlists + longer songs move to v14 | user |
 | 62 | Priority first (user, 2026-11-27): v12 = Studio look (left panel blends with the right, modern scrollbars, simplicity kept) + mixer (per-channel volume, master, effects copied from SoundCraft — licence MIT OR Apache-2.0 allows it; craft-anything used to study / copy). NEW SONG + channels → v13; timeline + regenerate a bar range → v14; energy / swing, setlists, longer songs → v15. Effects are Studio-side (Play); volume / pan / mute reach the FM-1 piece on Send (its channel vol / pan / mute); the FM-1 keeps its own FX | user |
 | 63 | The mixer (US-41) as one t2m-audio engine per channel in Studio's own mixer.rs (t2m-audio stays text2midi's, unchanged, 13.5); SoundCraft's whole DSP crate vendored unchanged (Channel Strip = EQ + compressor, Room Reverb send, pan law); Send carries volume and pan (US-42, matched by track name), mute / solo / effects stay Studio's | council |
+| 68 | v14 timeline as Studio's own layer over text2midi's window (its files unchanged, as the mixer): ruler + readout in timeline.js; a desk `loop` command sets the engine's region (the mixer's set_loop); text2midi's section-click seek and whole-piece Loop stay | council | no |
+| 69 | Regenerate bars through text2midi's public session API only: save → keep_take for the covering sections → splice the notes inside the bars into the saved part → open_project with that part locked (open_project keeps a locked part's notes exactly); Studio keeps its own one-step undo (the saved project) | council | no |
 
 ## Claims
 "better than SLOOP" → goal, not yet a claim: README states measured facts only (channels, engines, sounds, effects vs SLOOP 2.8.5's published numbers). README: "inspired by SLOOP".
@@ -194,5 +198,5 @@ ui (`app/firmware/src/composer.c`, `ui.c`) — app_main/app_audio; screens LIBRA
 - v11 — sampled instruments: piano, strings, horns (SLOOP's CC0 sets + SAMPLE engine) on the FM-1 and in Studio's Play (US-35–US-37)
 - v12 — Studio look + mixer: one blended app, modern scrollbars; per-channel volume / mute / solo / pan / EQ / reverb / compressor + master (SoundCraft DSP) (US-40–US-42)
 - v13 — full flexibility on the FM-1: NEW SONG from a blank grid with your choice of channels; add / remove channels in any piece (US-38–US-39)
-- v14 — (planned) Studio timeline: click-to-play, loop a region, regenerate a bar range of one channel
+- v14 — Studio timeline: click a bar to play from it, loop a region, regenerate a bar range of one part (US-43–US-44)
 - v15 — (planned) energy / swing, setlists, longer songs
