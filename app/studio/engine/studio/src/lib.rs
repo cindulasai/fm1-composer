@@ -2,6 +2,7 @@
 //! (its crates, copied unchanged), then it is fitted and encoded exactly as `fm1c compose` does. Also: the AI's system
 //! prompt, and its reply read back into a checked brief. Compiled to WASM for the page; `studio-cli` for tests.
 pub mod desk;
+pub mod mixer;
 pub mod f1p;
 pub mod fit;
 pub mod samples;

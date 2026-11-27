@@ -3,14 +3,14 @@
 //! Each command takes and returns JSON shaped as the Tauri command's arguments and result, so text2midi's own
 //! window (its Svelte code, unchanged) talks to this through a small `invoke` stand-in.
 use serde_json::{Value, json};
-use t2m_audio::Engine;
+use crate::mixer::{Mixer, Strip};
 use t2m_core::Brief;
 use t2m_midi::TuningProfile;
 use t2m_session::Session;
 
 pub struct Desk {
     session: Session,
-    engine: Engine,
+    engine: Mixer,
     loaded: bool,
 }
 
@@ -40,7 +40,7 @@ fn offline_note(why: Option<&str>) -> String {
 
 impl Desk {
     pub fn new(sample_rate: u32) -> Result<Desk, String> {
-        Ok(Desk { session: Session::new().map_err(|e| e.to_string())?, engine: Engine::new(sample_rate), loaded: false })
+        Ok(Desk { session: Session::new().map_err(|e| e.to_string())?, engine: Mixer::new(sample_rate), loaded: false })
     }
 
     fn reload(&mut self) {
@@ -114,9 +114,22 @@ impl Desk {
                 self.engine.set_loop(if b(&a, "looping")? { Some((0, piece.end)) } else { None });
                 Value::Null
             }
+            // Studio's mixer (US-41): one channel's fader / pan / EQ / compressor / reverb send, the master fader
+            "strip" => {
+                let t = n(&a, "track")? as usize;
+                let st: Strip = serde_json::from_value(a.clone()).map_err(|e| format!("not a strip: {e}"))?;
+                if !self.engine.set_strip(t, st) { return Err(format!("no channel {}", t + 1)); }
+                json!({ "strips": to(self.engine.strips())?, "master": self.engine.master() })
+            }
+            "master" => {
+                let db = a.get("gain_db").and_then(Value::as_f64).ok_or("missing gain_db")? as f32;
+                self.engine.set_master(db);
+                json!({ "strips": to(self.engine.strips())?, "master": self.engine.master() })
+            }
+            "mixer" => json!({ "strips": to(self.engine.strips())?, "master": self.engine.master() }),
             other => return Err(format!("unknown command {other:?}")),
         };
-        if !matches!(cmd, "play" | "stop" | "transport" | "mix" | "gallery" | "make" | "save" | "view" | "takes") {
+        if !matches!(cmd, "play" | "stop" | "transport" | "mix" | "strip" | "master" | "mixer" | "gallery" | "make" | "save" | "view" | "takes") {
             self.reload();
         }
         Ok(out.to_string())
@@ -143,7 +156,9 @@ impl Desk {
         let v = self.session.view().map_err(|e| e.to_string())?;
         let midi = self.export("approx")?.into_iter().find(|f| f.0.ends_with(".mid")).map(|f| f.1)
             .ok_or("text2midi wrote no MIDI")?;
-        let fitted = crate::fit::fit(&midi, &v.title, poly)?;
+        let mut fitted = crate::fit::fit(&midi, &v.title, poly)?;
+        let ids: Vec<String> = v.tracks.iter().map(|t| t.id.clone()).collect();
+        crate::mixer::onto_fm1(&mut fitted, &ids, &self.engine.strips(), self.engine.master())?;   // US-42
         Ok((midi, fitted))
     }
 }

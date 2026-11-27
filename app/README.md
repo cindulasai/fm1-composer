@@ -48,6 +48,12 @@ One page, two apps you may already know, joined by a MIDI cable:
   Describe the music and press **Make it**, or pick an example. Reroll any part, try takes, lock what you like, undo,
   and hear it with **Play**. text2midi's composer runs in the page (compiled to WebAssembly); the AI is called straight
   from the page with your own key.
+- **The mixer**, on the notes panel: each part has a volume fader beside its M / S buttons and an **FX** button
+  (pan, a 3-band EQ, a compressor, a reverb send), and **Master** sets the whole mix. You hear it in Play.
+  **Send to FM-1** takes each part's volume (× Master) and pan along, as that channel's volume and pan on the FM-1
+  (the report lists each change). Mute, solo and the effects stay Studio's (SoundCraft's DSP, MIT OR Apache-2.0):
+  the FM-1 has its own. Double-click a fader to put it back; settings stay with each piece while the page is open.
+  The mix is soft-clipped, never past full scale.
 - **Right: [fm1-emu](https://github.com/joakimeriksson/fm1-emu)'s own page**, the FM-1 emulator, running COMPOSER.
   Studio shows up in its **MIDI in** list as "COMPOSER Studio", like a MIDI keyboard would.
 - **Send to FM-1** fits text2midi's piece to the FM-1 (every change is listed) and plays it into that cable, into the
@@ -247,5 +253,7 @@ GPL-3.0-only, see `../LICENSING.md`. COMPOSER is built on these:
 - Felucca-Engines (MIT)
 - fm1-emu (Joakim Eriksson, MIT): used for testing, and Studio's FM-1 on the page
 - text2midi (the composer crates in `studio/engine`, copied unchanged; see `studio/engine/PROVENANCE.md`)
+- SoundCraft (storytold, MIT OR Apache-2.0): Studio's mixer effects, its DSP crate copied unchanged into
+  `studio/engine/crates/soundcraft-dsp` (see its `PROVENANCE.md`, `LICENSE-MIT`, `LICENSE-APACHE`)
 
 "M-VAVE" and "FM-1" belong to their owners; COMPOSER is not made or endorsed by them.
