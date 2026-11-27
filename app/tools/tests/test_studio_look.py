@@ -153,9 +153,10 @@ EXAMPLES = [f"button:{s} suite {i} {s}"[:47] for s in
 TOP = ["button:Send to FM-1 →", "a:text2midi", "a:fm1-emu"]
 GALLERY = ["button:AI settings", "textarea:Describe the music", "button:Make it", "button:Change", "input:Filter examples"] + EXAMPLES
 PIECE = GALLERY + ["button:Play", "button:Undo", "button:Redo", "button:New take", "select:How quarter-tones are written",
-                   "button:Save", "button:Export MIDI", "button:Mute lead", "button:Solo lead", "button:Mute chords",
-                   "button:Solo chords", "button:Mute bass", "button:Solo bass", "button:Mute drums", "button:Solo drums",
-                   "input:", "select:lead (keys.rhodes)chords (guitar.clean)b", "button:Try 3 takes"]
+                   "button:Save", "button:Export MIDI"]
+PIECE += [c for p in ("lead", "chords", "bass", "drums")                  # + Studio's mixer (US-41): a fader and FX each
+          for c in (f"button:Mute {p}", f"button:Solo {p}", f"input:Volume {p}", f"button:Effects {p}")]
+PIECE += ["input:Master volume", "input:", "select:lead (keys.rhodes)chords (guitar.clean)b", "button:Try 3 takes"]
 
 
 def test_40_3_same_controls_labels_and_order_as_before(studio):

@@ -286,7 +286,8 @@ def test_13_5_copied_crates_equal_text2midi_v2_at_the_named_commit():
     listed = dict((p, b) for b, p in re.findall(r"^([0-9a-f]{40})  (\S+)$", prov, re.M))
     assert len(listed) > 100
     here = {str(f.relative_to(ENGINE)): blob_id(f.read_bytes())
-            for d in ("crates", "suite") for f in (ENGINE / d).rglob("*") if f.is_file()}
+            for d in ("crates", "suite") for f in (ENGINE / d).rglob("*")
+            if f.is_file() and "soundcraft-dsp" not in f.parts}   # SoundCraft's own copy: its PROVENANCE.md (41.4)
     assert here == listed                       # nothing changed, added or missing
     repo = os.environ.get("T2M_REPO") or os.path.expanduser("~/Claude/Projects/text2midi_v2")
     if os.path.isdir(os.path.join(repo, ".git")):
