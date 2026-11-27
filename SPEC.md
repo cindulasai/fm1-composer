@@ -58,6 +58,8 @@ S8. `./fm1c studio` opens COMPOSER Studio: left, text2midi's own window; I type 
 | F38 | Studio mixer in the notes panel: per-channel volume, mute / solo, pan and effects (EQ, reverb, compressor: SoundCraft's DSP, MIT OR Apache-2.0, copied with notices) + a master volume by Play; heard in Play; volume / pan / mute go to the FM-1 on Send | v12 | planned |
 | F39 | Studio timeline: a bar ruler over the arrangement; click a bar to play from it, drag to loop a region, a position readout (bar · beat) | v14 | planned |
 | F40 | Regenerate a bar range of one part in Studio: 3 takes of just those bars, keep one; the rest of the piece unchanged; one undo | v14 | planned |
+| F41 | ENERGY and SWING macros while a piece plays on the FM-1: ENERGY −50..+50 scales every note's velocity, SWING 0..100 swings every channel at once; heard at once, shown on screen, not saved | v15 | planned |
+| F42 | Setlists on the FM-1: up to 16 library pieces in an order, played back to back (each takes over at the end of the one before, as a live send); kept across power-off | v15 | planned |
 
 ## Design
 piece (`app/firmware/src/piece.h`, `app/tools/fm1c/piece.py`) — interface: `piece_check(buf,len)->err`, `piece_view(buf)->{name,tempo_x10,len_ticks,nch,ch[i]{role,sound,vol,pan,nev}}`, `piece_events(view,ch)->iter{tick,dur,pitch,vel}`; py `encode(Piece)->bytes`, `decode(bytes)->Piece` — hides: binary layout (LE, 96 PPQ, delta ticks), CRC32, version checks.
@@ -153,6 +155,7 @@ ui (`app/firmware/src/composer.c`, `ui.c`) — app_main/app_audio; screens LIBRA
 | 63 | The mixer (US-41) as one t2m-audio engine per channel in Studio's own mixer.rs (t2m-audio stays text2midi's, unchanged, 13.5); SoundCraft's whole DSP crate vendored unchanged (Channel Strip = EQ + compressor, Room Reverb send, pan law); Send carries volume and pan (US-42, matched by track name), mute / solo / effects stay Studio's | council |
 | 68 | v14 timeline as Studio's own layer over text2midi's window (its files unchanged, as the mixer): ruler + readout in timeline.js; a desk `loop` command sets the engine's region (the mixer's set_loop); text2midi's section-click seek and whole-piece Loop stay | council | no |
 | 69 | Regenerate bars through text2midi's public session API only: save → keep_take for the covering sections → splice the notes inside the bars into the saved part → open_project with that part locked (open_project keeps a locked part's notes exactly); Studio keeps its own one-step undo (the saved project) | council | no |
+| 70 | v15 = ENERGY / SWING macros (US-45) + setlists (US-46) on the FM-1; longer songs (play from flash, tighter notes) move to v16: the largest change to the piece format and library, risky without a real device, so on its own. Macros are performance state, never written into the piece (SAVE keeps the piece's own swing); ENERGY = velocity only (density changes would rewrite the arrangement). A setlist chains through live send (US-34): no new playback path | council | yes |
 
 ## Claims
 "better than SLOOP" → goal, not yet a claim: README states measured facts only (channels, engines, sounds, effects vs SLOOP 2.8.5's published numbers). README: "inspired by SLOOP".
@@ -199,4 +202,5 @@ ui (`app/firmware/src/composer.c`, `ui.c`) — app_main/app_audio; screens LIBRA
 - v12 — Studio look + mixer: one blended app, modern scrollbars; per-channel volume / mute / solo / pan / EQ / reverb / compressor + master (SoundCraft DSP) (US-40–US-42)
 - v13 — full flexibility on the FM-1: NEW SONG from a blank grid with your choice of channels; add / remove channels in any piece (US-38–US-39)
 - v14 — Studio timeline: click a bar to play from it, loop a region, regenerate a bar range of one part (US-43–US-44)
-- v15 — (planned) energy / swing, setlists, longer songs
+- v15 — energy / swing macros while playing, setlists chaining pieces on the FM-1 (US-45–US-46)
+- v16 — (planned) longer songs: pieces played straight from flash, notes packed tighter (decision 70)
