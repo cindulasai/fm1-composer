@@ -59,3 +59,10 @@ div.mixer[role="group"] > .loop { display: flex; align-items: center; gap: 4px; 
 .studio-ruler button.in { background: color-mix(in srgb, var(--accent) 22%, transparent); }
 .studio-ruler button:hover, .studio-ruler button:focus-visible { background: color-mix(in srgb, var(--accent) 12%, transparent); outline: none; }
 .studio-pos { position: absolute; left: 0; top: 0; width: 160px; font: 12px/22px system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+
+/* US-44: Regenerate bars of one part */
+.studio-regen { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0; font-size: 13px; }
+.studio-regen .name { font-weight: 600; }
+.studio-regen input[type=number] { width: 4.2em; }
+.studio-regen button[aria-pressed=true] { outline: 2px solid var(--accent); }
+.studio-regen output { flex-basis: 100%; color: var(--muted, #888); min-height: 1.2em; }

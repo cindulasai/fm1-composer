@@ -5,6 +5,7 @@ import { emit } from './event.js';
 import * as ai from './ai.js';
 import { attach as attachMixer } from './mixer.js';
 import { attach as attachTimeline, takeFrom } from './timeline.js';
+import { attach as attachRegen, takeAction } from './regen.js';
 
 const engineUrl = new URL('../engine/studio.js', location.href).href;
 let ready = null, E = null, desk = null, ctx = null, node = null, level = 0;
@@ -27,6 +28,7 @@ function boot() {
                             return [performance.now() - t0, peak, ok]; } };
     attachMixer(window.studioDesk);
     attachTimeline(window.studioDesk);
+    attachRegen(window.studioDesk);
     await ai.loadLocal();
   })();
   return ready;
@@ -119,7 +121,7 @@ const commands = {
     return `${ai.describe(m)} answered: "${said}"`;
   },
   takes: (a) => call('takes', a), keep_take: (a) => call('keep_take', a), reroll: (a) => call('reroll', a),
-  reseed: (a) => call('reseed', a), lock: (a) => call('lock', a), undo: () => call('undo'), redo: () => call('redo'),
+  reseed: (a) => call('reseed', a), lock: (a) => takeAction() ?? call('lock', a), undo: () => call('undo'), redo: () => call('redo'),
   mix: (a) => call('mix', a),
   async play(a) { await sound(); return call('play', takeFrom(a)); },
   stop: () => call('stop'), transport: () => call('transport'),
