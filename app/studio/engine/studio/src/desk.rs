@@ -156,7 +156,9 @@ impl Desk {
         let v = self.session.view().map_err(|e| e.to_string())?;
         let midi = self.export("approx")?.into_iter().find(|f| f.0.ends_with(".mid")).map(|f| f.1)
             .ok_or("text2midi wrote no MIDI")?;
-        let fitted = crate::fit::fit(&midi, &v.title, poly)?;
+        let mut fitted = crate::fit::fit(&midi, &v.title, poly)?;
+        let ids: Vec<String> = v.tracks.iter().map(|t| t.id.clone()).collect();
+        crate::mixer::onto_fm1(&mut fitted, &ids, &self.engine.strips(), self.engine.master())?;   // US-42
         Ok((midi, fitted))
     }
 }
