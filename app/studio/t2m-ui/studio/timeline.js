@@ -5,7 +5,7 @@
 const CANVAS = 'canvas[aria-label^="Arrangement"]';
 const HEADER = 168;                                          // text2midi src/lib/layout.ts HEADER_WIDTH
 const RIBBON = 26;                                           // its RIBBON_HEIGHT
-let desk = null, bars = [], tpq = 960, key = '', ruler = null, readout = null, pending = null, drag = null, region = null;
+let wrap = null, desk = null, bars = [], tpq = 960, key = '', ruler = null, readout = null, pending = null, drag = null, region = null;
 
 export function takeFrom(a) {                                // (core.js play) a bar asked for: from there
   if (pending === null) return a;
@@ -56,7 +56,6 @@ function build(canvas) {
   bars = got;
   tpq = view.ticks_per_quarter || 960;
   const starts = new Set((view.sections || []).map((s) => s.start));
-  ruler?.remove();
   ruler = document.createElement('div');
   ruler.className = 'studio-ruler';
   ruler.setAttribute('role', 'group');
@@ -84,12 +83,20 @@ function build(canvas) {
   }
   if (region) region = region[0] < n ? [region[0], Math.min(region[1], n - 1)] : null;   // a new length: clipped
   paint();
-  canvas.closest('.host')?.before(ruler);
+  const host = canvas.closest('.host');
+  wrap?.remove();
+  wrap = document.createElement('div');                      // clipped to the panel; follows the arrangement's sideways scroll
+  wrap.className = 'studio-ruler-wrap';
+  wrap.append(ruler);
+  host?.before(wrap);
+  const follow = () => { ruler.style.transform = `translateX(${-host.scrollLeft}px)`; };
+  host?.addEventListener('scroll', follow, { passive: true });
+  follow();
 }
 
 function sync() {
   const canvas = document.querySelector(CANVAS);
-  if (!canvas) { ruler?.remove(); ruler = null; return; }
+  if (!canvas) { wrap?.remove(); ruler = null; wrap = null; return; }
   const view = call('view');
   const k = `${view?.title}|${view?.end}|${Math.round(canvas.getBoundingClientRect().width)}|${(view?.sections || []).length}`;
   if (k !== key || !ruler?.isConnected) { key = k; build(canvas); }
