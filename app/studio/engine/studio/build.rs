@@ -15,7 +15,11 @@ fn block<'a>(src: &'a str, head: &str) -> Option<&'a str> {
 }
 
 fn main() {
-    let header = Path::new(&env::var("CARGO_MANIFEST_DIR").unwrap_or_default()).join("../../../engines/felucca_samples.h");
+    println!("cargo:rerun-if-env-changed=FM1_SAMPLES_H");
+    let header = match env::var("FM1_SAMPLES_H") {          // (a test builds without the tables: a path not there)
+        Ok(p) => Path::new(&p).to_path_buf(),
+        Err(_) => Path::new(&env::var("CARGO_MANIFEST_DIR").unwrap_or_default()).join("../../../engines/felucca_samples.h"),
+    };
     println!("cargo:rerun-if-changed={}", header.display());
     let src = fs::read_to_string(&header).unwrap_or_default();
     let data = block(&src, "SMP_DATA[").map(nums).unwrap_or_default();

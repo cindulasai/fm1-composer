@@ -60,3 +60,127 @@ pub fn decode(zi: usize, count: usize, looping: bool) -> Option<Vec<i32>> {
     let mut r = Reader::default();
     Some((0..count).map(|_| if r.pos < z.n || (z.looped != 0 && looping) { r.next(z, looping) } else { 0 }).collect())
 }
+
+/// The FM-1 sound names of the sets, in set order (sounds.rs NAMES): a part fitted to one of these plays sampled.
+pub const SOUNDS: [&str; 3] = ["PIANO", "STRINGS", "HORNS"];
+
+/// The set a sound id plays, if it is a sampled sound (and the tables are there).
+pub fn set_of_sound(sound: u8) -> Option<usize> {
+    let name = crate::sounds::NAMES.get(usize::from(sound))?;
+    SOUNDS.iter().position(|s| s == name).filter(|&i| i < SETS.len())
+}
+
+/// Studio's envelope per set (its own, not the firmware's): (decay per second while held, 0 = none; release seconds).
+const ENV: [(f32, f32); 3] = [(0.55, 0.25), (0.0, 0.30), (0.0, 0.18)];
+const VOICES: usize = 24;
+
+#[derive(Clone, Copy, Default)]
+struct Voice { on: bool, note: usize, zone: usize, r: Reader, prev: i32, cur: i32, frac: f64, step: f64, amp: f32, env: f32, releasing: bool, ended: bool }
+
+/// One part played with a sample set: its notes, its transport (as t2m-audio's engine: the same tick arithmetic, so it
+/// stays in step with the channel's engine), up to 24 voices. Never allocates once loaded.
+pub struct SampleSynth {
+    rate: f64,
+    set: usize,
+    notes: Vec<t2m_audio::PlayNote>,
+    tempo: u16,
+    end: i64,
+    pos: f64,
+    cursor: usize,
+    playing: bool,
+    looping: Option<(i64, i64)>,
+    audible: bool,
+    voices: [Voice; VOICES],
+}
+
+fn note_of(hz: f32) -> f32 { 69.0 + 12.0 * (hz.max(1.0) / 440.0).log2() }
+
+impl SampleSynth {
+    pub fn new(rate: u32, set: usize) -> SampleSynth {
+        SampleSynth { rate: f64::from(rate.max(1)), set, notes: Vec::new(), tempo: 120, end: 0, pos: 0.0, cursor: 0, playing: false,
+                      looping: None, audible: true, voices: [Voice::default(); VOICES] }
+    }
+    pub fn set(&self) -> usize { self.set }
+    /// This part's notes (sorted by start), the tempo and the end; the position kept, as the engine does.
+    pub fn load(&mut self, mut notes: Vec<t2m_audio::PlayNote>, tempo: u16, end: i64) {
+        notes.sort_by_key(|n| n.start);
+        self.kill();
+        self.notes = notes;
+        self.tempo = tempo.max(1);
+        self.end = end.max(0);
+        self.pos = self.pos.min(self.end as f64);
+        self.cursor = self.notes.partition_point(|n| (n.start as f64) < self.pos);
+    }
+    pub fn play(&mut self) {
+        if self.pos >= self.end as f64 && self.looping.is_none() { self.seek(0); }
+        self.playing = true;
+    }
+    pub fn stop(&mut self) { self.playing = false; self.kill(); }
+    pub fn seek(&mut self, tick: i64) {
+        self.kill();
+        self.pos = tick.clamp(0, self.end) as f64;
+        self.cursor = self.notes.partition_point(|n| (n.start as f64) < self.pos);
+    }
+    pub fn set_loop(&mut self, range: Option<(i64, i64)>) { self.looping = range.filter(|&(a, b)| a >= 0 && b > a); }
+    /// Joins a transport already under way (a part switched to its samples mid-play).
+    pub fn sync(&mut self, tick: i64, playing: bool) { self.seek(tick); self.playing = playing; }
+    pub fn set_audible(&mut self, on: bool) { self.audible = on; if !on { self.voices.iter_mut().for_each(|v| v.releasing = true); } }
+    fn kill(&mut self) { self.voices.iter_mut().for_each(|v| v.on = false); }
+
+    fn start(&mut self, index: usize) {
+        let n = &self.notes[index];
+        let note = note_of(n.hz);
+        let Some(z) = zone_for(self.set, note.round().clamp(0.0, 127.0) as u8) else { return };
+        let zone = ZONES.iter().position(|x| std::ptr::eq(x, z)).unwrap_or(0);
+        let d16 = (note * 16.0 - f32::from(z.root16)).clamp(-1536.0, 1536.0);
+        let step = f64::from((d16 / 192.0).exp2()) * f64::from(z.rate) / 65536.0 * 44_100.0 / self.rate;
+        let slot = self.voices.iter().position(|v| !v.on)
+            .unwrap_or_else(|| self.voices.iter().enumerate().min_by(|a, b| a.1.env.total_cmp(&b.1.env)).map_or(0, |(i, _)| i));
+        let mut r = Reader::default();
+        let cur = r.next(z, true);
+        self.voices[slot] = Voice { on: true, note: index, zone, r, prev: 0, cur, frac: 0.0, step, amp: f32::from(n.vel) / 127.0,
+                                    env: 1.0, releasing: false, ended: false };
+    }
+
+    /// Adds this part into interleaved stereo `out` (mono, centred: the mixer pans it).
+    pub fn render(&mut self, out: &mut [f32]) {
+        let tpf = f64::from(t2m_core::TICKS_PER_QUARTER as f32) * f64::from(self.tempo) / 60.0 / self.rate;
+        let (decay, release) = ENV.get(self.set).copied().unwrap_or((0.0, 0.2));
+        let held_mul = if decay > 0.0 { (-decay / self.rate as f32).exp() } else { 1.0 };
+        let rel_mul = (-6.9 / (release * self.rate as f32)).exp();      // −60 dB over the release
+        for frame in 0..out.len() / 2 {
+            if self.playing {
+                self.pos += tpf;
+                if let Some((from, to)) = self.looping && self.pos >= to as f64 {
+                    let over = self.pos - to as f64;
+                    self.kill();
+                    self.pos = from as f64;
+                    self.cursor = self.notes.partition_point(|n| (n.start as f64) < self.pos);
+                    self.pos += over;
+                }
+                while self.cursor < self.notes.len() && (self.notes[self.cursor].start as f64) <= self.pos {
+                    let i = self.cursor;
+                    self.cursor += 1;
+                    if self.audible { self.start(i); }
+                }
+            }
+            let mut sum = 0.0f32;
+            for v in self.voices.iter_mut().filter(|v| v.on) {
+                let z = &ZONES[v.zone];
+                if !v.releasing && (!self.playing || self.pos >= self.notes.get(v.note).map_or(0, |n| n.end) as f64) { v.releasing = true; }
+                v.frac += v.step;
+                while v.frac >= 1.0 && !v.ended {
+                    v.frac -= 1.0;
+                    v.prev = v.cur;
+                    if v.r.pos >= z.n && z.looped == 0 { v.ended = true; v.cur = 0; } else { v.cur = v.r.next(z, true); }
+                }
+                let s = v.prev as f32 + (v.cur - v.prev) as f32 * v.frac.min(1.0) as f32;
+                v.env *= if v.releasing { rel_mul } else { held_mul };
+                sum += s / 32768.0 * v.amp * v.env * 0.6;
+                if v.env < 1e-4 || (v.ended && v.frac >= 1.0) { v.on = false; }
+            }
+            out[frame * 2] += sum;
+            out[frame * 2 + 1] += sum;
+        }
+    }
+}

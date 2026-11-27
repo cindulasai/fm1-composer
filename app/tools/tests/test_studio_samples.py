@@ -67,3 +67,68 @@ def test_36_3_a_zone_that_is_not_there_is_refused(studio_cli):
     assert r.returncode == 2 and r.stderr.strip() == "studio: no zone 11 (there are 11)"
     r = run(studio_cli, "samples-dump", "x", 4)
     assert r.returncode == 2 and "samples-dump ZONE COUNT" in r.stderr
+
+
+# ---- 36.2: Studio's Play uses them for the parts the FM-1 plays sampled ----
+from test_studio import studio, studio_url  # noqa: E402,F401  (fixtures)
+from test_studio_look import browser, open_piece  # noqa: E402,F401
+
+FITTED = "() => { const m = window.studioDesk.fitted(); return Array.from(m.f1p) }"
+
+
+def test_36_2_play_uses_the_sampled_sounds_the_fm1_gets(studio):
+    page, _, _ = studio()
+    f = open_piece(page)                                                    # funk.classic suite 1: lead is PIANO
+    f.get_by_role("button", name="Play", exact=True).click()
+    f.wait_for_function("() => window.studioDesk.level() > 0.01", timeout=10000)
+    v = f.evaluate("() => window.studioDesk.call('voices')")
+    f1p = f.evaluate(FITTED)
+    sounds = {f1p[48 + 16 * k + 1] for k in range(f1p[5])}                  # what Send gives the FM-1
+    by_id = {t["id"]: t for t in v["tracks"]}
+    assert by_id["lead"]["name"] == "PIANO" and by_id["lead"]["sound"] in sounds
+    assert v["playing"] == [t["sampled"] for t in v["tracks"]] == ["PIANO", None, None, None], v   # Play: the same parts
+    assert v["note"] == ""
+    names = [t["id"] for t in v["tracks"]]
+    solo = [n == "lead" for n in names]
+    f.evaluate("s => window.studioDesk.call('mix', {muted: [], soloed: s, looping: true})", solo)
+    f.evaluate("() => window.studioDesk.call('play', {from: 0})")
+    f.evaluate("() => window.studioDesk.bench(8)")                           # (the lead comes in at ~8 s)
+    ms, peak, finite = f.evaluate("() => window.studioDesk.bench(3)")
+    assert finite and peak > 0.02, peak                                     # the sampled piano alone is heard
+    f.evaluate("s => window.studioDesk.call('mix', {muted: s, soloed: [], looping: true})", solo)
+    f.evaluate("() => window.studioDesk.bench(4)")
+    v = f.evaluate("() => window.studioDesk.call('voices')")
+    assert v["playing"][names.index("lead")] == "PIANO"                     # muted: still its set, silent (41's mute)
+
+
+def test_36_2_orchestral_strings_play_sampled(studio):
+    page, _, _ = studio()
+    f = open_piece(page)
+    f.evaluate("() => window.studioDesk.call('open_example', {id: 'cinematic-orchestral-1', seed: 1})")
+    f.evaluate("() => window.studioDesk.call('play', {})")
+    v = f.evaluate("() => window.studioDesk.call('voices')")
+    assert [t["sampled"] for t in v["tracks"]] == v["playing"]
+    assert sorted(t["id"] for t in v["tracks"] if t["sampled"] == "STRINGS") == ["arp", "chords", "lead"]
+    ms, peak, finite = f.evaluate("() => window.studioDesk.bench(3)")
+    assert finite and 0.02 < peak <= 1.0
+
+
+# ---- 36.3: without the tables, or a part not sampled: the preview sound, said so ----
+def test_36_3_parts_not_sampled_and_a_build_without_tables_use_the_preview(tmp_path, studio_cli):
+    import json, os
+    from test_engine import CARGO_ENV, ENGINE
+    house = json.loads(run(studio_cli, "voices", "electronic-house-1").stdout)
+    fx = next(t for t in house["tracks"] if t["id"] == "fx")
+    assert fx["sound"] is None and fx["sampled"] is None                   # a part the FM-1 does not get
+    assert all(t["sampled"] is None for t in house["tracks"] if t["name"] not in ("PIANO", "STRINGS", "HORNS"))
+    env = {**CARGO_ENV, "FM1_SAMPLES_H": str(tmp_path / "none.h"), "CARGO_TARGET_DIR": str(tmp_path / "target")}
+    r = subprocess.run(["cargo", "build", "-q", "--release", "-p", "studio", "--bin", "studio-cli", "--manifest-path",
+                        str(ENGINE / "Cargo.toml")], capture_output=True, text=True, env=env, timeout=1500)
+    assert r.returncode == 0, r.stderr[-2000:]
+    old = str(tmp_path / "target" / "release" / "studio-cli")
+    v = json.loads(run(old, "voices", "funk-classic-1").stdout)
+    lead = next(t for t in v["tracks"] if t["id"] == "lead")
+    assert lead["name"] == "PIANO" and lead["sampled"] is None              # the FM-1's sound, played as the preview
+    assert v["note"] == "This build has no sample tables: PIANO, STRINGS and HORNS parts play Studio's preview sound."
+    assert run(old, "samples-dump", 0, 4).stderr.strip() == "studio: no zone 0 (there are 0)"
+    assert not os.environ.get("FM1_SAMPLES_H")
