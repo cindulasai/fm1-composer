@@ -4,6 +4,7 @@
 pub mod desk;
 pub mod f1p;
 pub mod fit;
+pub mod samples;
 pub mod smf;
 pub mod sounds;
 

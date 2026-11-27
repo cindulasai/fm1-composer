@@ -2,6 +2,7 @@
 //!   studio-cli make BRIEF.json --seed N --name NAME -o OUT.f1p [--mid OUT.mid]
 //!   studio-cli convert FILE.mid --name NAME [--poly N] -o OUT.f1p
 //!   studio-cli prompt | studio-cli brief ANSWER.txt | studio-cli reply BODY.json
+//!   studio-cli samples-dump ZONE COUNT   (US-36: a sample zone decoded)
 use std::process::ExitCode;
 
 fn opt(args: &[String], flag: &str) -> Option<String> {
@@ -16,6 +17,11 @@ fn run(args: &[String]) -> Result<(), String> {
     let file = || args.get(1).cloned().ok_or("a file is required".to_string());
     match args.first().map(String::as_str) {
         Some("prompt") => println!("{}", studio::prompt()?),
+        Some("samples-dump") => {                     // US-36: a zone decoded, as the firmware decodes it
+            let n = |i: usize| args.get(i).and_then(|v| v.parse::<usize>().ok()).ok_or("samples-dump ZONE COUNT".to_string());
+            let v = studio::samples::decode(n(1)?, n(2)?, true).ok_or(format!("no zone {} (there are {})", n(1)?, studio::samples::ZONES.len()))?;
+            println!("{}", v.iter().map(i32::to_string).collect::<Vec<_>>().join(" "));
+        }
         Some("brief") => println!("{}", studio::brief_from_reply(&text(&file()?)?)?),
         Some("reply") => println!("{}", studio::brief_from_reply(&studio::reply_text(&text(&file()?)?)?)?),
         Some(cmd @ ("make" | "convert")) => {
