@@ -23,9 +23,8 @@ def test_43_1_click_a_bar_plays_from_it_and_the_readout_follows(studio):
     assert abs(box["width"] - canvas["width"]) < 2                          # as wide as the arrangement
     host = f.locator(".host").first.bounding_box()
     assert host["height"] >= canvas["height"] and box["y"] + box["height"] <= canvas["y"]   # nothing squeezed or overlapping
-    b6 = r.get_by_role("button", name="Play from bar 6", exact=True).bounding_box()
-    assert f.evaluate("([x, y]) => document.elementFromPoint(x, y)?.closest('.studio-ruler') != null",
-                      [b6["x"] + 3, b6["y"] + 5])                             # the ruler is what's under the pointer
+    assert f.evaluate("""() => { const b = document.querySelector('.studio-ruler button[aria-label="Play from bar 6"]').getBoundingClientRect();
+        return document.elementFromPoint(b.left + 3, b.top + 5)?.closest('.studio-ruler') != null; }""")   # the ruler is under the pointer
     b5 = r.get_by_role("button", name="Play from bar 5", exact=True)
     b5x, b6x = b5.bounding_box()["x"], r.get_by_role("button", name="Play from bar 6", exact=True).bounding_box()["x"]
     assert abs((b6x - b5x) - (canvas["width"] - 168) / 40) < 1.5           # a bar's width: the arrangement's scale
