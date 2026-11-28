@@ -1,0 +1,52 @@
+/* text2midi's window in COMPOSER Studio wears Studio's palette (US-40). Its files stay text2midi's: this file is added
+   after its tokens.css in Studio's build only (vite.studio.config.js), and maps text2midi's tokens onto Studio's. */
+@import "../../web/theme.css";
+
+:root {
+  --bg: var(--c-surface);
+  --panel: var(--c-surface);
+  --panel-2: var(--c-surface-2);
+  --line: var(--c-line);
+  --text: var(--c-text);
+  --muted: var(--c-muted);
+  --accent: var(--c-accent);
+  --accent-ink: var(--c-accent-ink);
+  --bad: var(--c-bad);
+  --lane-a: var(--c-lane-a);
+  --lane-b: var(--c-lane-b);
+  --ribbon: var(--c-ribbon);
+  --radius: var(--c-radius-sm);
+  --gap: var(--c-gap);
+  --font: var(--c-font);
+}
+/* the accent as text (the "Change" link) needs the darker shade to stay readable on a light panel */
+:root button.link.link { color: var(--c-accent-text); }
+/* the arrangement's frame is 100 % wide plus its border: inside the box, so the notes panel needs no sideways scrollbar */
+#app .host { box-sizing: border-box; }
+
+/* Studio's mixer (US-41, mixer.js) on text2midi's mute / solo row */
+.mixer .studio-add { display: inline-flex; align-items: center; gap: 4px; margin-left: 2px; }
+.mixer .studio-master { background: var(--c-surface); border: 1px solid var(--c-line); border-radius: var(--c-radius-sm); padding: 2px 8px; margin-left: 0; }
+.mixer .studio-master .name { color: var(--c-text); font-weight: 600; }
+.mixer .strip { position: relative; }
+.mixer input[type="range"] { width: 64px; height: 16px; margin: 0; accent-color: var(--c-accent); cursor: pointer; }
+.mixer input.master { width: 80px; }
+.mixer output.value { min-width: 40px; font-variant-numeric: tabular-nums; font-size: 11px; color: var(--c-muted); text-align: right; }
+.mixer .studio-fxbtn[aria-expanded="true"] { background: var(--c-accent); color: var(--c-accent-ink); }
+.studio-fx { position: absolute; z-index: 20; top: calc(100% + 6px); left: 0; width: 248px; padding: 10px 12px; display: grid; gap: 6px;
+             background: var(--c-surface); border: 1px solid var(--c-line); border-radius: var(--c-radius); box-shadow: var(--c-shadow);
+             color: var(--c-text); font-size: 12px; }
+.studio-fx-head { display: flex; gap: 8px; align-items: center; margin-bottom: 2px; }
+.studio-fx-head .studio-db { flex: 1; color: var(--c-muted); font-variant-numeric: tabular-nums; }
+.studio-tag { font-size: 10px; padding: 1px 6px; border-radius: 6px; background: var(--c-surface-2); color: var(--c-muted); border: 1px solid var(--c-line); }
+.studio-fx label { display: grid; grid-template-columns: 74px 1fr 46px; align-items: center; gap: 6px; }
+.studio-fx input[type="range"] { width: 100%; accent-color: var(--c-accent); }
+.studio-fx output { text-align: right; font-variant-numeric: tabular-nums; color: var(--c-muted); }
+/* the row as a grid: two strips a line in the notes panel (more where it is wide), the faders filling the cell */
+div.mixer[role="group"] { display: grid; grid-template-columns: repeat(auto-fill, minmax(188px, 1fr)); gap: 6px; }
+div.mixer[role="group"] > .strip { display: flex; min-width: 0; }
+div.mixer[role="group"] > .strip > .studio-add { flex: 1; min-width: 0; }
+div.mixer[role="group"] > .strip input[type="range"] { flex: 1; min-width: 40px; width: auto; }
+div.mixer[role="group"] > .studio-master { display: flex; min-width: 0; }
+div.mixer[role="group"] > .studio-master input[type="range"] { flex: 1; min-width: 40px; width: auto; }
+div.mixer[role="group"] > .loop { display: flex; align-items: center; gap: 4px; }

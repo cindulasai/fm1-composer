@@ -3,6 +3,7 @@
 // WebAssembly (studio/engine, desk.rs), the language model asked from the page (ai.js), projects kept in this browser.
 import { emit } from './event.js';
 import * as ai from './ai.js';
+import { attach as attachMixer } from './mixer.js';
 
 const engineUrl = new URL('../engine/studio.js', location.href).href;
 let ready = null, E = null, desk = null, ctx = null, node = null, level = 0;
@@ -17,7 +18,13 @@ function boot() {
     ctx.suspend();
     desk = new E.Desk(ctx.sampleRate);
     window.studioDesk = { fitted: () => desk.fitted(), call: (c, a) => JSON.parse(desk.call(c, JSON.stringify(a ?? {}))),
-                          level: () => level };
+                          level: () => level,
+                          // (tests) render `secs` of the preview off the clock: [milliseconds taken, peak, finite]
+                          bench: (secs) => { const b = new Float32Array(4096), t0 = performance.now(); let peak = 0, ok = true;
+                            for (let d = 0; d < secs * ctx.sampleRate; d += 2048) { desk.render(b);
+                              for (const x of b) { if (!Number.isFinite(x)) ok = false; else peak = Math.max(peak, Math.abs(x)); } }
+                            return [performance.now() - t0, peak, ok]; } };
+    attachMixer(window.studioDesk);
     await ai.loadLocal();
   })();
   return ready;
