@@ -1,6 +1,7 @@
 """US-55: the COMPOSER firmware's look, through host mode: the header, the knob bar, the picked row, the role colours,
 long names cut to their boxes, anti-aliased text, read off the SCREEN lines and the screen's pixels."""
 import re, sys
+import pytest
 from conftest import APP, UI, knobs, lib_rows, run_host, screen_raw as screen_full, rgb565
 
 sys.path.insert(0, str(APP / "tools"))
@@ -186,3 +187,38 @@ def test_55_5_every_status_line_the_firmware_says_fits_whole():
     assert len(said) > 20, said
     too_long = [s for s in said if text_w("UI_XS", s) > 232]
     assert not too_long, too_long
+
+
+@pytest.mark.parametrize("name", ["slow evening rain at sea",        # 24 (the most): the line drops to UI_XS
+                                  "WWWWWWWWWWWWWWWWWWWWWWWW"])       # widest letters: UI_XS and cut with ".."
+def test_55_7_studio_reads_the_new_status_line_off_the_screen_long_names_cut_as_the_fm1_cuts(tmp_path, pw_browser, name):
+    """the firmware draws `LIVE: <name>` (host mode, the real live-send path); Studio's model of the line (fm1link.js
+    footerPixels, mirrored in Python) is pixel for pixel what the FM-1 drew, and its reader (footerSays) says yes to it,
+    no to NEXT: and to another name"""
+    from test_emu import rgb565
+    from test_live_send import FOOT_ROWS, beta, footer_px, lcd16, session
+    (log, _), t = session(tmp_path, "look7", [(600, beta(name)), (2500, "shot")], 2600)
+    px = lcd16(rgb565(APP / f"build/host/look7-{t + 2500}.ppm"))
+    web = APP / "studio" / "web"
+    page = pw_browser.new_page()
+
+    def serve(route):
+        f = route.request.url.split("/", 3)[3].split("?")[0]
+        if f.endswith(".js") and (web / f).is_file():
+            route.fulfill(path=str(web / f), content_type="text/javascript")
+        else:
+            route.fulfill(body="<!doctype html><title>t</title>", content_type="text/html")
+    page.route("http://studio.test/**", serve)
+    page.goto("http://studio.test/blank")
+    got = page.evaluate("""async ([px, piece]) => { const m = await import('./fm1link.js'), lcd = Uint16Array.from(px);
+        const n = m.screenName(Uint8Array.from(piece));
+        return [n, m.footerSays(lcd, `LIVE: ${n}`), m.footerSays(lcd, `NEXT: ${n}`), m.footerSays(lcd, 'LIVE: other'),
+                Array.from(m.footerPixels(`LIVE: ${n}`))]; }""", [px, list(beta(name))])
+    page.close()
+    shown = got[0]
+    assert px[FOOT_ROWS] == footer_px(f"LIVE: {shown}") == got[4], "Studio's line is the FM-1's, pixel for pixel"
+    assert got[1:4] == [True, False, False], got[1:4]
+    foot = [txt for ms, y, x, c, txt in screen_full(log) if y == UI.FOOT and ms >= t + 600]
+    assert any(f.startswith("LIVE: ") for f in foot), foot
+    if name.startswith("W"):
+        assert any(f.endswith("..") for f in foot if f.startswith("LIVE: ")), "too wide even in UI_XS: cut with .."
