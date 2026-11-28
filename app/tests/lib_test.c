@@ -251,6 +251,35 @@ static void test_6_2_power_cut_anywhere(void)
     CHECK(outside == 0, "nothing outside the library touched");
 }
 
+/* ---- 52.4: a power cut during a delete (its one write, every partial length): the library mounts, the piece either
+ * whole or gone, the others intact, and the next put works ---- */
+static void test_52_4_power_cut_mid_delete(void)
+{
+    uint32_t run, victim, k;
+    for (run = 0; run < 64; run++) {
+        int32_t id[3];
+        erase_all();
+        lib_mount();
+        for (k = 0; k < 3; k++) { fill(100 + k, 2000 + 700 * k); id[k] = lib_put("p", buf, 2000 + 700 * k); }
+        victim = run % 3u;
+        rnd_state = run * 31u + 7u;             /* (the cut keeps rnd() % 4 of the delete's 4 bytes) */
+        cut_at = 1; ops = 0;
+        CHECK(lib_del((uint32_t)id[victim]) == LIB_EIO && cut_hit, "run %u: the cut hit the delete", run);
+        powered = 1; cut_hit = 0; cut_at = 0;
+        lib_mount();
+        for (k = 0; k < 3; k++) {
+            int i = lib_find((uint32_t)id[k]);
+            if (k == victim && i < 0) continue;
+            fill(100 + k, 2000 + 700 * k);
+            CHECK(i >= 0 && lib_read((uint32_t)i, got, sizeof got) == (int)(2000 + 700 * k) && !memcmp(got, buf, 2000 + 700 * k),
+                  "run %u: piece %u after the cut", run, k);
+        }
+        fill(9, 500);
+        CHECK(lib_put("q", buf, 500) >= 0, "run %u: a put after the cut", run);
+        if (lib_find((uint32_t)id[victim]) >= 0) CHECK(lib_del((uint32_t)id[victim]) == LIB_OK, "run %u: deleted again", run);
+    }
+}
+
 int main(void)
 {
     test_6_1_put_remount_newest_first();
@@ -259,6 +288,7 @@ int main(void)
     test_6_4_foreign_and_corrupt_flash();
     test_6_4_hostile_calls();
     test_6_2_power_cut_anywhere();
+    test_52_4_power_cut_mid_delete();
     printf("%s\n", fails ? "FAILED" : "ok");
     return fails ? 1 : 0;
 }
