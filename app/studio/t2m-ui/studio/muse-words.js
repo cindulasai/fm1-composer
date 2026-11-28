@@ -88,23 +88,27 @@ export const FEELS = [
 export const TIMES = ['at midnight', 'at dawn', 'at golden hour', 'after the rain', 'on a Sunday morning', 'under neon lights',
   'in late autumn', 'on a snowy evening', 'at 3 a.m.', 'on the first warm day of spring', 'during a thunderstorm', 'at sunset',
   'on a foggy morning', 'in the dead of winter', 'on a humid summer night', 'just before sunrise', 'under a full moon',
-  'on a lazy afternoon', 'at the end of the world', 'on New Year\'s Eve', 'in the blue hour', 'on a rainy Tuesday'];
+  'on a lazy afternoon', 'at the end of the world', 'on New Year\'s Eve', 'in the blue hour', 'on a rainy Tuesday',
+  'at the stroke of midnight on a rooftop', 'during the monsoon', 'in the last week of summer', 'on the longest night of the year', 'at high tide', 'during a power cut', 'on the first snow', 'as the festival lights come on', 'at the end of a long shift', 'on a hazy August evening', 'under the northern lights', 'in a heatwave', 'on a cold clear night', 'at the last call'];
 export const PLACES = ['a quiet Tokyo alley', 'a seaside town', 'an empty train platform', 'a rooftop garden', 'a desert highway',
   'a candlelit kitchen', 'a forest cabin', 'a busy night market', 'a lonely lighthouse', 'a basement club', 'a neon arcade',
   'a mountain pass', 'a sleepy fishing village', 'a space station', 'a moonlit beach', 'a crowded subway car', 'an old library',
   'a Havana street corner', 'a roller rink', 'a castle courtyard', 'a ferry deck', 'a pine forest', 'a city skyline',
-  'a laundromat', 'a vineyard', 'a frozen lake', 'a carnival', 'a recording booth', 'a jungle temple', 'a Paris cafe'];
+  'a laundromat', 'a vineyard', 'a frozen lake', 'a carnival', 'a recording booth', 'a jungle temple', 'a Paris cafe',
+  'a Marrakesh riad', 'a Mumbai local train', 'a Lagos danfo bus', 'a Seoul night street', 'a Hong Kong ferry', 'a Berlin U-Bahn platform', 'a Reykjavik harbour', 'a Kyoto teahouse', 'a Havana rooftop', 'a Cape Town beach road', 'a Bangkok night market', 'a Lisbon miradouro', 'a Saharan oasis', 'a Patagonian glacier', 'a Nairobi rooftop', 'a Montreal snow street', 'a Venice canal', 'a Siberian train', 'a Scottish island', 'an Amazon riverboat', 'a Cairo felucca', 'a Mexico City lucha arena', 'a drive-in cinema', 'an abandoned mall', 'a greenhouse full of orchids', 'an observatory dome', 'a sleeper train', 'a tiny cellar bar', 'a lantern festival', 'a skate park at dusk', 'a hilltop monastery', "a lighthouse keeper's cottage"];
 export const ACTIONS = ['walking home', 'waiting for a call that never comes', 'cruising with the windows down', 'watching the city lights',
   'dancing alone', 'reading old letters', 'chasing the last bus', 'falling in love again', 'leaving town for good', 'cooking for friends',
   'floating through zero gravity', 'running through the rain', 'sharing headphones on a long ride', 'staring at the ceiling',
   'getting ready for a big night', 'saying goodbye at the station', 'riding a bike downhill', 'stargazing on the roof',
-  'sneaking out after curfew', 'sailing past the harbour lights', 'writing a letter you won\'t send', 'coming home after years away'];
+  'sneaking out after curfew', 'sailing past the harbour lights', 'writing a letter you won\'t send', 'coming home after years away',
+  'learning to dance in the kitchen', 'packing up a childhood bedroom', 'racing the sunrise on a motorbike', 'meeting an old friend by chance', 'watching fireworks from a hill', 'losing track of time', 'walking a dog through empty streets', 'drifting on a lake in a rowboat', 'planting a garden', 'waiting out the storm', 'dreaming of a city you have never seen', 'fixing an old car', 'hiking above the clouds', "dancing at a cousin's wedding", 'burning a playlist for someone', 'taking the long way home', 'counting down to midnight', 'flying a kite on the beach', 'finding a box of old photographs', 'watching trains go by'];
 
 // arrangement ideas (the reader skips them; a language model, when set up, takes them as the shape of the piece)
 export const ARRANGE = ['with a long atmospheric intro', 'that builds to a big finish', 'with a breakdown in the middle',
   'ending on a soft fade', 'with call-and-response melodies', 'built around a hook you can hum', 'with a key change near the end',
   'that strips back to one instrument before the last chorus', 'with a surprise half-time section', 'with a counter-melody in the second half',
-  'opening with just drums', 'with a melody that keeps climbing', 'with lots of space between the notes', 'with a tight two-bar riff'];
+  'opening with just drums', 'with a melody that keeps climbing', 'with lots of space between the notes', 'with a tight two-bar riff',
+  'with a dramatic pause before the final section', 'where the bass carries the melody', 'with a drum solo break', 'that starts sparse and ends lush', 'with a hook that returns in a new key', 'with interlocking melodies', 'with a delicate music box ending', 'built on a repeating four-chord loop', 'with a bridge that changes the mood', 'with an unexpected stop-time section'];
 
 // themes: words a person might type → what goes with them (moods, styles, scenes): the muse's associations
 export const THEMES = [
