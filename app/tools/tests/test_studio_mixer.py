@@ -1,0 +1,175 @@
+"""US-41: Studio's mixer — per-part faders, effects (SoundCraft's DSP), a master fader; heard in Play."""
+import re
+import subprocess
+from pathlib import Path
+
+import pytest
+from conftest import APP
+from test_studio import studio, studio_url  # noqa: F401  (fixtures)
+from test_studio_look import browser, look, open_piece  # noqa: F401
+
+ROOT = APP.parent
+DSP = APP / "studio" / "engine" / "crates" / "soundcraft-dsp"
+UPSTREAM = ROOT / "research" / "soundcraft"                         # a local clone, when it is on this computer
+PARTS = ("lead", "chords", "bass", "drums")                         # funk.classic suite 1
+
+
+def slide(f, label, value):
+    f.evaluate("([l, v]) => { const e = document.querySelector(`input[aria-label=\"${l}\"]`); e.value = String(v);"
+               " e.dispatchEvent(new Event('input')); }", [label, value])
+
+
+def play(page, f):
+    look(page, "light")
+    f.get_by_role("button", name="Play", exact=True).click()
+    f.wait_for_function("() => window.studioDesk.level() > 0.01", timeout=10000)
+
+
+# ---- 41.2: on the notes panel, heard in Play, kept per piece ----
+def test_41_2_a_strip_per_part_and_a_master_fader(studio):
+    page, _, _ = studio()
+    f = open_piece(page)
+    for p in PARTS:
+        assert f.locator(f"input[aria-label='Volume {p}']").is_visible()
+        assert f.locator(f"button[aria-label='Effects {p}']").is_visible()
+    assert f.locator("input[aria-label='Master volume']").is_visible()
+    f.click("button[aria-label='Effects bass']")
+    fx = f.get_by_role("dialog", name="Effects bass")
+    assert fx.is_visible() and "Studio" in fx.inner_text()                    # labelled: heard in Studio only
+    assert [fx.locator("input").nth(i).get_attribute("aria-label") for i in range(6)] == \
+        [f"{x} bass" for x in ("Pan", "Low", "Mid", "High", "Compressor", "Reverb")]
+    page.keyboard.press("Escape")
+    assert f.get_by_role("dialog").count() == 0
+
+
+def test_41_2_faders_change_what_play_sounds_like(studio):
+    page, _, _ = studio()
+    f = open_piece(page)
+    play(page, f)
+    slide(f, "Master volume", -60)
+    f.wait_for_function("() => window.studioDesk.level() < 1e-4", timeout=5000)        # master down: silence
+    slide(f, "Master volume", 0)
+    f.wait_for_function("() => window.studioDesk.level() > 0.01", timeout=5000)
+    for p in PARTS:
+        slide(f, f"Volume {p}", -60)
+    f.wait_for_function("() => window.studioDesk.level() < 1e-4", timeout=5000)        # every part down: silence
+    slide(f, "Volume drums", 0)
+    f.wait_for_function("() => window.studioDesk.level() > 0.01", timeout=5000)        # one part back: heard
+    assert [s["gain_db"] for s in f.evaluate("() => window.studioDesk.call('mixer').strips")] == [-60, -60, -60, 0]
+
+
+def test_41_2_settings_are_kept_per_piece_while_the_page_is_open(studio):
+    page, _, _ = studio()
+    f = open_piece(page)
+    slide(f, "Volume lead", -12)
+    f.click("button[aria-label='Effects chords']")
+    slide(f, "Reverb chords", 0.5)
+    page.keyboard.press("Escape")
+    open_piece(page, "funk.classic suite 2")
+    f.wait_for_function("() => window.studioMixer.state().title === 'funk.classic suite 2'")
+    other = f.evaluate("() => window.studioMixer.state()")
+    assert all(s["gain_db"] == 0 and s["reverb"] == 0 for s in other["strips"])        # a new piece starts flat
+    open_piece(page, "funk.classic suite 1")
+    f.wait_for_function("() => window.studioMixer.state().title === 'funk.classic suite 1'")
+    assert f.locator("input[aria-label='Volume lead']").input_value() == "-12"
+    desk = f.evaluate("() => window.studioDesk.call('mixer').strips")
+    assert desk[0]["gain_db"] == -12 and desk[1]["reverb"] == 0.5                       # and the engine has them
+
+
+# ---- 41.4: SoundCraft's files, credited ----
+def blob(path):
+    return subprocess.run(["git", "hash-object", str(path)], capture_output=True, text=True, check=True).stdout.strip()
+
+
+def test_41_4_copied_soundcraft_files_are_listed_unchanged_with_their_licences():
+    prov = (DSP / "PROVENANCE.md").read_text()
+    listed = dict((p, b) for b, p in re.findall(r"^([0-9a-f]{40})  (\S+)$", prov, re.M))
+    files = sorted(str(p.relative_to(DSP)) for p in (DSP / "src").rglob("*") if p.is_file())
+    assert files and sorted(listed) == files, "every copied file is listed, and only those"
+    assert all(blob(DSP / p) == b for p, b in listed.items()), "each copy is byte-identical to SoundCraft's"
+    commit = re.search(r"at commit ([0-9a-f]{40})", prov).group(1)
+    assert (DSP / "LICENSE-MIT").read_text().startswith("MIT License")
+    assert "Apache License" in (DSP / "LICENSE-APACHE").read_text()
+    for doc in (ROOT / "LICENSING.md", APP / "README.md"):
+        text = doc.read_text()
+        assert "SoundCraft" in text and "MIT OR Apache-2.0" in text, doc
+    if (UPSTREAM / ".git").exists():                                                  # and against SoundCraft's own history
+        up = subprocess.run(["git", "-C", str(UPSTREAM), "ls-tree", "-r", commit, "crates/dsp/src"],
+                            capture_output=True, text=True)
+        if up.returncode == 0:
+            theirs = {line.split("\t")[1].removeprefix("crates/dsp/"): line.split()[2] for line in up.stdout.splitlines()}
+            assert theirs == listed
+
+
+# ---- 41.5: hostile ----
+def test_41_5_bad_strip_values_are_refused_or_clamped(studio):
+    page, _, _ = studio()
+    f = open_piece(page)
+    call = "([c, a]) => { try { return window.studioDesk.call(c, a) } catch (e) { return 'ERR ' + e } }"
+    assert f.evaluate(call, ["strip", {"track": 99, "gain_db": 0}]).startswith("ERR no channel 100")
+    assert "not a strip" in f.evaluate(call, ["strip", {"track": 0, "pan": "left"}])
+    assert f.evaluate(call, ["strip", {}]).startswith("ERR missing track")
+    assert f.evaluate(call, ["master", {}]).startswith("ERR missing gain_db")
+    out = f.evaluate(call, ["strip", {"track": 0, "gain_db": 1e30, "pan": -5, "low": 99, "comp": 7, "reverb": -1}])
+    assert out["strips"][0] == {"gain_db": 6, "pan": -1, "low": 12, "mid": 0, "high": 0, "comp": 1, "reverb": 0}
+    assert f.evaluate(call, ["master", {"gain_db": -1e30}])["master"] == -60
+
+
+def test_41_5_extremes_mutes_and_a_reload_mid_play_never_break_the_sound(studio):
+    page, _, _ = studio()
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    f = open_piece(page)
+    play(page, f)
+    for t in range(len(PARTS)):
+        f.evaluate("t => window.studioDesk.call('strip', {track: t, gain_db: 6, low: 12, mid: 12, high: 12, comp: 1, reverb: 1})", t)
+    f.evaluate("() => window.studioDesk.call('master', {gain_db: 6})")
+    ms, peak, finite = f.evaluate("() => window.studioDesk.bench(2)")
+    assert finite and 0.1 < peak <= 1.0, (peak, finite)                               # loud, soft-clipped, no NaN
+    for p in PARTS:
+        f.click(f"button[aria-label='Mute {p}']")
+    f.evaluate("() => window.studioDesk.bench(4)")                                     # the voices fade, the reverb's tail dies
+    ms, peak, finite = f.evaluate("() => window.studioDesk.bench(0.5)")
+    assert finite and peak < 1e-3, peak                                               # all muted: silence, nothing stuck
+    page.reload()
+    f = open_piece(page)
+    assert f.evaluate("() => window.studioDesk.call('mixer')")["master"] == 0          # a reload starts clean
+    assert not errors, errors
+
+
+def test_41_5_eight_parts_with_every_effect_render_faster_than_twice_real_time(studio):
+    page, _, _ = studio()
+    f = open_piece(page)
+    best = f.evaluate("""() => { let best = null;
+        for (const g of window.studioDesk.call('gallery')) {
+          const v = window.studioDesk.call('open_example', {id: g.id, seed: 1});
+          if (!best || v.tracks.length > best[1]) best = [g.id, v.tracks.length];
+        } return best; }""")
+    f.evaluate("id => window.studioDesk.call('open_example', {id, seed: 1})", best[0])
+    n = best[1]
+    assert n >= 6, best                                                                # the widest example in the gallery
+    for t in range(n):
+        f.evaluate("t => window.studioDesk.call('strip', {track: t, gain_db: 0, low: 6, mid: -3, high: 4, comp: 0.7, reverb: 0.6})", t)
+    f.evaluate("() => window.studioDesk.call('play', {})")
+    ms, peak, finite = f.evaluate("() => window.studioDesk.bench(10)")
+    assert finite and peak > 0.01
+    assert ms < 5000, f"{n} parts, every effect: 10 s of sound took {ms:.0f} ms (budget 5000: twice real time)"
+
+
+# ---- 41.1: the mix itself, rendered (studio/src/mixer_tests.rs, Rust) ----
+MIX_TESTS = ("fader_at_the_floor_is_silence", "minus_6_db_is_half_the_amplitude", "pan_hard_left_silences_the_right",
+             "low_shelf_minus_12_cuts_below_200_hz_by_9_db", "solo_leaves_only_the_soloed_channel",
+             "everything_at_plus_6_never_passes_full_scale_or_nan", "reverb_send_adds_a_tail_after_the_note",
+             "hostile_values_are_cleaned", "settings_stay_across_a_reload_of_the_same_channels")
+
+
+def test_41_1_the_mixer_renders_gain_pan_eq_solo_reverb_and_clips_softly():
+    import os
+    env = {**os.environ, "PATH": f"{os.path.expanduser('~/.cargo/bin')}:{os.environ['PATH']}"}
+    r = subprocess.run(["cargo", "test", "--release", "-p", "studio", "--manifest-path",
+                        str(APP / "studio" / "engine" / "Cargo.toml"), "--lib", "mixer::tests", "--", "--test-threads=4"],
+                       capture_output=True, text=True, env=env, timeout=900)
+    out = r.stdout + r.stderr
+    assert r.returncode == 0, out[-3000:]
+    for name in MIX_TESTS:
+        assert f"mixer::tests::test_41_1_{name} ... ok" in out, name
