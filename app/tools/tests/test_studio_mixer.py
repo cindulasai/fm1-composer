@@ -160,7 +160,8 @@ def test_41_5_eight_parts_with_every_effect_render_faster_than_twice_real_time(s
 MIX_TESTS = ("fader_at_the_floor_is_silence", "minus_6_db_is_half_the_amplitude", "pan_hard_left_silences_the_right",
              "low_shelf_minus_12_cuts_below_200_hz_by_9_db", "solo_leaves_only_the_soloed_channel",
              "everything_at_plus_6_never_passes_full_scale_or_nan", "reverb_send_adds_a_tail_after_the_note",
-             "hostile_values_are_cleaned", "settings_stay_across_a_reload_of_the_same_channels")
+             "hostile_values_are_cleaned", "settings_stay_across_a_reload_of_the_same_channels",
+             "minus_6_db_is_half_the_amplitude_on_the_right_too")
 
 
 def test_41_1_the_mixer_renders_gain_pan_eq_solo_reverb_and_clips_softly():

@@ -59,7 +59,7 @@ function fxPanel(i, name) {
     const input = el('input', { type: 'range', min: String(min), max: String(max), step: String(step), 'aria-label': `${label} ${name}`,
       oninput: () => { out.textContent = fxText(f, +input.value); setStrip(i, f, +input.value); } });
     input.value = String(s[f]);
-    input.addEventListener('dblclick', () => { input.value = f === 'pan' || min < 0 ? '0' : String(min); input.dispatchEvent(new Event('input')); });
+    input.addEventListener('dblclick', () => { input.value = '0'; input.dispatchEvent(new Event('input')); });   // centre / flat / off
     panel.append(el('label', {}, el('span', {}, label), input, out));
   }
   return panel;
@@ -81,7 +81,7 @@ function decorate(row) {
         closeFx();
         if (!open) { fx.setAttribute('aria-expanded', 'true'); strip.append(fxPanel(i, name)); }
       } }, 'FX');
-    strip.append(el('span', { class: 'studio-add' }, input, fx));      // the dB: its tooltip and the FX panel
+    strip.append(el('span', { class: 'studio-add' }, input, fx));      // the dB: its tooltip, the FX panel too
   });
   const [m, mo] = fader('Master volume', current.master, (v) => { current.master = v; send('master', { gain_db: v }); }, 'fader master');
   const loop = row.querySelector('.loop');
