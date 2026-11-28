@@ -73,7 +73,7 @@ function build(row) {
   const view = call('view');
   panel?.remove();
   current = null;
-  title = view.title;
+  title = document.querySelector('h2')?.textContent?.trim() || '';   // as sync() reads it (a title can end in a space: never rebuild forever)
   const sel = el('select', { 'aria-label': 'Part to regenerate' }, ...view.tracks.map((t) => el('option', { value: t.id }, t.id)));
   const bars = call('bars').length - 1;
   const num = (label, v) => el('input', { type: 'number', min: '1', max: String(bars), value: String(v), 'aria-label': label, inputmode: 'numeric' });
