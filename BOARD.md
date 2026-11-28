@@ -44,6 +44,9 @@
 | US-41 | Studio mixer: per-channel volume, effects, master | 1 | todo | 0 |
 | US-45 | ENERGY and SWING macros while playing | 15 | todo | 0 |
 | US-46 | Setlists: pieces played back to back | 15 | todo | 0 |
+| US-47 | Receive and keep a piece longer than 32 KB | 16 | todo | 0 |
+| US-48 | Play a long piece, streamed from flash | 16 | todo | 0 |
+| US-49 | fm1c and Studio send long songs whole | 16 | todo | 0 |
 
 ## Impediments
 - US-14, US-15: done-self: v3 Adversary FAILs were on criteria replaced by v4 (US-16, US-17, done); their remaining criteria (14.4 key file, 14.5 server, 15.5 emulator pin) were not re-reviewed fresh
