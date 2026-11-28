@@ -4,7 +4,7 @@ effects changed on the device; it is saved once playback stops. Host mode: piece
 path), keys from a script, asserted on the screen text, the SysEx replies and the sound."""
 import re, struct, sys
 import pytest
-from conftest import APP, run_host, wav_frames
+from conftest import APP, UI, run_host, wav_frames
 from test_ui import piece, push, script, at, rms, BTN, ENC
 from test_fx import fx_page
 from test_studio import browser, studio, studio_url  # noqa: F401  (fixtures, for 34.5)
@@ -15,7 +15,7 @@ from fm1c.piece import Piece, Channel, Note, encode  # noqa: E402
 
 BTN = {**BTN, "FX": 2}
 ENC = {**ENC, "KNOB3": 4}
-FOOT, BAR_MS = 222, 2000                       # the footer's row; a bar at 120 BPM
+FOOT, BAR_MS = UI.FOOT, 2000                   # the status line's row; a bar at 120 BPM
 
 
 def beta(name="beta", bars=4):
@@ -36,7 +36,7 @@ def foot(log, ms0, ms1=10 ** 9):
 
 def strip(log, ms0, ms1, ch):
     """the texts drawn on channel ch's strip (0-based) between ms0 and ms1"""
-    return [txt for y, txt in at(log, ms0, ms1) if y == 64 + ch * 19]
+    return [txt for y, txt in at(log, ms0, ms1) if y in (UI.strip(ch), UI.badge(ch))]   # role, sound; M / S
 
 
 def sound_of(log, ms0, ms1, ch, role):
@@ -75,7 +75,7 @@ def test_34_3_switch_at_the_next_bar_footer_next_then_live_saved_once_stopped(tm
     assert len(saved) == 1 and saved[0] < t + 3100, "saved once stopped, told unasked"
     assert (FOOT, "SAVED") in at(log, t + 3000, t + 3290)
     lib = at(log, t + 3300)
-    assert (4, "2 PIECES") in lib and (28, "> beta") in lib and (48, "  alpha") in lib, "newest first"
+    assert (UI.RIGHT, "2 PIECES") in lib and (UI.lib(0), "> beta") in lib and (UI.lib(1), "  alpha") in lib, "newest first"
     f = wav_frames(wav)
     sw = (play0 + BAR_MS) / 1000
     assert rms(f, sw - 0.2, sw) > 300 and rms(f, sw, sw + 0.2) > 300, "sound on both sides of the switch"
@@ -131,11 +131,11 @@ def test_34_4_newer_wins_corrupt_refused_stopped_saved_as_today(tmp_path):
     assert [txt for ms, txt in foot(log, t + 2100, t + 4990) if txt.startswith(("LIVE", "NEXT"))] == [], \
         "the playing piece untouched by it"
     lib = at(log, t + 5300)
-    assert (4, "2 PIECES") in lib and (28, "> gamma") in lib and all("beta" not in x for _, x in lib)
+    assert (UI.RIGHT, "2 PIECES") in lib and (UI.lib(0), "> gamma") in lib and all("beta" not in x for _, x in lib)
     lines, t2 = push(100, piece("alpha"))              # sent while stopped: saved at once, top of LIBRARY (as before)
     l2, t3 = push(t2 + 100, beta())
     log2, _ = run_host(script(tmp_path, "live3b", lines + l2, t3 + 300))
-    assert replies(log2, 0x45) and not replies(log2, 0x4F) and (28, "> beta") in at(log2, t2)
+    assert replies(log2, 0x45) and not replies(log2, 0x4F) and (UI.lib(0), "> beta") in at(log2, t2)
 
 
 BETA_BAR_MS = 2400                                 # a bar of beta (100 BPM)
@@ -155,7 +155,7 @@ def test_34_4_chained_live_sends_switch_at_the_next_bar_replaced_live_piece_not_
     assert not [ms for ms in replies(log, 0x45) if t < ms < t + 7000], "never saved while playing"
     assert len([ms for ms in replies(log, 0x45) if ms >= t + 7000]) == 1, "one save once stopped: gamma"
     lib = at(log, t + 7300)
-    assert (4, "2 PIECES") in lib and (28, "> gamma") in lib and (48, "  alpha") in lib, lib
+    assert (UI.RIGHT, "2 PIECES") in lib and (UI.lib(0), "> gamma") in lib and (UI.lib(1), "  alpha") in lib, lib
     assert all("beta" not in x for _, x in lib), "beta was replaced before it was saved"
 
 
@@ -169,7 +169,7 @@ def test_34_4_a_live_piece_edited_on_the_device_holds_the_next_until_stop(tmp_pa
     texts = [txt for ms, txt in foot(log, t + 2400, t + 6990)]
     assert "NEXT AT STOP: gamma" in texts and "LIVE: gamma" not in texts and "NEXT: gamma" not in texts, texts
     lib = at(log, t + 7300)
-    assert (4, "3 PIECES") in lib and (28, "> gamma") in lib and (48, "  beta") in lib, lib
+    assert (UI.RIGHT, "3 PIECES") in lib and (UI.lib(0), "> gamma") in lib and (UI.lib(1), "  beta") in lib, lib
 
 
 def test_34_4_library_full_plays_live_then_says_so_and_keeps_it(tmp_path):
@@ -187,7 +187,7 @@ def test_34_4_library_full_plays_live_then_says_so_and_keeps_it(tmp_path):
     assert (FOOT, "LIBRARY FULL") in at(log, t + 3000, t + 3290)
     full = re.findall(r"^ *(\d+) ms  SYSEX out F07D46317F", log, re.M)
     assert [int(ms) for ms in full if int(ms) >= t + 3000], "the sender is told: full"
-    assert (FOOT, "UNSAVED EDITS: HOME AGAIN TO DISCARD") in at(log, t + 3300), "kept, playing-only (not in LIBRARY)"
+    assert (FOOT, "UNSAVED: HOME AGAIN TO DISCARD") in at(log, t + 3300), "kept, playing-only (not in LIBRARY)"
     assert (4, "beta") in at(log, t + 2000, t + 2990)
 
 
@@ -206,7 +206,7 @@ def test_34_7_unsaved_edits_hold_the_switch_until_stop_old_edits_intact(tmp_path
     assert "NEXT AT STOP: beta" in texts and not [x for x in texts if x.startswith(("LIVE", "NEXT: "))], texts
     assert (4, "beta") not in at(log, t + 600, t + 4490), "alpha plays on past every bar line"
     lib = at(log, t + 4800)
-    assert (4, "2 PIECES") in lib and (28, "> beta") in lib and (48, "  alpha") in lib, "both kept, beta newest"
+    assert (UI.RIGHT, "2 PIECES") in lib and (UI.lib(0), "> beta") in lib and (UI.lib(1), "  alpha") in lib, "both kept, beta newest"
     log2, _ = run_host(script(tmp_path, "live6b", [f"100 enc {ENC['SELECT']} 1", f"200 btn {BTN['PLAY']}",
                                                      f"500 enc {ENC['KNOB3']} 1"], 900), env={"HOST_FLASH": flash})
     assert (4, "alpha") in at(log2, 200, 490)
@@ -222,7 +222,7 @@ def test_34_7_unsaved_edits_without_save_stay_open_after_stop(tmp_path):
     assert "NEXT AT STOP: beta" in [txt for ms, txt in foot(log, t + 600, t + 4490)]
     assert not [txt for ms, txt in foot(log, t + 600) if txt.startswith("LIVE")]
     assert [ms for ms in replies(log, 0x45) if t + 4500 <= ms < t + 4600], "beta saved once stopped"
-    assert (FOOT, "UNSAVED EDITS: HOME AGAIN TO DISCARD") in at(log, t + 4800), "alpha's edit still there"
+    assert (FOOT, "UNSAVED: HOME AGAIN TO DISCARD") in at(log, t + 4800), "alpha's edit still there"
 
 
 def test_34_7_without_unsaved_edits_it_still_switches_at_the_bar(tmp_path):
@@ -235,25 +235,42 @@ def test_34_7_without_unsaved_edits_it_still_switches_at_the_bar(tmp_path):
 
 # ---- the footer as pixels: Studio reads it off fm1-emu's screen (34.5) ----
 def footer_px(text):
-    """the footer's RGB565 pixels (240 x 16) as gfx.c draws text there, from the firmware's own font"""
+    """the status line's RGB565 pixels (240 x UI_S.h, from row 224) as ui.c u_foot draws text there: UI_S, or UI_XS when too
+    long for it, then cut with "..", C_SUB blended onto C_BG (gfx.c mix565), from the firmware's own fonts"""
     sys.path.insert(0, str(APP / "tools"))
     import base64, gen_studio_font
-    f = gen_studio_font.arrays(gen_studio_font.SRC.read_text())
-    data, out = base64.b64decode(f["data"]), [0] * (240 * 16)
-    g = (120 >> 3) << 11 | (120 >> 2) << 5 | (120 >> 3)
-    ramp = [((g >> 11) * a // 15) << 11 | (((g >> 5) & 63) * a // 15) << 5 | ((g & 31) * a // 15) for a in range(16)]
-    ks = [(ord(c) if f["first"] <= ord(c) <= f["last"] else 63) - f["first"] for c in text]
-    x = int((240 - sum(f["adv"][k] for k in ks)) / 2)
+    src = gen_studio_font.SRC.read_text()
+    S, XS = gen_studio_font.arrays(src, "UI_S"), gen_studio_font.arrays(src, "UI_XS")
+    rgb = lambda r, g, b: (r >> 3) << 11 | (g >> 2) << 5 | b >> 3
+    bg, sub = rgb(10, 11, 14), rgb(150, 156, 168)
+    def mix(a, b, t):
+        return (((a >> 11) * (15 - t) + (b >> 11) * t) // 15) << 11 | ((((a >> 5) & 63) * (15 - t) + ((b >> 5) & 63) * t) // 15) << 5 \
+            | ((a & 31) * (15 - t) + (b & 31) * t) // 15
+    ks = [(ord(c) if 32 <= ord(c) <= 126 else 63) - 32 for c in text]
+    f = XS if sum(S["adv"][k] for k in ks) > 232 else S
+    if sum(f["adv"][k] for k in ks) > 232:
+        keep, acc, dot = [], 0, ord(".") - 32
+        for k in ks:
+            if len(keep) + 3 >= 48 or acc + f["adv"][k] + 2 * f["adv"][dot] > 232:
+                break
+            acc += f["adv"][k]
+            keep.append(k)
+        ks = keep + [dot, dot]
+    data, out = base64.b64decode(f["data"]), [bg] * (240 * S["h"])
+    x = 4 + int((232 - sum(f["adv"][k] for k in ks)) / 2)
     for k in ks:
         bw = f["bw"][k]
-        for y in range(16):
+        for y in range(f["h"]):
             for gx in range(bw):
                 b = data[f["off"][k] + y * ((bw + 1) // 2) + gx // 2]
                 v, px = (b & 15) if gx & 1 else b >> 4, x - f["pad"] + gx
                 if v and 0 <= px < 240:
-                    out[y * 240 + px] = ramp[v]
+                    out[y * 240 + px] = mix(out[y * 240 + px], sub, v)
         x += f["adv"][k]
     return out
+
+
+FOOT_ROWS = slice(224 * 240, (224 + 15) * 240)  # (the status line's text rows: UI_S.h from row 224)
 
 
 def lcd16(rgb):
@@ -264,7 +281,7 @@ def lcd16(rgb):
 def test_34_5_studio_font_is_the_firmwares():
     sys.path.insert(0, str(APP / "tools"))
     import gen_studio_font
-    assert (APP / "studio/web/font.js").read_text() == gen_studio_font.render(gen_studio_font.arrays(gen_studio_font.SRC.read_text())), \
+    assert (APP / "studio/web/font.js").read_text() == gen_studio_font.render(gen_studio_font.SRC.read_text()), \
         "studio/web/font.js is stale: python3 tools/gen_studio_font.py"
 
 
@@ -274,7 +291,7 @@ def test_34_5_studio_reads_the_footer_off_the_screen_host_drawn(tmp_path, pw_bro
     from test_emu import rgb565
     (log, _), t = session(tmp_path, "live5", [(600, beta("Beta Dub 7")), (2500, "shot")], 2600)
     px = lcd16(rgb565(APP / f"build/host/live5-{t + 2500}.ppm"))
-    assert px[222 * 240:238 * 240] == footer_px("LIVE: Beta Dub 7"), "the Python model of the footer is the firmware's"
+    assert px[FOOT_ROWS] == footer_px("LIVE: Beta Dub 7"), "the Python model of the footer is the firmware's"
     web = APP / "studio" / "web"
     page = pw_browser.new_page()
     def serve(route):
@@ -343,7 +360,7 @@ def test_34_6_strict_timing_live_switch_on_the_densest_piece(tmp_path):
     assert 0x4F in replies(report), "staged while playing"
     m = re.search(r"usb audio: .*\((\d+) empty, (\d+) of them underruns\)", report)
     assert m and m[1] == "0" and m[2] == "0", report[-800:]
-    assert lcd16(lcd)[222 * 240:238 * 240] == footer_px("LIVE: dense two"), "switched at the bar line"
+    assert lcd16(lcd)[FOOT_ROWS] == footer_px("LIVE: dense two"), "switched at the bar line"
     assert erms(s, len(s) // 2 - 2 * 44100) > 300, "the new piece heard"
 
 
@@ -386,7 +403,7 @@ let screen = null, script = [];
 const watchers = new Set();
 window.__shown = [];
 window.__show = (text) => {
-  const l = new Uint16Array(240 * 240); l.set(footerPixels(text), 222 * 240); screen = l;
+  const l = new Uint16Array(240 * 240); l.set(footerPixels(text), 224 * 240); screen = l;
   window.__shown.push([Date.now(), text]);
   for (const w of watchers) w(screen);
 };

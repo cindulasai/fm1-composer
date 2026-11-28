@@ -1,7 +1,7 @@
 """US-12: a piece pushed over the TRS MIDI-in jack (host mode feeds it at 31250 baud, 3 bytes a millisecond), as
 the browser emulator does: it reaches the same transfer as USB, the library lists it, PLAY plays it."""
 import struct, sys
-from conftest import APP, run_host, wav_frames
+from conftest import APP, UI, run_host, wav_frames
 from test_ui import piece, script, at, rms
 
 sys.path.insert(0, str(APP / "tools"))
@@ -24,7 +24,7 @@ def test_12_2_a_piece_over_the_jack_is_listed_and_plays(tmp_path):
     lines += [f"{t + 100} btn 12"]
     log, wav = run_host(script(tmp_path, "jack1", lines, t + 1500))
     lib = at(log, 0, t + 99)
-    assert (4, "1 PIECE") in lib and (28, "> jacked") in lib and (4, "jacked") in at(log, t + 100)
+    assert (UI.RIGHT, "1 PIECE") in lib and (UI.lib(0), "> jacked") in lib and (4, "jacked") in at(log, t + 100)
     assert not [ln for ln in log.splitlines() if "SYSEX not ours" in ln]
     f = wav_frames(wav)
     s = (t + 300) / 1000

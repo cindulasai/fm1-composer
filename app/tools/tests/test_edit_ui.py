@@ -2,7 +2,7 @@
 script; asserted on the screen text, the piano roll's pixels (screenshots), the sound, and the saved piece read back
 with the real fm1c."""
 import shutil, struct, sys
-from conftest import APP, run_host, screen, screen_full, wav_frames
+from conftest import APP, UI, knob_bars, run_host, screen, screen_full, wav_frames
 from test_ui import push, script, at, rms, shot, catalog
 from test_link import host_bin  # noqa: F401  (the fixture: xfer.c + lib.c on this computer)
 from test_cli import fm1c
@@ -24,7 +24,12 @@ def cell(img, col, pitch, low=53):
     return img.getpixel((24 + col * 13 + 6, 26 + (low + 26 - pitch) * 6 + 3))
 
 
-def amber(px):
+def info(log, a=0, b=1 << 30):
+    """the cursor's note as each knob bar in [a, b] shows it: "C4  LEN 1/16  VEL 100" (NOTE, LENGTH, VEL)"""
+    return [f"{k[3][1]}  LEN {k[1][1]}  VEL {k[2][1]}" for k in knob_bars(log, a, b)]
+
+
+def amber(px):                          # (US-55: a lead's notes, its role's orange)
     return px[0] > 200 and 130 < px[1] < 200 and px[2] < 60
 
 
@@ -47,16 +52,16 @@ def key(ms, k, hold=60):
 def test_11_1_edit_shows_the_channel_as_a_piano_roll(tmp_path):
     edge = Note(336, 67, 49, 90)                                        # ends on the page's last tick + 1
     (log, _), t0 = run(tmp_path, [song(TWO + [edge])], [(50, "shot")], 100)
-    assert (4, "EDIT 1 LEAD") in at(log, t0 - 50) and (4, "BAR 1  1/16") in at(log, t0 - 50)
+    assert (4, "1 LEAD") in at(log, t0 - 50) and (UI.RIGHT, "BAR 1  1/16") in at(log, t0 - 50)
     img = shot(tmp_path.name, t0 + 50)
     assert amber(cell(img, 14, 67)) and amber(cell(img, 15, 67))
-    assert img.getpixel((24 + 16 * 13 + 2, 26 + (79 - 67) * 6 + 3)) == (0, 0, 0)      # nothing past step 16
-    assert img.getpixel((24 + 3 * 13 + 6, 26 + (79 - 61) * 6 + 3)) == (24, 24, 24)    # C#4: a black-key row
-    assert img.getpixel((24 + 3 * 13 + 6, 26 + (79 - 62) * 6 + 3)) == (0, 0, 0)       # D4: white
-    assert img.getpixel((10, 26 + (79 - 60) * 6 + 3)) == (123, 121, 123) and img.getpixel((10, 26 + (79 - 62) * 6 + 3)) == (0, 0, 0)
+    assert img.getpixel((24 + 16 * 13 + 2, 26 + (79 - 67) * 6 + 3)) == (8, 8, 8)      # nothing past step 16 (C_BG)
+    assert img.getpixel((24 + 3 * 13 + 6, 26 + (79 - 61) * 6 + 3)) == (24, 24, 32)    # C#4: a black-key row (C_CARD)
+    assert img.getpixel((24 + 3 * 13 + 6, 26 + (79 - 62) * 6 + 3)) == (8, 8, 8)       # D4: white
+    assert img.getpixel((10, 26 + (79 - 60) * 6 + 3)) == (82, 93, 106) and img.getpixel((10, 26 + (79 - 62) * 6 + 3)) == (8, 8, 8)
     assert amber(cell(img, 0, 60)) and amber(cell(img, 4, 64)) and amber(cell(img, 5, 64))   # 1/8 = 2 steps
     assert not amber(cell(img, 1, 60)) and not amber(cell(img, 6, 64)) and not amber(cell(img, 0, 61))
-    assert (196, "C4  LEN 1/16  VEL 100") in at(log, t0 - 50)
+    assert "C4  LEN 1/16  VEL 100" in info(log, t0 - 50)
 
 
 def test_11_2_keys_add_and_remove_notes_cursor_grid_octave(tmp_path):
@@ -72,22 +77,22 @@ def test_11_2_keys_add_and_remove_notes_cursor_grid_octave(tmp_path):
     f = wav_frames(wav)
     s = (t0 + 100) / 1000
     assert rms(f, s, s + 0.05) > 300 and rms(f, s - 0.1, s - 0.02) < 50  # the new note is heard as it goes in
-    assert (4, "BAR 1  1/8") in at(log, t0 + 1100, t0 + 1199)
+    assert (UI.RIGHT, "BAR 1  1/8") in at(log, t0 + 1100, t0 + 1199)
     assert amber(cell(d, 0, 65, low=65))                                # an octave up: F3 key = F4, at step 0 of 1/8
-    assert (196, "C4  LEN 1/16  VEL 100") in at(log, t0 + 1400)          # (the step's first note, C4 before F4)
+    assert "C4  LEN 1/16  VEL 100" in info(log, t0 + 1400)          # (the step's first note, C4 before F4)
 
 
 def test_11_3_length_velocity_and_undo(tmp_path):
     steps = [(100, f"enc {ENC['SELECT']} 4"), (200, f"enc {ENC['KNOB2']} 1"), (300, f"enc {ENC['KNOB3']} -2"),
              (400, f"btn {BTN['FX']}"), (500, f"btn {BTN['FX']}"), (600, f"btn {BTN['FX']}")]
     (log, _), t0 = run(tmp_path, [song()], steps, 700)
-    assert (196, "E4  LEN 1/8  VEL 90") in at(log, t0 + 100, t0 + 199)
-    assert (196, "E4  LEN 72T  VEL 90") in at(log, t0 + 200, t0 + 299)
-    assert (196, "E4  LEN 72T  VEL 82") in at(log, t0 + 300, t0 + 399)
-    assert (196, "E4  LEN 72T  VEL 90") in at(log, t0 + 400, t0 + 499) and (222, "UNDONE") in at(log, t0 + 400, t0 + 499)
-    assert (196, "E4  LEN 1/8  VEL 90") in at(log, t0 + 500, t0 + 599)
-    assert (222, "NOTHING TO UNDO") in at(log, t0 + 600)
-    assert (4, "EDIT 1 LEAD *") in at(log, t0 + 200)                    # unsaved edits are marked
+    assert "E4  LEN 1/8  VEL 90" in info(log, t0 + 100, t0 + 199)
+    assert "E4  LEN 72T  VEL 90" in info(log, t0 + 200, t0 + 299)
+    assert "E4  LEN 72T  VEL 82" in info(log, t0 + 300, t0 + 399)
+    assert "E4  LEN 72T  VEL 90" in info(log, t0 + 400, t0 + 499) and (UI.FOOT, "UNDONE") in at(log, t0 + 400, t0 + 499)
+    assert "E4  LEN 1/8  VEL 90" in info(log, t0 + 500, t0 + 599)
+    assert (UI.FOOT, "NOTHING TO UNDO") in at(log, t0 + 600)
+    assert (4, "1 LEAD *") in at(log, t0 + 200)                    # unsaved edits are marked
 
 
 def test_11_4_save_replaces_the_piece_and_keeps_the_choices(tmp_path, host_bin):
@@ -96,14 +101,14 @@ def test_11_4_save_replaces_the_piece_and_keeps_the_choices(tmp_path, host_bin):
     steps = [(50, f"btn {BTN['HOME']}"), (100, f"enc {ENC['PRESETS']} 1"), *key(130, 0), (200, f"btn {BTN['EDIT']}"),
              *key(300, 9), (500, f"btn {BTN['SAVE']}")]
     (log, _), t0 = run(tmp_path, [song()], steps, 900, name="esave1", env={"HOST_FLASH": flash})
-    assert (222, "SAVED") in at(log, t0 + 500)
-    turned = [txt for ms, y, x, c, txt in screen_full(log) if t0 + 100 <= ms < t0 + 200 and y == 64 and x == 98][-1]
-    first = [txt for ms, y, x, c, txt in screen_full(log) if ms < t0 + 100 and y == 64 and x == 98][-1]
+    assert (UI.FOOT, "SAVED") in at(log, t0 + 500)
+    turned = [txt for ms, y, x, c, txt in screen_full(log) if t0 + 100 <= ms < t0 + 200 and y == UI.strip(0) and x == 96][-1]
+    first = [txt for ms, y, x, c, txt in screen_full(log) if ms < t0 + 100 and y == UI.strip(0) and x == 96][-1]
     assert turned == names[(names.index(first) + 1) % len(names)]
     (log2, _) = run_host(script(tmp_path, "esave2", ["100 btn 12"], 600), env={"HOST_FLASH": flash})
-    assert (4, "1 PIECE") in at(log2, 0, 99) and (28, "> song") in at(log2, 0, 99)
-    assert [txt for ms, y, x, c, txt in screen_full(log2) if ms >= 100 and y == 64 and x == 98][-1] == turned
-    assert [txt for ms, y, x, c, txt in screen_full(log2) if ms >= 100 and y == 64 and x == 206][-1] == "M"   # mute kept
+    assert (UI.RIGHT, "1 PIECE") in at(log2, 0, 99) and (UI.lib(0), "> song") in at(log2, 0, 99)
+    assert [txt for ms, y, x, c, txt in screen_full(log2) if ms >= 100 and y == UI.strip(0) and x == 96][-1] == turned
+    assert [txt for ms, y, x, c, txt in screen_full(log2) if ms >= 100 and y == UI.badge(0) and x == 219][-1] == "M"   # mute kept
     fl = tmp_path / "xflash.bin"
     shutil.copy(flash, fl)
     port = f"exec:{host_bin} {fl}"
@@ -121,11 +126,11 @@ def test_11_6_edits_while_playing_unsaved_and_full(tmp_path):
              *key(500, 9), (700, f"btn {BTN['HOME']}"), (800, f"btn {BTN['HOME']}"), (900, f"btn {BTN['HOME']}"),
              (1000, f"btn {BTN['PLAY']}"), (1100, f"btn {BTN['PLAY']}"), (1200, f"btn {BTN['EDIT']}"), (1300, "shot")]
     (log, _), t0 = run(tmp_path, [song()], steps, 1400)
-    assert (222, "PLAYING FROM THIS BAR") in at(log, t0 + 50, t0 + 149)
-    assert (222, "STOP TO EDIT") in at(log, t0 + 150, t0 + 299)
+    assert (UI.FOOT, "PLAYING FROM THIS BAR") in at(log, t0 + 50, t0 + 149)
+    assert (UI.FOOT, "STOP TO EDIT") in at(log, t0 + 150, t0 + 299)
     assert not amber(cell(shot(tmp_path.name, t0 + 400), 0, 62))       # nothing changed while playing
-    assert (222, "STOP TO EDIT") in at(log, t0 + 230, t0 + 299) and (196, "C4  LEN 1/16  VEL 100") in at(log, t0 + 300, t0 + 499)
-    assert (222, "UNSAVED EDITS: HOME AGAIN TO DISCARD") in at(log, t0 + 800, t0 + 899)
+    assert (UI.FOOT, "STOP TO EDIT") in at(log, t0 + 230, t0 + 299) and "C4  LEN 1/16  VEL 100" in info(log, t0 + 300, t0 + 499)
+    assert (UI.FOOT, "UNSAVED: HOME AGAIN TO DISCARD") in at(log, t0 + 800, t0 + 899)
     assert (4, "COMPOSER") in at(log, t0 + 900, t0 + 999)               # the second HOME leaves
     assert not amber(cell(shot(tmp_path.name, t0 + 1300), 0, 62))      # and the edit is gone
 
@@ -134,15 +139,15 @@ def test_11_6_piece_full_and_library_full(tmp_path, host_bin):
     full = song([Note(i, 60 + i % 12, 10, 90) for i in range((32768 - 68) // 6)], "full", bars=999)
     assert len(full) == 32768
     (log, _), t0 = run(tmp_path, [full], key(100, 0), 300, name="efull")      # (F3: not in that step yet)
-    assert (222, "PIECE FULL") in at(log, t0 + 100)
+    assert (UI.FOOT, "PIECE FULL") in at(log, t0 + 100)
     big = [song([Note(i * 24, 60 + i % 12, 10, 90) for i in range(5322)], f"big{k}", bars=999) for k in range(9)]
     assert (len(big[0]) + 64 + 4095) // 4096 == 8 and len(big[0]) + 6 + 64 <= 8 * 4096   # 8 sectors each, edited too: 9 fill 72 of 73
     steps = [*key(100, 9), (300, f"btn {BTN['SAVE']}"), (400, f"btn {BTN['HOME']}"), (500, f"btn {BTN['HOME']}"),
              (600, f"btn {BTN['HOME']}")]
     flash = tmp_path / "full.bin"
     (log, _), t0 = run(tmp_path, big, steps, 700, name="elibfull", env={"HOST_FLASH": str(flash)})
-    assert (222, "LIBRARY FULL") in at(log, t0 + 300, t0 + 399)
-    assert (4, "9 PIECES") in at(log, t0 + 500) and (28, "> big8") in at(log, t0 + 500)
+    assert (UI.FOOT, "LIBRARY FULL") in at(log, t0 + 300, t0 + 399)
+    assert (UI.RIGHT, "9 PIECES") in at(log, t0 + 500) and (UI.lib(0), "> big8") in at(log, t0 + 500)
     port = f"exec:{host_bin} {flash}"
     pid = [ln.split()[0].lstrip("#") for ln in fm1c("list", "--port", port).stdout.splitlines() if "big8" in ln][0]
     assert fm1c("pull", pid, "-o", tmp_path / "b8.f1p", "--port", port).returncode == 0
@@ -153,26 +158,26 @@ def test_11_3_undo_puts_the_cursor_on_the_grid(tmp_path):
     steps = [(100, f"enc {ENC['KNOB1']} -1"), (200, f"enc {ENC['SELECT']} 1"), *key(300, 0),   # 1/32, tick 12: F3
              (500, f"enc {ENC['KNOB1']} 3"), (600, f"enc {ENC['SELECT']} 1"), (700, f"btn {BTN['FX']}")]
     (log, _), t0 = run(tmp_path, [song()], steps, 800)
-    assert (4, "BAR 1  1/32") in at(log, t0 + 100, t0 + 199)
-    assert (196, "F3  LEN 1/16  VEL 100") in at(log, t0 + 300, t0 + 499)
-    assert (196, "E4  LEN 1/8  VEL 90") in at(log, t0 + 600, t0 + 699)                   # 1/4: tick 96
-    assert (196, "C4  LEN 1/16  VEL 100") in at(log, t0 + 700), "undone at tick 12: the cursor on its 1/4 step, tick 0"
+    assert (UI.RIGHT, "BAR 1  1/32") in at(log, t0 + 100, t0 + 199)
+    assert "F3  LEN 1/16  VEL 100" in info(log, t0 + 300, t0 + 499)
+    assert "E4  LEN 1/8  VEL 90" in info(log, t0 + 600, t0 + 699)                   # 1/4: tick 96
+    assert "C4  LEN 1/16  VEL 100" in info(log, t0 + 700), "undone at tick 12: the cursor on its 1/4 step, tick 0"
 
 
 def test_11_3_one_knob_turn_on_a_chord_is_one_undo(tmp_path):
     chord = [Note(0, 60, 24, 100), Note(0, 64, 24, 100), Note(0, 67, 24, 100)]
     steps = [(100, f"enc {ENC['KNOB2']} 1"), (200, f"btn {BTN['FX']}"), (300, f"btn {BTN['FX']}")]
     (log, _), t0 = run(tmp_path, [song(chord)], steps, 400)
-    assert (196, "C4  LEN 1/8  VEL 100") in at(log, t0 + 100, t0 + 199)
-    assert (196, "C4  LEN 1/16  VEL 100") in at(log, t0 + 200, t0 + 299)       # all three back with one FX
-    assert (222, "NOTHING TO UNDO") in at(log, t0 + 300)
+    assert "C4  LEN 1/8  VEL 100" in info(log, t0 + 100, t0 + 199)
+    assert "C4  LEN 1/16  VEL 100" in info(log, t0 + 200, t0 + 299)       # all three back with one FX
+    assert (UI.FOOT, "NOTHING TO UNDO") in at(log, t0 + 300)
 
 
 def test_11_1_edit_while_playing_opens_at_the_bar_playing(tmp_path):
     lines, t = push(100, song(bars=4))
     lines += [f"{t + 50} btn {BTN['PLAY']}", f"{t + 50 + 5500} btn {BTN['EDIT']}"]   # 5.5 s at 120 BPM: tick ~1056, bar 3
     log, _ = run_host(script(tmp_path, "eplay", lines, t + 5800))
-    assert (4, "BAR 3  1/16") in at(log, t + 5550) and (222, "STOP TO EDIT") in at(log, t + 5550)
+    assert (UI.RIGHT, "BAR 3  1/16") in at(log, t + 5550) and (UI.FOOT, "STOP TO EDIT") in at(log, t + 5550)
 
 
 def test_11_2_oct_down_moves_the_keys_down(tmp_path):
@@ -180,4 +185,4 @@ def test_11_2_oct_down_moves_the_keys_down(tmp_path):
     (log, _), t0 = run(tmp_path, [song()], steps, 500)
     img = shot(tmp_path.name, t0 + 400)
     assert amber(cell(img, 0, 41, low=41))                              # F3 key an octave down: F2
-    assert (196, "F2  LEN 1/16  VEL 100") in at(log, t0 + 200)
+    assert "F2  LEN 1/16  VEL 100" in info(log, t0 + 200)

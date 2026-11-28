@@ -1069,7 +1069,7 @@ static void newsong_input(uint32_t pressed)
         cur = (uint32_t)i;
         scr = 1;
         dirty = D_ALL;
-        set_status("NEW SONG: EMPTY, FILL IT WITH STEPS OR REC");
+        set_status("EMPTY: FILL IT WITH STEPS OR REC");
     }
 }
 
@@ -1090,6 +1090,10 @@ static void library_delete(uint32_t n)
     if (del_ask != id) {
         del_ask = id;
         ui_fmt(del_msg, sizeof del_msg, "DELETE %s? FX = YES", nm);
+        while (k > 1u && text_w(&UI_S, del_msg) > 232) {   /* (US-55: cut by width, so the status line keeps it whole) */
+            nm[--k] = 0;
+            ui_fmt(del_msg, sizeof del_msg, "DELETE %s..? FX = YES", nm);
+        }
         set_status(del_msg);
         return;
     }
@@ -1198,7 +1202,7 @@ static void app_main(void)
                 else steps_input(pressed, keys);
             } else if (pressed & 1u << BTN_HOME) {
                 lk_keys_off();                  /* (only the PLAYER plays the keys) */
-                if ((edited || lv_unsaved) && !discard) { discard = 1; set_status("UNSAVED EDITS: HOME AGAIN TO DISCARD"); }
+                if ((edited || lv_unsaved) && !discard) { discard = 1; set_status("UNSAVED: HOME AGAIN TO DISCARD"); }
                 else {
                     player_stop();
                     while (player_playing()) platform_poll();
@@ -1246,6 +1250,12 @@ static void app_main(void)
         } else if (scr && last_pos != player_pos()) {
             last_pos = player_pos(); last_beat = last_pos / PIECE_PPQ; dirty |= D_POS;
         }
+        {                                       /* SEL held or let go in PLAYER: the knob bar shows the macros, or not */
+            static uint32_t sel_was;
+            uint32_t sh = fm1_in.buttons >> BTN_SEL & 1u;
+            if (scr == 1u && sh != sel_was) dirty |= D_FOOT;
+            sel_was = sh;
+        }
         if (dirty) {
             idle_ok = 1;
             if (scr == 0) ui_library(dirty, cur, &top, lib_msg);
@@ -1267,8 +1277,22 @@ static void app_main(void)
                 ui_fx_t f = {status, sel, role[sel], snd[sel], fxrow, fxv[sel]};
                 ui_fx(dirty, &f);
             } else {
+                char k3[8], k4[8];
+                const char *k3l = "VOICE", *k4l = "GLIDE";
+                if (lk.on) {                    /* KEYS: KNOB3 the scale, KNOB4 the root */
+                    k3l = "SCALE"; k4l = "ROOT";
+                    ui_fmt(k3, sizeof k3, "%s", LK_SCALE_NAME[lk_scale()]);
+                    ui_fmt(k4, sizeof k4, "%s", LK_ROOT_NAME[lk.t.p[P_ROOT]]);
+                } else if (fm1_in.buttons >> BTN_SEL & 1u) {   /* SEL held: the macros (US-45) */
+                    k3l = "ENERGY"; k4l = "SWING";
+                    ui_fmt(k3, sizeof k3, "%s%u", mac_e > 0 ? "+" : mac_e < 0 ? "-" : "", (uint32_t)(mac_e < 0 ? -mac_e : mac_e));
+                    ui_fmt(k4, sizeof k4, "%u", (uint32_t)mac_s);
+                } else {
+                    ui_fmt(k3, sizeof k3, "%s", VM_NAME[piece_mode(play_buf, sel)]);
+                    ui_fmt(k4, sizeof k4, "%u", (uint32_t)ch_rec(sel)[PIECE_CH_GLIDE]);
+                }
                 ui_player_t p = {title, status, pl_v.nch, sel, mute, solo, tempo_x10, player_pos(), role, snd,
-                                 &pl_v, player_section(), player_queued(), sloop, rc.mode};
+                                 &pl_v, player_section(), player_queued(), sloop, rc.mode, player_playing(), k3l, k3, k4l, k4};
                 ui_player(dirty, &p);
             }
             idle_ok = 0;

@@ -1,0 +1,188 @@
+"""US-55: the COMPOSER firmware's look, through host mode: the header, the knob bar, the picked row, the role colours,
+long names cut to their boxes, anti-aliased text, read off the SCREEN lines and the screen's pixels."""
+import re, sys
+from conftest import APP, UI, knobs, lib_rows, run_host, screen_raw as screen_full, rgb565
+
+sys.path.insert(0, str(APP / "tools"))
+import screens  # noqa: E402  (the screen tour: pieces, buttons, encoders)
+from screens import BTN, ENC, piece, push  # noqa: E402
+
+ROLE_RGB = {"lead": (255, 138, 61), "chords": (123, 211, 137), "bass": (108, 140, 255), "drums": (255, 93, 115),
+            "pad": (94, 200, 229), "arp": (61, 219, 176), "counter": (255, 210, 63), "percussion": (199, 125, 255)}
+
+
+def run(tmp_path, name, lines, end):
+    p = tmp_path / f"{name}.txt"
+    p.write_text("\n".join(lines + [f"{end} end"]) + "\n")
+    return run_host(p)[0]
+
+
+def ppm(name, ms):
+    from PIL import Image
+    return Image.open(APP / f"build/host/{name}-{ms}.ppm").convert("RGB")
+
+
+def near(px, rgb, tol=10):
+    return all(abs(a - b) <= tol for a, b in zip(px, rgb))
+
+
+def tour(tmp_path):
+    lines, shots, end = screens.tour()
+    return run(tmp_path, "tour", lines, end), dict((n, ms) for ms, n in shots)
+
+
+def head(log, t0, t1):
+    """the header as last drawn in [t0, t1]: chip, title, figure"""
+    h = {}
+    for ms, y, x, c, txt in screen_full(log):
+        if t0 <= ms <= t1:
+            if y == UI.CHIP and x == 13:
+                h["chip"] = txt
+            elif y == UI.TITLE and x > 13:
+                h["title"] = txt
+            elif y == UI.RIGHT and x > 100:
+                h["right"] = txt
+    return h
+
+
+def window(shots, name):
+    """the ms span that ends at a shot: from the shot before it"""
+    order = sorted(shots.values())
+    t = shots[name]
+    prev = max([s for s in order if s < t], default=0)
+    return prev + 1, t
+
+
+def test_55_1_every_screen_opens_with_its_header(tmp_path):
+    log, shots = tour(tmp_path)
+    want = {"1-library": ("LIBRARY", "COMPOSER", "3 PIECES"), "2-player-playing": ("PLAY", "funk classic suite", "108 BPM"),
+            "3-fx": ("FX", "1 LEAD", "SAW LEAD"), "4-edit": ("EDIT", "1 LEAD", "BAR 1  1/16"), "5-steps": ("STEPS", "1 LEAD", "1-16"),
+            "2b-player-stopped": ("STOP", "funk classic suite", "108 BPM"), "7-newsong": ("NEW SONG", None, "120 BPM 8 BARS")}
+    for shot, (chip, title, right) in want.items():
+        h = head(log, 0, shots[shot])
+        assert h["chip"] == chip and h["right"] == right, (shot, h)
+        if title:
+            assert h["title"].rstrip(".") and title.startswith(h["title"].rstrip(".")), (shot, h)
+
+
+def test_55_2_the_knob_bar_names_what_each_knob_sets_and_follows_it(tmp_path):
+    log, shots = tour(tmp_path)
+    want = {"1-library": [("SELECT", "PICK"), ("PLAY", "OPEN"), ("SAVE", "NEW"), ("FX", "DELETE")],
+            "2-player-playing": [("PART 1", "LEAD"), ("TEMPO", "108"), ("VOICE", "POLY"), ("GLIDE", "0")],
+            "3-fx": [("REVERB", "30"), ("PART 1", "LEAD"), ("", ""), ("SELECT", "ROW")],
+            "4-edit": [("GRID", "1/16"), ("LENGTH", "1/16"), ("VEL", "100"), ("NOTE", "NEW")],
+            "5-steps": [("PART 1", "LEAD"), ("LENGTH", "1"), ("VEL", "100"), ("LOOP", "OFF")],
+            "6-keys": [("PART 1", "LEAD"), ("TEMPO", "108"), ("SCALE", "MAJ"), ("ROOT", "D")],
+            "7-newsong": [("PARTS", "4"), ("TEMPO", "120"), ("BARS", "8"), ("", "")]}
+    for shot, k in want.items():
+        assert knobs(log, *window(shots, shot)) == k, (shot, knobs(log, *window(shots, shot)))
+    lines, t = push(100, piece("knobs", 4, 4, 1000))
+    lines += [f"{t + 100} btn {BTN['PLAY']}", f"{t + 300} btn {BTN['PLAY']}",                 # opened, then stopped
+              f"{t + 500} enc {ENC['KNOB2']} 2", f"{t + 700} enc {ENC['KNOB1']} 1", f"{t + 900} enc {ENC['KNOB3']} 2",
+              f"{t + 1100} btndown {BTN['SEL']}", f"{t + 1300} enc {ENC['KNOB3']} 5", f"{t + 1500} btnup {BTN['SEL']}"]
+    log = run(tmp_path, "knobs", lines, t + 1700)
+    assert knobs(log, t + 500, t + 699)[1] == ("TEMPO", "102")
+    assert knobs(log, t + 700, t + 899)[0] == ("PART 2", "CHORDS")
+    assert knobs(log, t + 900, t + 1099)[2] == ("VOICE", "LEGATO")                            # POLY, two on: LEGATO
+    assert knobs(log, t + 1100, t + 1299)[2:] == [("ENERGY", "0"), ("SWING", "0")]            # SEL held: the macros
+    assert knobs(log, t + 1300, t + 1499)[2] == ("ENERGY", "+5")
+    assert knobs(log, t + 1500, t + 1700)[2] == ("VOICE", "LEGATO")                           # let go: the voice again
+
+
+def test_55_3_only_the_picked_row_is_amber_and_the_chip_shows_play_stop_rec(tmp_path):
+    log, shots = tour(tmp_path)
+    rows = lib_rows(log, *window(shots, "1b-library-moved"))
+    assert [p for p, _ in rows] == [False, True, False] and rows[1][1] == "funk classic suite", rows
+    def amber(x, t0, t1, ys):
+        last = {}
+        for ms, y, xx, c, txt in screen_full(log):
+            if t0 <= ms <= t1 and xx == x and y in ys:
+                last[y] = c == UI.ACC
+        return [last[y] for y in sorted(last)]
+    t0, t1 = window(shots, "2-player-playing")
+    assert amber(28, 0, t1, [UI.strip(c, True) for c in range(6)]) == [True] + [False] * 5
+    assert amber(14, 0, shots["3-fx"], [UI.fx(k) for k in range(6)]) == [True] + [False] * 5
+    assert amber(20, 0, shots["7-newsong"], [UI.ns(i) for i in range(4)]) == [True] + [False] * 3
+    assert near(ppm("tour", shots["2-player-playing"]).getpixel((9, 13)), (255, 176, 32))     # PLAY: amber
+    assert near(ppm("tour", shots["2b-player-stopped"]).getpixel((9, 13)), (40, 43, 52))      # STOP: grey
+    lines, t = push(100, piece("rec", 4, 4, 1200))
+    lines += [f"{t + 100} btn {BTN['PLAY']}", f"{t + 500} btn {BTN['REC']}",                # REC while it plays
+              f"{t + 600} shot", f"{t + 6000} shot"]
+    log = run(tmp_path, "rec", lines, t + 6100)
+    chips = [txt for ms, y, x, c, txt in screen_full(log) if y == UI.CHIP and x == 13 and ms > t + 500]
+    assert "IN" in chips and "REC" in chips and chips.index("IN") < chips.index("REC"), chips
+    assert near(ppm("rec", t + 6000).getpixel((9, 13)), (255, 72, 72))                        # REC: red
+
+
+def test_55_4_each_part_keeps_its_roles_colour_on_every_screen(tmp_path):
+    log, shots = tour(tmp_path)
+    roles = ["lead", "chords", "bass", "drums", "pad", "arp"]
+    im = ppm("tour", shots["2-player-playing"])
+    for ch, r in enumerate(roles):                                                            # PLAYER: the marker
+        y = 80 + ch * 13 + 6
+        assert near(im.getpixel((10, y)), ROLE_RGB[r]), (r, im.getpixel((10, y)))
+    im = ppm("tour", shots["5-steps"])
+    for ch, r in enumerate(roles):                                                            # STEPS: the row's tick, its notes
+        y = 28 + ch * 13
+        assert near(im.getpixel((16, y + 6)), ROLE_RGB[r]), (r, im.getpixel((16, y + 6)))
+        cells = [im.getpixel((24 + i * 13 + 6, y + 6)) for i in range(16)]
+        assert any(near(c, ROLE_RGB[r]) for c in cells), (r, cells)
+        others = [v for k, v in ROLE_RGB.items() if k != r]
+        assert not any(near(c, o, 4) for c in cells for o in others), (r, cells)
+    im = ppm("tour", shots["7-newsong"])
+    for i, r in enumerate(["drums", "bass", "chords", "lead"]):                               # NEW SONG
+        assert near(im.getpixel((11, 52 + i * 17 + 8)), ROLE_RGB[r]), (r, im.getpixel((11, 52 + i * 17 + 8)))
+
+
+def text_w(font, s):
+    h = (APP / "firmware/gen/ui_font.h").read_text()
+    adv = [int(v) for v in re.search(rf"{font}_ADV\[\d+\] = \{{([^}}]*)\}}", h)[1].replace("\n", " ").split(",") if v.strip()]
+    return sum(adv[(ord(c) if 32 <= ord(c) <= 126 else 63) - 32] for c in s)
+
+
+def test_55_5_long_names_are_cut_to_their_boxes_and_a_scroll_bar_shows_where_you_are(tmp_path):
+    long = "a very long piece name xx"[:24]
+    lines, t = [], 100
+    for i in range(6):
+        l, t = push(t, piece(f"p{i}", 2, 2, 1000))
+        lines += l
+        t += 50
+    l, t = push(t, piece(long, 8, 4, 1234))
+    lines += l
+    lines += [f"{t + 200} shot", f"{t + 400} btn {BTN['PLAY']}", f"{t + 1400} shot"]
+    log = run(tmp_path, "long", lines, t + 1500)
+    rows = lib_rows(log, 0, t + 200)
+    assert len(rows) == 5 and rows[0] == (True, long[:len(rows[0][1]) - 2] + "..") and rows[0][1].endswith(".."), rows
+    assert text_w("UI_M", rows[0][1]) <= 160
+    im = ppm("long", t + 200)                                                                 # 7 pieces, 5 shown: the bar
+    bar = [im.getpixel((234, y)) for y in range(30, 30 + 5 * 31 - 4)]
+    lit = [near(p, (150, 156, 168)) for p in bar]
+    assert lit[0] and not lit[-1] and 0.6 < sum(lit) / len(lit) < 0.8, sum(lit) / len(lit)   # the top 5 of 7
+    h = head(log, t + 401, t + 1400)
+    assert h["title"].endswith("..") and h["right"] == "123.4 BPM", h
+    title_end = 13 + text_w("UI_XS", "PLAY") + 14 + 7 + text_w("UI_M", h["title"])
+    assert title_end <= 220 - text_w("UI_S", "123.4 BPM") - 8 + 6, title_end              # clear of the figure
+    for ms, y, x, c, txt in screen_full(log):
+        assert x < 240 and y < 240 and len(txt) <= 47, (y, x, txt)
+    sounds = [txt for ms, y, x, c, txt in screen_full(log) if x == 96 and ms > t + 400]
+    assert sounds and all(text_w("UI_S", s) <= 112 for s in sounds), sounds
+
+
+def test_55_6_the_text_is_anti_aliased_inter_from_the_generator(tmp_path):
+    log, shots = tour(tmp_path)
+    im = ppm("tour", shots["1-library"])
+    levels = {im.getpixel((x, y)) for x in range(18, 170) for y in range(UI.lib(1), UI.lib(1) + 18)}
+    greys = {p for p in levels if p[0] == p[1] == p[2] or abs(p[0] - p[2]) < 12}
+    assert len(greys) > 6, len(greys)                                                         # more than on / off
+    import gen_ui_font
+    assert (APP / "firmware/gen/ui_font.h").read_text() == gen_ui_font.render(), "stale: python3 tools/gen_ui_font.py"
+    assert "SIL OPEN FONT LICENSE" in (APP / "tools/fonts/OFL.txt").read_text().upper()
+
+
+def test_55_5_every_status_line_the_firmware_says_fits_whole():
+    src = "".join((APP / f"firmware/src/{n}").read_text() for n in ("composer.c", "live.c", "ui.c"))
+    said = set(re.findall(r'set_status\("([^"]+)"\)', src)) | set(re.findall(r'u_foot\("([^"]+)"', src))
+    said |= set(re.findall(r'\[\d+\] = \{([^}]*)\}', src.split("static void tools_input")[1].split("}", 1)[0] + "}")[0].split('"')[1::2]) - {""}
+    assert len(said) > 20, said
+    too_long = [s for s in said if text_w("UI_XS", s) > 232]
+    assert not too_long, too_long

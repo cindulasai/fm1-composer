@@ -155,7 +155,7 @@ python3 -m http.server -d site 8000 # then open http://127.0.0.1:8000/
 | | KNOB2 / KNOB3 | length in steps (1 to 64: a longer note is a tie) / velocity of the step's notes (and of the next new one) |
 | | KNOB4 | the channel's loop length: OFF, 1 to 64 steps; shorter than the section, the channel plays its first steps over and over (polymeter: 12 against 16) |
 | | ALGORITHM | the channel's swing, 0 to 100: every 2nd 1/16 starts late, 100 = half a step (SLOOP's, MPC-style) |
-| | ENV | SLIDE on / off for the step's notes (shown under the grid: `LEN 1  VEL 100  SLIDE`): the note glides into the next step's note, on every voice mode (its voice goes on into the next note, no second voice; GLIDE 0: in about 50 ms, as an acid slide) |
+| | ENV | SLIDE on / off for the step's notes (shown on the step's card as a `SLIDE` pill): the note glides into the next step's note, on every voice mode (its voice goes on into the next note, no second voice; GLIDE 0: in about 50 ms, as an acid slide) |
 | | OCT- / OCT+ | the keys an octave down / up |
 | | FX | undo (the last 64 edits, shared with EDIT) |
 | | PLAY | plays / stops; edits go on while it plays; the playing step is blue, `PLAY 5` the selected channel's |
@@ -163,12 +163,20 @@ python3 -m http.server -d site 8000 # then open http://127.0.0.1:8000/
 | | SAVE | as in EDIT: the piece, with its loop lengths and swing |
 | | HOME (or LFO) | back to PLAYER |
 
-EDIT shows one channel as a piano roll: 16 grid steps across, the pitches of the 27 note keys down, the cursor's
-step lit, notes in amber (a note begun before the page in grey). `*` after the channel's name means unsaved edits.
+Every screen has the same shape: a header (the screen's name in a chip, amber `PLAY` while playing, grey `STOP`,
+red `IN` / `REC` while recording, then what is open and a figure on the right), the screen itself in rounded cards, a
+knob bar naming what KNOB 1 to 4 set there with their values (in LIBRARY, what its buttons do), and a status line at
+the foot. The picked row is lifted and its name amber; each part keeps its role's colour (LEAD orange, BASS blue,
+DRUMS red, PAD cyan…) on every screen. The text is Inter (SIL Open Font License, `tools/fonts/`), anti-aliased.
+`python3 tools/screens.py` renders every screen in host mode to `build/screens/` for a look.
 
-STEPS shows the 8 channels across 16 steps (one page of four): a note starting in a step amber, a note sounding on
-from an earlier step grey, the cursor framed white. Under the grid: the cursor's step and its notes (`STEP 5  E4 G4`),
-their length and velocity, the channel's loop and swing. The steps are the piece's own notes from the section's start
+EDIT shows one channel as a piano roll: 16 grid steps across, the pitches of the 27 note keys down, the cursor's
+step lit, notes in its role's colour (a note begun before the page dimmer). `*` after the channel's name means
+unsaved edits. The knob bar shows the grid, the note's length and velocity, and the note under the cursor.
+
+STEPS shows the 8 channels across 16 steps (one page of four): a note starting in a step in its role's colour, a
+note sounding on from an earlier step dimmer, the cursor framed white. Under the grid: the cursor's step and its notes
+(`STEP 5  E4 G4`), the channel's loop and swing; the knob bar: the part, the step's length and velocity, the loop. The steps are the piece's own notes from the section's start
 (no separate patterns): what STEPS changes, EDIT shows, and the other way round.
 
 The player shows each channel's role (LEAD, BASS, DRUMS…), its sound and M / S, with the position as

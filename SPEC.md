@@ -57,6 +57,7 @@ S8. `./fm1c studio` opens COMPOSER Studio: left, text2midi's own window; I type 
 | F37 | Studio looks like one app: text2midi's window (left) blends with fm1-emu's page (right): one palette, type and spacing; slim modern scrollbars; today's simple layout and controls kept | v12 | planned |
 | F38 | Studio mixer in the notes panel: per-channel volume, mute / solo, pan and effects (EQ, reverb, compressor: SoundCraft's DSP, MIT OR Apache-2.0, copied with notices) + a master volume by Play; heard in Play; volume / pan / mute go to the FM-1 on Send | v12 | planned |
 | F44 | Delete a piece on the FM-1: LIBRARY, FX on the selected piece asks (`DELETE <name>? FX = YES`), FX again deletes it from flash (atomic, as `fm1c delete`), anything else cancels; the setlist and the open piece let go of it | v15 | planned |
+| F47 | The FM-1's look: a header chip per screen, rounded cards, role colours, a knob bar naming KNOB 1..4 and their values, a quiet status line; anti-aliased Inter text | v16 | planned |
 
 ## Design
 piece (`app/firmware/src/piece.h`, `app/tools/fm1c/piece.py`) — interface: `piece_check(buf,len)->err`, `piece_view(buf)->{name,tempo_x10,len_ticks,nch,ch[i]{role,sound,vol,pan,nev}}`, `piece_events(view,ch)->iter{tick,dur,pitch,vel}`; py `encode(Piece)->bytes`, `decode(bytes)->Piece` — hides: binary layout (LE, 96 PPQ, delta ticks), CRC32, version checks.
@@ -154,6 +155,7 @@ ui (`app/firmware/src/composer.c`, `ui.c`) — app_main/app_audio; screens LIBRA
 | 65 | Channels (US-39): PLAYER, hold SEL + OCT+ adds after the last (role: first of DRUMS, BASS, CHORDS, LEAD, PAD, ARP, COUNTER, PERC the piece lacks), hold SEL + OCT- removes the selected after `PLAY = YES`; per-channel choices move with their channels; an edit (holds a live send: decision 53); the undo history restarts (entries name channels by number) | council | no |
 | 66 | 8.5's empty-library mash replaced: SAVE there is NEW SONG now, so the mash without SAVE plays nothing, with it only empty `NEW n` pieces appear | council | no |
 | 74 | Delete on the FM-1 (US-52): LIBRARY FX asks in the footer, a second FX deletes (lib_del); any other button, encoder turn or key cancels and does nothing else; the selection stays in range (the next, else the one before); the setlist drops it (saved) and the loaded piece id is cleared. (On this branch the Features table ends at F38 and Decisions at 66: F44 / 74 follow main's numbering) | council | no |
+| 76 | FM-1 look (US-55): Inter (OFL) rendered to 4-bit bitmaps at 11/13/15/22/34 px (~75 KB of the 390 KB free); every screen drawn into the canvas and blitted (rounded, anti-aliased corners); KNOB 1..4 map to the bar's four cells left to right, as Elektron / OP-1 put parameters over their encoders; selection = lifted card + amber name (one accent, no "> " glyph); roles keep fixed colours so a part reads the same on every screen; tests read the layout through conftest UI, one place, not coordinates | council | yes |
 
 ## Claims
 "better than SLOOP" → goal, not yet a claim: README states measured facts only (channels, engines, sounds, effects vs SLOOP 2.8.5's published numbers). README: "inspired by SLOOP".
@@ -201,3 +203,4 @@ ui (`app/firmware/src/composer.c`, `ui.c`) — app_main/app_audio; screens LIBRA
 - v13 — full flexibility on the FM-1: NEW SONG from a blank grid with your choice of channels; add / remove channels in any piece (US-38–US-39)
 - v14 — (planned) Studio timeline: click-to-play, loop a region, regenerate a bar range of one channel
 - v15 — (planned) energy / swing, setlists, longer songs
+- v16 — the COMPOSER firmware's look: clean, friendly, every control's meaning on screen (US-55)

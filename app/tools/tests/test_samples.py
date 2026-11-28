@@ -6,7 +6,7 @@ import ast, hashlib, math, os, re, subprocess, sys, wave, zlib
 from pathlib import Path
 import mido
 import pytest
-from conftest import APP, run_host
+from conftest import APP, UI, run_host
 from midifix import make_midi
 
 sys.path.insert(0, str(APP / "tools"))
@@ -200,7 +200,7 @@ def test_35_2_the_sampled_names_on_the_player_screen(tmp_path):
     log, wav = run_host(script(tmp_path, "us35_names", lines + [f"{t + 50} btn {BTN['PLAY']}"], t + 1500))
     s = at(log, t + 50)
     for c, name in enumerate(["PIANO", "STRINGS", "HORNS"]):
-        assert (64 + c * 19, name) in s, (name, sorted(s))
+        assert (UI.strip(c), name) in s, (name, sorted(s))
 
 
 # a piece of v10's sounds only (lead, bass, drums, pad, guitar: none of the three), fitted and rendered 4 s: the CRC of
