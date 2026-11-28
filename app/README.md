@@ -50,6 +50,12 @@ One page, two apps you may already know, joined by a MIDI cable:
   Describe the music and press **Make it**, or pick an example. Reroll any part, try takes, lock what you like, undo,
   and hear it with **Play**. text2midi's composer runs in the page (compiled to WebAssembly); the AI is called straight
   from the page with your own key.
+- **Prompt ideas**, in text2midi's prompt box (no AI involved): as you type, grey text finishes your word and adds
+  what the prompt still lacks (a style, instruments, a key, a tempo, a scene, an arrangement idea). **Tab** takes it,
+  **→** takes one word, **Esc** hides it. Typos are fixed (`lofy` → lofi); a tradition or instrument steers it
+  (`sitar`, `kora`, `salsa`, `gamelan`: 34 traditions, 66 genre flavours). **Surprise me** writes a whole new prompt,
+  never repeating a recent style, key and tempo; **Another idea** and the idea buttons offer more. A line under the box
+  says what text2midi's keyword reader will take from it (`text2midi hears: Lo-fi hip hop · D minor · 80 bpm`).
 - **The mixer**, on the notes panel: each part has a volume fader beside its M / S buttons and an **FX** button
   (pan, a 3-band EQ, a compressor, a reverb send), and **Master** sets the whole mix. You hear it in Play. These are
   Studio's own (SoundCraft's DSP, MIT OR Apache-2.0): Send to FM-1 does not carry them yet. Double-click a fader to

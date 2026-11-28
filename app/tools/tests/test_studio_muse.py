@@ -270,3 +270,38 @@ def test_51_7_the_world_library_never_trips_the_keyword_reader(studio):
           const g = a.flavour || a.region; if (g) { world++; if (!g.styles.includes(p.style)) return 'mismatch: ' + p.text; } }
         return world; }""")
     assert isinstance(out, int) and 60 <= out <= 160, out                           # about half carry a tradition or flavour
+
+
+def test_51_5_the_grey_text_sits_exactly_over_the_box_wherever_the_box_moves(studio):
+    """the ghost (the grey suggestion) is laid over the prompt box, the same rectangle, and follows it when the layout
+    shifts the box (a margin here): its letters line up with what was typed"""
+    page, _, _ = studio(key="")
+    look(page, "light")
+    f = box(page)
+    f.fill(BOX, "sad jaz")
+    rect = """() => { const r = (e) => { const b = e.getBoundingClientRect(); return [b.left, b.top, b.width, b.height]; };
+        return [r(document.querySelector("BOX")), r(document.querySelector('.studio-muse-ghost'))]; }""".replace("BOX", BOX.replace('"', '\\"'))
+    for shift in (0, 37):
+        f.evaluate(f"() => {{ document.querySelector(\"{BOX}\").style.marginLeft = '{shift}px'; }}")
+        end(f)
+        f.wait_for_function("() => !document.querySelector('.studio-muse-ghost').hidden")
+        try:                                                                       # (it redraws on the next frame)
+            f.wait_for_function(f"() => {{ const [a, b] = ({rect})(); return a.every((v, i) => Math.abs(v - b[i]) < 0.5); }}", timeout=2000)
+        except Exception:
+            pass
+        ta, gh = f.evaluate(rect)
+        assert all(abs(a - b) < 0.5 for a, b in zip(ta, gh)), (shift, ta, gh)
+
+
+def test_51_5_a_failing_command_reaches_text2midis_window_as_plain_text(studio):
+    """text2midi's window shows a command's failure as text: a JavaScript error inside a command (here JSON refusing a
+    BigInt) arrives as its message, a string, like the engine's own errors"""
+    page, _, _ = studio(key="")
+    f = box(page)
+    f.wait_for_function("() => !!window.studioInvoke")
+    got = f.evaluate("""async () => { const r = [];
+        for (const [c, a] of [['mix', { gain: 1n }], ['open_example', { index: 'nope' }]])
+            r.push(await window.studioInvoke(c, a).then(() => ['ok'], (e) => [typeof e, String(e)]));
+        return r; }""")
+    assert got[0][0] == "string" and "BigInt" in got[0][1], got
+    assert got[1][0] == "string" and got[1][1] and "[object" not in got[1][1], got
