@@ -63,14 +63,34 @@ typedef struct { uint32_t tick; uint16_t dur; uint8_t pitch, vel, slide; } piece
 static uint32_t pc_u16(const uint8_t *p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8; }
 static uint32_t pc_u32(const uint8_t *p) { return pc_u16(p) | pc_u16(p + 2) << 16; }
 
-static uint32_t piece_crc32(const uint8_t *p, uint32_t n)
+static uint32_t piece_crc_step(uint32_t c, const uint8_t *p, uint32_t n)   /* (start 0xFFFFFFFF, end ~c) */
 {
-    uint32_t c = 0xFFFFFFFFu, k;
+    uint32_t k;
     while (n--) {
         c ^= *p++;
         for (k = 0; k < 8u; k++) c = (c >> 1) ^ (0xEDB88320u & (0u - (c & 1u)));
     }
-    return ~c;
+    return c;
+}
+static uint32_t piece_crc32(const uint8_t *p, uint32_t n) { return ~piece_crc_step(0xFFFFFFFFu, p, n); }
+
+/* (US-47) a piece longer than PIECE_MAX_BYTES is checked where it lies (flash): rd(off, dst, n) reads it, 0 = read.
+ * Its head (header, channel table, sections: at most PIECE_HEAD_MAX bytes) is passed in RAM; the events and the CRC
+ * are read through a small window. */
+#define PIECE_HEAD_MAX (PIECE_HDR + PIECE_MAX_CH * PIECE_CHREC + 4u + PIECE_MAX_SECT * PIECE_SECT)
+#define PIECE_LONG_MAX (300u * 1024u)           /* (above any library: the library's free space is the real limit) */
+typedef int (*piece_rd_t)(uint32_t off, uint8_t *dst, uint32_t n);
+typedef struct { piece_rd_t rd; uint32_t at, n; uint8_t w[252]; } piece_win_t;
+static const uint8_t *piece_win(piece_win_t *w, const uint8_t *b, uint32_t off, uint32_t n, uint32_t len)
+{
+    uint32_t m;
+    if (!w->rd) return b + off;
+    if (off >= w->at && off + n <= w->at + w->n) return w->w + (off - w->at);
+    m = len - off < sizeof w->w ? len - off : (uint32_t)sizeof w->w;
+    if (m < n || w->rd(off, w->w, m)) return 0;
+    w->at = off;
+    w->n = m;
+    return w->w;
 }
 
 /* channel ch's voice mode (VM_*): a value past VM_LEGATO reads as POLY */
@@ -80,15 +100,27 @@ static uint32_t piece_mode(const uint8_t *b, uint32_t ch)
     return m < VM_N ? m : VM_POLY;
 }
 
-static int piece_check(const uint8_t *b, uint32_t len)
+static int piece_check_at(const uint8_t *b, uint32_t len, piece_rd_t rd)   /* rd 0: b is the whole piece */
 {
+    static piece_win_t win;
     uint32_t nch, i, j, k, end;
-    if (len > PIECE_MAX_BYTES) return PE_SIZE;
+    win.rd = rd; win.at = win.n = 0;
+    if (len > (rd ? PIECE_LONG_MAX : PIECE_MAX_BYTES)) return PE_SIZE;
     if (len < PIECE_HDR + PIECE_CHREC + 4u) return PE_SHORT;
     if (b[0] != 'F' || b[1] != '1' || b[2] != 'P' || b[3] != '1') return PE_MAGIC;
     if (b[4] != 1u && b[4] != 2u) return PE_VERSION;
     if (pc_u32(b + 40) != len) return PE_SHORT;
-    if (piece_crc32(b, len - 4u) != pc_u32(b + len - 4u)) return PE_CRC;
+    if (!rd) { if (piece_crc32(b, len - 4u) != pc_u32(b + len - 4u)) return PE_CRC; }
+    else {
+        uint32_t c = 0xFFFFFFFFu, o, m;
+        const uint8_t *q;
+        for (o = 0; o < len - 4u; o += m) {
+            m = len - 4u - o < sizeof win.w ? len - 4u - o : (uint32_t)sizeof win.w;
+            if (!(q = piece_win(&win, b, o, m, len))) return PE_SHORT;
+            c = piece_crc_step(c, q, m);
+        }
+        if (!(q = piece_win(&win, b, len - 4u, 4u, len)) || ~c != pc_u32(q)) return PE_CRC;
+    }
     nch = b[5];
     if (nch < 1u || nch > PIECE_MAX_CH) return PE_NCH;
     if (pc_u16(b + 6)) return PE_HEADER;
@@ -127,7 +159,8 @@ static int piece_check(const uint8_t *b, uint32_t len)
             return PE_TABLE;
         if (off != end || nev > (len - 4u - end) / PIECE_EV) return PE_TABLE;   /* packed in order, no gaps */
         for (j = 0; j < nev; j++) {
-            const uint8_t *e = b + off + j * PIECE_EV;
+            const uint8_t *e = piece_win(&win, b, off + j * PIECE_EV, PIECE_EV, len);
+            if (!e) return PE_SHORT;
             t += pc_u16(e);
             if (t >= pc_u32(b + 12)) return PE_EVENT;
             if (e[4] == PIECE_REST) continue;
@@ -137,6 +170,8 @@ static int piece_check(const uint8_t *b, uint32_t len)
     }
     return end + 4u == len ? PE_OK : PE_TABLE;
 }
+
+static int piece_check(const uint8_t *b, uint32_t len) { return piece_check_at(b, len, 0); }
 
 static void piece_view(const uint8_t *b, piece_view_t *v)       /* only after piece_check() == PE_OK */
 {
