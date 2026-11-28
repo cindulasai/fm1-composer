@@ -36,6 +36,7 @@ GEN = OUT / "gen"
 LDR = OUT / "loader"
 sys.path.insert(0, str(SRC / "tools"))
 import fm1pkg_make  # noqa: E402
+from flash_ids import need_flash_ids
 import lz4blk  # noqa: E402
 
 APP_XIP = 0x02000120                # app.bin offset 0 in the XIP map; the SPL jumps here
@@ -148,6 +149,7 @@ def build_loader():
                                ("common/bin/objdump", "-h", elf),
                                ("common/bin/objdump", "-t", elf))
     (LDR / "loader.dis").write_text(dis)
+    need_flash_ids(dis, "loader", BOARD)
     for ln in hdr.splitlines():     # the loader rewrites the flash: nothing may run from XIP
         p = ln.split()
         if len(p) > 4 and p[1].startswith(".") and int(p[3], 16) >= 0x02000000 and int(p[2], 16):
@@ -197,6 +199,7 @@ def build_app():
                                ("common/bin/objdump", "-d", elf),
                                ("common/bin/objdump", "-d", "-j", ".ram_text", elf))
     (OUT / "composer.dis").write_text(dis)
+    need_flash_ids(dis, "app", BOARD)
 
     def symv(name):
         return int(re.search(r"^([0-9a-f]+) .*\s" + name + r"$", syms, re.M).group(1), 16)
