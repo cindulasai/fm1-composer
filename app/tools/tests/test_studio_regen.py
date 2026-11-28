@@ -110,3 +110,20 @@ def test_44_3_a_locked_part_and_bad_bars_are_refused_untouched(studio):
     f.wait_for_function("() => document.querySelector('.studio-regen output').textContent.includes('the piece has bars 1 to 40')")
     assert f.evaluate(VIEW)["tracks"] == v0["tracks"] and f.evaluate("() => window.studioRegen.current()") is None
     assert panel.get_by_role("button", name="Undo", exact=True).is_disabled()
+
+
+def test_44_3_a_title_ending_in_a_space_does_not_freeze_the_page(studio):
+    """text2midi cuts a long prompt's title at a word: it can end in a space (the heading shows it trimmed)."""
+    page, _, _ = studio(key="")
+    look(page, "light")
+    f = next(fr for fr in page.frames if fr.url.rstrip("/").endswith("/t2m"))
+    prompt = ("Shuffling and bittersweet swing in D minor, 151 bpm, a smoky club sound and a tenor saxophone, "
+              "with a hook that returns in a new key")
+    f.fill("textarea[aria-label='Describe the music']", prompt)
+    f.get_by_role("button", name="Make it").click()
+    f.locator(".studio-regen").wait_for(timeout=10000)
+    assert f.evaluate("() => window.studioDesk.call('view').title").endswith(" ")      # the case itself
+    page.set_default_timeout(5000)
+    assert f.evaluate("() => document.querySelectorAll('.studio-regen').length") == 1   # still answering: one panel
+    f.get_by_role("button", name="Play", exact=True).click()
+    f.get_by_role("button", name="Stop", exact=True).click()
