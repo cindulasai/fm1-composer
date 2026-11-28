@@ -66,4 +66,5 @@ div.mixer[role="group"] > .loop { display: flex; align-items: center; gap: 4px; 
 .studio-muse-chip { color: var(--c-muted); }
 .studio-muse-btn:hover, .studio-muse-chip:hover { border-color: var(--c-accent); color: var(--c-text); }
 .studio-muse-hint { margin: 4px 0 0; color: var(--c-muted); font-size: 11px; width: 100%; }
+.studio-muse-reads { margin: 4px 0 0; width: 100%; color: var(--c-accent-text); font-size: 12px; }
 

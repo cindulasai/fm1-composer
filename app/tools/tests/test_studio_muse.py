@@ -224,3 +224,49 @@ def test_51_6_the_library_is_large_and_never_trips_the_keyword_reader(studio):
     assert f.evaluate(m, "tecno") == {"word": "techno", "fix": True}
     assert f.evaluate(m, "jaz")["word"] == "jazz" and not f.evaluate(m, "jaz")["fix"]
     assert f.evaluate(m, "house") is None and f.evaluate(m, "qx") is None and f.evaluate(m, "zzzzzz") is None
+
+
+# ---- 51.7: the world: traditions and flavours steer the suggestions; what text2midi hears is shown ----
+def test_51_7_a_tradition_or_flavour_typed_steers_the_style_and_the_box_says_what_text2midi_hears(studio):
+    page, _, _ = studio(key="")
+    look(page, "light")
+    f = box(page)
+    for typed, styles, colour in (("sitar", ("hiphop.lofi", "cinematic.orchestral", "electronic.house"), "Indian"),
+                                  ("salsa", ("latin.bossa",), "salsa"), ("amapiano", ("electronic.house",), "amapiano"),
+                                  ("kora", ("funk.classic", "pop.generic", "hiphop.boombap"), "West African"),
+                                  ("synthwave", ("pop.generic", "electronic.house"), "synthwave")):
+        f.fill(BOX, typed)
+        end(f)
+        f.wait_for_function("() => window.studioMuse.state().ghost !== ''", timeout=1000)
+        page.keyboard.press("Tab")
+        a = f.evaluate("t => { const a = window.studioMuse.analyse(t); return [a.style && a.style.id, a.region && a.region.adj, a.flavour && a.flavour.w] }", value(f))
+        assert a[0] in styles, (typed, value(f), a)
+        assert colour in (a[1], a[2]), (typed, a)
+        f.wait_for_function("c => { const r = document.querySelector('.studio-muse-reads'); return !r.hidden && r.textContent.startsWith('text2midi hears: ') && r.textContent.endsWith(c + ' colour') && !r.textContent.includes('no style yet') }", arg=colour, timeout=1000)
+    f.fill(BOX, "slow sad lofi in D minor at 80 bpm")
+    end(f)
+    f.wait_for_function("() => document.querySelector('.studio-muse-reads').textContent === 'text2midi hears: Lo-fi hip hop · D minor · 80 bpm'")
+    f.fill(BOX, "techno at 999 bpm")
+    f.wait_for_function("() => document.querySelector('.studio-muse-reads').textContent.includes('999 bpm is out of range (30–300)')")
+    f.fill(BOX, "")
+    f.wait_for_function("() => document.querySelector('.studio-muse-reads').hidden")
+
+
+def test_51_7_the_world_library_never_trips_the_keyword_reader(studio):
+    page, _, _ = studio(key="")
+    f = box(page)
+    bad, size = f.evaluate("""() => { const W = window.studioMuse.words, G = window.studioMuse.world, R = new Set(W.RESERVED), bad = [];
+        const tok = (t) => t.split(/[^\\p{L}\\p{N}#.\\-']+/u).map((w) => w.replace(/^[-.']+|[-.']+$/g, '').toLowerCase()).filter(Boolean);
+        const ids = new Set(W.STYLES.map((s) => s.id)), words = (id) => W.STYLES.find((s) => s.id === id).words;
+        G.REGIONS.forEach((g) => { [g.adj, ...g.inst, ...g.places].forEach((t) => tok(t).forEach((w) => { if (R.has(w)) bad.push(g.adj + ': ' + t); }));
+                                   g.styles.forEach((id) => { if (!ids.has(id)) bad.push(g.adj + ': no style ' + id); }); });
+        G.FLAVOURS.forEach((x) => { x.styles.forEach((id) => { if (!ids.has(id)) bad.push(x.w + ': no style ' + id); });
+          tok(x.w).forEach((w) => { if (R.has(w) && !x.styles.every((id) => words(id).includes(w))) bad.push('flavour ' + x.w + ' [' + w + ']'); }); });
+        return [bad, window.studioMuse.size()]; }""")
+    assert bad == []
+    assert size["regions"] >= 30 and size["flavours"] >= 60 and size["phrases"] >= 1100, size
+    out = f.evaluate("""() => { const M = window.studioMuse, h = []; let world = 0;
+        for (let i = 0; i < 200; i++) { const p = M.surprise('world' + i, h); h.push(p.sig); const a = M.analyse(p.text);
+          const g = a.flavour || a.region; if (g) { world++; if (!g.styles.includes(p.style)) return 'mismatch: ' + p.text; } }
+        return world; }""")
+    assert isinstance(out, int) and 60 <= out <= 160, out                           # about half carry a tradition or flavour
