@@ -88,3 +88,15 @@ def test_43_3_refusals_clips_zero_width_and_keyboard(studio):
     f.get_by_role("button", name="Stop", exact=True).wait_for()
     assert bars[39] <= f.evaluate(T)["position"] < end
     assert r.get_attribute("aria-label").startswith("Bars:")
+
+
+def test_43_3_a_phone_shows_the_ruler_and_piece_without_sideways_scrolling(studio):
+    page, _, _ = studio()
+    look(page, "light")
+    f = open_piece(page)
+    look(page, "dark", 390, 844)
+    page.wait_for_timeout(300)
+    assert f.evaluate("() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1")
+    assert f.evaluate("() => { const a = document.querySelector('aside').getBoundingClientRect(), m = document.querySelector('main').getBoundingClientRect(); return m.top >= a.bottom - 1 && m.width > 300; }")   # stacked, full width
+    assert f.locator(".studio-ruler").is_visible()
+    assert f.evaluate("() => getComputedStyle(document.querySelector('.studio-regen button')).borderRadius") != "0px"   # Studio's controls styled
