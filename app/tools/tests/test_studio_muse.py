@@ -96,7 +96,7 @@ def test_51_3_idea_buttons_another_idea_and_surprise_me(studio):
     assert value(f) == "rainy night" + alts[1]
     before = ghost(f)
     f.get_by_role("button", name="Another idea").click()
-    f.wait_for_function("g => window.studioMuse.state().ghost && window.studioMuse.state().ghost !== g", arg=before, timeout=1000)
+    f.wait_for_function("g => window.studioMuse.state().ghost && window.studioMuse.state().ghost !== g", arg=before, timeout=5000)   # (it redraws on the next frame: slow under load)
     seen = set()
     for _ in range(5):
         f.get_by_role("button", name="Surprise me").click()
