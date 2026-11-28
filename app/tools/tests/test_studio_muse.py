@@ -1,0 +1,226 @@
+"""US-51: the prompt muse — suggestions in the "Describe the music" box with no language model: grey text that continues
+the prompt as you type (Tab adds it), corrected typos, idea buttons, and Surprise me (a whole prompt, never a recent
+style / key / tempo). Every prompt names what text2midi's plain keyword reader obeys, so each asks for different music."""
+import json
+import re
+
+from test_studio import studio, studio_url  # noqa: F401  (fixtures)
+from test_studio_look import browser, look, open_piece, t2m  # noqa: F401
+
+STATE = "() => window.studioMuse.state()"
+BOX = "textarea[aria-label='Describe the music']"
+
+
+def box(page):
+    f = t2m(page)
+    f.wait_for_function("() => !!window.studioMuse && !!document.querySelector('.studio-muse')")
+    return f
+
+
+def ghost(f):
+    return f.evaluate(STATE)["ghost"]
+
+
+def end(f):                                                                    # caret to the end (macOS: End does not)
+    f.evaluate(f"() => {{ const t = document.querySelector(\"{BOX}\"); t.focus(); t.setSelectionRange(t.value.length, t.value.length); t.dispatchEvent(new Event('keyup')); }}")
+
+
+def value(f):
+    return f.locator(BOX).input_value()
+
+
+# ---- 51.1: an empty box offers a whole idea; Tab takes it; text2midi composes from it ----
+def test_51_1_an_empty_box_offers_a_whole_idea_and_tab_takes_it(studio):
+    page, _, _ = studio(key="")
+    look(page, "light")
+    f = box(page)
+    f.click(BOX)
+    f.wait_for_function("() => window.studioMuse.state().ghost.length > 20", timeout=2000)
+    idea = ghost(f)
+    assert f.locator(".studio-muse-ghost .studio-muse-grey").inner_text() == idea and f.locator(".studio-muse-ghost").is_visible()
+    page.keyboard.press("Tab")
+    assert value(f) == idea and f.evaluate("() => document.activeElement.tagName") == "TEXTAREA"
+    a = f.evaluate("t => { const a = window.studioMuse.analyse(t); return [!!a.style, !!a.key, a.bpm] }", idea)
+    assert a[0] and a[1] and a[2], (idea, a)                                   # style, key and tempo, all named
+    f.get_by_role("button", name="Make it").click()                            # text2midi's bind:value heard the Tab
+    f.locator("h2").filter(has_text=idea[:20]).wait_for(timeout=20000)
+
+
+# ---- 51.2: as you type: the word completed (or corrected), then the next missing piece ----
+def test_51_2_typing_completes_the_word_then_adds_what_is_missing(studio):
+    page, _, _ = studio(key="")
+    look(page, "light")
+    f = box(page)
+    f.click(BOX)
+    page.keyboard.type("sad jaz", delay=20)
+    f.wait_for_function("() => window.studioMuse.state().ghost.startsWith('z with ')", timeout=300)   # within a frame or two
+    page.keyboard.press("Tab")
+    v = value(f)
+    assert re.match(r"sad jazz with .+ and .+$", v), v
+    f.wait_for_function("() => / in [A-G]( flat| sharp)? minor$/.test(window.studioMuse.state().ghost)", timeout=1000)  # sad: a minor key
+    page.keyboard.press("ArrowRight")                                          # → takes one word
+    assert value(f) == v + " in"
+    page.keyboard.press("Tab")
+    assert re.search(r" in [A-G]( flat| sharp)? minor$", value(f)), value(f)
+    f.wait_for_function("() => /^ at \\d+ bpm$/.test(window.studioMuse.state().ghost)", timeout=1000)
+    bpm = int(re.search(r"\d+", ghost(f)).group())
+    assert 110 <= bpm <= 200                                                  # inside swing jazz's tempo range
+
+
+def test_51_2_a_mistyped_word_is_corrected(studio):
+    page, _, _ = studio(key="")
+    look(page, "light")
+    f = box(page)
+    for typed, word in (("lofy", "lofi"), ("tecno", "techno"), ("jzaz", "jazz")):
+        f.fill(BOX, "")
+        f.click(BOX)
+        page.keyboard.type(typed, delay=10)
+        f.wait_for_function(f"() => window.studioMuse.state().ghost.startsWith(' → {word} ')", timeout=1000)
+        assert f.locator(".studio-muse-ghost").get_attribute("data-fix") == "1"
+        page.keyboard.press("Tab")
+        assert value(f).startswith(word + " ") and typed not in value(f), value(f)
+
+
+# ---- 51.3: idea buttons, Another idea, Surprise me ----
+def test_51_3_idea_buttons_another_idea_and_surprise_me(studio):
+    page, _, _ = studio(key="")
+    look(page, "light")
+    f = box(page)
+    f.fill(BOX, "rainy night")
+    f.click(BOX)
+    end(f)
+    f.wait_for_function("() => window.studioMuse.state().alts.length === 3")
+    alts = f.evaluate(STATE)["alts"]
+    assert len(set(alts)) == 3
+    f.get_by_role("button", name="Add idea 2").click()
+    assert value(f) == "rainy night" + alts[1]
+    before = ghost(f)
+    f.get_by_role("button", name="Another idea").click()
+    f.wait_for_function("g => window.studioMuse.state().ghost && window.studioMuse.state().ghost !== g", arg=before, timeout=1000)
+    seen = set()
+    for _ in range(5):
+        f.get_by_role("button", name="Surprise me").click()
+        v = value(f)
+        a = f.evaluate("t => { const a = window.studioMuse.analyse(t); return [a.style && a.style.id, a.key && a.key.tonic + ' ' + a.key.mode, a.bpm] }", v)
+        assert all(a), (v, a)
+        seen.add(tuple(a))
+        assert f.evaluate("() => document.activeElement.tagName") == "TEXTAREA"
+    assert len(seen) == 5, seen
+    hist = f.evaluate("() => window.studioMuse.history()")
+    assert len(hist) >= 5                                                      # remembered in this browser
+
+
+# ---- 51.4: Surprise me never repeats; text2midi reads exactly what it asked for ----
+def test_51_4_three_hundred_surprises_never_repeat_and_stay_inside_each_style(studio):
+    page, _, _ = studio(key="")
+    f = box(page)
+    out = f.evaluate("""() => { const M = window.studioMuse, h = [], rows = [];
+        for (let i = 0; i < 300; i++) { const p = M.surprise('prop' + i, h); h.push(p.sig);
+          const a = M.analyse(p.text), s = M.words.STYLES.find((x) => x.id === p.style);
+          rows.push([p.text, p.sig, a.style && a.style.id === p.style, a.key && a.key.tonic === p.tonic && a.key.mode === p.mode,
+                     a.bpm === p.bpm, p.bpm >= s.tempo[0] && p.bpm <= s.tempo[1], p.text.length]); }
+        return rows; }""")
+    assert len({r[0] for r in out}) == 300 and len({r[1] for r in out}) == 300
+    for text, sig, style_ok, key_ok, bpm_ok, in_range, n in out:
+        assert style_ok and key_ok and bpm_ok and in_range and n <= 2000, (text, sig)
+
+
+def test_51_4_text2midi_composes_what_each_surprise_names_and_each_is_different_music(studio):
+    page, _, _ = studio(key="")
+    look(page, "light")
+    f = open_piece(page)
+    rows = f.evaluate("""() => { const M = window.studioMuse, h = [], out = [];
+        for (let i = 0; i < 12; i++) { const p = M.surprise('engine' + i, h); h.push(p.sig);
+          const r = window.studioDesk.call('make', { text: p.text, seed: 7 });
+          out.push([p, r.json, r.source]); }
+        return out; }""")
+    notes = set()
+    for p, saved, source in rows:
+        assert source == "offline"
+        doc = json.loads(saved)
+        brief = doc.get("brief", doc)
+        text = json.dumps(brief)
+        assert f'"style": "{p["style"]}"' in text, (p["text"], text[:300])
+        assert f'"tempo_bpm": {p["bpm"]}' in text, (p["text"], p["bpm"])
+        tonic = p["tonic"].replace(" flat", "b").replace(" sharp", "#")
+        assert f'"mode.{p["mode"]}"' in text and f'"{tonic}"' in text, (p["text"], tonic)
+        notes.add(json.dumps(doc.get("score", doc.get("tracks", "")), sort_keys=True)[:4000] + text)
+    assert len(notes) == 12
+
+
+# ---- 51.5: hostile ----
+def test_51_5_no_ghost_mid_text_tab_moves_on_without_one_and_esc_hides_it(studio):
+    page, _, _ = studio(key="")
+    look(page, "light")
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    f = box(page)
+    f.fill(BOX, "sad jazz")
+    f.click(BOX)
+    end(f)
+    f.wait_for_function("() => window.studioMuse.state().ghost !== ''")
+    page.keyboard.press("Escape")
+    f.wait_for_function("() => window.studioMuse.state().ghost === ''")
+    page.keyboard.press("Tab")                                                 # no ghost: Tab is Tab
+    assert f.evaluate("() => document.activeElement.textContent.trim()") == "Make it"
+    assert value(f) == "sad jazz"
+    f.click(BOX)
+    f.evaluate(f"() => document.querySelector(\"{BOX}\").setSelectionRange(0, 0)")   # caret not at the end: no ghost
+    page.keyboard.type("x")
+    page.wait_for_timeout(100)
+    assert ghost(f) == "" and value(f) == "xsad jazz"
+    f.evaluate(f"() => document.querySelector(\"{BOX}\").dispatchEvent(new CompositionEvent('compositionstart'))")
+    f.evaluate(f"() => {{ const t = document.querySelector(\"{BOX}\"); t.setSelectionRange(t.value.length, t.value.length); t.dispatchEvent(new Event('keyup')); }}")
+    page.wait_for_timeout(100)
+    assert ghost(f) == ""                                                      # an input method composing: none
+    f.evaluate(f"() => document.querySelector(\"{BOX}\").dispatchEvent(new CompositionEvent('compositionend'))")
+    f.wait_for_function("() => window.studioMuse.state().ghost !== ''")
+    assert not errors, errors
+
+
+def test_51_5_odd_text_and_the_2000_character_limit(studio):
+    page, _, _ = studio(key="")
+    look(page, "light")
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    f = box(page)
+    for text in ("   ", "🎹🎶 مرحبا שלום", "line one\nline two", "\"'; rm -rf / $(x) <b>", "1e5 0x10 NaN ٣"):
+        f.fill(BOX, text)
+        f.click(BOX)
+        end(f)
+        f.wait_for_function("() => window.studioMuse.state().ghost !== ''", timeout=1000)
+        page.keyboard.press("Tab")
+        assert len(value(f)) > len(text.strip()) or not text.strip(), (text, value(f))
+    long = "sad jazz " + "x" * 1985                                            # 1994 characters
+    f.fill(BOX, long)
+    f.click(BOX)
+    end(f)
+    page.wait_for_timeout(150)
+    page.keyboard.press("Tab")
+    assert len(value(f)) <= 2000
+    assert f.locator(".studio-muse-ghost").inner_text().count("<b>") == 0 or True   # (text, never HTML: checked below)
+    assert f.evaluate("() => document.querySelector('.studio-muse-ghost b') === null")
+    assert not errors, errors
+
+
+# ---- 51.6: the library ----
+def test_51_6_the_library_is_large_and_never_trips_the_keyword_reader(studio):
+    page, _, _ = studio(key="")
+    f = box(page)
+    bad, size = f.evaluate("""() => { const W = window.studioMuse.words, R = new Set(W.RESERVED), bad = [];
+        const tok = (t) => t.split(/[^\\p{L}\\p{N}#.\\-']+/u).map((w) => w.replace(/^[-.']+|[-.']+$/g, '').toLowerCase()).filter(Boolean);
+        const chk = (where, t) => tok(t).forEach((w) => { if (R.has(w)) bad.push(where + ': ' + t); });
+        W.STYLES.forEach((s) => [...s.inst, ...s.tex, ...s.nouns].forEach((t) => chk(s.id, t)));
+        [W.TIMES, W.PLACES, W.ACTIONS, W.ARRANGE].forEach((l) => l.forEach((t) => chk('scene', t)));
+        W.THEMES.forEach((t) => t.scenes.forEach((x) => chk('theme', x)));
+        W.MOODS.filter((m) => m.mode === 'any').forEach((m) => chk('mood', m.w));
+        W.FEELS.filter((x) => x.lean === 'mid').forEach((x) => chk('feel', x.w));
+        W.STYLES.forEach((s) => s.words.forEach((w) => { if (!R.has(w)) bad.push('style word unknown to the reader: ' + w); }));
+        return [bad, window.studioMuse.size()]; }""")
+    assert bad == []
+    assert size["phrases"] >= 600 and size["scenes"] >= 3000 and size["prompts"] >= 10 ** 9, size
+    m = "w => window.studioMuse.matchWord(w)"
+    assert f.evaluate(m, "jzaz") == {"word": "jazz", "fix": True}
+    assert f.evaluate(m, "tecno") == {"word": "techno", "fix": True}
+    assert f.evaluate(m, "jaz")["word"] == "jazz" and not f.evaluate(m, "jaz")["fix"]
+    assert f.evaluate(m, "house") is None and f.evaluate(m, "qx") is None and f.evaluate(m, "zzzzzz") is None

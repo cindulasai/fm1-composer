@@ -50,3 +50,20 @@ div.mixer[role="group"] > .strip input[type="range"] { flex: 1; min-width: 40px;
 div.mixer[role="group"] > .studio-master { display: flex; min-width: 0; }
 div.mixer[role="group"] > .studio-master input[type="range"] { flex: 1; min-width: 40px; width: auto; }
 div.mixer[role="group"] > .loop { display: flex; align-items: center; gap: 4px; }
+
+/* the prompt muse (US-51): grey suggestion text over the box, idea buttons under it */
+.studio-muse-host { position: relative; }
+.studio-muse-ghost { position: absolute; z-index: 2; margin: 0; overflow: hidden; pointer-events: none; white-space: pre-wrap;
+                     overflow-wrap: break-word; border-style: solid; border-color: transparent; background: transparent; color: transparent; }
+.studio-muse-grey { color: var(--c-muted); }
+.studio-muse-ghost[data-fix="1"] .studio-muse-grey { color: var(--c-accent-text); }
+.studio-muse { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; width: 100%; }
+.studio-muse-chips { display: contents; }
+.studio-muse-btn, .studio-muse-chip { height: 26px; padding: 0 10px; border: 1px solid var(--c-line); border-radius: var(--c-radius-sm);
+                                      background: var(--c-surface-2); color: var(--c-text); font: 12px var(--c-font); cursor: pointer; max-width: 100%;
+                                      overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.studio-muse-btn[data-act="surprise"] { background: var(--c-accent); color: var(--c-accent-ink); border-color: transparent; }
+.studio-muse-chip { color: var(--c-muted); }
+.studio-muse-btn:hover, .studio-muse-chip:hover { border-color: var(--c-accent); color: var(--c-text); }
+.studio-muse-hint { margin: 4px 0 0; color: var(--c-muted); font-size: 11px; width: 100%; }
+
