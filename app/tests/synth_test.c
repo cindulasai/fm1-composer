@@ -8,6 +8,7 @@
 #include <time.h>
 #include <math.h>
 #define VCHK(k) ((k) < NVOICE ? (k) : (abort(), 0u))   /* every voice index in range */
+#define CHCHK(c) ((c) < NPART ? (c) : (printf("FAIL channel index %u\n", (unsigned)(c)), abort(), 0u))
 #include "synth.c"
 
 static int fails;
@@ -57,6 +58,50 @@ static void test_4_1_budget_and_stealing(void)
     }
     run(SEC(0.05), 99);                                 /* the stolen ones fade out and free their slots */
     for (k = 0; k < NVOICE; k++) CHECK(trk[1].v[k].stage != 4u, "fade finished");
+}
+
+/* SLOOP's mono note-off (mono_off) lets go of its own voice only: a POLY voice left held when the channel went MONO
+ * keeps sounding until its own key is let go */
+/* a live note held on a voice past the channel's cap (its voice mode went to MONO meanwhile): the same key again
+ * retriggers that voice, never a second voice of the same note */
+static void test_35_live_note_held_past_a_smaller_cap_is_retriggered(void)
+{
+    uint32_t k, n = 0;
+    synth_init(); synth_sound(4, find("ANALOG", "SOFT PAD")); synth_voice(4, VM_POLY, 0);
+    synth_live_on(4, 60, 100); synth_live_on(4, 64, 100);
+    CHECK(trk[4].v[1].note == 64 && (vlive[4] & 2u), "the second live note on voice 1");
+    synth_voice(4, VM_MONO, 0);
+    CHECK(chs[4].cap == 1u, "MONO: cap 1");
+    synth_live_on(4, 64, 110);
+    for (k = 0; k < NVOICE; k++) if (trk[4].v[k].active && trk[4].v[k].gate && trk[4].v[k].note == 64) n++;
+    CHECK(n == 1, "64 again: retriggered, not doubled (%u voices)", (unsigned)n);
+    CHECK(trk[4].v[0].note == 60 && trk[4].v[0].gate, "60 still held on voice 0");
+}
+
+/* a SLIDE for a channel past the last (NPART, 99) is ignored; the last channel's is taken */
+static void test_35_slide_on_a_channel_past_the_last_is_ignored(void)
+{
+    synth_init();
+    synth_slide(NPART); synth_slide(99u);
+    CHECK(trk[NPART - 1].slide_next == 0, "no channel %u: nothing armed", (unsigned)NPART);
+    synth_slide(NPART - 1);
+    CHECK(trk[NPART - 1].slide_next == 1, "the last channel's slide is taken");
+}
+
+static void test_4_1_mono_off_leaves_a_poly_voice_from_before(void)
+{
+    synth_init();
+    synth_sound(4, find("ANALOG", "SOFT PAD"));
+    synth_voice(4, VM_POLY, 0);
+    synth_on(4, 60, 100); synth_on(4, 64, 100);
+    CHECK(trk[4].v[1].note == 64 && trk[4].v[1].gate, "poly: 64 held in voice 1");
+    synth_voice(4, VM_MONO, 0);
+    synth_on(4, 67, 100);
+    synth_off(4, 67);
+    CHECK(trk[4].v[0].gate == 0, "the mono note let go");
+    CHECK(trk[4].v[1].note == 64 && trk[4].v[1].gate, "the poly voice from before still held");
+    synth_off(4, 64);
+    CHECK(trk[4].v[1].gate == 0, "its own key lets it go");
 }
 
 static void test_4_1_mono_and_retrigger(void)
@@ -1411,6 +1456,9 @@ int main(void)
     test_4_4_render_before_init_is_silent();
     test_4_1_budget_and_stealing();
     test_4_1_mono_and_retrigger();
+    test_4_1_mono_off_leaves_a_poly_voice_from_before();
+    test_35_live_note_held_past_a_smaller_cap_is_retriggered();
+    test_35_slide_on_a_channel_past_the_last_is_ignored();
     test_4_1_full_channel_takes_its_released_voice();
     test_4_2_sustain_level_held();
     test_4_2_drum_shapes();
