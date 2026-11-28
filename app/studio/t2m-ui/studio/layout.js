@@ -34,7 +34,7 @@ function start() {                                           // the empty panel:
   const card = document.createElement('div');
   card.className = 'studio-start';
   const steps = [
-    ['Describe it', 'Type a few words on the left: grey text finishes your idea, Tab takes it.', btn('Write a prompt', '', () => box()?.focus())],
+    ['Describe it', 'Type a few words in the prompt box: grey text finishes your idea, Tab takes it.', btn('Write a prompt', '', () => box()?.focus())],
     ['Let it surprise you', 'A whole new prompt each time: style, key, tempo, a scene.', btn('Give me a prompt', 'primary', () => {
       const t = box(), s = window.studioMuse?.surprise(String(Date.now()), window.studioMuse.history());
       if (!t || !s) return;
