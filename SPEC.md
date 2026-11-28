@@ -156,6 +156,7 @@ ui (`app/firmware/src/composer.c`, `ui.c`) — app_main/app_audio; screens LIBRA
 | 68 | v14 timeline as Studio's own layer over text2midi's window (its files unchanged, as the mixer): ruler + readout in timeline.js; a desk `loop` command sets the engine's region (the mixer's set_loop); text2midi's section-click seek and whole-piece Loop stay | council | no |
 | 69 | Regenerate bars through text2midi's public session API only: save → keep_take for the covering sections → splice the notes inside the bars into the saved part → open_project with that part locked (open_project keeps a locked part's notes exactly); Studio keeps its own one-step undo (the saved project) | council | no |
 | 70 | v15 = ENERGY / SWING macros (US-45) + setlists (US-46) on the FM-1; longer songs (play from flash, tighter notes) move to v16: the largest change to the piece format and library, risky without a real device, so on its own. Macros are performance state, never written into the piece (SAVE keeps the piece's own swing); ENERGY = velocity only (density changes would rewrite the arrangement). A setlist chains through live send (US-34): no new playback path | council | yes |
+| 71 | v16 longer songs = streamed playback, not a bigger buffer: the CI build reports pool 326,948 of 344,064 B and RAM .data+.bss 72,216 of 98,304 B (2026-11-27), so a second 32 KB piece buffer cannot fit. A library piece larger than 32 KB plays by the main loop reading each channel's next events from flash into a 2 × 256 B window per channel (~4 KB pool) ahead of the interrupt, which only reads RAM (never the flash from the audio interrupt); editing / STEPS / REC stay for pieces ≤ 32 KB (a longer one says `TOO LONG TO EDIT: PLAY ONLY`). Tighter notes (variable-length events) rejected: edit.c's random access relies on 6 B events | council | yes |
 
 ## Claims
 "better than SLOOP" → goal, not yet a claim: README states measured facts only (channels, engines, sounds, effects vs SLOOP 2.8.5's published numbers). README: "inspired by SLOOP".
@@ -203,4 +204,4 @@ ui (`app/firmware/src/composer.c`, `ui.c`) — app_main/app_audio; screens LIBRA
 - v13 — full flexibility on the FM-1: NEW SONG from a blank grid with your choice of channels; add / remove channels in any piece (US-38–US-39)
 - v14 — Studio timeline: click a bar to play from it, loop a region, regenerate a bar range of one part (US-43–US-44)
 - v15 — energy / swing macros while playing, setlists chaining pieces on the FM-1 (US-45–US-46)
-- v16 — (planned) longer songs: pieces played straight from flash, notes packed tighter (decision 70)
+- v16 — (planned) longer songs: pieces up to the library's free space, streamed from flash while playing (decision 71)
