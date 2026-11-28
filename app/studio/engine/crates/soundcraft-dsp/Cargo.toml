@@ -1,0 +1,17 @@
+# SoundCraft's DSP crate (github.com/storytold/soundcraft, crates/dsp), copied unchanged: see PROVENANCE.md.
+# MIT OR Apache-2.0 (LICENSE-MIT, LICENSE-APACHE). Only the workspace-inherited fields are written out here.
+[package]
+name = "soundcraft-dsp"
+description = "SoundCraft DSP: realtime plugins (EQ, dynamics, reverb, delay, modulation, instruments), meters, loudness, and offline AudioSuite-style processing"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[dependencies]
+serde = { version = "1", features = ["derive", "rc"] }
+log = "0.4"
+rustfft = "6"
+
+[lints]
+workspace = true
