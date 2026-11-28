@@ -12,7 +12,7 @@ FIRST, LAST = 32, 126
 
 
 def build(px, wght):
-    f = ImageFont.truetype(str(TTF), px)
+    f = ImageFont.truetype(str(TTF), px, layout_engine=ImageFont.Layout.BASIC)   # (the same glyphs with or without Raqm)
     f.set_variation_by_axes([14 if px < 20 else min(32, px), wght])    # (optical size, weight)
     boxes = {c: f.getbbox(chr(c), anchor="ls") for c in range(FIRST, LAST + 1)}
     top = min(b[1] for b in boxes.values())
