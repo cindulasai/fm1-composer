@@ -13,7 +13,7 @@ from fm1c.piece import Channel, Note, Piece, encode  # noqa: E402
 
 BTN = {"GLO": 7, "HOME": 8, "PLAY": 12, "ARP": 10, "SEQ": 11}
 SELECT = 0
-FOOT = 222
+FOOT = 224                                                   # (conftest UI.FOOT)
 PITCH = {"low": 57, "mid": 69, "high": 81}                   # A3, A4, A5: each piece one note, heard apart
 
 
@@ -34,7 +34,7 @@ def lib(tmp_path, name, steps, end, names=("low", "mid", "high"), flash=None):
 
 
 def foot(log, a, b=10 ** 9):
-    return [txt for y, txt in at(log, a, b) if y in (FOOT, 220)]             # (PLAYER 222, LIBRARY 220)
+    return [txt for y, txt in at(log, a, b) if y == FOOT]                       # (every screen's status line)
 
 
 ADD3 = [(0, f"btn {BTN['ARP']}"), (50, f"enc {SELECT} 2"), (100, f"btn {BTN['ARP']}"),     # high, low, mid

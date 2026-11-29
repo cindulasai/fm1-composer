@@ -13,6 +13,7 @@ typedef struct {               /* proportional, see tools/gen_font.py */
     const uint8_t *data;
 } felucca_font_t;
 #include "felucca_font.h"
+#include "ui_font.h"
 
 #ifndef CV_MAX
 #define CV_MAX (240u * 124u)      /* the graph strip is 240 x 124 */
@@ -138,13 +139,57 @@ static uint32_t glyph(const felucca_font_t *f, uint32_t ch)
     return ch - f->first;
 }
 
-/* text, alpha-blended onto black with colour c; returns the end x */
+/* a blend of RGB565 a towards b by t / 15 */
+static inline uint16_t mix565(uint32_t a, uint32_t b, uint32_t t)
+{
+    uint32_t r = ((a >> 11) * (15u - t) + (b >> 11) * t) / 15u, g = (((a >> 5) & 63u) * (15u - t) + ((b >> 5) & 63u) * t) / 15u,
+             bl = ((a & 31u) * (15u - t) + (b & 31u) * t) / 15u;
+    return (uint16_t)(r << 11 | g << 5 | bl);
+}
+
+/* colour c over the canvas pixel, t / 15 of it */
+static inline void cv_blend(int32_t x, int32_t y, uint16_t c, uint32_t t)
+{
+    y += cv_oy;
+    if ((uint32_t)x < cv_w && (uint32_t)y < cv_h) {
+        uint16_t *p = &cv_px[(uint32_t)y * cv_w + (uint32_t)x];
+        *p = swap16(mix565(swap16(*p), c, t));
+    }
+}
+
+/* a filled rectangle with corners of radius r, their edges anti-aliased */
+static void cv_rrect(int32_t x, int32_t y, int32_t w, int32_t h, int32_t r, uint16_t c)
+{
+    int32_t i, j;
+    if (2 * r > h) r = h / 2;
+    if (2 * r > w) r = w / 2;
+    cv_rect(x, y + r, w, h - 2 * r, c);
+    for (i = 0; i < r; i++) {               /* a corner row: each pixel's cover of the circle, 4 x 4 samples */
+        int32_t cnt = r;
+        for (j = 0; j < r; j++) {
+            int32_t sx, sy, cov = 0;
+            for (sy = 0; sy < 4; sy++)
+                for (sx = 0; sx < 4; sx++) {
+                    int32_t dx = 8 * j + 2 * sx + 1 - 8 * r, dy = 8 * i + 2 * sy + 1 - 8 * r;
+                    cov += dx * dx + dy * dy <= 64 * r * r;
+                }
+            if (cov == 16) { cnt = j; break; }
+            if (cov) {
+                uint32_t t = (uint32_t)(cov * 15 / 16);
+                cv_blend(x + j, y + i, c, t);
+                cv_blend(x + w - 1 - j, y + i, c, t);
+                cv_blend(x + j, y + h - 1 - i, c, t);
+                cv_blend(x + w - 1 - j, y + h - 1 - i, c, t);
+            }
+        }
+        cv_rect(x + cnt, y + i, w - 2 * cnt, 1, c);
+        cv_rect(x + cnt, y + h - 1 - i, w - 2 * cnt, 1, c);
+    }
+}
+
+/* text, alpha-blended onto the canvas with colour c; returns the end x */
 static int32_t cv_text(int32_t x, int32_t y, const felucca_font_t *f, const char *s, uint16_t c)
 {
-    uint16_t ramp[16];
-    uint32_t r = c >> 11, g = (c >> 5) & 63u, b = c & 31u, a;
-    for (a = 0; a < 16u; a++)
-        ramp[a] = (uint16_t)(((r * a / 15u) << 11) | ((g * a / 15u) << 5) | (b * a / 15u));
     for (; *s; s++) {
         uint32_t gi = glyph(f, (uint8_t)*s), gx, gy, w, bpr;
         const uint8_t *gd;
@@ -156,7 +201,7 @@ static int32_t cv_text(int32_t x, int32_t y, const felucca_font_t *f, const char
                 uint32_t v = gd[gy * bpr + gx / 2u];
                 v = (gx & 1u) ? (v & 15u) : (v >> 4);
                 if (v)
-                    cv_pset(x - f->pad + (int32_t)gx, y + (int32_t)gy, ramp[v]);
+                    cv_blend(x - (int32_t)f->pad + (int32_t)gx, y + (int32_t)gy, c, v);
             }
         x += f->adv[gi];
     }

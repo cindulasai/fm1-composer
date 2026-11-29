@@ -3,7 +3,7 @@ SLOOP's swing formula copied unchanged, and the STEPS screen through host mode: 
 reboot, the same pattern. The grid, polymeter, swing timing and edits while playing are tests/steps_test.c."""
 import os, random, re, shutil, struct, sys, zlib
 import pytest
-from conftest import APP, run_host, screen, screen_full, wav_frames
+from conftest import APP, UI, run_host, screen, screen_full, step_lens, wav_frames
 from test_piece import cdump, rand_piece  # noqa: F401  (the C reader fixture)
 from test_ui import push, script, at, rms, shot
 from test_link import host_bin  # noqa: F401  (the fixture: xfer.c + lib.c on this computer)
@@ -146,32 +146,33 @@ def test_25_4_steps_screen_keys_knobs_moving_step_save_reboot_same_pattern(tmp_p
              (3700, f"btn {BTN['SAVE']}")]
     (log, wav), t0 = steps_run(tmp_path, blank(), steps, 3900, "steps1", env={"HOST_FLASH": flash})
     s0 = at(log, t0 - 50, t0 + 40)
-    assert (4, "STEPS 1 LEAD") in s0 and (4, "1-16") in s0 and (166, "STEP 1  -") in s0
-    assert (184, "LEN 1  VEL 100") in s0 and (202, "LOOP OFF  SWING 0") in s0
-    assert all((24 + 17 * k, str(k + 1)) in s0 for k in range(8)), "8 tracks"
-    assert (166, "STEP 1  C4") in at(log, t0 + 50, t0 + 140) and (4, "STEPS 1 LEAD *") in at(log, t0 + 50, t0 + 140)
-    assert (184, "LEN 2  VEL 80") in at(log, t0 + 200, t0 + 240)
-    assert (166, "STEP 5  E4 G4") in at(log, t0 + 300, t0 + 390)
-    assert (166, "STEP 5  A3 D4 E4 G4") in at(log, t0 + 400, t0 + 490)
-    assert (222, "4 NOTES A STEP") in at(log, t0 + 500, t0 + 590)
-    assert (166, "STEP 5  E4 G4") in at(log, t0 + 600, t0 + 690)
-    assert (4, "STEPS 2 BASS *") in at(log, t0 + 700, t0 + 740) and (166, "STEP 5  F3") in at(log, t0 + 750, t0 + 840)
-    assert (202, "LOOP 12  SWING 0") in at(log, t0 + 850, t0 + 890) and (202, "LOOP 12  SWING 60") in at(log, t0 + 900, t0 + 990)
-    assert (222, "UNDONE") in at(log, t0 + 1000, t0 + 1040) and (202, "LOOP 12  SWING 0") in at(log, t0 + 1000, t0 + 1040)
+    assert (4, "1 LEAD") in s0 and (UI.RIGHT, "1-16") in s0 and (UI.ST_INFO, "STEP 1  -") in s0
+    assert "LEN 1  VEL 100" in step_lens(log, 0, t0 + 40) and (UI.ST_LOOP, "LOOP OFF  SWING 0") in s0
+    assert all((28 + 13 * k, str(k + 1)) in s0 for k in range(8)), "8 tracks"
+    assert (UI.ST_INFO, "STEP 1  C4") in at(log, t0 + 50, t0 + 140) and (4, "1 LEAD *") in at(log, t0 + 50, t0 + 140)
+    assert "LEN 2  VEL 80" in step_lens(log, t0 + 200, t0 + 240)
+    assert (UI.ST_INFO, "STEP 5  E4 G4") in at(log, t0 + 300, t0 + 390)
+    assert (UI.ST_INFO, "STEP 5  A3 D4 E4 G4") in at(log, t0 + 400, t0 + 490)
+    assert (UI.FOOT, "4 NOTES A STEP") in at(log, t0 + 500, t0 + 590)
+    assert (UI.ST_INFO, "STEP 5  E4 G4") in at(log, t0 + 600, t0 + 690)
+    assert (4, "2 BASS *") in at(log, t0 + 700, t0 + 740) and (UI.ST_INFO, "STEP 5  F3") in at(log, t0 + 750, t0 + 840)
+    assert (UI.ST_LOOP, "LOOP 12  SWING 0") in at(log, t0 + 850, t0 + 890) and (UI.ST_LOOP, "LOOP 12  SWING 60") in at(log, t0 + 900, t0 + 990)
+    assert (UI.FOOT, "UNDONE") in at(log, t0 + 1000, t0 + 1040) and (UI.ST_LOOP, "LOOP 12  SWING 0") in at(log, t0 + 1000, t0 + 1040)
     img = shot("steps1", t0 + 950)
-    cell = lambda row, col: img.getpixel((24 + col * 13 + 6, 24 + row * 17 + 8))   # noqa: E731
-    amber = lambda px: px[0] > 200 and 130 < px[1] < 200 and px[2] < 60          # noqa: E731
-    assert amber(cell(0, 0)) and cell(0, 1) == (123, 121, 123) and not amber(cell(0, 2)), "C4: a start, then its tie"
-    assert amber(cell(0, 4)) and amber(cell(1, 4)) and cell(1, 6) != cell(1, 4) and cell(2, 4)[0] < 80
+    cell = lambda row, col: img.getpixel((24 + col * 13 + 6, 28 + row * 13 + 6))   # noqa: E731
+    start = lambda px: max(px) > 200                                              # noqa: E731  (its role's colour)
+    tie = lambda px: 60 < max(px) < 170                                           # noqa: E731  (dimmer)
+    assert start(cell(0, 0)) and tie(cell(0, 1)) and not start(cell(0, 2)), "C4: a start, then its tie"
+    assert start(cell(0, 4)) and start(cell(1, 4)) and cell(1, 6) != cell(1, 4) and cell(2, 4)[0] < 80
     plays = [int(txt.split()[1]) for ms, y, x, c, txt in screen_full(log)
-             if t0 + 1100 <= ms <= t0 + 3600 and y == 202 and x == 160 and txt.startswith("PLAY ")]
+             if t0 + 1100 <= ms <= t0 + 3600 and y == UI.ST_LOOP and x == 160 and txt.startswith("PLAY ")]
     assert plays[:13] == list(range(1, 13)) + [1], f"the BASS's 12-step loop moving: {plays[:16]}"
     assert max(plays) == 12 and len(plays) >= 18
-    assert (222, "SAVED") in at(log, t0 + 3700)
+    assert (UI.FOOT, "SAVED") in at(log, t0 + 3700)
     first = wav_frames(wav)
 
-    log2, wav2 = run_host(script(tmp_path, "steps2", ["100 btn 12"], 3000), env={"HOST_FLASH": flash})
-    assert (28, "> pat") in at(log2, 0, 99) and (222, "PLAYING") in at(log2, 100)
+    log2, wav2 = run_host(script(tmp_path, "steps2", ["1300 btn 12"], 4200), env={"HOST_FLASH": flash})   # (after the start screen)
+    assert (UI.lib(0), "> pat") in at(log2, 0, 1299) and (UI.FOOT, "PLAYING") in at(log2, 1300)
     fl = tmp_path / "xflash.bin"
     shutil.copy(flash, fl)
     port = f"exec:{host_bin} {fl}"
@@ -182,7 +183,7 @@ def test_25_4_steps_screen_keys_knobs_moving_step_save_reboot_same_pattern(tmp_p
     chans[1].notes, chans[1].steps, chans[1].swing = [Note(96, 53, 48, 80)], 12, 60
     assert (tmp_path / "back.f1p").read_bytes() == encode(Piece("pat", 1200, 4 * 384, chans)), "the saved piece: encode()'s bytes"
     second = wav_frames(wav2)
-    for f, p0 in ((first, (t0 + 1100) / 1000), (second, 0.1)):   # the same pattern, before and after the reboot
+    for f, p0 in ((first, (t0 + 1100) / 1000), (second, 1.3)):   # the same pattern, before and after the reboot
         g4 = goertzel(f, p0 + 0.52, p0 + 0.72, hz(67))            # (the LEAD is monophonic: G4, the top note)
         assert g4 > 100 * goertzel(f, p0 + 0.03, p0 + 0.22, hz(67)), "G4 at step 5"
         assert goertzel(f, p0 + 0.03, p0 + 0.22, hz(60)) > 8 * goertzel(f, p0 + 0.52, p0 + 0.72, hz(60)), "C4 at step 1"
@@ -200,8 +201,8 @@ def test_25_4_steps_start_at_the_playing_section_pages_of_16(tmp_path):
              (2200, f"btn {BTN['LFO']}"), (2300, f"btn {BTN['PLAY']}"), (2400, f"enc {ENC['SELECT']} 16"), (2500, "shot")]
     lines += [f"{t + ms} {what}" for ms, what in steps]
     log, _ = run_host(script(tmp_path, "stsec", lines, t + 2600))
-    assert (166, "STEP 1  C5") in at(log, t + 2200, t + 2390), "from B's start"
-    assert (4, "17-32") in at(log, t + 2400) and (166, "STEP 17  E5") in at(log, t + 2400)
+    assert (UI.ST_INFO, "STEP 1  C5") in at(log, t + 2200, t + 2390), "from B's start"
+    assert (UI.RIGHT, "17-32") in at(log, t + 2400) and (UI.ST_INFO, "STEP 17  E5") in at(log, t + 2400)
     img = shot("stsec", t + 2500)
     px = img.getpixel((24 + 6, 24 + 8))
     assert px[0] > 200 and 130 < px[1] < 200 and px[2] < 60, "page 2's first step: E5, 16 steps after B's start"
@@ -234,10 +235,10 @@ def test_25_5_steps_full_piece_refused_with_a_message_nothing_lost(tmp_path, hos
     steps = [*keys(50, 7), (150, f"enc {ENC['KNOB4']} 70"), (200, f"enc {ENC['ALGORITHM']} 120"),
              (250, f"enc {ENC['KNOB2']} 100"), (300, f"btn {BTN['SAVE']}")]
     (log, _), t0 = steps_run(tmp_path, full, steps, 400, "stfull", env={"HOST_FLASH": str(flash)})
-    assert (222, "PIECE FULL") in at(log, t0 + 50, t0 + 140) and (166, "STEP 1  -") in at(log, t0 + 50, t0 + 140)
-    assert (202, "LOOP 64  SWING 0") in at(log, t0 + 150, t0 + 190), "loop 70 -> 64 at most (a byte: no room needed)"
-    assert (202, "LOOP 64  SWING 100") in at(log, t0 + 200, t0 + 240), "swing 120 -> 100"
-    assert (184, "LEN 64  VEL 100") in at(log, t0 + 250, t0 + 290), "length 100 -> 64 steps"
+    assert (UI.FOOT, "PIECE FULL") in at(log, t0 + 50, t0 + 140) and (UI.ST_INFO, "STEP 1  -") in at(log, t0 + 50, t0 + 140)
+    assert (UI.ST_LOOP, "LOOP 64  SWING 0") in at(log, t0 + 150, t0 + 190), "loop 70 -> 64 at most (a byte: no room needed)"
+    assert (UI.ST_LOOP, "LOOP 64  SWING 100") in at(log, t0 + 200, t0 + 240), "swing 120 -> 100"
+    assert "LEN 64  VEL 100" in step_lens(log, t0 + 250, t0 + 290), "length 100 -> 64 steps"
     port = f"exec:{host_bin} {flash}"
     pid = fm1c("list", "--port", port).stdout.split()[0].lstrip("#")
     assert fm1c("pull", pid, "-o", tmp_path / "b.f1p", "--port", port).returncode == 0
@@ -273,7 +274,7 @@ def test_edit_plays_from_the_cursors_bar(tmp_path):
     from test_edit_ui import run as edit_run
     p = encode(Piece("bar2", 1200, 4 * 384, [Channel("lead", [Note(384, 72, 48, 100)])]))
     (log, wav), t0 = edit_run(tmp_path, [p], [(50, f"enc {ENC['SELECT']} 17"), (100, f"btn {BTN['PLAY']}")], 600, name="ebar")
-    assert (222, "PLAYING FROM THIS BAR") in at(log, t0 + 100)
+    assert (UI.FOOT, "PLAYING FROM THIS BAR") in at(log, t0 + 100)
     f = wav_frames(wav)
     b = (t0 + 100) / 1000
     assert goertzel(f, b + 0.02, b + 0.2, hz(72)) > 100 * goertzel(f, b - 0.3, b - 0.05, hz(72)), "bar 2's note at once"

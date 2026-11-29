@@ -1,7 +1,7 @@
 """US-52: delete a piece from LIBRARY on the FM-1 (host mode). FX on the selected piece asks in the footer
 (`DELETE name? FX = YES`), FX again deletes it from flash (`DELETED name`); any other input cancels and does nothing
 else. The setlist and the open piece let go of it. (The power cut mid-delete: lib_test.c, test_52_4.)"""
-from conftest import run_host, screen_full
+from conftest import UI, lib_rows, run_host, screen_full
 from test_ui import script
 from test_link import host_bin  # noqa: F401  (the fixture)
 from test_new_song import fm1c
@@ -14,16 +14,12 @@ FX = f"btn {BTN['FX']}"
 
 def rows(log, b=10 ** 9):
     """the LIBRARY list as last drawn by ms b: [(selected, name)]"""
-    lines = [(ms, y, txt) for ms, y, x, _, txt in screen_full(log) if ms <= b and x == 4 and 28 <= y < 220 and (y - 28) % 20 == 0]
-    if not lines:
-        return []
-    last = max(ms for ms, _, _ in lines)
-    return [(t.startswith("> "), t[2:]) for ms, _, t in lines if ms == last]
+    return lib_rows(log, 0, b)
 
 
 def count(log, b=10 ** 9):
     """the header's piece count as last drawn by ms b ('' when empty)"""
-    h = [txt for ms, y, x, _, txt in screen_full(log) if ms <= b and y == 4 and x == 128]
+    h = [txt for ms, y, x, _, txt in screen_full(log) if ms <= b and y == UI.RIGHT and x > 100]
     return h[-1] if h else None
 
 
@@ -35,7 +31,7 @@ def selected(log, b=10 ** 9):
     return [n for s, n in rows(log, b) if s]
 
 
-def reboot(tmp_path, name, flash, lines=(), end=600):
+def reboot(tmp_path, name, flash, lines=(), end=1500):   # (past the 1.2 s start screen)
     return run_host(script(tmp_path, name, list(lines), end), env={"HOST_FLASH": str(flash)})[0]
 
 
@@ -127,7 +123,7 @@ def test_52_3_the_open_piece_deleted_nothing_points_at_it(tmp_path):
              (800, f"btn {BTN['PLAY']}"), (1000, f"btn {BTN['SAVE']}"), (1200, f"btn {BTN['PLAY']}")]
     (log, _), t0 = lib(tmp_path, "open1", steps, 1600, flash=flash)
     assert foot(log, t0 + 600, t0 + 799)[-1] == "DELETED high"
-    title = [t for ms, y, x, _, t in screen_full(log) if t0 + 800 <= ms < t0 + 1000 and y == 4 and x == 8]
+    title = [t for ms, y, x, _, t in screen_full(log) if t0 + 800 <= ms < t0 + 1000 and y == UI.TITLE]
     assert "mid" in title, title
     log = reboot(tmp_path, "open1b", flash)
     assert count(log) == "2 PIECES" and names(log) == ["mid", "low"]
@@ -136,7 +132,7 @@ def test_52_3_the_open_piece_deleted_nothing_points_at_it(tmp_path):
 def test_52_4_fx_on_an_empty_library(tmp_path):
     flash = tmp_path / "f.bin"
     log = reboot(tmp_path, "emp1", flash, ["200 " + FX, "300 " + FX, "400 " + FX], 700)
-    f = [t for ms, y, x, _, t in screen_full(log) if ms >= 200 and y == 220]
+    f = [t for ms, y, x, _, t in screen_full(log) if ms >= 200 and y == UI.FOOT]
     assert f and all(x == "LIBRARY IS EMPTY" for x in f), f
     assert "flash erase" not in log and "LIBRARY EMPTY" in log
 
@@ -167,7 +163,7 @@ def test_52_4_long_names_keep_the_question_on_the_footer(tmp_path):
     long = "A VERY LONG NAME OF A PIECE"[:24]
     l, t = push(100, encode(Piece(long, 1200, 384, [Channel("lead", [Note(0, 69, 90, 100)])], [], None)))
     log, _ = run_host(script(tmp_path, "long1", l + [f"{t + 50} {FX}"], t + 400))
-    f = [x for ms, y, xx, _, x in screen_full(log) if ms >= t + 50 and y == 220]
+    f = [x for ms, y, xx, _, x in screen_full(log) if ms >= t + 50 and y == UI.FOOT]
     assert f[-1].endswith("? FX = YES") and f[-1].startswith("DELETE A VERY") and len(f[-1]) <= 30, f
 
 

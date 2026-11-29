@@ -62,6 +62,7 @@ S8. `./fm1c studio` opens COMPOSER Studio: left, text2midi's own window; I type 
 | F42 | Setlists on the FM-1: up to 16 library pieces in an order, played back to back (each takes over at the end of the one before, as a live send); kept across power-off | v15 | shipped |
 | F43 | Longer songs: a piece up to the library's free space (not 32 KB) sent, kept and played (streamed from flash, play only above 32 KB) | v16 | planned |
 | F44 | Delete a piece on the FM-1: LIBRARY, FX on the selected piece asks (`DELETE <name>? FX = YES`), FX again deletes it from flash (atomic, as `fm1c delete`), anything else cancels; the setlist and the open piece let go of it | v15 | shipped |
+| F47 | The FM-1's look: a header chip per screen, rounded cards, role colours, a knob bar naming KNOB 1..4 and their values, a quiet status line; anti-aliased Inter text | v17 | planned |
 
 ## Design
 piece (`app/firmware/src/piece.h`, `app/tools/fm1c/piece.py`) — interface: `piece_check(buf,len)->err`, `piece_view(buf)->{name,tempo_x10,len_ticks,nch,ch[i]{role,sound,vol,pan,nev}}`, `piece_events(view,ch)->iter{tick,dur,pitch,vel}`; py `encode(Piece)->bytes`, `decode(bytes)->Piece` — hides: binary layout (LE, 96 PPQ, delta ticks), CRC32, version checks.
@@ -167,6 +168,7 @@ ui (`app/firmware/src/composer.c`, `ui.c`) — app_main/app_audio; screens LIBRA
 | 74 | Delete on the FM-1 (US-52): LIBRARY FX asks in the footer, a second FX deletes (lib_del); any other button, encoder turn or key cancels and does nothing else; the selection stays in range (the next, else the one before); the setlist drops it (saved) and the loaded piece id is cleared. (On this branch the Features table ends at F38 and Decisions at 66: F44 / 74 follow main's numbering) | council | no |
 | 79 | Mutation budget (user, 2026-11-29, from measured closes: mutation 60–90% of close time, 267 excuses, ~no product bugs found): prove v2.2, ≤ 5 mutants a story, logic first; mutants rerun only the story's tests (PROVE_MUTANT_GATE='sh tests/mutant_gate.sh {tests}'), full gate once per close; look / docs-only stories `Mutate: no — reason` | user | no |
 | 80 | US-36 narrowed: Studio's sample decoder = the firmware's, sample for sample (tables from felucca_samples.h); envelope and mix Studio's own (porting the FM-1's whole voice path is out of scope), README says so. Built on the mixer: a sampled part's t2m engine stays silent and keeps the time, a SampleSynth plays its set; US-36 closes after US-41/42 | council | no |
+| 76 | FM-1 look (US-55): Inter (OFL) rendered to 4-bit bitmaps at 11/13/15/22/34 px (~75 KB of the 390 KB free); every screen drawn into the canvas and blitted (rounded, anti-aliased corners); KNOB 1..4 map to the bar's four cells left to right, as Elektron / OP-1 put parameters over their encoders; selection = lifted card + amber name (one accent, no "> " glyph); roles keep fixed colours so a part reads the same on every screen; tests read the layout through conftest UI, one place, not coordinates | council | yes |
 
 ## Claims
 "better than SLOOP" → goal, not yet a claim: README states measured facts only (channels, engines, sounds, effects vs SLOOP 2.8.5's published numbers). README: "inspired by SLOOP".
@@ -215,3 +217,4 @@ ui (`app/firmware/src/composer.c`, `ui.c`) — app_main/app_audio; screens LIBRA
 - v14 — Studio timeline: click a bar to play from it, loop a region, regenerate a bar range of one part (US-43–US-44)
 - v15 — energy / swing macros while playing, setlists chaining pieces, delete a piece on the FM-1 (US-45–US-46, US-52) — verified
 - v16 — longer songs: pieces up to the library's free space, received into and streamed from flash, sent whole by fm1c / Studio (US-47–US-49; decision 71)
+- v17 — the COMPOSER firmware's look: clean, friendly, every control's meaning on screen (US-55)
