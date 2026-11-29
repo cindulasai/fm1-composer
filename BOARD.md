@@ -44,7 +44,7 @@
 | US-41 | Studio mixer: per-channel volume, effects, master | 1 | proven | 0 |
 | US-42 | The mixer's volume and pan go to the FM-1 with Send | 1 | proven | 0 |
 | US-45 | ENERGY and SWING macros while a piece plays | 1 | proven | 0 |
-| US-46 | Setlists: pieces played back to back | 1 | todo | 0 |
+| US-46 | Setlists: pieces played back to back | 1 | proven | 0 |
 | US-50 | Newer FM-1 units (UC25HQ80 flash) proven supported | 11 | proven | 0 |
 
 ## Impediments
