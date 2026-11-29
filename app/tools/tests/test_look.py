@@ -290,3 +290,24 @@ def test_55_1_every_tour_screen_and_the_readme_picture_are_what_the_firmware_dra
         want = APP / "docs/fm1-screens.png" if n == "readme.png" else ref / n
         d = ImageChops.difference(Image.open(tmp_path / n).convert("RGB"), Image.open(want).convert("RGB")).getbbox()
         assert d is None, f"{n} differs from {want.relative_to(APP)} in {d}"
+
+
+def test_55_3_the_loop_pill_comes_first_and_the_section_pills_follow_it(tmp_path):
+    """SEQ in PLAYER: LOOP is drawn at the strip's left, every section pill to the right of it, none overlapping it"""
+    lines, t = push(100, piece("loops", 3, 8, 1200, ("intro", "verse", "hook"), seed=2))
+    lines += [f"{t + 300} btn {BTN['PLAY']}", f"{t + 700} btn {BTN['SEQ']}"]
+    log = run(tmp_path, "loop55", lines, t + 1500)
+    from conftest import screen_full as drawn                                       # (every text drawn, in place)
+    strip = [(ms, x, txt) for ms, y, x, c, txt in drawn(log) if y == UI.SECT and ms >= t + 700]
+    on = [ms for ms, x, txt in strip if txt == "LOOP"]                                # the strip drawn with LOOP on
+    row = [(x, txt) for ms, x, txt in strip if on and ms == on[0]]
+    loop = [x for x, txt in row if txt == "LOOP"]
+    secs = [x for x, txt in row if re.match(r"^\d ", txt)]
+    assert loop and secs, row
+    assert min(secs) >= max(loop) + text_w("UI_XS", "LOOP") + 8, row
+
+
+def test_55_6_importing_the_font_generator_writes_nothing():
+    import subprocess
+    r = subprocess.run([sys.executable, "-c", "import gen_ui_font"], cwd=APP / "tools", capture_output=True, text=True)
+    assert r.returncode == 0 and r.stdout == "", (r.stdout, r.stderr)

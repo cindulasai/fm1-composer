@@ -229,3 +229,4 @@ app/firmware/src/gfx.c | if (2 * r > h) r = h / 2; | 2r == h means r == h / 2 al
 app/firmware/src/gfx.c | if (2 * r > w) r = w / 2; | 2r == w means r == w / 2 already: the clamp changes nothing at the boundary
 app/firmware/src/ui.c | static uint16_t role_c(uint32_t r) { return ROLE_C[r < ROLE_COUNT ? r : ROLE_OTHER]; } | roles come from pieces piece_check passed, and it refuses a role at or past ROLE_COUNT (piece.h:126): r == ROLE_COUNT never reaches here
 app/firmware/src/composer.c | if (fm1_ms >= SPLASH_MS || pressed || keys || fm1_enc_any()) splash_on = 0; | the start screen ending at 1200 or 1201 ms: one millisecond, nothing on screen or in sound can tell
+app/firmware/src/ui.c | int32_t rw = right && right[0] ? text_w(&UI_S, right) : 0; | every u_head caller passes a string (a literal, a buffer, or sound_name, never NULL); for a string, || gives text_w("") = 0 on an empty one: equivalent
