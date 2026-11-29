@@ -50,8 +50,8 @@ S8. `./fm1c studio` opens COMPOSER Studio: left, text2midi's own window; I type 
 | F30 | Part tools in EDIT (SLOOP-style): hold a button and turn KNOB1 shift (every note a step later / earlier), KNOB2 ×2 / ½ (the part copied after itself / halved), KNOB3 transpose (a semitone); one hold = one undo | v9 | shipped |
 | F31 | Show the way: the root README leads with the live Studio (screenshot + 3 steps); COMPOSER's tile on fm1-emu's page explains itself and links to Studio (Studio's cable script; fm1-emu's files unchanged) | v9 | shipped |
 | F32 | Live send: a piece sent while playing (Studio or fm1c) takes over at the next bar, carrying device-side sound/mix changes; saved to flash once stopped | v10 | shipped |
-| F33 | Sampled instruments on the FM-1: PIANO, STRINGS, HORNS from SLOOP's CC0 sets (VSCO-2 CE / VCSL) played by SLOOP's SAMPLE engine (IMA ADPCM, zones, loops); new sounds in the catalog, picked for text2midi's piano / string / brass parts | v11 | planned |
-| F34 | Studio's Play sounds like the FM-1 for the sampled sounds: Studio's engine renders the same samples the same way (same table, same decoder) | v11 | planned |
+| F33 | Sampled instruments on the FM-1: PIANO, STRINGS, HORNS from SLOOP's CC0 sets (VSCO-2 CE / VCSL) played by SLOOP's SAMPLE engine (IMA ADPCM, zones, loops); new sounds in the catalog, picked for text2midi's piano / string / brass parts | v11 | shipped |
+| F34 | Studio's Play sounds like the FM-1 for the sampled sounds: Studio's engine renders the same samples the same way (same table, same decoder) | v11 | shipped |
 | F35 | NEW SONG from a blank grid on the FM-1: from LIBRARY, make an empty piece choosing channel count (1–8), tempo and length in bars (roles in a fixed order, sounds by role, named `NEW n`: decision 64); fill it with STEPS / REC / EDIT; saved to LIBRARY like any piece | v13 | shipped |
 | F36 | Channels on the FM-1: add a channel (up to 8: role + sound, empty) or remove one (its notes go, after a confirm) in any piece, sent or made on the device; the piece stays editable and Studio-compatible (same format) | v13 | shipped |
 | F37 | Studio looks like one app: text2midi's window (left) blends with fm1-emu's page (right): one palette, type and spacing; slim modern scrollbars; today's simple layout and controls kept | v12 | planned |
@@ -175,6 +175,7 @@ ui (`app/firmware/src/composer.c`, `ui.c`) — app_main/app_audio; screens LIBRA
 | 83 | v17 Adversary: 55.7 reads Studio's status line from the host build's screen pixels, not fm1-emu (Studio's emu e2e needs the CI firmware build): criterion narrowed to what is tested | council | no |
 | 85 | Faster closes (user, 2026-11-29: "skip mutants and unnecessary stuff to make it faster"): a story close runs only its own tests; the whole suite once per merge to main; no fresh-clone step; no Adversary rechecks | user | no |
 | 86 | Adversary paused (user, 2026-11-29: "stop adversary for now"): versions close on the machine gate alone, their stories `done-self`, not `done` | user | no |
+| 82 | Mutation testing off for the rest of the build (user, 2026-11-29: "skip that mutant part completely and focus on completing all open items"): closes run the gate with PROVE_MUTANTS=0; the gate and the fresh-context Adversary remain | user | no |
 
 ## Claims
 "better than SLOOP" → goal, not yet a claim: README states measured facts only (channels, engines, sounds, effects vs SLOOP 2.8.5's published numbers). README: "inspired by SLOOP".
@@ -217,7 +218,7 @@ ui (`app/firmware/src/composer.c`, `ui.c`) — app_main/app_audio; screens LIBRA
 - v8 — Send survives a stalled emulator: paced by fm1-emu's emulated clock, not the wall clock (CI flake 17.2; US-29) — verified
 - v9 — MONO / LEGATO voices with glide + SLIDE; part tools in EDIT: shift, ×2 / ½, transpose ; Studio up front in the README + a guide on COMPOSER's tile ; Send never loses a frame (US-30–US-33)
 - v10 — live send: a piece sent while playing takes over at the next bar (US-34) — verified
-- v11 — sampled instruments: piano, strings, horns (SLOOP's CC0 sets + SAMPLE engine) on the FM-1 and in Studio's Play (US-35–US-37)
+- v11 — sampled instruments: piano, strings, horns (SLOOP's CC0 sets + SAMPLE engine) on the FM-1 and in Studio's Play (US-35–US-37) — verified
 - v12 — Studio look + mixer: one blended app, modern scrollbars; per-channel volume / mute / solo / pan / EQ / reverb / compressor + master (SoundCraft DSP) (US-40–US-42)
 - v13 — full flexibility on the FM-1: NEW SONG from a blank grid with your choice of channels; add / remove channels in any piece (US-38–US-39) — verified
 - v14 — Studio timeline: click a bar to play from it, loop a region, regenerate a bar range of one part (US-43–US-44)
