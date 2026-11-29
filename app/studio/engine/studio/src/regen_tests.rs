@@ -80,3 +80,15 @@ fn test_44_3_the_same_range_twice_and_an_empty_take_and_a_project_file() {
     let l = bar_lines(&e).unwrap();
     assert_eq!(notes(&e, "lead").iter().filter(|n| n.0 >= l[2]).count(), before, "the rest as it was");
 }
+
+#[test]
+fn test_44_1_regenerated_with_another_part_locked_it_locks_too_once() {
+    let mut s = open("funk-classic-1");
+    s.lock("bass", true).unwrap();
+    regen_bars(&mut s, "lead", 2, 3, 1).unwrap();
+    let locked: Vec<String> = s.view().unwrap().tracks.into_iter().filter(|t| t.locked).map(|t| t.id).collect();
+    assert_eq!(locked, ["lead", "bass"], "the regenerated part locks beside the one already locked");
+    let p: serde_json::Value = serde_json::from_str(&s.save().unwrap()).unwrap();
+    let n = p["locked"].as_array().unwrap().iter().filter(|x| *x == "lead").count();
+    assert_eq!(n, 1, "lead locked once");
+}

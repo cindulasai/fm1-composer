@@ -36,6 +36,8 @@ def test_41_2_a_strip_per_part_and_a_master_fader(studio):
     f.click("button[aria-label='Effects bass']")
     fx = f.get_by_role("dialog", name="Effects bass")
     assert fx.is_visible() and "Studio" in fx.inner_text()                    # labelled: heard in Studio only
+    assert fx.locator(".studio-tag").get_attribute("title") == \
+        "Heard in Studio; Send gives the FM-1 volume and pan, mute and the effects stay here"   # what Send does (US-42)
     assert [fx.locator("input").nth(i).get_attribute("aria-label") for i in range(6)] == \
         [f"{x} bass" for x in ("Pan", "Low", "Mid", "High", "Compressor", "Reverb")]
     page.keyboard.press("Escape")
@@ -160,7 +162,8 @@ def test_41_5_eight_parts_with_every_effect_render_faster_than_twice_real_time(s
 MIX_TESTS = ("fader_at_the_floor_is_silence", "minus_6_db_is_half_the_amplitude", "pan_hard_left_silences_the_right",
              "low_shelf_minus_12_cuts_below_200_hz_by_9_db", "solo_leaves_only_the_soloed_channel",
              "everything_at_plus_6_never_passes_full_scale_or_nan", "reverb_send_adds_a_tail_after_the_note",
-             "hostile_values_are_cleaned", "settings_stay_across_a_reload_of_the_same_channels")
+             "hostile_values_are_cleaned", "settings_stay_across_a_reload_of_the_same_channels",
+             "minus_6_db_is_half_the_amplitude_on_the_right_too")
 
 
 def test_41_1_the_mixer_renders_gain_pan_eq_solo_reverb_and_clips_softly():
@@ -173,3 +176,119 @@ def test_41_1_the_mixer_renders_gain_pan_eq_solo_reverb_and_clips_softly():
     assert r.returncode == 0, out[-3000:]
     for name in MIX_TESTS:
         assert f"mixer::tests::test_41_1_{name} ... ok" in out, name
+
+
+def test_41_2_each_parts_fader_changes_that_parts_measured_level(studio):
+    """one part heard alone (the others muted): rendered on, it sounds; its own fader down, silence; back up, it sounds"""
+    page, _, _ = studio()
+    f = open_piece(page)
+    play(page, f)
+    peak = lambda s: f.evaluate("s => window.studioDesk.bench(s)", s)[1]             # noqa: E731
+    sounds = lambda: any(peak(1) > 0.005 for _ in range(32))                          # noqa: E731  (renders on until it plays)
+    for p in PARTS:
+        others = [q for q in PARTS if q != p]
+        for q in others:
+            f.click(f"button[aria-label='Mute {q}']")
+        assert sounds(), f"{p} alone sounds"
+        slide(f, f"Volume {p}", -60)
+        peak(1)                                                                       # the tail fades
+        assert max(peak(0.5) for _ in range(4)) < 1e-4, f"{p} down: silence"
+        slide(f, f"Volume {p}", 0)
+        assert sounds(), f"{p} back up sounds"
+        for q in others:
+            f.click(f"button[aria-label='Mute {q}']")
+
+
+def _brief(n, title):
+    import json
+    from test_engine import BRIEFS
+    b = json.loads((BRIEFS / "hiphop-lofi-1.json").read_text())
+    roles = ["lead", "counter", "chords", "pad", "bass", "drums", "percussion", "arp"]
+    src = b["tracks"]
+    b["tracks"] = [{**src[k % len(src)], "id": roles[k], "role": roles[k]} for k in range(n)]
+    b["identity"]["title"] = title
+    return json.dumps(b)
+
+
+def test_41_5_solo_then_a_new_take_one_and_eight_parts_and_effects_while_fitting(studio):
+    from test_studio_t2m import make
+    errors = []
+    page, _, _ = studio()
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    f = open_piece(page)
+    play(page, f)
+    f.click("button[aria-label='Solo lead']")
+    seed = f.evaluate("() => window.studioDesk.call('view').seed")
+    f.click("button:has-text('New take')")                                   # the solo'd take replaced
+    f.wait_for_function("s => window.studioDesk.call('view').seed !== s", arg=seed)
+    ms, peak, finite = f.evaluate("() => window.studioDesk.bench(1)")
+    assert finite, "a new take after a solo: no NaN"
+    page, _, _ = studio(script=[("reply", _brief(1, "One Part")), ("reply", _brief(8, "Eight Parts"))])
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    from test_studio_t2m import frame
+    f = frame(page)
+    for title in ("One Part", "Eight Parts"):
+        make(f)
+        f.locator("h2", has_text=title).wait_for(timeout=30000)
+        n = len(f.evaluate("() => window.studioDesk.call('view').tracks"))
+        f.wait_for_function("n => window.studioMixer.state().strips.length === n", arg=n)
+        assert n == (1 if title == "One Part" else 8), (title, n)
+        for t in range(n):
+            f.evaluate("t => window.studioDesk.call('strip', {track: t, low: 12, comp: 1, reverb: 1, pan: -1})", t)
+        f.get_by_role("button", name="Play", exact=True).click()
+        made = f.evaluate("() => { const m = window.studioDesk.fitted(); return [m.channels, m.f1p.length] }")   # Send's fit, effects on
+        assert 1 <= made[0] <= n and made[1] > 48, made                       # (fit keeps what the FM-1 can play)
+        ms, peak, finite = f.evaluate("() => window.studioDesk.bench(1)")
+        assert finite and peak <= 1.0, (title, peak)
+        f.get_by_role("button", name="Stop", exact=True).click() if f.get_by_role("button", name="Stop", exact=True).count() else None
+    assert not errors, errors
+
+
+def test_41_2_each_strip_has_a_pan_and_the_fx_panels_pan_follows_it(studio):
+    page, _, _ = studio()
+    f = open_piece(page)
+    for p in PARTS:
+        assert f.locator(f".strip input[aria-label='Pan {p}']").is_visible()
+    slide(f, "Pan lead", -0.5)
+    assert f.evaluate("() => window.studioDesk.call('mixer').strips")[0]["pan"] == -0.5      # the engine has it
+    f.click("button[aria-label='Effects lead']")
+    fx = f.get_by_role("dialog", name="Effects lead")
+    assert fx.locator("input[aria-label='Pan lead']").input_value() == "-0.5"              # the FX panel shows it
+    fx.locator("input[aria-label='Pan lead']").evaluate("e => { e.value = '0.3'; e.dispatchEvent(new Event('input')); }")
+    assert f.locator(".strip > .studio-add input[aria-label='Pan lead']").input_value() == "0.3"   # and the strip follows
+    assert f.evaluate("() => window.studioMixer.state().strips")[0]["pan"] == 0.3
+
+
+def test_41_5_a_solo_on_a_part_the_next_piece_lacks_does_not_silence_it(studio):
+    import json
+    from test_engine import BRIEFS
+    from test_studio_t2m import frame, make
+    b = json.loads((BRIEFS / "hiphop-lofi-1.json").read_text())
+    b["tracks"] = [{**t, "id": "bass", "role": "bass"} for t in b["tracks"] if t["role"] == "bass"][:1]
+    b["identity"]["title"] = "Bass Only"
+    page, _, _ = studio(script=[("reply", json.dumps(b))])
+    f = open_piece(page)
+    play(page, f)
+    f.click("button[aria-label='Solo chords']")                               # chords alone (strip 2: a solo kept by
+                                                                              # position would silence the bass)
+    stop = f.get_by_role("button", name="Stop", exact=True)
+    (stop if stop.count() else f.get_by_role("button", name="Play", exact=True)).click()   # stopped (a piece made while
+    f.wait_for_function("() => !window.studioDesk.call('transport').playing", timeout=10000)   # playing does not open: Backlog)
+    f = frame(page)
+    make(f)                                                                   # a new piece with no lead at all
+    f.locator("h2", has_text="Bass Only").wait_for(timeout=30000)
+    f.get_by_role("button", name="Play", exact=True).click()
+    peaks = [f.evaluate("() => window.studioDesk.bench(1)")[1] for _ in range(24)]   # its bass comes in after ~12 s
+    assert max(peaks) > 0.05, peaks                                           # heard: the solo did not stick
+
+
+def test_41_2_the_strip_pan_moves_the_open_fx_panels_pan_and_nothing_else(studio):
+    page, _, _ = studio()
+    f = open_piece(page)
+    f.click("button[aria-label='Effects lead']")
+    fx = f.get_by_role("dialog", name="Effects lead")
+    low = fx.locator("input[aria-label='Low lead']").input_value()
+    f.locator(".strip > .studio-add input[aria-label='Pan lead']").evaluate(
+        "e => { e.value = '0.7'; e.dispatchEvent(new Event('input')); }")     # the strip's pan, panel open
+    assert fx.locator("input[aria-label='Pan lead']").input_value() == "0.7"
+    assert fx.locator("input[aria-label='Low lead']").input_value() == low   # the EQ did not move with it

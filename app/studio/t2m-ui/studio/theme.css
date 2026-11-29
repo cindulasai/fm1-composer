@@ -47,6 +47,7 @@ div.mixer[role="group"] { display: grid; grid-template-columns: repeat(auto-fill
 div.mixer[role="group"] > .strip { display: flex; min-width: 0; }
 div.mixer[role="group"] > .strip > .studio-add { flex: 1; min-width: 0; }
 div.mixer[role="group"] > .strip input[type="range"] { flex: 1; min-width: 40px; width: auto; }
+div.mixer[role="group"] > .strip input.studio-pan { flex: 0 1 28px; min-width: 20px; }   /* pan: short, the fader keeps the room */
 div.mixer[role="group"] > .studio-master { display: flex; min-width: 0; }
 div.mixer[role="group"] > .studio-master input[type="range"] { flex: 1; min-width: 40px; width: auto; }
 div.mixer[role="group"] > .loop { display: flex; align-items: center; gap: 4px; }
@@ -60,14 +61,12 @@ div.mixer[role="group"] > .loop { display: flex; align-items: center; gap: 4px; 
 .studio-ruler button.in { background: color-mix(in srgb, var(--accent) 22%, transparent); }
 .studio-ruler button:hover, .studio-ruler button:focus-visible { background: color-mix(in srgb, var(--accent) 12%, transparent); outline: none; }
 .studio-pos { position: absolute; left: 0; top: 0; width: 160px; font: 12px/22px var(--c-font); font-variant-numeric: tabular-nums; }
-
 /* US-44: Regenerate bars of one part */
 .studio-regen { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0; font-size: 13px; }
 .studio-regen .name { font-weight: 600; }
 .studio-regen input[type=number] { width: 4.2em; }
 .studio-regen button[aria-pressed=true] { outline: 2px solid var(--accent); }
 .studio-regen output { flex-basis: 100%; color: var(--c-muted); min-height: 1.2em; }
-
 /* Studio's own controls (mixer FX, Regenerate) look like text2midi's: same surface, line, radius, type */
 .studio-regen button, .studio-regen select, .studio-regen input[type=number], .studio-fxbtn {
   box-sizing: border-box; height: 30px; padding: 0 12px; background: var(--panel-2); color: var(--text);
@@ -81,7 +80,6 @@ div.mixer[role="group"] > .loop { display: flex; align-items: center; gap: 4px; 
 .studio-regen .name { margin-right: 4px; }
 .studio-fxbtn { height: 24px; padding: 0 8px; font-size: 12px; }
 .studio-fxbtn[aria-expanded=true] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
-
 /* phones: text2midi's list above the piece (its 260 px column would leave the piece a sliver) */
 @media (max-width: 720px) {
   #app .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; height: auto; min-height: 100%; }

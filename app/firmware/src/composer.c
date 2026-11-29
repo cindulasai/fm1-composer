@@ -4,11 +4,13 @@
  * Built on Dinghy (zvenson) / Felucca (Leo Kuroshita, Hugelton Instruments) / SLOOP (isod89): platform.c, everything below it.
  * Sound engines: Felucca-Engines (MIT), app/engines. The chip's rules: docs/RULES.md.
  *
- * LIBRARY: SELECT turns, PLAY opens the piece, playing it.
+ * LIBRARY: SELECT turns, PLAY opens the piece, playing it; SAVE: NEW SONG (US-38), an empty piece of the channels,
+ * roles, tempo and bars set up there, saved at once as NEW n and opened in PLAYER.
  * PLAYER: PLAY starts / stops; KNOB1 (or SELECT) picks a channel, PRESETS its sound (a drum channel: the 35 kits),
  * KNOB2 the tempo, KNOB3 / KNOB4 its voice (US-30: AUTO = the sound's SLOOP mode + glide, POLY, MONO, LEGATO) / glide,
  * saved in the piece (SAVE); white keys F3..F4 (1..8) mute a channel, holding SEL a key solos it; SAVE keeps the sounds, mutes,
- * tempo for this piece; HOME goes back to the library (and stops). A piece with sections: the keys above F4 (F#4..G5)
+ * tempo for this piece; HOME goes back to the library (and stops). Holding SEL: OCT+ adds a channel, OCT- removes the
+ * selected one once PLAY says yes (US-39). A piece with sections: the keys above F4 (F#4..G5)
  * launch section 1..14 (OCT+ 15..24), at the next bar line; SEQ loops the playing section.
  * KEYS (US-24, live.c): ARP turns it on / off: the 27 keys then play the selected channel's sound in the piece's key
  * (OCT- / OCT+ move them, ENV cycles the auto-chords, KNOB3 the scale, KNOB4 the root). MIDI IN (USB or the jack)
@@ -66,6 +68,7 @@ static uint8_t play_buf[PIECE_MAX_BYTES] POOL;  /* the piece being played, copie
 static volatile uint8_t idle_ok;
 static uint32_t scr, cur, top, dirty = D_ALL;
 static uint32_t loaded_id = 0xFFFFFFFFu, sel, mute, solo, tempo_x10, save_pending;
+static uint32_t rm_ask;                         /* US-39: the channel + 1 a removal waits on (0: none) */
 /* EDIT: the cursor's tick, grid (index into GRID), the keys' octave, the next new note, unsaved edits, HOME armed */
 static const uint16_t GRID[4] = {12, 24, 48, 96};
 static uint32_t ed_tick, ed_gi = 1, ed_len = 24, ed_vel = 100, edited, discard, preview;
@@ -74,6 +77,9 @@ static uint8_t role[PIECE_MAX_CH], snd[PIECE_MAX_CH];
 static uint8_t fxv[PIECE_MAX_CH][FX_N];          /* FX: each channel's effects; the row picked */
 static uint32_t fxrow;
 static uint32_t sloop, spage;                   /* PLAYER: section loop on; the sections the keys launch (14 a page) */
+static int32_t mac_e;                           /* (US-45) ENERGY -50..+50, SWING 0..100: performance only, never saved */
+static uint32_t mac_s;
+static char mac_txt[16];
 static char snext[24];                          /* "NEXT VERSE1" */
 static uint32_t st_step, st_base, st_len = 1, st_vel = 100, st_play;   /* STEPS: cursor, start tick, next note; playhead */
 static uint32_t rc_seen, rc_shown;              /* REC: the recorder's edits taken in; its state on screen */
@@ -93,7 +99,9 @@ static void app_audio(int32_t *out, uint32_t n)
     }
 }
 
-static int app_sysex(const uint8_t *p, uint32_t n) { return xfer_frame(p, n, fm1_ms, player_playing()); }
+#define SPLASH_MS 1200u
+static uint32_t splash_on = 1;                /* the start screen is up: the first screen waits (US-55) */
+static int app_sysex(const uint8_t *p, uint32_t n) { splash_on = 0; return xfer_frame(p, n, fm1_ms, player_playing()); }
 
 /* MIDI IN: notes on the piece's channels (live.c), as long as the synth's queue has room for what one may post (so a
  * call from a redraw never waits); a lost note message (the main loop only): every MIDI note ends */
@@ -101,7 +109,7 @@ static void midi_in(int main_loop)
 {
     uint8_t st, d1, d2;
     while (sq_w - sq_r <= 32u - 2u && midi_get(&st, &d1, &d2))
-        if (scr) lk_midi(st, d1, d2, sel, pl_v.nch);
+        if (scr && scr != 5u) lk_midi(st, d1, d2, sel, pl_v.nch);   /* (not in LIBRARY or NEW SONG: no piece open) */
     if (main_loop && midi_in_lost) {
         midi_in_lost = 0;
         lk_midi_off();
@@ -113,7 +121,9 @@ static void app_idle(void)
     if (idle_ok) midi_in(0);
 }
 
-static void set_status(const char *s) { status = s; dirty |= D_FOOT; }
+static uint32_t status_n;                       /* (each set_status: LIBRARY shows what its own buttons said) */
+static const char *lib_msg;
+static void set_status(const char *s) { status = s; status_n++; dirty |= D_FOOT; }
 static int32_t clampi(int32_t v, int32_t lo, int32_t hi) { return v < lo ? lo : v > hi ? hi : v; }
 
 static void post(uint32_t op, uint32_t ch, uint32_t a, uint32_t b)
@@ -202,6 +212,41 @@ static void sound_next(int32_t d)               /* PRESETS: the selected channel
     snd[sel] = (uint8_t)sound_turn(sel, d);
     post(SC_SOUND, sel, snd[sel], 0);           /* (0: the role kept) */
 }
+
+/* ---- setlists (US-46) ----
+ * Up to SET_MAX library pieces (by id) in an order, kept in blob 2. LIBRARY: ARP adds the selected piece, GLO clears
+ * the set, SEQ plays it: the first piece opens and plays; in its last bar the next is read into xf_buf and armed as a
+ * live send (lv_prepare: no new playback path), so it takes over at the end with no gap; lv_take then treats it as
+ * the library piece it is (loaded_id, not unsaved). The last piece plays once and stops (SET DONE). Any stop, a piece
+ * pushed meanwhile or HOME ends the set. Pieces gone from the library drop out when the set starts. */
+#define SET_MAX 16u
+#define SET_MAGIC 0x31544553u                   /* "SET1" */
+#define SET_NONE 0xFFFFFFFFu
+static struct { uint32_t magic, n, id[SET_MAX]; } setl;
+static uint32_t set_on, set_at, set_take = SET_NONE;   /* a set playing; its piece playing; the next one armed */
+static char set_msg[48];
+
+static void set_load(void)
+{
+    if (blob_load(2, &setl, sizeof setl) || setl.magic != SET_MAGIC || setl.n > SET_MAX) {
+        __builtin_memset(&setl, 0, sizeof setl);
+        setl.magic = SET_MAGIC;
+    }
+}
+static int set_save(void) { setl.magic = SET_MAGIC; return blob_save(2, &setl, sizeof setl); }
+
+static void set_say(const char *what, uint32_t k, const char *name)   /* "SET 2/3 NAME", "SET 3: NAME", "SKIPPED NAME" */
+{
+    char n[PIECE_NAME + 1];
+    uint32_t i;
+    for (i = 0; i < PIECE_NAME && name[i]; i++) n[i] = name[i] >= 32 && name[i] <= 126 ? name[i] : '?';
+    n[i] = 0;
+    if (what[0] == 'P') ui_fmt(set_msg, sizeof set_msg, "SET %u/%u %s", (unsigned)(k + 1u), (unsigned)setl.n, n);
+    else if (what[0] == 'A') ui_fmt(set_msg, sizeof set_msg, "SET %u: %s", (unsigned)k, n);
+    else ui_fmt(set_msg, sizeof set_msg, "SKIPPED %s", n);
+    set_status(set_msg);
+}
+
 
 /* ---- live send (US-34) ----
  * A piece staged while playing (xfer.c) is armed in the player, which switches to it at the next bar line in the
@@ -311,12 +356,23 @@ static void lv_take(void)
     edited = discard = 0;                       /* (no device edits on it yet: they alone hold a next switch) */
     lv_unsaved = 1;                             /* saved when playback stops (save_all); replaced before: not saved */
     edit_forget();
+    rm_ask = 0;                                 /* (a removal asked of the old piece: forgotten) */
     lk_keys_off();
     lk_open(&pl_v);
     if (sel >= pl_v.nch) sel = 0;
     sloop = spage = 0;
     ed_tick = st_base = st_step = 0;
     lv_status("LIVE", pl_v.name);
+    if (set_take != SET_NONE) {                 /* (US-46) a set's next piece: the library piece it is */
+        int i = lib_find(set_take);
+        loaded_id = set_take;
+        lv_unsaved = 0;
+        set_take = SET_NONE;
+        set_at++;
+        if (i >= 0) cur = (uint32_t)i;
+        if (set_at + 1u >= setl.n) pl_loop = 0; /* (the last: plays once) */
+        set_say("P", set_at, pl_v.name);
+    }
     dirty = D_ALL;
 }
 
@@ -324,6 +380,7 @@ static void lv_take(void)
 static void lv_put_begins(void)
 {
     lv_take();
+    if (set_take != SET_NONE) { set_take = SET_NONE; set_on = 0; pl_loop = 1; }   /* (US-46) a push ends the set */
     if (pl_nx) { player_next(0, 0, 0, 0); set_status(""); }
 }
 
@@ -352,6 +409,7 @@ static int open_piece(uint32_t i)
     uint32_t ch;
     int n;
     if (!e) return -1;
+    if (mac_e || mac_s) { mac_e = 0; mac_s = 0; player_macros(0, 0); }   /* (US-45) a new piece: no macros */
     player_stop();
     while (player_playing()) platform_poll();
     if ((n = lib_read(i, play_buf, sizeof play_buf)) < 0 || piece_check(play_buf, (uint32_t)n) || player_load(play_buf)) {
@@ -365,6 +423,7 @@ static int open_piece(uint32_t i)
     edit_forget();
     edited = discard = 0;
     ed_tick = 0;
+    rm_ask = 0;
     pf = pref_find(e->id);
     post(SC_ALL_OFF, 0, 0, 0);
     for (ch = 0; ch < PIECE_MAX_CH; ch++) {      /* (piece_view: unused channels are OTHER, default sound, volume 0) */
@@ -394,6 +453,73 @@ static int open_piece(uint32_t i)
     for (ch = 0; ch < PIECE_NAME + 1u; ch++) title[ch] = pl_v.name[ch];
     sel = 0;
     return 0;
+}
+
+/* LIBRARY: ARP adds the selected piece, GLO clears the set */
+static void set_add(uint32_t i)
+{
+    const lib_entry_t *e = lib_entry(i);
+    if (!e) return;
+    if (setl.n >= SET_MAX) { set_status("SET FULL (16)"); return; }
+    setl.id[setl.n++] = e->id;
+    if (set_save()) { setl.n--; set_status("SAVE FAILED"); return; }
+    set_say("A", setl.n, e->name);
+}
+
+/* drop the set's pieces the library no longer has; how many went */
+static uint32_t set_prune(void)
+{
+    uint32_t k, m = 0, gone;
+    for (k = 0; k < setl.n; k++) if (lib_find(setl.id[k]) >= 0) setl.id[m++] = setl.id[k];
+    gone = setl.n - m;
+    setl.n = m;
+    if (gone) set_save();
+    return gone;
+}
+
+/* play the set from its k-th piece: one that cannot be read is skipped */
+static void set_start(uint32_t k)
+{
+    static char gone_msg[32];
+    uint32_t gone = set_prune();
+    int i;
+    if (!setl.n) { set_status(gone ? "THE SET'S PIECES LEFT THE LIBRARY" : "SET IS EMPTY"); return; }
+    for (; k < setl.n; k++) {
+        i = lib_find(setl.id[k]);
+        if (i >= 0 && !open_piece((uint32_t)i)) break;
+        if (i >= 0) set_say("S", 0, lib_entry((uint32_t)i)->name);
+    }
+    if (k >= setl.n) { set_status("SET DONE"); return; }
+    cur = (uint32_t)i;
+    set_on = 1;
+    set_at = k;
+    set_take = SET_NONE;
+    pl_loop = setl.n == 1u ? 0u : 1u;           /* (the last piece plays once) */
+    scr = 1;
+    player_play();
+    dirty = D_ALL;
+    set_say("P", k, pl_v.name);
+    if (gone) { ui_fmt(gone_msg, sizeof gone_msg, "%u PIECE%s LEFT THE SET", (unsigned)gone, gone > 1u ? "S" : ""); set_status(gone_msg); }
+}
+
+/* (main loop, a set playing) in the last bar: the next piece armed as a live send, or (unreadable) skipped */
+static void set_poll(void)
+{
+    uint32_t pos = player_pos(), end = pl_v.len_ticks;
+    if (!set_on || set_take != SET_NONE || pl_nx || set_at + 1u >= setl.n || edited || save_pending) return;
+    if (xf_state != XS_IDLE || pos + 4u * PIECE_PPQ < end) return;
+    while (set_at + 1u < setl.n) {
+        int i = lib_find(setl.id[set_at + 1u]), n = i < 0 ? -1 : lib_read((uint32_t)i, xf_buf, sizeof xf_buf);
+        if (n >= 0 && !piece_check(xf_buf, (uint32_t)n)) {
+            set_take = setl.id[set_at + 1u];
+            lv_prepare(1);
+            set_say("P", set_at, pl_v.name);    /* (lv_prepare says NEXT: the footer keeps what plays) */
+            return;
+        }
+        if (i >= 0) set_say("S", 0, lib_entry((uint32_t)i)->name);
+        set_at++;                               /* (unreadable: the one after it) */
+    }
+    pl_loop = 0;                                /* (none left to follow: this one plays out) */
 }
 
 static void save_prefs(void)
@@ -458,10 +584,84 @@ static void rc_sync(void)
 
 static const uint8_t WHITE_KEY[8] = {0, 2, 4, 6, 7, 9, 11, 12};   /* F3 G3 A3 B3 C4 D4 E4 F4: fm1_in.notes bits */
 
+/* US-39: add / remove a channel (PLAYER, holding SEL: OCT+ adds one after the last, OCT- removes the selected one,
+ * once PLAY says yes). The per-channel choices (sound, effects, mute, solo) move with their channels; an edit. */
+static const uint8_t NS_ROLES[PIECE_MAX_CH];
+static void chan_synth(uint32_t ch)             /* channel ch's set-up to the synth */
+{
+    post(SC_SOUND, ch, snd[ch], role[ch] + 1u);
+    voice_post(ch);
+    post(SC_LEVEL, ch, pl_v.ch[ch].vol, pl_v.ch[ch].pan);
+    while (synth_fx_post(ch, fxv[ch])) platform_poll();
+    player_mute(ch, (int)(mute >> ch & 1u));
+    player_solo(ch, (int)(solo >> ch & 1u));
+}
+static void chan_add(void)
+{
+    static char b[40];
+    uint32_t n = pl_v.nch, r = ROLE_OTHER, i, k;
+    int e;
+    for (i = 0; i < PIECE_MAX_CH && r == ROLE_OTHER; i++) {   /* the first of NEW SONG's roles the piece lacks */
+        for (k = 0; k < n && role[k] != NS_ROLES[i]; k++) {}
+        if (k == n) r = NS_ROLES[i];
+    }
+    if (n >= PIECE_MAX_CH) { set_status("8 CHANNELS MAX"); return; }
+    if (rc.mode) rc_end(play_buf, ED_OK);
+    player_hold();
+    e = edit_chan_add(play_buf, r, 255u);
+    player_edited();
+    if (e) { set_status("PIECE FULL"); return; }
+    role[n] = (uint8_t)r;
+    snd[n] = (uint8_t)sound_default(r);
+    fx_defaults(r, fxv[n]);
+    mute &= ~(1u << n); solo &= ~(1u << n);
+    chan_synth(n);
+    sel = n;
+    edited = 1;
+    ui_fmt(b, sizeof b, "CH %u ADDED: PRESETS PICKS ITS SOUND", n + 1u);
+    set_status(b);
+    dirty |= D_ALL;
+}
+static void chan_remove(uint32_t k)
+{
+    static char b[40];
+    uint32_t n = pl_v.nch, j, f, lo;
+    if (rc.mode) rc_end(play_buf, ED_OK);
+    player_hold();
+    if (edit_chan_remove(play_buf, k)) { player_edited(); set_status("A SONG NEEDS 1 CHANNEL"); return; }
+    player_edited();
+    for (j = k; j + 1u < n; j++) {
+        role[j] = role[j + 1u]; snd[j] = snd[j + 1u];
+        for (f = 0; f < FX_N; f++) fxv[j][f] = fxv[j + 1u][f];
+    }
+    role[n - 1u] = pl_v.ch[n - 1u].role;        /* (piece_view: an unused channel) */
+    snd[n - 1u] = (uint8_t)sound_default(role[n - 1u]);
+    fx_defaults(role[n - 1u], fxv[n - 1u]);
+    lo = (1u << k) - 1u;
+    mute = (mute & lo) | (mute >> (k + 1u) << k);
+    solo = (solo & lo) | (solo >> (k + 1u) << k);
+    post(SC_ALL_OFF, 0, 0, 0);                  /* its notes let go at once; the moved channels' set-ups follow them */
+    for (j = 0; j < PIECE_MAX_CH; j++) chan_synth(j);
+    if (sel >= pl_v.nch) sel = pl_v.nch - 1u;
+    edited = 1;
+    ui_fmt(b, sizeof b, "CH %u REMOVED", k + 1u);
+    set_status(b);
+    dirty |= D_ALL;
+}
+
 static void player_input(uint32_t pressed, uint32_t keys)
 {
     int32_t d;
     uint32_t k;
+    if (rm_ask && (pressed & 1u << BTN_PLAY)) { k = rm_ask - 1u; rm_ask = 0; chan_remove(k); return; }   /* yes (any
+                                                 * other button: the main loop keeps it) */
+    if ((fm1_in.buttons & 1u << BTN_SEL) && (pressed & (1u << BTN_OCT_UP | 1u << BTN_OCT_DOWN))) {
+        static char b[40];
+        if (pressed & 1u << BTN_OCT_UP) chan_add();
+        else if (pl_v.nch < 2u) set_status("A SONG NEEDS 1 CHANNEL");
+        else { rm_ask = sel + 1u; ui_fmt(b, sizeof b, "REMOVE CH %u? PLAY = YES", sel + 1u); set_status(b); }
+        return;
+    }
     if (rc.mode && (pressed & (1u << BTN_PLAY | 1u << BTN_REC))) {   /* the pass (or its count-in) ends */
         rc_end(play_buf, ED_OK);
         pressed &= ~(1u << BTN_REC);
@@ -521,6 +721,11 @@ static void player_input(uint32_t pressed, uint32_t keys)
         if (pressed & 1u << BTN_OCT_DOWN && lk.oct > -3) lk.oct--;
         if (ch0 != (uint32_t)lk.t.p[P_CHORD] || oct0 != (uint32_t)lk.oct || sc0 != lk_scale() || r0 != (uint32_t)lk.t.p[P_ROOT])
             keys_status();
+    } else if (fm1_in.buttons & 1u << BTN_SEL) {   /* (US-45) SEL held: KNOB3 ENERGY, KNOB4 SWING */
+        int32_t de = fm1_enc_take(ENC_KNOB3), ds = fm1_enc_take(ENC_KNOB4);
+        if (de) { mac_e = clampi(mac_e + de, -50, 50); ui_fmt(mac_txt, sizeof mac_txt, "ENERGY %s%u", mac_e > 0 ? "+" : mac_e < 0 ? "-" : "", (unsigned)(mac_e < 0 ? -mac_e : mac_e)); }
+        if (ds) { mac_s = (uint32_t)clampi((int32_t)mac_s + ds, 0, 100); ui_fmt(mac_txt, sizeof mac_txt, "SWING %u", (unsigned)mac_s); }
+        if (de || ds) { player_macros(mac_e, mac_s); set_status(mac_txt); }
     } else {                                    /* the selected channel's voice */
         int32_t dm = fm1_enc_take(ENC_KNOB3), dg = fm1_enc_take(ENC_KNOB4);
         if (dm || dg) voice_turn(dm, dg);
@@ -547,7 +752,7 @@ static void player_input(uint32_t pressed, uint32_t keys)
     }
     for (k = 0; k < SECT_KEYS; k++) {           /* launch: at the next bar line; stopped, it plays from its start */
         uint32_t s = spage * SECT_KEYS + k;
-        char n[PIECE_SNAME + 1];
+        piece_sname_t n;
         if (!(keys >> (SECT_KEY0 + k) & 1u) || s >= pl_v.nsect) continue;
         player_launch(s);
         piece_sect_name(&pl_v, s, n);
@@ -812,15 +1017,130 @@ static void steps_input(uint32_t pressed, uint32_t keys)
     }
 }
 
-static void library_input(uint32_t pressed)
+/* NEW SONG (US-38, scr 5): KNOB1 the channels (1..8), SELECT picks one, PRESETS its role, KNOB2 the tempo, KNOB3 the
+ * bars; PLAY makes the empty piece (saved to the library at once, as NEW n) and opens it in the PLAYER; HOME cancels */
+static const uint8_t NS_ROLES[PIECE_MAX_CH] = {ROLE_DRUMS, ROLE_BASS, ROLE_CHORDS, ROLE_LEAD, ROLE_PAD, ROLE_ARP,
+                                               ROLE_COUNTER, ROLE_PERC};
+static ns_t ns;
+static char ns_name[PIECE_NAME + 1];
+static void newsong_open(void)
 {
-    int32_t d = fm1_enc_take(ENC_SELECT);
-    uint32_t n = lib_count();
+    uint32_t i;
+    ns.n = 4u; ns.sel = 0; ns.tempo_x10 = 1200u; ns.bars = 8u;
+    for (i = 0; i < PIECE_MAX_CH; i++) ns.role[i] = NS_ROLES[i];
+    scr = 5u;
+    dirty = D_ALL;
+    set_status("PLAY MAKES IT  HOME CANCELS");
+}
+static int ns_taken(const char *nm)            /* a library piece of this name? */
+{
+    uint32_t i, k;
+    for (i = 0; i < lib_count(); i++) {
+        const lib_entry_t *e = lib_entry(i);
+        for (k = 0; e && e->name[k] == nm[k] && nm[k]; k++) {}
+        if (e && e->name[k] == nm[k]) return 1;
+    }
+    return 0;
+}
+static void newsong_input(uint32_t pressed)
+{
+    int32_t d;
+    if ((d = fm1_enc_take(ENC_KNOB1)) != 0) {
+        ns.n = (uint32_t)clampi((int32_t)ns.n + d, 1, (int32_t)PIECE_MAX_CH);
+        if (ns.sel >= ns.n) ns.sel = ns.n - 1u;
+        dirty |= D_LIST;
+    }
+    if ((d = fm1_enc_take(ENC_SELECT)) != 0) { ns.sel = (uint32_t)clampi((int32_t)ns.sel + d, 0, (int32_t)ns.n - 1); dirty |= D_LIST; }
+    if ((d = fm1_enc_take(ENC_PRESETS)) != 0) {
+        int32_t r = ((int32_t)ns.role[ns.sel] + d) % (int32_t)ROLE_COUNT;
+        ns.role[ns.sel] = (uint8_t)(r < 0 ? r + (int32_t)ROLE_COUNT : r);
+        dirty |= D_LIST;
+    }
+    if ((d = fm1_enc_take(ENC_KNOB2)) != 0) { ns.tempo_x10 = (uint32_t)clampi((int32_t)ns.tempo_x10 + d * 10, 400, 2400); dirty |= D_HEAD; }
+    if ((d = fm1_enc_take(ENC_KNOB3)) != 0) { ns.bars = (uint32_t)clampi((int32_t)ns.bars + d, 1, 64); dirty |= D_HEAD; }
+    if (pressed & 1u << BTN_HOME) { scr = 0; dirty = D_ALL; status = ""; return; }
+    if (pressed & 1u << BTN_PLAY) {
+        uint32_t k, len;
+        int32_t id;
+        int i;
+        for (k = 1u; k < 1000u; k++) { ui_fmt(ns_name, sizeof ns_name, "NEW %u", k); if (!ns_taken(ns_name)) break; }
+        len = edit_blank(play_buf, ns.n, ns.role, ns.tempo_x10, ns.bars * PIECE_PPQ * 4u, ns_name);
+        id = lib_put(ns_name, play_buf, len);
+        if (id < 0) { set_status(id == LIB_FULL ? "LIBRARY FULL" : "SAVE FAILED"); return; }   /* nothing made */
+        if ((i = lib_find((uint32_t)id)) < 0 || open_piece((uint32_t)i)) return;
+        cur = (uint32_t)i;
+        scr = 1;
+        dirty = D_ALL;
+        set_status("EMPTY: FILL IT WITH STEPS OR REC");
+    }
+}
+
+/* (US-52) LIBRARY: FX asks to delete the selected piece, FX again deletes it (lib_del: atomic, as fm1c delete); the
+ * set and the loaded piece let go of it, the selection stays in range */
+static uint32_t del_ask = SET_NONE;             /* the library id the question is about (SET_NONE: none) */
+static void library_delete(uint32_t n)
+{
+    static char del_msg[40];
+    const lib_entry_t *e = n ? lib_entry(cur) : 0;
+    char nm[PIECE_NAME + 1];
+    uint32_t id, k, max;
+    if (!e) { del_ask = SET_NONE; set_status("LIBRARY IS EMPTY"); return; }
+    id = e->id;
+    max = del_ask == id ? PIECE_NAME : 13u;     /* (the question's name cut to keep "? FX = YES" on the 30 characters) */
+    for (k = 0; k < max && e->name[k]; k++) nm[k] = e->name[k] >= 32 && e->name[k] <= 126 ? e->name[k] : '?';
+    nm[k] = 0;
+    if (del_ask != id) {
+        del_ask = id;
+        ui_fmt(del_msg, sizeof del_msg, "DELETE %s? FX = YES", nm);
+        while (k > 1u && text_w(&UI_S, del_msg) > 232) {   /* (US-55: cut by width, so the status line keeps it whole) */
+            nm[--k] = 0;
+            ui_fmt(del_msg, sizeof del_msg, "DELETE %s..? FX = YES", nm);
+        }
+        set_status(del_msg);
+        return;
+    }
+    del_ask = SET_NONE;
+    if (lib_del(id) != LIB_OK) { set_status("DELETE FAILED"); return; }
+    if (loaded_id == id) loaded_id = 0xFFFFFFFFu;
+    set_prune();
+    n = lib_count();
+    if (cur >= n) cur = n ? n - 1u : 0u;
+    ui_fmt(del_msg, sizeof del_msg, "DELETED %s", nm);
+    set_status(del_msg);
+    dirty |= D_HEAD | D_LIST;
+}
+
+/* (US-46) LIBRARY: ARP adds the selected piece to the set, GLO clears the set, SEQ plays it */
+static void library_buttons(uint32_t pressed, uint32_t n)
+{
+    if (pressed & 1u << BTN_FX) library_delete(n);
+    if ((pressed & 1u << BTN_ARP) && n) set_add(cur);
+    if (pressed & 1u << BTN_GLO) { set_status(setl.n ? "SET CLEARED" : "SET IS EMPTY"); setl.n = 0; set_save(); }
+    if (pressed & 1u << BTN_SEQ) set_start(0);
+}
+
+static void library_input(uint32_t pressed, uint32_t keys)
+{
+    int32_t d = fm1_enc_take(ENC_SELECT), other = fm1_enc_take(ENC_ALGORITHM) | fm1_enc_take(ENC_KNOB1) | fm1_enc_take(ENC_KNOB2) |
+                                                  fm1_enc_take(ENC_KNOB3) | fm1_enc_take(ENC_KNOB4) | fm1_enc_take(ENC_PRESETS);
+                                                /* (every encoder read here: a turn cancels a delete, and none waits for PLAYER) */
+    uint32_t n = lib_count(), said = status_n;
+    if (del_ask != SET_NONE && ((pressed & ~(1u << BTN_FX)) || d || other || keys)) {   /* (US-52) a delete asked:
+                                                 * anything but FX cancels it, and does nothing else */
+        del_ask = SET_NONE;
+        lib_msg = 0;
+        dirty |= D_FOOT;
+        return;
+    }
+    library_buttons(pressed, n);
+    if (status_n != said && scr == 0) { lib_msg = status; dirty |= D_FOOT; }
     if (d && n) {
+        lib_msg = 0;
         int32_t c = (int32_t)cur + d;
         cur = (uint32_t)(c < 0 ? 0 : c >= (int32_t)n ? (int32_t)n - 1 : c);
         dirty |= D_LIST;
     }
+    if (pressed & 1u << BTN_SAVE) { newsong_open(); return; }   /* NEW SONG (US-38) */
     if ((pressed & 1u << BTN_PLAY) && n && !open_piece(cur)) {
         scr = 1;
         player_play();
@@ -836,6 +1156,8 @@ static void app_main(void)
     lib_mount();
     if (blob_load(0, &prefs, sizeof prefs) || prefs.magic != PREF_MAGIC) prefs_reset();
     if (blob_load(1, &fxprefs, sizeof fxprefs) || fxprefs.magic != FXP_MAGIC) fxprefs_reset();
+    set_load();
+    ui_splash(APP_VER);
     for (;;) {
         uint32_t rel, pressed, keys, playing;
         const char *rc_left;
@@ -846,23 +1168,35 @@ static void app_main(void)
         {                                       /* a frame from the MIDI jack: the same transfer as USB */
             const uint8_t *sp;
             uint32_t sn;
-            if (uart_sysex_get(&sp, &sn)) { xfer_frame(sp, sn, fm1_ms, (int)playing); uart_sysex_done(); }
+            if (uart_sysex_get(&sp, &sn)) { splash_on = 0; xfer_frame(sp, sn, fm1_ms, (int)playing); uart_sysex_done(); }
         }
 #endif
         lv_poll(playing);
+        if (playing) set_poll();
         pressed = fm1_input_edges(&rel);
         keys = fm1_input_note_edges() | (fm1_in.notes & ~held);   /* (also a press shorter than a pass) */
         held = fm1_in.notes;
+        if (splash_on) {                        /* 1.2 s, or until a button, a key, a knob or a transfer (before a screen takes them) */
+            if (fm1_ms >= SPLASH_MS || pressed || keys || fm1_enc_any()) splash_on = 0;
+        }
         rc_left = 0;
         if (scr == 1u && rc.mode && (pressed & (1u << BTN_HOME | 1u << BTN_EDIT | 1u << BTN_LFO | 1u << BTN_FX))) {
             rc_end(play_buf, ED_OK);            /* leaving the PLAYER ends a pass: what it kept shows on the next screen */
             rc_left = rc.msg;                   /* (HOME: that press only ends it, as REC would; the next asks about edits) */
             pressed &= ~(1u << BTN_HOME);
         }
+        if (scr == 1u && rm_ask && (pressed & ~(1u << BTN_PLAY))) {   /* a removal asked: any button but PLAY keeps it */
+            static char kb[40];
+            ui_fmt(kb, sizeof kb, "KEPT CH %u", rm_ask);
+            set_status(kb);
+            rm_ask = 0;
+            pressed = 0;
+        }
         rc_sync();
         if (scr == 0) {
-            fm1_enc_take(ENC_KNOB1); fm1_enc_take(ENC_PRESETS); fm1_enc_take(ENC_KNOB2); fm1_enc_take(ENC_KNOB3);
-            library_input(pressed);
+            library_input(pressed, keys);
+        } else if (scr == 5u) {
+            newsong_input(pressed);
         } else {
             if (scr == 2) {
                 if (pressed & 1u << BTN_HOME) { scr = 1; dirty = D_ALL; tl_on = 0; edit_tools_end(); }
@@ -875,12 +1209,13 @@ static void app_main(void)
                 else steps_input(pressed, keys);
             } else if (pressed & 1u << BTN_HOME) {
                 lk_keys_off();                  /* (only the PLAYER plays the keys) */
-                if ((edited || lv_unsaved) && !discard) { discard = 1; set_status("UNSAVED EDITS: HOME AGAIN TO DISCARD"); }
+                if ((edited || lv_unsaved) && !discard) { discard = 1; set_status("UNSAVED: HOME AGAIN TO DISCARD"); }
                 else {
                     player_stop();
                     while (player_playing()) platform_poll();
                     lk_midi_off();
                     scr = 0;
+                    lib_msg = 0;
                     dirty = D_ALL;
                 }
             } else {
@@ -890,6 +1225,11 @@ static void app_main(void)
         if (rc_left) set_status(rc_left);       /* (over what the screen it went to says) */
         rc_poll(play_buf);
         rc_sync();
+        if (was_playing && !playing && set_on) {   /* (US-46) a stop ends the set: played out, or stopped */
+            uint32_t done = set_at + 1u >= setl.n && set_take == SET_NONE;
+            set_on = 0; set_take = SET_NONE; pl_loop = 1;
+            if (done && !save_pending && !lv_unsaved) { set_status("SET DONE"); was_playing = 0; }
+        }
         if (was_playing && !playing) {
             if (save_pending || lv_unsaved) { save_pending = 0; save_all(); }
             else if (scr) set_status("STOPPED");
@@ -899,6 +1239,8 @@ static void app_main(void)
         if (xf_changed) {
             xf_changed = 0;
             if (cur >= lib_count()) cur = lib_count() ? lib_count() - 1u : 0u;
+            if (del_ask != SET_NONE && !scr) { del_ask = SET_NONE; lib_msg = 0; dirty |= D_FOOT; }   /* (US-52: the
+                                                 * list moved under the question: asked again) */
             dirty |= scr ? 0u : D_LIST;
         }
         if (scr == 1u && (player_section() | player_queued() << 8) != last_sect) {   /* a section began, or was queued */
@@ -915,9 +1257,16 @@ static void app_main(void)
         } else if (scr && last_pos != player_pos()) {
             last_pos = player_pos(); last_beat = last_pos / PIECE_PPQ; dirty |= D_POS;
         }
-        if (dirty) {
+        {                                       /* SEL held or let go in PLAYER: the knob bar shows the macros, or not */
+            static uint32_t sel_was;
+            uint32_t sh = fm1_in.buttons >> BTN_SEL & 1u;
+            if (scr == 1u && sh != sel_was) dirty |= D_FOOT;
+            sel_was = sh;
+        }
+        if (dirty && !splash_on) {
             idle_ok = 1;
-            if (scr == 0) ui_library(dirty, cur, &top);
+            if (scr == 0) ui_library(dirty, cur, &top, lib_msg);
+            else if (scr == 5u) { ns.status = status; ui_newsong(dirty, &ns); }
             else if (scr == 2) {
                 piece_note_t cn[16];
                 uint32_t n = cell_notes(cn);
@@ -935,8 +1284,22 @@ static void app_main(void)
                 ui_fx_t f = {status, sel, role[sel], snd[sel], fxrow, fxv[sel]};
                 ui_fx(dirty, &f);
             } else {
+                char k3[8], k4[8];
+                const char *k3l = "VOICE", *k4l = "GLIDE";
+                if (lk.on) {                    /* KEYS: KNOB3 the scale, KNOB4 the root */
+                    k3l = "SCALE"; k4l = "ROOT";
+                    ui_fmt(k3, sizeof k3, "%s", LK_SCALE_NAME[lk_scale()]);
+                    ui_fmt(k4, sizeof k4, "%s", LK_ROOT_NAME[lk.t.p[P_ROOT]]);
+                } else if (fm1_in.buttons >> BTN_SEL & 1u) {   /* SEL held: the macros (US-45) */
+                    k3l = "ENERGY"; k4l = "SWING";
+                    ui_fmt(k3, sizeof k3, "%s%u", mac_e > 0 ? "+" : mac_e < 0 ? "-" : "", (uint32_t)(mac_e < 0 ? -mac_e : mac_e));
+                    ui_fmt(k4, sizeof k4, "%u", (uint32_t)mac_s);
+                } else {
+                    ui_fmt(k3, sizeof k3, "%s", VM_NAME[piece_mode(play_buf, sel)]);
+                    ui_fmt(k4, sizeof k4, "%u", (uint32_t)ch_rec(sel)[PIECE_CH_GLIDE]);
+                }
                 ui_player_t p = {title, status, pl_v.nch, sel, mute, solo, tempo_x10, player_pos(), role, snd,
-                                 &pl_v, player_section(), player_queued(), sloop, rc.mode};
+                                 &pl_v, player_section(), player_queued(), sloop, rc.mode, player_playing(), k3l, k3, k4l, k4};
                 ui_player(dirty, &p);
             }
             idle_ok = 0;

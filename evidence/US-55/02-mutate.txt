@@ -1,0 +1,3 @@
+COMMAND: sh prove mutants US-55
+MUTANTS: 0 candidates in US-55's non-test files (lines changed since 957692b) — nothing to mutate
+EXIT_CODE: 0

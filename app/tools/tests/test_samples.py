@@ -6,7 +6,7 @@ import ast, hashlib, math, os, re, subprocess, sys, wave, zlib
 from pathlib import Path
 import mido
 import pytest
-from conftest import APP, run_host
+from conftest import APP, UI, run_host
 from midifix import make_midi
 
 sys.path.insert(0, str(APP / "tools"))
@@ -68,11 +68,37 @@ def hz(x, sr, at, secs=0.08):
     return yin(x[a:a + int(secs * sr)], sr, fmax=2000, fmin=50)
 
 
-def cents(a, b, name):
-    """a over b in cents; HORNS folded by whole octaves (its trumpet and trombone an octave apart, the preset's DRV and
-    CUT tip YIN from one to the other: e.g. 97.65 Hz rendered for the WAV's 195.72, -3.7 cents from it)"""
-    c = 1200 * math.log2(a / b)
-    return c - 1200 * round(c / 1200) if name == "HORNS" and abs(round(c / 1200)) <= 1 else c
+def goertzel(x, sr, f):
+    """the level of `x` at `f` Hz (Hann window)"""
+    n, c = len(x), 2 * math.cos(2 * math.pi * f / sr)
+    s1 = s2 = 0.0
+    for i, v in enumerate(x):
+        s1, s2 = v * (0.5 - 0.5 * math.cos(2 * math.pi * i / (n - 1))) + c * s1 - s2, s1
+    return math.sqrt(max(s1 * s1 + s2 * s2 - c * s1 * s2, 0.0)) / n
+
+
+def combs(x, sr, f0):
+    """(dB) the energy at f0's half-harmonics (an octave under f0 and its odd multiples) and at its odd quarter-harmonics
+    (two octaves under), each over the energy at its harmonics"""
+    e = lambda fs: sum(goertzel(x, sr, f0 * f) ** 2 for f in fs) or 1e-30     # noqa: E731
+    i = e(range(1, 7))
+    return 10 * math.log10(e([k + 0.5 for k in range(6)]) / i), 10 * math.log10(e([k / 2 + 0.25 for k in range(12)]) / i)
+
+
+def cents(src, sr, a, left, b, want, got, r=1.0):
+    """the render's pitch `got` (at `b` s) over the WAV's `want` (at `a` s, the render r times as long) in cents, fine
+    pitch within its octave; and whether the octave is the WAV's. Octave-strict: YIN's octave must be the WAV's, but the
+    HORNS blend (a trumpet over a trombone an octave down) can tip it: there the spectrum decides. A render an octave
+    low has a component an octave under the WAV's lowest (energy at the quarter-harmonics); one an octave high loses
+    the WAV's component an octave under its pitch (the half-harmonics). Checked by tools/tests: an octave error in
+    any zone (its rate x2 or x1/2) fails this"""
+    c = 1200 * math.log2(got / want)
+    k = round(c / 1200)
+    hw, _ = combs(src[int(a * sr):int((a + 0.1) * sr)], sr, want)
+    hr, qr = combs(left[int(b * SR):int((b + 0.1 * r) * SR)], SR, want / r)
+    same = (k == 0 and hr >= hw - 6) or (k == -1 and hw > -20 and hr > -20 and qr < -15)
+    return c - 1200 * k, same, f"YIN octave {k:+d}, half-harmonics {hw:.1f} dB in the WAV, {hr:.1f} dB rendered, " \
+                               f"quarter-harmonics {qr:.1f} dB rendered"
 
 
 # ---- 35.1 ----
@@ -89,9 +115,10 @@ def test_35_1_a_note_at_a_zones_root_renders_its_source_pitch(tmp_path):
         sr, src = read_any_wav(source(name, root))
         want = hz(src, sr, 0.15)
         got = hz(left, SR, tick_s(k * 192) + 0.15)
-        c = cents(got, want, name)
+        c, octave, why = cents(src, sr, 0.15, left, tick_s(k * 192) + 0.15, want, got)
         worst = max(worst, abs(c))
-        assert abs(c) <= 10, f"{name} m{root}: {got:.2f} Hz rendered, the WAV {want:.2f} Hz ({c:+.1f} cents)"
+        assert abs(c) <= 10 and octave, f"{name} m{root}: {got:.2f} Hz rendered, the WAV {want:.2f} Hz ({c:+.1f} " \
+                                        f"cents; {why})"
     print(f"35.1 11 zones at their roots: worst {worst:.1f} cents from the source WAV")
 
 
@@ -111,9 +138,10 @@ def test_35_1_a_note_between_zones_is_pitched_from_the_nearest(tmp_path):
         r = 2 ** ((root - note) / 12)                       # (the render plays the recording r times as long)
         want = hz(src, sr, 0.15) / r
         got = hz(left, SR, tick_s(k * 192) + 0.15 * r, 0.08 * r)
-        c = cents(got, want, name)
+        c, octave, why = cents(src, sr, 0.15, left, tick_s(k * 192) + 0.15 * r, want * r, got * r, r)
         worst = max(worst, abs(c))
-        assert abs(c) <= 10, f"{name} note {note} (from m{root}): {got:.2f} Hz, want {want:.2f} ({c:+.1f} cents)"
+        assert abs(c) <= 10 and octave, f"{name} note {note} (from m{root}): {got:.2f} Hz, want {want:.2f} " \
+                                        f"({c:+.1f} cents; {why})"
     print(f"35.1 {len(cases)} notes between zones, pitched from the nearest root: worst {worst:.1f} cents")
 
 
@@ -200,7 +228,7 @@ def test_35_2_the_sampled_names_on_the_player_screen(tmp_path):
     log, wav = run_host(script(tmp_path, "us35_names", lines + [f"{t + 50} btn {BTN['PLAY']}"], t + 1500))
     s = at(log, t + 50)
     for c, name in enumerate(["PIANO", "STRINGS", "HORNS"]):
-        assert (64 + c * 19, name) in s, (name, sorted(s))
+        assert (UI.strip(c), name) in s, (name, sorted(s))
 
 
 # a piece of v10's sounds only (lead, bass, drums, pad, guitar: none of the three), fitted and rendered 4 s: the CRC of
@@ -257,6 +285,34 @@ def test_35_5_the_header_is_the_generators_output():
     assert text == HEADER.read_text(), "engines/felucca_samples.h is stale: python3 tools/gen_samples.py " \
                                        "engines/felucca_samples.h"
     print(f"35.5 {summary}")
+
+
+def test_35_5_the_real_command_writes_the_header_from_the_cc0_wavs_only(tmp_path):
+    """e2e: `python3 tools/gen_samples.py OUT.h` as the README and its usage say, run as a program (no monkeypatch):
+    it writes engines/felucca_samples.h's bytes and prints its summary; every file it opens, watched by an audit hook
+    in the same run, is one of the 11 CC0 WAVs, its own Python, or the header it writes"""
+    if sys.version_info < (3, 12):
+        pytest.skip("gen_samples.py's float sums give its bytes on Python >= 3.12 (sum() compensated)")
+    out = tmp_path / "felucca_samples.h"
+    r = subprocess.run([sys.executable, "tools/gen_samples.py", str(out)], cwd=APP, capture_output=True, text=True,
+                       timeout=300)
+    assert r.returncode == 0, r.stderr
+    assert out.read_text() == HEADER.read_text(), "the command's header differs from engines/felucca_samples.h"
+    assert re.fullmatch(r"samples: 3 sets, 11 zones, \d+ B ADPCM\n", r.stdout), r.stdout
+    log, out2 = tmp_path / "opened.txt", tmp_path / "audited.h"
+    watch = ("import runpy, sys\n"
+             "seen = open(sys.argv[1], 'w')\n"
+             "sys.addaudithook(lambda ev, a: ev == 'open' and isinstance(a[0], str) and print(a[0], file=seen, flush=True))\n"
+             "sys.argv = ['tools/gen_samples.py', sys.argv[2]]\n"
+             "runpy.run_path('tools/gen_samples.py', run_name='__main__')\n")
+    r = subprocess.run([sys.executable, "-c", watch, str(log), str(out2)], cwd=APP, capture_output=True, text=True,
+                       timeout=300)
+    assert r.returncode == 0, r.stderr
+    assert out2.read_text() == HEADER.read_text()
+    opened = {Path(p).resolve() for p in log.read_text().split("\n") if p and not p.endswith((".py", ".pyc"))}
+    opened = {p for p in opened if not p.is_dir() and not str(p).startswith(sys.prefix) and
+              not str(p).startswith(sys.base_prefix)}
+    assert opened == set(CC0.glob("*/*.wav")) | {out2.resolve()}, sorted(map(str, opened))
 
 
 def test_35_5_every_sample_byte_from_sloops_cc0_sets(monkeypatch):

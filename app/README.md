@@ -117,7 +117,14 @@ python3 -m http.server -d site 8000 # then open http://127.0.0.1:8000/
 | --- | --- | --- |
 | LIBRARY | SELECT | moves through the pieces, newest first |
 | | PLAY | opens the piece and plays it |
+| | SAVE | NEW SONG: a set-up screen for an empty piece. KNOB1 the channels (1 to 8, default 4: DRUMS, BASS, CHORDS, LEAD), SELECT picks one, PRESETS its role (its sound: the role's own, changed in PLAYER as in any piece), KNOB2 the tempo (40 to 240 BPM, default 120), KNOB3 the length (1 to 64 bars, default 8). PLAY makes it, saved at once as `NEW 1` (`NEW 2`… when the name is taken), and opens it in PLAYER: fill it with STEPS, REC or EDIT. HOME cancels: nothing is made. A full library says `LIBRARY FULL` and makes nothing |
+| | ARP | adds the selected piece to the **setlist** (up to 16; the same piece may come more than once): `SET 3: name` |
+| | SEQ | plays the setlist: each piece takes over at the end of the one before, with no gap (`SET 2/3 name`); the last plays once, then `SET DONE`. STOP, HOME or a piece pushed meanwhile ends it; SEQ again starts from the top. Kept across power-off; a piece deleted from the library leaves the set |
+| | GLO | clears the setlist (`SET CLEARED`) |
+| | FX | deletes the selected piece, after a question: the footer asks `DELETE name? FX = YES`, FX again deletes it from flash (`DELETED name`; the selection moves to the next). Any other button, an encoder turn or a key cancels and does nothing else. A deleted piece leaves the setlist too |
 | PLAYER | PLAY | stops / plays (from the start) |
+| | hold SEL + OCT+ | adds a channel after the last (up to 8), selected: its role the first of DRUMS, BASS, CHORDS, LEAD, PAD, ARP, COUNTER, PERC the piece lacks, PRESETS picks its sound; fill it with STEPS, REC or EDIT. Full: `8 CHANNELS MAX`; no room in the piece: `PIECE FULL` |
+| | hold SEL + OCT- | removes the selected channel and its notes once you say yes (`REMOVE CH 3? PLAY = YES`; any other button keeps it). The channels after it move down one, their sounds, effects, mutes and solos with them; while playing, its notes let go at once. A song keeps at least 1 channel. Both are edits: SAVE keeps them, and the undo history starts again |
 | | KNOB1 (or SELECT) | picks a channel |
 | | PRESETS | changes that channel's sound, heard at once |
 | | KNOB2 | tempo, 30 to 300 BPM |
@@ -130,6 +137,7 @@ python3 -m http.server -d site 8000 # then open http://127.0.0.1:8000/
 | | OCT- / OCT+ (KEYS on) | the keys an octave down / up, 3 at most |
 | | ENV (KEYS on) | auto-chords: off, TRIAD, 7TH, 9TH, SUS4, POWER (SLOOP's): a white key plays its degree's chord, up to 4 notes, voiced nearest the last one; the black keys, held before the white key, change it (SLOOP's CHORD+): F# minor / major third, G# + 7th, A# sus4, C# + 9th, D# inverted |
 | | KNOB3 / KNOB4 (KEYS off) | the selected channel's voice mode, AUTO / POLY / MONO / LEGATO (AUTO: what its sound brings, SLOOP's; MONO retriggers one voice, LEGATO glides between overlapping notes without retriggering) / its glide, 0 to 127 (0: none; a SLIDE still glides). The footer says it: `VOICE 2 AUTO LEGATO GLIDE 36` (AUTO and the mode the sound plays), `VOICE 1 MONO GLIDE 40`. SAVE keeps them with the piece |
+| | SEL held + KNOB3 / KNOB4 | **ENERGY** (−50 to +50: every note plays softer / harder) / **SWING** (0 to 100: every channel swings at least this much, on top of its own); shown at the bottom (`ENERGY +20`, `SWING 60`), heard at once. A performance setting: SAVE keeps the piece as it was, and opening another piece starts again from 0 |
 | | KNOB3 / KNOB4 (KEYS on) | the scale (SLOOP's 16: CHR MAJ MIN DOR MIX PEN MPEN HARM PHRY LYD LOC MEL BLUES WHOLE DIMHW DIMWH, then CHROMATIC: every key as it is) / the root |
 | any but LIBRARY | MIDI IN (USB or the jack) | notes play as sent (no scale): MIDI channel 1 to 8 on channel 1 to 8 in its sound (a channel the piece does not have: the selected one), other MIDI channels on the selected one. Live notes (keys and MIDI) take at most 4 of the 16 voices; while one sounds the piece keeps to 12 and never cuts it. A note-off lost to a full MIDI buffer ends every MIDI note (as SLOOP 2.8.3); leaving the piece ends them too |
 | | SAVE | keeps the sounds, mutes and tempo for this piece (when stopped; while playing it saves at the stop) |
@@ -161,7 +169,7 @@ python3 -m http.server -d site 8000 # then open http://127.0.0.1:8000/
 | | KNOB2 / KNOB3 | length in steps (1 to 64: a longer note is a tie) / velocity of the step's notes (and of the next new one) |
 | | KNOB4 | the channel's loop length: OFF, 1 to 64 steps; shorter than the section, the channel plays its first steps over and over (polymeter: 12 against 16) |
 | | ALGORITHM | the channel's swing, 0 to 100: every 2nd 1/16 starts late, 100 = half a step (SLOOP's, MPC-style) |
-| | ENV | SLIDE on / off for the step's notes (shown under the grid: `LEN 1  VEL 100  SLIDE`): the note glides into the next step's note, on every voice mode (its voice goes on into the next note, no second voice; GLIDE 0: in about 50 ms, as an acid slide) |
+| | ENV | SLIDE on / off for the step's notes (shown on the step's card as a `SLIDE` pill): the note glides into the next step's note, on every voice mode (its voice goes on into the next note, no second voice; GLIDE 0: in about 50 ms, as an acid slide) |
 | | OCT- / OCT+ | the keys an octave down / up |
 | | FX | undo (the last 64 edits, shared with EDIT) |
 | | PLAY | plays / stops; edits go on while it plays; the playing step is blue, `PLAY 5` the selected channel's |
@@ -169,12 +177,26 @@ python3 -m http.server -d site 8000 # then open http://127.0.0.1:8000/
 | | SAVE | as in EDIT: the piece, with its loop lengths and swing |
 | | HOME (or LFO) | back to PLAYER |
 
-EDIT shows one channel as a piano roll: 16 grid steps across, the pitches of the 27 note keys down, the cursor's
-step lit, notes in amber (a note begun before the page in grey). `*` after the channel's name means unsaved edits.
+![COMPOSER's screens: the start screen, LIBRARY, the player, FX, STEPS and the piano roll](docs/fm1-screens.png)
 
-STEPS shows the 8 channels across 16 steps (one page of four): a note starting in a step amber, a note sounding on
-from an earlier step grey, the cursor framed white. Under the grid: the cursor's step and its notes (`STEP 5  E4 G4`),
-their length and velocity, the channel's loop and swing. The steps are the piece's own notes from the section's start
+At power-on COMPOSER shows its mark (four parts in their roles' colours on a tile), its name and its version for
+1.2 s; any button, key or knob, or a piece arriving over USB / MIDI, goes straight to LIBRARY.
+
+Every screen has the same shape: a header (the screen's name in a chip, amber `PLAY` while playing, grey `STOP`,
+red `IN` / `REC` while recording, then what is open and a figure on the right), the screen itself in rounded cards, a
+knob bar naming what KNOB 1 to 4 set there with their values (in LIBRARY, what its buttons do), and a status line at
+the foot. The picked row is lifted and its name amber; each part keeps its role's colour (LEAD orange, BASS blue,
+DRUMS red, PAD cyan…) on every screen. The text is Inter (SIL Open Font License, `tools/fonts/`), anti-aliased.
+`python3 tools/screens.py` renders every screen in host mode to `build/screens/` for a look (`readme.png` there is
+the picture above).
+
+EDIT shows one channel as a piano roll: 16 grid steps across, the pitches of the 27 note keys down, the cursor's
+step lit, notes in its role's colour (a note begun before the page dimmer). `*` after the channel's name means
+unsaved edits. The knob bar shows the grid, the note's length and velocity, and the note under the cursor.
+
+STEPS shows the 8 channels across 16 steps (one page of four): a note starting in a step in its role's colour, a
+note sounding on from an earlier step dimmer, the cursor framed white. Under the grid: the cursor's step and its notes
+(`STEP 5  E4 G4`), the channel's loop and swing; the knob bar: the part, the step's length and velocity, the loop. The steps are the piece's own notes from the section's start
 (no separate patterns): what STEPS changes, EDIT shows, and the other way round.
 
 The player shows each channel's role (LEAD, BASS, DRUMS…), its sound and M / S, with the position as

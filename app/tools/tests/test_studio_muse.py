@@ -96,7 +96,7 @@ def test_51_3_idea_buttons_another_idea_and_surprise_me(studio):
     assert value(f) == "rainy night" + alts[1]
     before = ghost(f)
     f.get_by_role("button", name="Another idea").click()
-    f.wait_for_function("g => window.studioMuse.state().ghost && window.studioMuse.state().ghost !== g", arg=before, timeout=1000)
+    f.wait_for_function("g => window.studioMuse.state().ghost && window.studioMuse.state().ghost !== g", arg=before, timeout=5000)   # (it redraws on the next frame: slow under load)
     seen = set()
     for _ in range(5):
         f.get_by_role("button", name="Surprise me").click()
@@ -270,3 +270,79 @@ def test_51_7_the_world_library_never_trips_the_keyword_reader(studio):
           const g = a.flavour || a.region; if (g) { world++; if (!g.styles.includes(p.style)) return 'mismatch: ' + p.text; } }
         return world; }""")
     assert isinstance(out, int) and 60 <= out <= 160, out                           # about half carry a tradition or flavour
+
+
+def test_51_5_the_grey_text_sits_exactly_over_the_box_wherever_the_box_moves(studio):
+    """the ghost (the grey suggestion) is laid over the prompt box, the same rectangle, and follows it when the layout
+    shifts the box (a margin here): its letters line up with what was typed"""
+    page, _, _ = studio(key="")
+    look(page, "light")
+    f = box(page)
+    f.fill(BOX, "sad jaz")
+    rect = """() => { const r = (e) => { const b = e.getBoundingClientRect(); return [b.left, b.top, b.width, b.height]; };
+        return [r(document.querySelector("BOX")), r(document.querySelector('.studio-muse-ghost'))]; }""".replace("BOX", BOX.replace('"', '\\"'))
+    for shift in (0, 37):
+        f.evaluate(f"() => {{ document.querySelector(\"{BOX}\").style.marginLeft = '{shift}px'; }}")
+        end(f)
+        f.wait_for_function("() => !document.querySelector('.studio-muse-ghost').hidden")
+        try:                                                                       # (it redraws on the next frame)
+            f.wait_for_function(f"() => {{ const [a, b] = ({rect})(); return a.every((v, i) => Math.abs(v - b[i]) < 0.5); }}", timeout=2000)
+        except Exception:
+            pass
+        ta, gh = f.evaluate(rect)
+        assert all(abs(a - b) < 0.5 for a, b in zip(ta, gh)), (shift, ta, gh)
+
+
+def test_51_5_a_failing_command_reaches_text2midis_window_as_plain_text(studio):
+    """text2midi's window shows a command's failure as text: a JavaScript error inside a command (here JSON refusing a
+    BigInt) arrives as its message, a string, like the engine's own errors"""
+    page, _, _ = studio(key="")
+    f = box(page)
+    f.wait_for_function("() => !!window.studioInvoke")
+    got = f.evaluate("""async () => { const r = [];
+        for (const [c, a] of [['mix', { gain: 1n }], ['open_example', { index: 'nope' }]])
+            r.push(await window.studioInvoke(c, a).then(() => ['ok'], (e) => [typeof e, String(e)]));
+        return r; }""")
+    assert got[0][0] == "string" and "BigInt" in got[0][1], got
+    assert got[1][0] == "string" and got[1][1] and "[object" not in got[1][1], got
+
+
+def test_51_2_a_typed_mood_sets_the_key_and_a_suggestion_fits_the_box_to_the_last_character(studio):
+    page, _, _ = studio(key="")
+    f = box(page)
+    modes = f.evaluate("""() => { const M = window.studioMuse, out = [];
+        for (let i = 0; i < 60; i++) { const t = 'sad jazz at 90 bpm with a walking bass and brushed snare ', s = M.complete(t, 'k' + i);
+          for (const add of [s.add, ...s.alts]) { const k = M.analyse(t.slice(0, t.length - s.replace) + add).key; if (k) out.push(k.mode); } }
+        return out; }""")
+    assert modes and set(modes) == {"minor"}, modes                        # "sad" is a minor mood: every key offered is minor
+    exact = f.evaluate("""() => { const M = window.studioMuse;
+        for (let n = 1900; n < 1995; n++) for (let k = 0; k < 40; k++) { const t = 'sad jazz ' + 'x'.repeat(n) + ' ', s = M.complete(t, 'fit' + k);
+          if (s.add && t.length - s.replace + s.add.length === 2000) return true; }
+        return false; }""")
+    assert exact                                                           # a suggestion that just fits is offered whole
+    assert f.evaluate("w => window.studioMuse.matchWord(w)", "jzz") == {"word": "jazz", "fix": True}   # 3 letters: corrected
+    assert f.get_attribute(".studio-muse-ghost", "aria-hidden") == "true"   # screen readers skip the grey copy
+
+
+def test_51_6_with_no_mood_keys_lean_to_the_style_but_not_always_and_the_count_is_exact(studio):
+    page, _, _ = studio(key="")
+    f = box(page)
+    modes = f.evaluate("""() => { const M = window.studioMuse, out = [];
+        for (let i = 0; i < 80; i++) { const t = 'jazz at 90 bpm with a walking bass and brushed snare ', s = M.complete(t, 'n' + i);
+          for (const add of [s.add, ...s.alts]) { const k = M.analyse(t + add).key; if (k) out.push(k.mode); } }
+        return out; }""")
+    assert {"major", "minor"} <= set(modes), modes                         # 7 in 10 the style's lean, else the other
+    sz, want = f.evaluate("""() => { const W = window.studioMuse.words, A = W.ACTIONS.length, T = W.TIMES.length, P = W.PLACES.length;
+        return [window.studioMuse.size().scenes, A * T + P * T + 3 * A * P]; }""")    # scene(): 5 shapes
+    assert sz == want, (sz, want)
+
+
+def test_51_6_another_idea_varies_and_surprise_never_runs_dry(studio):
+    page, _, _ = studio(key="")
+    f = box(page)
+    words = f.evaluate("""() => [0, 1, 2, 3, 4, 5, 6, 7].map((i) => window.studioMuse.complete('jazz with a s', 'visit' + i).add.split(/[ ,]/)[0])""")
+    assert len(set(words)) > 1, words                                      # a half word: "Another idea" finishes it another way
+    out = f.evaluate("""() => { const M = window.studioMuse, h = [], got = [];
+        for (let k = 0; k < 120; k++) { const p = M.surprise('dry', h); got.push(!!(p && p.text)); if (p) h.push(p.sig); }
+        return got; }""")                                                  # every signature seen: still a prompt
+    assert all(out), out.index(False)

@@ -184,3 +184,7 @@ impl SampleSynth {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "samples_tests.rs"]
+mod tests;

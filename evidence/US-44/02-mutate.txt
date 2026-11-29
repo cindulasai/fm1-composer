@@ -1,0 +1,3 @@
+COMMAND: sh prove mutants US-44
+MUTANTS: 0 tried, 0 killed, 0 survived (of 32 candidates in US-44, lines changed since 37f2a22)
+EXIT_CODE: 0

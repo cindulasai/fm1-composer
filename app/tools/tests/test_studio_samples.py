@@ -62,11 +62,28 @@ def test_36_1_studio_decodes_every_zone_as_the_firmware_does(tmp_path, studio_cl
         assert len(set(fw[:2000])) > 50, f"zone {zi}: not silence"
 
 
+USAGE = "usage: studio-cli samples-dump ZONE COUNT (COUNT 0 to 1000000)"
+
+
 def test_36_3_a_zone_that_is_not_there_is_refused(studio_cli):
+    """a zone not there or not a number: exit 2, the usage (and for a zone not there, which zones there are)"""
     r = run(studio_cli, "samples-dump", 11, 4)
-    assert r.returncode == 2 and r.stderr.strip() == "studio: no zone 11 (there are 11)"
-    r = run(studio_cli, "samples-dump", "x", 4)
-    assert r.returncode == 2 and "samples-dump ZONE COUNT" in r.stderr
+    assert (r.returncode, r.stdout, r.stderr.splitlines()) == (2, "", ["studio: no zone 11 (there are 11)", USAGE]), r
+    for zone in ("x", "-1", "99999999999999999999", "é", ""):
+        r = run(studio_cli, "samples-dump", zone, 4)
+        assert (r.returncode, r.stdout, r.stderr.strip()) == (2, "", f"studio: {USAGE}"), (zone, r)
+
+
+def test_36_3_samples_dump_refuses_a_huge_count_and_extra_arguments(studio_cli):
+    """a COUNT past the cap is refused at once (not buffered for minutes); an extra argument is refused, not ignored"""
+    import time
+    for args in ([0, 4000000000], [0, 1000001], [0, 4, "extra"], [0], [], [0, -5]):
+        t = time.monotonic()
+        r = subprocess.run([studio_cli, "samples-dump", *map(str, args)], capture_output=True, text=True, timeout=20)
+        assert (r.returncode, r.stdout, r.stderr.strip()) == (2, "", f"studio: {USAGE}"), (args, r)
+        assert time.monotonic() - t < 2, args
+    r = run(studio_cli, "samples-dump", 0, 1000000)                          # the cap itself: given
+    assert r.returncode == 0 and len(r.stdout.split()) == 1000000
 
 
 # ---- 36.2: Studio's Play uses them for the parts the FM-1 plays sampled ----
@@ -76,16 +93,31 @@ from test_studio_look import browser, open_piece  # noqa: E402,F401
 FITTED = "() => { const m = window.studioDesk.fitted(); return Array.from(m.f1p) }"
 
 
+def same_as_send(f, v):
+    """`voices` part by part against the fitted .f1p Send gives: each part's sound is the sound of its channel (the
+    channel whose role is the part's id), its name that sound's name; a part with no channel has no sound"""
+    import sys
+    sys.path.insert(0, str(APP / "tools"))
+    from fm1c.piece import decode
+    from fm1c.sounds import NAMES
+    piece = decode(bytes(f.evaluate(FITTED)))
+    sent = {c.role: c.sound for c in piece.channels}
+    assert len(sent) == len(piece.channels), "a role on two channels: the parts cannot be matched"
+    got = {t["id"]: t["sound"] for t in v["tracks"]}
+    assert {k: s for k, s in got.items() if s is not None} == sent, (got, sent)
+    for t in v["tracks"]:
+        assert t["name"] == (NAMES[t["sound"]] if t["sound"] is not None else None), t
+    return sent
+
+
 def test_36_2_play_uses_the_sampled_sounds_the_fm1_gets(studio):
     page, _, _ = studio()
     f = open_piece(page)                                                    # funk.classic suite 1: lead is PIANO
     f.get_by_role("button", name="Play", exact=True).click()
     f.wait_for_function("() => window.studioDesk.level() > 0.01", timeout=10000)
     v = f.evaluate("() => window.studioDesk.call('voices')")
-    f1p = f.evaluate(FITTED)
-    sounds = {f1p[48 + 16 * k + 1] for k in range(f1p[5])}                  # what Send gives the FM-1
-    by_id = {t["id"]: t for t in v["tracks"]}
-    assert by_id["lead"]["name"] == "PIANO" and by_id["lead"]["sound"] in sounds
+    sent = same_as_send(f, v)                                               # what Send gives the FM-1, part by part
+    assert sent["lead"] == 135 and len(sent) == 4, sent
     assert v["playing"] == [t["sampled"] for t in v["tracks"]] == ["PIANO", None, None, None], v   # Play: the same parts
     assert v["note"] == ""
     names = [t["id"] for t in v["tracks"]]
@@ -107,6 +139,8 @@ def test_36_2_orchestral_strings_play_sampled(studio):
     f.evaluate("() => window.studioDesk.call('open_example', {id: 'cinematic-orchestral-1', seed: 1})")
     f.evaluate("() => window.studioDesk.call('play', {})")
     v = f.evaluate("() => window.studioDesk.call('voices')")
+    sent = same_as_send(f, v)
+    assert [sent[r] for r in ("arp", "chords", "lead")] == [136] * 3, sent
     assert [t["sampled"] for t in v["tracks"]] == v["playing"]
     assert sorted(t["id"] for t in v["tracks"] if t["sampled"] == "STRINGS") == ["arp", "chords", "lead"]
     ms, peak, finite = f.evaluate("() => window.studioDesk.bench(3)")
@@ -130,5 +164,19 @@ def test_36_3_parts_not_sampled_and_a_build_without_tables_use_the_preview(tmp_p
     lead = next(t for t in v["tracks"] if t["id"] == "lead")
     assert lead["name"] == "PIANO" and lead["sampled"] is None              # the FM-1's sound, played as the preview
     assert v["note"] == "This build has no sample tables: PIANO, STRINGS and HORNS parts play Studio's preview sound."
-    assert run(old, "samples-dump", 0, 4).stderr.strip() == "studio: no zone 0 (there are 0)"
+    r = run(old, "samples-dump", 0, 4)
+    assert (r.returncode, r.stderr.splitlines()) == (2, ["studio: no zone 0 (there are 0)", USAGE]), r
     assert not os.environ.get("FM1_SAMPLES_H")
+
+
+def test_36_1_a_sampled_part_renders_at_its_notes_pitch_on_both_sides():
+    """studio/src/samples_tests.rs (cargo test): each set at 220 / 330 / 440 Hz plays that pitch; left = right"""
+    import os
+    env = {**os.environ, "PATH": f"{os.path.expanduser('~/.cargo/bin')}:{os.environ['PATH']}"}
+    r = subprocess.run(["cargo", "test", "--release", "-p", "studio", "--manifest-path",
+                        str(APP / "studio" / "engine" / "Cargo.toml"), "--lib", "samples::tests", "--", "--test-threads=4"],
+                       capture_output=True, text=True, env=env, timeout=900)
+    out = r.stdout + r.stderr
+    assert r.returncode == 0, out[-3000:]
+    for name in ("the_played_pitch_is_the_notes", "left_and_right_are_the_same_signal"):
+        assert f"samples::tests::test_36_1_{name} ... ok" in out, name

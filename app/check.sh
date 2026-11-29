@@ -24,11 +24,12 @@ for t in tests/*_test.c; do
     [ -f "$t" ] || continue
     n=$(basename "$t" .c)
     mkdir -p build/unit
-    cc -O1 -g -Wall -Werror -Wno-unused-function $(sh tests/sanflags.sh) -Ifirmware/src -Ifirmware/hal -Iengines -o "build/unit/$n" "$t" -lm
+    cc -O1 -g -Wall -Werror -Wno-unused-function $(sh tests/sanflags.sh) -Ifirmware/src -Ifirmware/gen -Ifirmware/hal -Iengines -o "build/unit/$n" "$t" -lm
     "build/unit/$n" > "build/unit/$n.log" 2>&1 || { tail -n 20 "build/unit/$n.log"; exit 1; }
 done
 mkdir -p build
-if "$PY" -m pytest -q -x -p no:cacheprovider tools/tests > build/pytest.log 2>&1; then
+if "$PY" -m pytest -q -x -rs -p no:cacheprovider tools/tests > build/pytest.log 2>&1; then
+    grep '^SKIPPED' build/pytest.log || true      # (-rs: each skip says why in the CI log, e.g. 35.3 without the build)
     tail -n 2 build/pytest.log
 else
     tail -n 40 build/pytest.log; exit 1

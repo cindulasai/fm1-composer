@@ -1,0 +1,54 @@
+COMMAND: cd app && FM1_LIVE=/nonexistent sh check.sh
+SKIPPED [1] tools/tests/test_emu.py:125: run by tests/emu_e2e.sh
+SKIPPED [1] tools/tests/test_emu.py:132: run by tests/emu_e2e.sh
+SKIPPED [1] tools/tests/test_emu.py:145: run by tests/emu_e2e.sh
+SKIPPED [1] tools/tests/test_emu.py:169: run by tests/emu_e2e.sh
+SKIPPED [1] tools/tests/test_emu.py:226: run by tests/emu_e2e.sh
+SKIPPED [1] tools/tests/test_emu.py:239: run by tests/emu_e2e.sh
+SKIPPED [1] tools/tests/test_emu.py:254: run by tests/emu_e2e.sh
+SKIPPED [1] tools/tests/test_emu.py:277: run by tests/emu_e2e.sh
+SKIPPED [1] tools/tests/test_emu.py:359: run by tests/emu_e2e.sh
+SKIPPED [2] tools/tests/test_sections.py:261: run by tests/emu_e2e.sh (test_emu.py)
+SKIPPED [2] tools/tests/test_live.py:257: run by tests/emu_e2e.sh (test_emu.py)
+SKIPPED [2] tools/tests/test_live.py:278: run by tests/emu_e2e.sh (test_emu.py)
+SKIPPED [2] tools/tests/test_steps.py:249: run by tests/emu_e2e.sh (test_emu.py)
+SKIPPED [2] tools/tests/test_voices.py:345: run by tests/emu_e2e.sh (test_emu.py)
+SKIPPED [2] tools/tests/test_live_send.py:328: run by tests/emu_e2e.sh (test_emu.py)
+SKIPPED [1] tools/tests/test_export.py:79: needs build/composer.fwsc (from CI) and studio/web/emu (sh tools/get_web_emu.sh)
+SKIPPED [1] tools/tests/test_export.py:101: needs build/composer.fwsc (from CI) and studio/web/emu (sh tools/get_web_emu.sh)
+SKIPPED [1] tools/tests/test_export.py:224: needs build/composer.fwsc (from CI) and studio/web/emu (sh tools/get_web_emu.sh)
+SKIPPED [1] tools/tests/test_live_send.py:299: needs build/composer.fwsc (from CI) and studio/web/emu (sh tools/get_web_emu.sh)
+SKIPPED [1] tools/tests/test_live_send.py:456: needs build/composer.fwsc (from CI) and studio/web/emu (sh tools/get_web_emu.sh)
+SKIPPED [1] tools/tests/test_pages.py:131: needs build/composer.fwsc (from CI) and studio/web/emu (sh tools/get_web_emu.sh)
+SKIPPED [1] tools/tests/test_samples.py:264: needs the CI build's build/composer.bin + build/composer.dis (JieLi toolchain, Linux CI only)
+SKIPPED [1] tools/tests/test_showcase.py:20: needs build/composer.fwsc (from CI) and studio/web/emu (sh tools/get_web_emu.sh)
+SKIPPED [1] tools/tests/test_showcase.py:61: needs build/composer.fwsc (from CI) and studio/web/emu (sh tools/get_web_emu.sh)
+SKIPPED [1] tools/tests/test_showcase.py:82: needs build/composer.fwsc (from CI) and studio/web/emu (sh tools/get_web_emu.sh)
+SKIPPED [1] tools/tests/test_showcase.py:127: needs build/composer.fwsc (from CI) and studio/web/emu (sh tools/get_web_emu.sh)
+SKIPPED [1] tools/tests/test_studio_emu.py:96: needs build/composer.fwsc (from CI) and studio/web/emu (sh tools/get_web_emu.sh)
+SKIPPED [1] tools/tests/test_studio_emu.py:115: needs build/composer.fwsc (from CI) and studio/web/emu (sh tools/get_web_emu.sh)
+SKIPPED [1] tools/tests/test_studio_emu.py:130: needs build/composer.fwsc (from CI) and studio/web/emu (sh tools/get_web_emu.sh)
+SKIPPED [1] tools/tests/test_studio_emu.py:144: needs build/composer.fwsc (from CI) and studio/web/emu (sh tools/get_web_emu.sh)
+SKIPPED [1] tools/tests/test_studio_emu.py:161: needs build/composer.fwsc (from CI) and studio/web/emu (sh tools/get_web_emu.sh)
+SKIPPED [1] tools/tests/test_studio_emu.py:179: needs build/composer.fwsc (from CI) and studio/web/emu (sh tools/get_web_emu.sh)
+SKIPPED [1] tools/tests/test_studio_emu.py:190: needs build/composer.fwsc (from CI) and studio/web/emu (sh tools/get_web_emu.sh)
+SKIPPED [1] tools/tests/test_studio_emu.py:196: needs build/composer.fwsc (from CI) and studio/web/emu (sh tools/get_web_emu.sh)
+SKIPPED [1] tools/tests/test_studio_emu.py:207: needs build/composer.fwsc (from CI) and studio/web/emu (sh tools/get_web_emu.sh)
+SKIPPED [2] tools/tests/test_studio_emu.py:219: needs build/composer.fwsc (from CI) and studio/web/emu (sh tools/get_web_emu.sh)
+SKIPPED [1] tools/tests/test_studio_emu.py:240: needs build/composer.fwsc (from CI) and studio/web/emu (sh tools/get_web_emu.sh)
+SKIPPED [1] tools/tests/test_studio_emu.py:256: needs build/composer.fwsc (from CI) and studio/web/emu (sh tools/get_web_emu.sh)
+SKIPPED [1] tools/tests/test_studio_emu.py:275: needs build/composer.fwsc (from CI) and studio/web/emu (sh tools/get_web_emu.sh)
+SKIPPED [1] tools/tests/test_studio_emu.py:300: needs build/composer.fwsc (from CI) and studio/web/emu (sh tools/get_web_emu.sh)
+SKIPPED [1] tools/tests/test_studio_emu.py:313: needs build/composer.fwsc (from CI) and studio/web/emu (sh tools/get_web_emu.sh)
+SKIPPED [1] tools/tests/test_studio_emu.py:328: needs build/composer.fwsc (from CI) and studio/web/emu (sh tools/get_web_emu.sh)
+SKIPPED [1] tools/tests/test_studio_emu.py:347: needs build/composer.fwsc (from CI) and studio/web/emu (sh tools/get_web_emu.sh)
+SKIPPED [1] tools/tests/test_studio_emu.py:360: needs build/composer.fwsc (from CI) and studio/web/emu (sh tools/get_web_emu.sh)
+SKIPPED [2] tools/tests/test_studio_emu.py:410: needs build/composer.fwsc (from CI) and studio/web/emu (sh tools/get_web_emu.sh)
+SKIPPED [1] tools/tests/test_studio_emu.py:430: needs build/composer.fwsc (from CI) and studio/web/emu (sh tools/get_web_emu.sh)
+SKIPPED [1] tools/tests/test_studio_emu.py:439: needs build/composer.fwsc (from CI) and studio/web/emu (sh tools/get_web_emu.sh)
+SKIPPED [1] tools/tests/test_studio_emu.py:456: needs build/composer.fwsc (from CI) and studio/web/emu (sh tools/get_web_emu.sh)
+SKIPPED [1] tools/tests/test_studio_emu.py:456: needs build/composer.fwsc (from CI) and studio/web/emu (sh tools/get_web_emu.sh)
+482 passed, 56 skipped in 991.70s (0:16:31)
+studio emu e2e: SKIP (needs build/composer.fwsc from CI and studio/web/emu: sh tools/get_web_emu.sh)
+emu e2e: SKIP (no fm1-live at /nonexistent: sh tools/get_emu.sh)
+EXIT_CODE: 0

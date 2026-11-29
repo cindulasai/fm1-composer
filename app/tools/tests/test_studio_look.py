@@ -158,8 +158,8 @@ START = ["button:Write a prompt", "button:Give me a prompt", "button:Open the fi
 PIECE = GALLERY + ["button:Play", "button:Undo", "button:Redo", "button:New take", "select:How quarter-tones are written",
                    "button:Save", "button:Export MIDI"]
 PIECE += [f"button:Play from bar {k}" for k in range(1, 41)]                # + the bar ruler (US-43): funk suite 1, 40 bars
-PIECE += [c for p in ("lead", "chords", "bass", "drums")                  # + Studio's mixer (US-41): a fader and FX each
-          for c in (f"button:Mute {p}", f"button:Solo {p}", f"input:Volume {p}", f"button:Effects {p}")]
+PIECE += [c for p in ("lead", "chords", "bass", "drums")                  # + Studio's mixer (US-41): a fader, pan and FX each
+          for c in (f"button:Mute {p}", f"button:Solo {p}", f"input:Volume {p}", f"input:Pan {p}", f"button:Effects {p}")]
 PIECE += ["input:Master volume", "input:",
           # + Regenerate bars (US-44)
           "select:Part to regenerate", "input:From bar", "input:To bar", "button:Take 1", "button:Take 2", "button:Take 3", "button:Undo",

@@ -4,7 +4,7 @@ itself (retrigger, legato, glide blocks, overrides, hostile sequences) is tests/
 copy, the piece bytes (both writers and the C reader), WAVs rendered by the firmware's own code, the FM-1's screens."""
 import math, os, random, re, struct, subprocess, sys, zlib
 import pytest
-from conftest import APP, run_host, wav_frames
+from conftest import APP, UI, run_host, step_lens, wav_frames
 from test_piece import cdump, rand_piece  # noqa: F401  (the C reader fixture)
 from test_ui import push, script, at
 from test_link import host_bin  # noqa: F401  (the fixture: xfer.c + lib.c on this computer)
@@ -200,18 +200,18 @@ def test_30_4_the_channel_screen_sets_the_voice_saved_in_the_piece_reboot_same(t
               f"{t + 450} enc {ENC['KNOB1']} 1", f"{t + 500} enc {ENC['KNOB3']} -1", f"{t + 600} enc {ENC['KNOB4']} 5",
               f"{t + 700} enc {ENC['KNOB3']} 9", f"{t + 800} enc {ENC['KNOB3']} -1", f"{t + 900} btn {BTN['SAVE']}"]
     log, _ = run_host(script(tmp_path, "vox1", lines, t + 1000), env={"HOST_FLASH": flash})
-    assert (222, "VOICE 1 MONO GLIDE 0") in at(log, t + 250, t + 340), "AUTO -> POLY -> MONO"
-    assert (222, "VOICE 1 MONO GLIDE 40") in at(log, t + 350, t + 440)
-    assert (222, "VOICE 2 AUTO LEGATO GLIDE 0") in at(log, t + 500, t + 590), "AUTO (the first): SQR BASS's own, LEGATO"
-    assert (222, "VOICE 2 LEGATO GLIDE 5") in at(log, t + 600, t + 690), "a glide turned in AUTO: the mode the sound plays"
-    assert (222, "VOICE 2 LEGATO GLIDE 5") in at(log, t + 700, t + 790), "KNOB3 stops at LEGATO"
-    assert (222, "VOICE 2 MONO GLIDE 5") in at(log, t + 800, t + 890)
-    assert (222, "SAVED") in at(log, t + 900)
+    assert (UI.FOOT, "VOICE 1 MONO GLIDE 0") in at(log, t + 250, t + 340), "AUTO -> POLY -> MONO"
+    assert (UI.FOOT, "VOICE 1 MONO GLIDE 40") in at(log, t + 350, t + 440)
+    assert (UI.FOOT, "VOICE 2 AUTO LEGATO GLIDE 0") in at(log, t + 500, t + 590), "AUTO (the first): SQR BASS's own, LEGATO"
+    assert (UI.FOOT, "VOICE 2 LEGATO GLIDE 5") in at(log, t + 600, t + 690), "a glide turned in AUTO: the mode the sound plays"
+    assert (UI.FOOT, "VOICE 2 LEGATO GLIDE 5") in at(log, t + 700, t + 790), "KNOB3 stops at LEGATO"
+    assert (UI.FOOT, "VOICE 2 MONO GLIDE 5") in at(log, t + 800, t + 890)
+    assert (UI.FOOT, "SAVED") in at(log, t + 900)
     log2, _ = run_host(script(tmp_path, "vox2", ["100 btn 12", "200 btn 12", f"300 enc {ENC['KNOB3']} -1",
                                                  f"400 enc {ENC['KNOB3']} 1", f"500 enc {ENC['KNOB1']} 1",
                                                  f"550 enc {ENC['KNOB3']} 1"], 700), env={"HOST_FLASH": flash})
-    assert (222, "VOICE 1 POLY GLIDE 40") in at(log2, 300, 390) and (222, "VOICE 1 MONO GLIDE 40") in at(log2, 400, 490)
-    assert (222, "VOICE 2 LEGATO GLIDE 5") in at(log2, 550), "after the reboot: MONO 5 as saved (+1: LEGATO)"
+    assert (UI.FOOT, "VOICE 1 POLY GLIDE 40") in at(log2, 300, 390) and (UI.FOOT, "VOICE 1 MONO GLIDE 40") in at(log2, 400, 490)
+    assert (UI.FOOT, "VOICE 2 LEGATO GLIDE 5") in at(log2, 550), "after the reboot: MONO 5 as saved (+1: LEGATO)"
     port = f"exec:{host_bin} {flash}"
     pid = fm1c("list", "--port", port).stdout.split()[0].lstrip("#")
     assert fm1c("pull", pid, "-o", tmp_path / "b.f1p", "--port", port).returncode == 0
@@ -241,10 +241,10 @@ def test_30_5_slide_on_a_step_glides_into_the_next_steps_note(tmp_path, host_bin
              (400, f"enc {ENC['SELECT']} 3"), *keys(450, 7), (550, f"enc {ENC['SELECT']} 1"), *keys(600, 11),
              (700, f"enc {ENC['SELECT']} -5"), (800, f"btn {BTN['SAVE']}"), (900, f"btn {BTN['PLAY']}")]
     (log, wav), t0 = steps_run(tmp_path, d, steps, 3900, "slide", env={"HOST_FLASH": flash})
-    assert (184, "LEN 1  VEL 100  SLIDE") in at(log, t0 + 150, t0 + 240), "SLIDE shown on the step"
-    assert (184, "LEN 1  VEL 100") in at(log, t0 + 450, t0 + 540), "step 5: no SLIDE"
-    assert (184, "LEN 1  VEL 100  SLIDE") in at(log, t0 + 700, t0 + 790), "back on step 1: SLIDE"
-    assert (222, "SAVED") in at(log, t0 + 800)
+    assert "LEN 1  VEL 100  SLIDE" in step_lens(log, t0 + 150, t0 + 240), "SLIDE shown on the step"
+    assert "LEN 1  VEL 100" in step_lens(log, t0 + 450, t0 + 540), "step 5: no SLIDE"
+    assert "LEN 1  VEL 100  SLIDE" in step_lens(log, t0 + 700, t0 + 790), "back on step 1: SLIDE"
+    assert (UI.FOOT, "SAVED") in at(log, t0 + 800)
     f = wav_frames(wav)
     p0 = (t0 + 900) / 1000                                         # PLAY: step 1 at once, a step = 125 ms (3 s)
     for bar in (0, 2):
@@ -293,11 +293,9 @@ def test_30_8_readme_documents_voice_modes_and_slide_as_the_screen_says():
     slide = [ln for ln in readme if ln.startswith("| | ENV |") and "SLIDE" in ln]
     assert len(slide) == 1, "README's STEPS table: one row for SLIDE"
     assert "every voice mode" in slide[0] and "next step" in slide[0]
-    step_fmt = re.search(r'"(LEN %u  VEL %u%s)", [^;]*\? "(  SLIDE)"', ui)
-    assert step_fmt, "ui.c's step line"
-    pat = re.escape(step_fmt[1]).replace("%u", r"\d+").replace("%s", re.escape(step_fmt[2]))
+    assert re.search(r'notes\[0\]\.slide\) u_pill\([^;]*"SLIDE"', ui), "ui.c: the step's SLIDE pill (US-55)"
     quoted = re.findall(r"`([^`]+)`", slide[0])
-    assert quoted and all(re.fullmatch(pat, q) for q in quoted), quoted
+    assert quoted == ["SLIDE"], quoted
 
 
 # ---- 30.6: hostile ----
