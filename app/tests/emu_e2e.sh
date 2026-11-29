@@ -15,8 +15,9 @@ fi
 mkdir -p build
 case "$live" in /*) ;; *) live=$PWD/$live ;; esac
 case "$fwsc" in /*) ;; *) fwsc=$PWD/$fwsc ;; esac
-if FM1_EMU_RUN=1 FM1_LIVE=$live FM1_FWSC=$fwsc "$PY" -m pytest -q -x -p no:cacheprovider tools/tests/test_emu.py \
+if FM1_EMU_RUN=1 FM1_LIVE=$live FM1_FWSC=$fwsc "$PY" -m pytest -q -x -rs -p no:cacheprovider tools/tests/test_emu.py \
         > build/emu.log 2>&1; then
+    grep '^SKIPPED' build/emu.log || true
     echo "emu e2e: $(tail -n 1 build/emu.log)"
 else
     tail -n 40 build/emu.log; exit 1

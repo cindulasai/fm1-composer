@@ -227,7 +227,7 @@ def test_55_7_studio_reads_the_new_status_line_off_the_screen_long_names_cut_as_
 
 def test_55_9_the_start_screen_shows_composers_mark_then_gives_way(tmp_path):
     """boot: the mark (a tile, four bars in LEAD / CHORDS / BASS / DRUMS colours), COMPOSER and what it is; LIBRARY at
-    1.2 s by itself, at once on a button, a knob or a piece arriving"""
+    1.2 s by itself, at once on a button, a key, any knob or a piece arriving"""
     from PIL import Image
     def boot(name, lines, end):
         p = tmp_path / f"{name}.txt"
@@ -243,8 +243,10 @@ def test_55_9_the_start_screen_shows_composers_mark_then_gives_way(tmp_path):
     assert all(max(abs(a - b) for a, b in zip(px, w)) <= 8 for px, w in zip(bars, want)), bars
     lib = [ms for ms, y, x, c, txt in screen_full(log) if txt == "LIBRARY" and x == 13]
     assert lib and 1200 <= lib[0] < 1300, lib                                 # by itself, at 1.2 s
-    for name, what in (("bootbtn", f"300 btn {BTN['SEL']}"), ("bootenc", f"300 enc {ENC['SELECT']} 1")):
-        lib = [ms for ms, y, x, c, txt in screen_full(boot(name, [what], 800)) if txt == "LIBRARY" and x == 13]
+    for name, what in (("bootbtn", [f"300 btn {BTN['SEL']}"]), ("bootenc", [f"300 enc {ENC['SELECT']} 1"]),
+                       ("bootkey", ["300 keys 0x1", "320 keys 0x0"]),
+                       *((f"bootk{k}", [f"300 enc {ENC[f'KNOB{k}']} 1"]) for k in (1, 2, 3, 4))):
+        lib = [ms for ms, y, x, c, txt in screen_full(boot(name, what, 800)) if txt == "LIBRARY" and x == 13]
         assert lib and 300 <= lib[0] < 400, (name, lib)                       # at once
     lines, t = push(300, piece("early", 2, 2, 1200))
     lib = [ms for ms, y, x, c, txt in screen_full(boot("bootpush", lines, t + 300)) if txt == "LIBRARY" and x == 13]
@@ -314,3 +316,26 @@ def test_55_6_importing_the_font_generator_writes_nothing():
     import subprocess
     r = subprocess.run([sys.executable, "-c", "import gen_ui_font"], cwd=APP / "tools", capture_output=True, text=True)
     assert r.returncode == 0 and r.stdout == "", (r.stdout, r.stderr)
+
+
+def test_55_5_a_knob_value_too_long_for_its_cell_is_drawn_smaller_and_stays_in_it(tmp_path):
+    """KEYS on, SCALE turned to CHROMATIC: wider than its cell in the knob font, so drawn in the small one ("CHROMA..")
+    and every lit pixel of it stays inside its 60 px cell"""
+    from PIL import Image
+    lines, t = push(300, piece("k", 2, 2, 1000))
+    lines += [f"{t+100} btn {BTN['PLAY']}", f"{t+200} btn {BTN['PLAY']}", f"{t+300} keys 0x0", f"{t+400} btn {BTN['ARP']}"]
+    lines += [f"{t+500+k*40} enc {ENC['KNOB3']} 1" for k in range(20)]
+    p = tmp_path / "vals.txt"; p.write_text("\n".join(lines + [f"{t+1400} end"]) + "\n")
+    log, _ = run_host(p)
+    at = [(ms, x) for ms, y, x, c, txt in screen_full(log) if y == UI.KB_VAL and txt == "CHROMA.."]
+    assert at, sorted({txt for ms, y, x, c, txt in screen_full(log) if y == UI.KB_VAL})
+    assert text_w("UI_S", "CHROMA..") > 58 >= text_w("UI_XS", "CHROMA..")      # (only the small font fits)
+    ms, x = at[0]
+    p.write_text("\n".join(lines + [f"{ms+5} shot", f"{ms+30} end"]) + "\n")
+    run_host(p)
+    im = Image.open(APP / f"build/host/vals-{ms+5}.ppm").convert("RGB")
+    cell = (x - 2) // 60 * 60
+    bg = im.getpixel((cell + 59, UI.KB_VAL + 13))
+    lit = [cx for cx in range(max(0, cell - 6), min(240, cell + 66)) for cy in range(UI.KB_VAL, UI.KB_VAL + 14)
+           if max(abs(a - b) for a, b in zip(im.getpixel((cx, cy)), bg)) > 60]
+    assert lit and min(lit) >= cell and max(lit) < cell + 60, (cell, lit)       # nothing spills out of its cell

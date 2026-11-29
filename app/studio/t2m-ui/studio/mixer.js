@@ -1,4 +1,4 @@
-// Studio's mixer (US-41) on text2midi's mute / solo row, its files unchanged: each part's strip gets a fader and an
+// Studio's mixer (US-41) on text2midi's mute / solo row, its files unchanged: each part's strip gets a fader, a pan and an
 // FX button (pan, a 3-band EQ, compressor, reverb send: SoundCraft's DSP in the engine, mixer.rs), and the row a
 // master fader. Settings are kept per piece while the page is open. Volume and pan reach the FM-1 on Send (the
 // engine applies them to the fitted piece: mixer.rs onto_fm1, US-42); mute, EQ, compressor and reverb stay Studio's.
@@ -47,16 +47,28 @@ function fader(label, value, oninput, cls = 'fader') {
 function setStrip(i, field, v) {
   current.strips[i] = { ...STRIP, ...current.strips[i], [field]: v };
   send('strip', { track: i, ...current.strips[i] });
+  if (field === 'pan') document.querySelectorAll(`input[data-pan="${i}"]`).forEach((e) => { if (+e.value !== v) e.value = String(v); });
+}
+
+function panKnob(i, name, value) {                      // pan on the strip itself (the FX panel's pan follows it)
+  const show = (v) => { input.title = `Pan ${name}: ${panText(v)}`; input.setAttribute('aria-valuetext', panText(v)); };
+  const input = el('input', { type: 'range', min: '-1', max: '1', step: '0.05', 'aria-label': `Pan ${name}`, class: 'studio-pan',
+    'data-pan': String(i), oninput: () => { show(+input.value); setStrip(i, 'pan', +input.value); } });
+  input.value = String(value);
+  show(value);
+  input.addEventListener('dblclick', () => { input.value = '0'; input.dispatchEvent(new Event('input')); });   // centre
+  return input;
 }
 
 function fxPanel(i, name) {
   const s = { ...STRIP, ...current.strips[i] };
   const panel = el('div', { class: 'studio-fx', role: 'dialog', 'aria-label': `Effects ${name}` },
     el('div', { class: 'studio-fx-head' }, el('strong', {}, name), el('span', { class: 'studio-db' }, dbText(s.gain_db)),
-       el('span', { class: 'studio-tag', title: 'Heard in Studio; the FM-1 gets volume, pan and mute' }, 'Studio')));
+       el('span', { class: 'studio-tag', title: 'Heard in Studio; Send gives the FM-1 volume and pan, mute and the effects stay here' }, 'Studio')));
   for (const [f, label, min, max, step] of FX) {
     const out = el('output', {}, fxText(f, s[f]));
     const input = el('input', { type: 'range', min: String(min), max: String(max), step: String(step), 'aria-label': `${label} ${name}`,
+      ...(f === 'pan' ? { 'data-pan': String(i) } : {}),
       oninput: () => { out.textContent = fxText(f, +input.value); setStrip(i, f, +input.value); } });
     input.value = String(s[f]);
     input.addEventListener('dblclick', () => { input.value = '0'; input.dispatchEvent(new Event('input')); });   // centre / flat / off
@@ -81,7 +93,7 @@ function decorate(row) {
         closeFx();
         if (!open) { fx.setAttribute('aria-expanded', 'true'); strip.append(fxPanel(i, name)); }
       } }, 'FX');
-    strip.append(el('span', { class: 'studio-add' }, input, fx));      // the dB: its tooltip, the FX panel too
+    strip.append(el('span', { class: 'studio-add' }, input, panKnob(i, name, current.strips[i]?.pan ?? 0), fx));      // the dB: its tooltip, the FX panel too
   });
   const [m, mo] = fader('Master volume', current.master, (v) => { current.master = v; send('master', { gain_db: v }); }, 'fader master');
   const loop = row.querySelector('.loop');
