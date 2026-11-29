@@ -2,7 +2,7 @@
 copied unchanged); on a drum channel PRESETS turns through the 35 kits, their names on the strip (host mode).
 The kits' sound: tests/synth_test.c (21.1, 21.2, 21.4, 21.5)."""
 import re
-from conftest import APP, run_host, screen
+from conftest import APP, UI, run_host, screen
 from test_tables import regen
 from test_ui import BTN, ENC, catalog, library_with
 
@@ -28,7 +28,7 @@ def test_21_3_presets_on_a_drum_channel_turns_through_35_kits(tmp_path):
     steps += [(200 + 40 * i, f"enc {ENC['PRESETS']} 1") for i in range(35)]
     steps += [(200 + 40 * 35, f"enc {ENC['PRESETS']} -1")]
     (log, wav), t = library_with(tmp_path, ["kits"], steps, 4000, name="kits35")
-    y3 = 64 + 2 * 19
+    y3 = UI.strip(2)
     seen = []
     for ms, y, txt in screen(log):
         if y == y3 and ms >= t + 100 and txt in names and (not seen or seen[-1] != txt):
@@ -44,7 +44,7 @@ def test_21_3_presets_elsewhere_skips_the_kits(tmp_path):
     steps = [(50, f"btn {BTN['PLAY']}"), (200, f"enc {ENC['PRESETS']} -1"), (300, f"enc {ENC['PRESETS']} 1"),
              (400, f"enc {ENC['PRESETS']} 37")]                                   # channel 1: lead
     (log, _), t = library_with(tmp_path, ["lead"], steps, 700, name="lead1")
-    seen = [txt for ms, y, txt in screen(log) if y == 64 and ms >= t + 200 and txt in names]
+    seen = [txt for ms, y, txt in screen(log) if y == UI.strip(0) and ms >= t + 200 and txt in names]
     assert seen[0] == names[-1], "SAW LEAD turned down: past the 3 kits, round to the last sound (FM6)"
     assert seen[1] == "SAW LEAD" and seen[2] == names[72], "36 sounds up, then past the 32 kits to FM6's first"
     assert not [x for x in seen if names.index(x) in range(40, 72) or names.index(x) < 3], seen

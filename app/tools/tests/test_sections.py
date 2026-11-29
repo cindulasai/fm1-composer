@@ -6,7 +6,7 @@ from conftest import APP
 from test_piece import cdump, rand_piece  # noqa: F401  (the C reader fixture)
 from test_engine import BRIEFS, gen_track, engine_fit, fm1c_fit, meta, run, studio_cli, t2m_or_skip, vlq  # noqa: F401
 from test_ui import BTN, at, push, rms, script
-from conftest import run_host, screen_full, wav_frames
+from conftest import UI, run_host, screen_full, wav_frames
 
 sys.path.insert(0, str(APP / "tools"))
 from fm1c import fit as fitmod  # noqa: E402
@@ -188,12 +188,12 @@ def test_23_4_player_sections_strip_launch_loop_screen_and_wav(tmp_path):
     log, wav = run_host(script(tmp_path, "s23four", lines, t + 11500))
     s = at(log, t + 50)
     full = [(ms - t, y, x, c, txt) for ms, y, x, c, txt in screen_full(log) if ms >= t + 50]
-    strip = {txt for _, y, _, _, txt in full if y == 202}
+    strip = {txt for _, y, _, _, txt in full if y == UI.SECT}
     assert {"1 INTRO", "2 VERSE1", "3 CHORUS1", "LOOP"} <= strip, strip
-    assert (26, "INTRO 1:1") in s and (26, "VERSE1 3:2") in s, [x for x in s if x[0] == 26][:20]
-    assert (222, "NEXT VERSE1") in s and (222, "SECTION LOOP ON") in s and (222, "SECTION LOOP OFF") in s
-    assert any(y == 202 and txt == "2 VERSE1" and c == 0xFD20 for _, y, _, c, txt in full), "the playing one in amber"
-    assert (64, "LEAD") in s
+    assert (UI.POS, "INTRO 1:1") in s and (UI.POS, "VERSE1 3:2") in s, [x for x in s if x[0] == UI.POS][:20]
+    assert (UI.FOOT, "NEXT VERSE1") in s and (UI.FOOT, "SECTION LOOP ON") in s and (UI.FOOT, "SECTION LOOP OFF") in s
+    assert any(y == UI.SECT and txt == "2 VERSE1" and c == UI.INK for _, y, _, c, txt in full), "the playing one: an amber pill"
+    assert (UI.strip(0, True), "LEAD") in s
     f = wav_frames(wav)
     base = (t + 50) / 1000
     assert rms(f, base + 0.1, base + 0.9) > 300                         # INTRO
@@ -207,7 +207,7 @@ def test_23_4_a_v1_piece_keeps_its_player_screen(tmp_path):
     lines += [f"{t + 50} btn {BTN['PLAY']}", f"{t + 300} btn 11", *[f"{t + ms} {w}" for ms, w in keys(400, 14)]]
     log, _ = run_host(script(tmp_path, "s23v1", lines, t + 1500))
     s = at(log, t + 50)
-    assert (64 + 19, "BASS") in s and not any(y == 202 for y, _ in s) and (222, "NO SECTIONS") in s
+    assert (UI.strip(1), "BASS") in s and not any(y == UI.SECT and txt[:1].isdigit() for y, txt in s) and (UI.FOOT, "NO SECTIONS") in s
 
 
 # ---- 23.5: hostile tables ----

@@ -3,7 +3,7 @@ text2midi's brief through fm1c compose and Studio's make), SLOOP's code as copie
 IN through host mode (screen and WAV pitch). The C side (24.1-24.3, 24.5) is tests/live_test.c."""
 import cmath, json, math, os, random, re, struct, subprocess, sys
 import pytest
-from conftest import APP, run_host, screen, wav_frames
+from conftest import APP, UI, run_host, screen, wav_frames
 from test_piece import cdump, rand_piece  # noqa: F401  (the C reader fixture)
 from test_engine import BRIEFS, run, studio_cli, t2m_or_skip  # noqa: F401
 from test_ui import push, rms, script
@@ -191,7 +191,7 @@ def test_24_4_player_keys_in_the_key_octaves_chromatic_midi_in(tmp_path):
              *[(8100 + 20 * i, f"btn {BTN['OCT-']}") for i in range(8)]]     # OCT- eight times: -3 at most
     lines += [f"{t + ms} {what}" for ms, what in steps]
     log, wav = run_host(script(tmp_path, "l24four", lines, t + 8500))
-    foot = [txt for ms, y, txt in screen(log) if y == 222 and ms >= t]
+    foot = [txt for ms, y, txt in screen(log) if y == UI.FOOT and ms >= t]
     assert "KEYS D DOR" in foot and "KEYS D DOR OCT+1" in foot and "KEYS CHROMATIC OCT+1" in foot and "KEYS CHROMATIC" in foot
     assert "KEYS OFF" in foot and "KEYS E DOR" in foot and "KEYS E DOR OCT+3" in foot and "KEYS E DOR OCT-3" in foot
     assert foot[-1] == "KEYS E DOR OCT-3" and not any("OCT+4" in x or "OCT-4" in x for x in foot)
@@ -217,7 +217,7 @@ def test_24_4_oct_pages_sections_only_past_14_with_keys_off(tmp_path):
         lines, t = push(100, b)
         lines += [f"{t + 50} btn {BTN['PLAY']}", f"{t + 400} btn {BTN['OCT+']}"]
         log, _ = run_host(script(tmp_path, "l24page%d" % n, lines, t + 900))
-        foot = [txt for ms, y, txt in screen(log) if y == 222 and ms > t + 380]
+        foot = [txt for ms, y, txt in screen(log) if y == UI.FOOT and ms > t + 380]
         assert ("KEYS: SECTIONS 15-24" in foot) == paged, (n, foot)
 
 
@@ -240,7 +240,7 @@ def test_24_5_every_key_midi_edges_lost_note_offs_and_a_push_no_stuck_voice(tmp_
     lines += [f"{t2 + 2500} trs 0x91 50 100",                           # a note-off never sent (channel 2, BASS)
               f"{t2 + 3500} btn {BTN['HOME']}"]                         # leaving the piece ends it
     log, wav = run_host(script(tmp_path, "l24five", lines, t2 + 6000))
-    assert "KEYS D DOR TRIAD" in [txt for ms, y, txt in screen(log) if y == 222]
+    assert "KEYS D DOR TRIAD" in [txt for ms, y, txt in screen(log) if y == UI.FOOT]
     assert "2 PIECES" in [txt for ms, y, txt in screen(log) if ms >= t2 + 3500], "the push saved, MIDI meanwhile"
     f = wav_frames(wav)
     b = t / 1000
@@ -306,6 +306,6 @@ def test_24_1_oct_keys_in_steps_move_the_entered_note_by_octaves(tmp_path):
              (200, "btn 1"), (250, "btn 1"), (300, f"enc {SE['SELECT']} 1"), *skeys(350, 7)]   # +2: C5 at step 2
     (log, _), t0 = steps_run(tmp_path, blank(), steps, 600, "stoct")
     from test_ui import at as uat
-    assert (166, "STEP 1  C3") in uat(log, t0 + 100, t0 + 190), uat(log, t0 + 100, t0 + 190)
-    assert (166, "STEP 2  C5") in uat(log, t0 + 350, t0 + 590), uat(log, t0 + 350, t0 + 590)
+    assert (UI.ST_INFO, "STEP 1  C3") in uat(log, t0 + 100, t0 + 190), uat(log, t0 + 100, t0 + 190)
+    assert (UI.ST_INFO, "STEP 2  C5") in uat(log, t0 + 350, t0 + 590), uat(log, t0 + 350, t0 + 590)
     assert SB and SE                                                           # (the same screen's maps)

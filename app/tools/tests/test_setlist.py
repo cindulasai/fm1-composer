@@ -13,7 +13,7 @@ from fm1c.piece import Channel, Note, Piece, encode  # noqa: E402
 
 BTN = {"GLO": 7, "HOME": 8, "PLAY": 12, "ARP": 10, "SEQ": 11}
 SELECT = 0
-FOOT = 222
+FOOT = 224                                                   # (conftest UI.FOOT)
 PITCH = {"low": 57, "mid": 69, "high": 81}                   # A3, A4, A5: each piece one note, heard apart
 
 
@@ -34,7 +34,7 @@ def lib(tmp_path, name, steps, end, names=("low", "mid", "high"), flash=None):
 
 
 def foot(log, a, b=10 ** 9):
-    return [txt for y, txt in at(log, a, b) if y in (FOOT, 220)]             # (PLAYER 222, LIBRARY 220)
+    return [txt for y, txt in at(log, a, b) if y == FOOT]                       # (every screen's status line)
 
 
 ADD3 = [(0, f"btn {BTN['ARP']}"), (50, f"enc {SELECT} 2"), (100, f"btn {BTN['ARP']}"),     # high, low, mid
@@ -129,7 +129,8 @@ def test_46_1_the_next_piece_newest_in_the_library_plays_and_stays_selected(tmp_
     assert "SET 2/2 high" in f and f[-1] == "SET DONE", f                  # high: the library's row 0
     ok, p = peak_at(wav_frames(wav), (t0 + 300) / 1000 + 2.3, (t0 + 300) / 1000 + 3.7, PITCH["high"])
     assert ok, p
-    title = [t for ms, y, x, _, t in screen_full(log) if ms >= t0 + 5000 and y == 4 and x == 8]
+    from conftest import UI
+    title = [t for ms, y, x, _, t in screen_full(log) if ms >= t0 + 5000 and y == UI.TITLE]   # the header's title
     assert "high" in title, title                                          # LIBRARY's selection followed the set
 
 

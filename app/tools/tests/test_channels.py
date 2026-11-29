@@ -3,7 +3,7 @@
 other button keeps it). The per-channel choices move with their channels; the piece is edited (SAVE as any edit).
 The piece's bytes against a model: tests/edit_test.c (39.1)."""
 import sys
-from conftest import APP, run_host, screen, wav_frames
+from conftest import APP, UI, run_host, screen, wav_frames
 from test_ui import push, script, at
 from test_link import host_bin  # noqa: F401  (the fixture)
 from test_new_song import pulled
@@ -15,7 +15,7 @@ from fm1c.piece import Channel, Note, Piece, Section, decode, encode  # noqa: E4
 
 BTN = {"OCT_DOWN": 0, "OCT_UP": 1, "SEL": 3, "LFO": 5, "HOME": 8, "SAVE": 9, "PLAY": 12}
 ENC = {"PRESETS": 6}
-FOOT = 222
+FOOT = UI.FOOT
 AUTO = 1
 
 
@@ -57,11 +57,11 @@ def test_39_2_add_pick_its_sound_fill_it_remove_another_save(tmp_path, host_bin)
              *remove_keys(900), (1000, f"btn {BTN['PLAY']}"), (1100, f"btn {BTN['SAVE']}")]
     (log, _), t0 = run(tmp_path, "ch2", three(), steps, 1300, flash=flash)
     assert (FOOT, "CH 4 ADDED: PRESETS PICKS ITS SOUND") in at(log, t0, t0 + 99)
-    row = [txt for y, txt in at(log, t0, t0 + 99) if y == 115]                 # (rows 17 apart with sections)
+    row = [txt for y, txt in at(log, t0, t0 + 99) if y in (UI.strip(3, True), UI.strip(3, True) + 1)]   # (its number a row lower)
     assert ">4" in row and "DRUMS" in row and "STD KIT" in row, row          # selected; the first role the piece lacks
-    kit = [txt for y, txt in at(log, t0 + 100, t0 + 199) if y == 115 and txt not in ("", ">4", "DRUMS")]
+    kit = [txt for y, txt in at(log, t0 + 100, t0 + 199) if y == UI.strip(3, True) and txt not in ("", ">4", "DRUMS")]
     assert kit and kit[0] != "STD KIT", kit                                   # PRESETS: its sound
-    assert (4, "STEPS 4 DRUMS *") in at(log, t0 + 200, t0 + 499)              # STEPS fills the new channel
+    assert (4, "4 DRUMS *") in at(log, t0 + 200, t0 + 499)              # STEPS fills the new channel
     assert (FOOT, "REMOVE CH 1? PLAY = YES") in at(log, t0 + 700, t0 + 799)
     assert (FOOT, "KEPT CH 1") in at(log, t0 + 800, t0 + 899)
     assert (FOOT, "CH 1 REMOVED") in at(log, t0 + 1000, t0 + 1099) and (FOOT, "SAVED") in at(log, t0 + 1100)
@@ -179,7 +179,7 @@ def test_39_3_remove_keeps_the_mutes_below_moves_the_selection_and_allows_two_to
     tri = encode(Piece("tri", 1200, 4 * 384, [Channel(r, [Note(0, 60, 96, 100)]) for r in ("lead", "bass", "pad")]))
     (log, _), t0 = run(tmp_path, "rmlast", tri, steps, 500)
     assert (FOOT, "CH 3 REMOVED") in at(log, t0 + 200)
-    assert ">2" in strip(log, t0 + 200, t0 + 490, 1), "the selection moves to the new last channel"
+    assert (UI.strip(1) + 1, ">2") in at(log, t0 + 200, t0 + 490), "the selection moves to the new last channel"
     two = encode(Piece("two", 1200, 4 * 384, [Channel(r, [Note(0, 60, 96, 100)]) for r in ("lead", "bass")]))
     (log, _), t0 = run(tmp_path, "rmtwo", two, [(0, "enc 0 1"), *remove_keys(100), (200, f"btn {BTN['PLAY']}")], 500)
     assert (FOOT, "REMOVE CH 2? PLAY = YES") in at(log, t0 + 100, t0 + 199) and (FOOT, "CH 2 REMOVED") in at(log, t0 + 200)
