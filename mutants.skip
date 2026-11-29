@@ -204,3 +204,4 @@ app/tools/fm1c/cli.py | raise UsageError(f"COMPOSER Studio is not built in {web}
 app/firmware/src/composer.c | _Static_assert(sizeof fxprefs <= SECTOR_MAX, "the effects fit a blob"); | compile-time: the blob is far below SECTOR_MAX, < and <= both hold
 app/firmware/src/composer.c | int was = ch < pl_v.nch && ch < v.nch;  /* (a channel both pieces have) */ | a channel past the old piece's nch holds its role's default sound and effects (no screen reaches it), so counting it as shared carries nothing
 app/firmware/src/composer.c | for (ch = 0; ch < PIECE_MAX_CH; ch++) { player_mute(ch, (int)(mute >> ch & 1u)); player_solo(ch, (int)(solo >> ch & 1u)); } | player_mute / player_solo ignore ch >= PIECE_MAX_CH, so the extra pass is a no-op
+app/firmware/src/player.c | pl_mswing = swing > 100u ? 100u : swing; | swing == 100 gives 100 either way: the clamp changes nothing at the boundary
