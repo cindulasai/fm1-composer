@@ -22,7 +22,7 @@
 /* the accent as text (the "Change" link) needs the darker shade to stay readable on a light panel */
 :root button.link.link { color: var(--c-accent-text); }
 /* the arrangement's frame is 100 % wide plus its border: inside the box, so the notes panel needs no sideways scrollbar */
-#app .host { box-sizing: border-box; }
+#app .host { box-sizing: border-box; flex-shrink: 0; }   /* the arrangement keeps its height; the panel scrolls (US-43) */
 
 /* Studio's mixer (US-41, mixer.js) on text2midi's mute / solo row */
 .mixer .studio-add { display: inline-flex; align-items: center; gap: 4px; margin-left: 2px; }
@@ -68,3 +68,37 @@ div.mixer[role="group"] > .loop { display: flex; align-items: center; gap: 4px; 
 .studio-muse-hint { margin: 4px 0 0; color: var(--c-muted); font-size: 11px; width: 100%; }
 .studio-muse-reads { margin: 4px 0 0; width: 100%; color: var(--c-accent-text); font-size: 12px; }
 
+/* US-43: the bar ruler over the arrangement */
+.studio-ruler-wrap { flex: none; max-width: 100%; overflow: hidden; }
+.studio-ruler { position: relative; display: flex; align-items: stretch; height: 22px; margin: 0 0 4px; box-sizing: border-box; user-select: none; }
+.studio-ruler button { flex: none; min-width: 0; height: 100%; padding: 0 0 0 2px; border: 0; border-left: 1px solid var(--line); border-radius: 0;
+  background: transparent; color: var(--c-muted); font: 11px/22px var(--c-font); text-align: left; overflow: visible; white-space: nowrap; cursor: pointer; }
+.studio-ruler button.sect { border-left: 2px solid var(--accent); color: inherit; }
+.studio-ruler button.in { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.studio-ruler button:hover, .studio-ruler button:focus-visible { background: color-mix(in srgb, var(--accent) 12%, transparent); outline: none; }
+.studio-pos { position: absolute; left: 0; top: 0; width: 160px; font: 12px/22px var(--c-font); font-variant-numeric: tabular-nums; }
+/* US-44: Regenerate bars of one part */
+.studio-regen { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0; font-size: 13px; }
+.studio-regen .name { font-weight: 600; }
+.studio-regen input[type=number] { width: 4.2em; }
+.studio-regen button[aria-pressed=true] { outline: 2px solid var(--accent); }
+.studio-regen output { flex-basis: 100%; color: var(--c-muted); min-height: 1.2em; }
+/* Studio's own controls (mixer FX, Regenerate) look like text2midi's: same surface, line, radius, type */
+.studio-regen button, .studio-regen select, .studio-regen input[type=number], .studio-fxbtn {
+  box-sizing: border-box; height: 30px; padding: 0 12px; background: var(--panel-2); color: var(--text);
+  border: 1px solid var(--line); border-radius: var(--radius); font: inherit; font-size: 13px; cursor: pointer; }
+.studio-regen input[type=number] { width: 4.5em; padding: 0 6px; cursor: text; }
+.studio-regen select { padding: 0 8px; }
+.studio-regen button:hover:not(:disabled), .studio-fxbtn:hover { border-color: var(--accent); }
+.studio-regen button[aria-pressed=true] { outline: none; background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.studio-regen button:disabled { opacity: .45; cursor: default; }
+.studio-regen { gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); }
+.studio-regen .name { margin-right: 4px; }
+.studio-fxbtn { height: 24px; padding: 0 8px; font-size: 12px; }
+.studio-fxbtn[aria-expanded=true] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+/* phones: text2midi's list above the piece (its 260 px column would leave the piece a sliver) */
+@media (max-width: 720px) {
+  #app .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; height: auto; min-height: 100%; }
+  #app .app > aside { max-height: 40vh; border-right: 0; border-bottom: 1px solid var(--line); }
+  #app .app > main { overflow: visible; padding: 12px; }
+}
