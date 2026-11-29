@@ -35,16 +35,16 @@
 | US-32 | Show the way: README + COMPOSER tile guide | 1 | done | 1 |
 | US-33 | Send never loses a frame: the jack queues frames | 1 | done | 1 |
 | US-34 | Live send: takes over at the next bar | 1 | done | 1 |
-| US-35 | Piano, strings, horns from samples on the FM-1 | 1 | proven | 0 |
-| US-36 | Studio Play sounds like the FM-1 (samples) | 1 | proven | 0 |
-| US-37 | Leaving PLAYER mid-recording says what it kept | 1 | proven | 0 |
+| US-35 | Piano, strings, horns from samples on the FM-1 | 1 | done | 0 |
+| US-36 | Studio Play sounds like the FM-1 (samples) | 1 | done | 0 |
+| US-37 | Leaving PLAYER mid-recording says what it kept | 1 | done | 0 |
 | US-38 | NEW SONG from a blank grid, choice of channels | 1 | done | 0 |
 | US-39 | Add / remove channels in any piece on the FM-1 | 1 | done | 0 |
 | US-40 | Studio looks like one app: blended panels, modern scrollbars | 1 | done | 0 |
 | US-41 | Studio mixer: per-channel volume, effects, master | 1 | done | 0 |
 | US-42 | The mixer's volume and pan go to the FM-1 with Send | 1 | done | 0 |
-| US-43 | A bar ruler: click to play from any bar, drag to loop a region | 14 | todo | 0 |
-| US-44 | Regenerate a bar range of one part, keeping the rest | 14 | todo | 0 |
+| US-43 | A bar ruler: click to play from any bar, drag to loop a region | 14 | done-self | 0 |
+| US-44 | Regenerate a bar range of one part, keeping the rest | 14 | done-self | 0 |
 | US-45 | ENERGY and SWING macros while a piece plays | 1 | done | 0 |
 | US-46 | Setlists: pieces played back to back | 1 | done | 0 |
 | US-50 | Newer FM-1 units (UC25HQ80 flash) proven supported | 11 | proven | 0 |
@@ -52,7 +52,7 @@
 | US-47 | Receive and keep a piece longer than 32 KB | 16 | todo | 0 |
 | US-48 | Play a long piece, streamed from flash | 16 | todo | 0 |
 | US-49 | fm1c and Studio send long songs whole | 16 | todo | 0 |
-| US-55 | A clean, friendly look on every FM-1 screen | 17 | proven | 0 |
+| US-55 | A clean, friendly look on every FM-1 screen | 17 | done-self | 0 |
 | US-51 | Prompt muse: suggestions as you type, Surprise me, no language model | 12 | proven | 0 |
 
 ## Impediments

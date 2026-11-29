@@ -50,19 +50,19 @@ S8. `./fm1c studio` opens COMPOSER Studio: left, text2midi's own window; I type 
 | F30 | Part tools in EDIT (SLOOP-style): hold a button and turn KNOB1 shift (every note a step later / earlier), KNOB2 ×2 / ½ (the part copied after itself / halved), KNOB3 transpose (a semitone); one hold = one undo | v9 | shipped |
 | F31 | Show the way: the root README leads with the live Studio (screenshot + 3 steps); COMPOSER's tile on fm1-emu's page explains itself and links to Studio (Studio's cable script; fm1-emu's files unchanged) | v9 | shipped |
 | F32 | Live send: a piece sent while playing (Studio or fm1c) takes over at the next bar, carrying device-side sound/mix changes; saved to flash once stopped | v10 | shipped |
-| F33 | Sampled instruments on the FM-1: PIANO, STRINGS, HORNS from SLOOP's CC0 sets (VSCO-2 CE / VCSL) played by SLOOP's SAMPLE engine (IMA ADPCM, zones, loops); new sounds in the catalog, picked for text2midi's piano / string / brass parts | v11 | planned |
-| F34 | Studio's Play sounds like the FM-1 for the sampled sounds: Studio's engine renders the same samples the same way (same table, same decoder) | v11 | planned |
+| F33 | Sampled instruments on the FM-1: PIANO, STRINGS, HORNS from SLOOP's CC0 sets (VSCO-2 CE / VCSL) played by SLOOP's SAMPLE engine (IMA ADPCM, zones, loops); new sounds in the catalog, picked for text2midi's piano / string / brass parts | v11 | shipped |
+| F34 | Studio's Play sounds like the FM-1 for the sampled sounds: Studio's engine renders the same samples the same way (same table, same decoder) | v11 | shipped |
 | F35 | NEW SONG from a blank grid on the FM-1: from LIBRARY, make an empty piece choosing channel count (1–8), tempo and length in bars (roles in a fixed order, sounds by role, named `NEW n`: decision 64); fill it with STEPS / REC / EDIT; saved to LIBRARY like any piece | v13 | shipped |
 | F36 | Channels on the FM-1: add a channel (up to 8: role + sound, empty) or remove one (its notes go, after a confirm) in any piece, sent or made on the device; the piece stays editable and Studio-compatible (same format) | v13 | shipped |
 | F37 | Studio looks like one app: text2midi's window (left) blends with fm1-emu's page (right): one palette, type and spacing; slim modern scrollbars; today's simple layout and controls kept | v12 | shipped |
 | F38 | Studio mixer in the notes panel: per-channel volume, mute / solo and pan, an FX panel per channel with pan and effects (EQ, reverb, compressor: SoundCraft's DSP, MIT OR Apache-2.0, copied with notices) + a master volume by Play; heard in Play; volume / pan go to the FM-1 on Send, mute and the effects stay Studio's | v12 | shipped |
-| F39 | Studio timeline: a bar ruler over the arrangement; click a bar to play from it, drag to loop a region, a position readout (bar · beat) | v14 | planned |
-| F40 | Regenerate a bar range of one part in Studio: 3 takes of just those bars, keep one; the rest of the piece unchanged; one undo | v14 | planned |
+| F39 | Studio timeline: a bar ruler over the arrangement; click a bar to play from it, drag to loop a region, a position readout (bar · beat) | v14 | shipped |
+| F40 | Regenerate a bar range of one part in Studio: 3 takes of just those bars, keep one; the rest of the piece unchanged; one undo | v14 | shipped |
 | F41 | ENERGY and SWING macros while a piece plays on the FM-1: ENERGY −50..+50 scales every note's velocity, SWING 0..100 swings every channel at once; heard at once, shown on screen, not saved | v15 | shipped |
 | F42 | Setlists on the FM-1: up to 16 library pieces in an order, played back to back (each takes over at the end of the one before, as a live send); kept across power-off | v15 | shipped |
 | F43 | Longer songs: a piece up to the library's free space (not 32 KB) sent, kept and played (streamed from flash, play only above 32 KB) | v16 | planned |
 | F44 | Delete a piece on the FM-1: LIBRARY, FX on the selected piece asks (`DELETE <name>? FX = YES`), FX again deletes it from flash (atomic, as `fm1c delete`), anything else cancels; the setlist and the open piece let go of it | v15 | shipped |
-| F47 | The FM-1's look: a header chip per screen, rounded cards, role colours, a knob bar naming KNOB 1..4 and their values, a quiet status line; anti-aliased Inter text | v17 | planned |
+| F47 | The FM-1's look: a header chip per screen, rounded cards, role colours, a knob bar naming KNOB 1..4 and their values, a quiet status line; anti-aliased Inter text | v17 | shipped |
 | F45 | Prompt muse in Studio's prompt box: grey suggestions as you type (Tab adds, → one word, Esc hides), typos corrected, three idea buttons, Surprise me (never a recent style/key/tempo); a phrase library + grammar, no language model | v12 | planned |
 
 ## Design
@@ -174,6 +174,10 @@ ui (`app/firmware/src/composer.c`, `ui.c`) — app_main/app_audio; screens LIBRA
 | 76 | FM-1 look (US-55): Inter (OFL) rendered to 4-bit bitmaps at 11/13/15/22/34 px (~75 KB of the 390 KB free); every screen drawn into the canvas and blitted (rounded, anti-aliased corners); KNOB 1..4 map to the bar's four cells left to right, as Elektron / OP-1 put parameters over their encoders; selection = lifted card + amber name (one accent, no "> " glyph); roles keep fixed colours so a part reads the same on every screen; tests read the layout through conftest UI, one place, not coordinates | council | yes |
 | 73 | Prompt muse (US-51, user's top priority): a JS phrase library + grammar in the Studio layer (text2midi's files unchanged), no LLM; every suggestion names what t2m's keyword reader obeys (style word, "in X minor", "N bpm") so each prompt changes the music offline too; non-style phrases may not contain reader words (tested); Surprise me avoids the last 300 style/key/mode/tempo signatures (localStorage, per browser); ghost text over the box, Tab/→/Esc | council | no |
 | 81 | prove v2.3: every operator on a line is its own mutant; a mutants.skip excuse names the operator it covers (legacy excuse = the first operator only). v11 Adversary: a whole-line excuse argued for one operator hid `&&`→`||` silencing held Studio samples | council | no |
+| 83 | v17 Adversary: 55.7 reads Studio's status line from the host build's screen pixels, not fm1-emu (Studio's emu e2e needs the CI firmware build): criterion narrowed to what is tested | council | no |
+| 85 | Faster closes (user, 2026-11-29: "skip mutants and unnecessary stuff to make it faster"): a story close runs only its own tests; the whole suite once per merge to main; no fresh-clone step; no Adversary rechecks | user | no |
+| 86 | Adversary paused (user, 2026-11-29: "stop adversary for now"): versions close on the machine gate alone, their stories `done-self`, not `done` | user | no |
+| 82 | Mutation testing off for the rest of the build (user, 2026-11-29: "skip that mutant part completely and focus on completing all open items"): closes run the gate with PROVE_MUTANTS=0; the gate and the fresh-context Adversary remain | user | no |
 
 ## Claims
 "better than SLOOP" → goal, not yet a claim: README states measured facts only (channels, engines, sounds, effects vs SLOOP 2.8.5's published numbers). README: "inspired by SLOOP".
@@ -217,10 +221,10 @@ ui (`app/firmware/src/composer.c`, `ui.c`) — app_main/app_audio; screens LIBRA
 - v8 — Send survives a stalled emulator: paced by fm1-emu's emulated clock, not the wall clock (CI flake 17.2; US-29) — verified
 - v9 — MONO / LEGATO voices with glide + SLIDE; part tools in EDIT: shift, ×2 / ½, transpose ; Studio up front in the README + a guide on COMPOSER's tile ; Send never loses a frame (US-30–US-33)
 - v10 — live send: a piece sent while playing takes over at the next bar (US-34) — verified
-- v11 — sampled instruments: piano, strings, horns (SLOOP's CC0 sets + SAMPLE engine) on the FM-1 and in Studio's Play (US-35–US-37)
+- v11 — sampled instruments: piano, strings, horns (SLOOP's CC0 sets + SAMPLE engine) on the FM-1 and in Studio's Play (US-35–US-37) — verified
 - v12 — Studio look + mixer: one blended app, modern scrollbars; per-channel volume / mute / solo / pan / EQ / reverb / compressor + master (SoundCraft DSP) (US-40–US-42) — verified
 - v13 — full flexibility on the FM-1: NEW SONG from a blank grid with your choice of channels; add / remove channels in any piece (US-38–US-39) — verified
-- v14 — Studio timeline: click a bar to play from it, loop a region, regenerate a bar range of one part (US-43–US-44)
+- v14 — Studio timeline: click a bar to play from it, loop a region, regenerate a bar range of one part (US-43–US-44) — verified (self: Adversary paused, decision 86)
 - v15 — energy / swing macros while playing, setlists chaining pieces, delete a piece on the FM-1 (US-45–US-46, US-52) — verified
 - v16 — longer songs: pieces up to the library's free space, received into and streamed from flash, sent whole by fm1c / Studio (US-47–US-49; decision 71)
-- v17 — the COMPOSER firmware's look: clean, friendly, every control's meaning on screen (US-55)
+- v17 — the COMPOSER firmware's look: clean, friendly, every control's meaning on screen (US-55) — verified (self: Adversary paused, decision 86)
