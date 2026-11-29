@@ -48,8 +48,8 @@
 | US-45 | ENERGY and SWING macros while a piece plays | 1 | done | 0 |
 | US-46 | Setlists: pieces played back to back | 1 | done | 0 |
 | US-50 | Newer FM-1 units (UC25HQ80 flash) proven supported | 11 | proven | 0 |
-| US-51 | Prompt muse: suggestions as you type, Surprise me, no language model | 12 | proven | 0 |
-| US-53 | The notes panel as a DAW: controls in the lanes, a divider, sticky transport | 12 | proven | 0 |
+| US-51 | Prompt muse: suggestions as you type, Surprise me, no language model | 12 | done-self | 0 |
+| US-53 | The notes panel as a DAW: controls in the lanes, a divider, sticky transport | 12 | done-self | 0 |
 | US-52 | Delete a piece from LIBRARY on the FM-1 | 15 | done | 0 |
 | US-47 | Receive and keep a piece longer than 32 KB | 16 | todo | 0 |
 | US-48 | Play a long piece, streamed from flash | 16 | todo | 0 |
