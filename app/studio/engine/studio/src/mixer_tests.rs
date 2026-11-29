@@ -59,6 +59,22 @@ fn test_41_1_minus_6_db_is_half_the_amplitude() {
 }
 
 #[test]
+fn test_41_1_minus_6_db_is_half_the_amplitude_on_the_right_too() {
+    let quiet = |db: f32| {
+        let mut m = mixer(piece(&[220.0], Timbre::Sine, 30));
+        m.set_master(-20.0);
+        with(&mut m, 0, |s| s.gain_db = db);
+        let out = take(&mut m, 0.2, 0.5);
+        (rms(left(&out)), rms(right(&out)))
+    };
+    let ((fl, fr), (hl, hr)) = (quiet(0.0), quiet(-6.0));
+    assert!(fr > 1e-3 && (fr / fl - 1.0).abs() <= 0.01, "centred: right ({fr}) as loud as left ({fl})");
+    let ratio = hr / fr;
+    assert!((ratio - 0.501).abs() <= 0.01, "−6 dB gave ×{ratio} on the right, not ×0.501 ±1 %");
+    assert!((hr / hl - 1.0).abs() <= 0.01, "−6 dB: right ({hr}) as left ({hl})");
+}
+
+#[test]
 fn test_41_1_pan_hard_left_silences_the_right() {
     let mut m = mixer(piece(&[220.0], Timbre::Soft, 100));
     with(&mut m, 0, |s| s.pan = -1.0);
