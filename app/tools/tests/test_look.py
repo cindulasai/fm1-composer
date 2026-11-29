@@ -190,7 +190,8 @@ def test_55_5_every_status_line_the_firmware_says_fits_whole():
 
 
 @pytest.mark.parametrize("name", ["slow evening rain at sea",        # 24 (the most): the line drops to UI_XS
-                                  "WWWWWWWWWWWWWWWWWWWWWWWW"])       # widest letters: UI_XS and cut with ".."
+                                  "WWWWWWWWWWWWWWWWWWWWWWWW",        # widest letters: UI_XS and cut with ".."
+                                  "ynadrmuwawpmrmavawpnayyo"])       # `LIVE: ` + this is exactly 232 px in UI_S: stays UI_S
 def test_55_7_studio_reads_the_new_status_line_off_the_screen_long_names_cut_as_the_fm1_cuts(tmp_path, pw_browser, name):
     """the firmware draws `LIVE: <name>` (host mode, the real live-send path); Studio's model of the line (fm1link.js
     footerPixels, mirrored in Python) is pixel for pixel what the FM-1 drew, and its reader (footerSays) says yes to it,
@@ -274,3 +275,18 @@ def test_55_6_a_name_with_a_tilde_is_asked_about_as_it_is(tmp_path):
     t0 = max(t + 50, 1300)                                                             # (after the start screen)
     log, _ = run_host(script(tmp_path, "tilde", lines + [f"{t0} btn 2"], t0 + 300))
     assert foot(log, t0)[-1] == "DELETE lo~w? FX = YES", foot(log, t0)               # '~' (126) is printable
+
+
+def test_55_1_every_tour_screen_and_the_readme_picture_are_what_the_firmware_draws(tmp_path):
+    """the screen tour regenerated pixel for pixel against the references (tools/tests/look/fm1/) and the README's
+    picture (docs/fm1-screens.png): a change to the look shows here first. A deliberate change: rerun
+    `python tools/screens.py`, look at the screens, copy them over the references and docs/fm1-screens.png"""
+    from PIL import Image, ImageChops
+    screens.main(tmp_path)
+    ref = APP / "tools/tests/look/fm1"
+    names = sorted(p.name for p in ref.glob("*.png"))
+    assert names == sorted(p.name for p in tmp_path.glob("[0-9]*.png")), names
+    for n in names + ["readme.png"]:
+        want = APP / "docs/fm1-screens.png" if n == "readme.png" else ref / n
+        d = ImageChops.difference(Image.open(tmp_path / n).convert("RGB"), Image.open(want).convert("RGB")).getbbox()
+        assert d is None, f"{n} differs from {want.relative_to(APP)} in {d}"

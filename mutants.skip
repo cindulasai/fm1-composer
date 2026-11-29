@@ -227,3 +227,5 @@ app/firmware/src/ui.c | ui_fmt(b, sizeof b, "FX %u %s", f->ch + 1u, ROLE_NAME[f-
 app/firmware/src/edit.c | if ((int32_t)o->n - (int32_t)need > o->lead) o->lead = (int32_t)o->n - (int32_t)need; | equivalent: a running maximum; >= only adds the tie, which assigns lead the value it already has
 app/firmware/src/gfx.c | if (2 * r > h) r = h / 2; | 2r == h means r == h / 2 already: the clamp changes nothing at the boundary
 app/firmware/src/gfx.c | if (2 * r > w) r = w / 2; | 2r == w means r == w / 2 already: the clamp changes nothing at the boundary
+app/firmware/src/ui.c | static uint16_t role_c(uint32_t r) { return ROLE_C[r < ROLE_COUNT ? r : ROLE_OTHER]; } | roles come from pieces piece_check passed, and it refuses a role at or past ROLE_COUNT (piece.h:126): r == ROLE_COUNT never reaches here
+app/firmware/src/composer.c | if (fm1_ms >= SPLASH_MS || pressed || keys || fm1_enc_any()) splash_on = 0; | the start screen ending at 1200 or 1201 ms: one millisecond, nothing on screen or in sound can tell
