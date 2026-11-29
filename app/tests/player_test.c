@@ -756,6 +756,133 @@ static void test_30_6_hostile_voices(void)
     printf("30.6 glide 0 / 127, mode changes while sounding, MONO chords, LEGATO without overlap, a full pool: clean\n");
 }
 
+/* ---- US-60: UNISON and note priority ---- */
+static void test_60_1_unison_stacks_detuned_voices_released_together(void)
+{
+    uint32_t k, n;
+    int32_t sum = 0;
+    reset();
+    synth_sound(0, sound_find("ANALOG", "SAW LEAD"));   /* (a MONO preset: UNISON stacks it all the same) */
+    synth_voice(0, VM_UNISON, 0);
+    CHECK(trk[0].p[P_VOICE] == V_UNISON && chs[0].uni == UNI_VOICES && chs[0].cap == 1u, "UNISON: %u voices", chs[0].uni);
+    synth_on(0, 60, 100);
+    CHECK(synth_count(0) == UNI_VOICES, "one note, %u voices sound (%u)", UNI_VOICES, synth_count(0));
+    for (k = 0; k < UNI_VOICES; k++) {
+        CHECK(trk[0].v[k].note == 60 && trk[0].v[k].gate && trk[0].v[k].fine != 0, "voice %u: 60, detuned (%d)", k, trk[0].v[k].fine);
+        for (n = 0; n < k; n++) CHECK(trk[0].v[k].fine != trk[0].v[n].fine, "voices %u and %u detuned apart", n, k);
+        sum += trk[0].v[k].fine;
+    }
+    CHECK(sum == 0, "the detune spreads both ways (%d)", sum);
+    blocks(30);
+    synth_on(0, 64, 100);                       /* overlapping: the stack moves, no fifth voice */
+    CHECK(synth_count(0) == UNI_VOICES && trk[0].v[3].note == 64 && trk[0].v[0].note == 64, "64: the same 4 voices");
+    synth_off(0, 64);
+    CHECK(synth_count(0) == UNI_VOICES && trk[0].v[2].note == 60 && trk[0].v[2].gate, "64 let go: back to the held 60");
+    synth_off(0, 60);
+    for (k = 0; k < NVOICE; k++) CHECK(!trk[0].v[k].gate, "60 let go: voice %u released with the rest", k);
+    blocks(3000);
+    CHECK(synth_active() == 0, "silent");
+    synth_voice(0, VM_POLY, 0);
+    synth_on(0, 60, 100);
+    CHECK(trk[0].v[0].fine == 0, "POLY again: in tune (%d)", trk[0].v[0].fine);
+    synth_all_off(); blocks(3000);
+    printf("60.1 UNISON: one note on %u detuned voices, moved and released together\n", UNI_VOICES);
+}
+
+static uint32_t mono_now(void) { return trk[0].v[0].gate ? trk[0].v[0].note : 0u; }
+static void test_60_2_low_and_high_priority_pick_the_held_note_last_unchanged(void)
+{
+    static const uint32_t modes[6] = {VM_MONO, VM_MONO_LO, VM_MONO_HI, VM_LEGATO, VM_LEGATO_LO, VM_LEGATO_HI};
+    static const uint8_t want[6][2] = {{67, 55}, {55, 60}, {67, 60}, {67, 55}, {55, 60}, {67, 60}};   /* 60 55 67 held; then 55 or 67 off */
+    uint32_t m, age;
+    for (m = 0; m < 6u; m++) {
+        reset();
+        synth_sound(0, sine_key());
+        synth_voice(0, modes[m], 0);
+        CHECK(trk[0].p[P_PRIO] == (int16_t)(m % 3u), "mode %u: PRIO %d", modes[m], trk[0].p[P_PRIO]);
+        synth_on(0, 60, 100); blocks(20); age = trk[0].v[0].age;
+        synth_on(0, 55, 100); synth_on(0, 67, 100);
+        CHECK(mono_now() == want[m][0] && synth_count(0) == 1, "mode %u: 60 55 67 held, %u sounds (want %u)", modes[m], mono_now(), want[m][0]);
+        if (modes[m] == VM_LEGATO_LO || modes[m] == VM_LEGATO_HI) CHECK(trk[0].v[0].age == age, "LEGATO: no retrigger");
+        synth_off(0, want[m][0]);
+        CHECK(mono_now() == want[m][1], "mode %u: %u let go, %u sounds (want %u)", modes[m], want[m][0], mono_now(), want[m][1]);
+        synth_all_off(); blocks(3000);
+        CHECK(synth_active() == 0, "silent");
+    }
+    printf("60.2 LOW / HIGH pick the lowest / highest held note on MONO and LEGATO; LAST as before\n");
+}
+
+/* 8 parts, every one UNISON, notes overlapping on each 1/8: the budget is never passed, a held note's first voice is
+ * never cut, and two runs give the same voices block for block (the stealing is deterministic; the samples differ:
+ * SLOOP's random UNISON start phases go on from run to run) */
+static uint32_t uni_peak;
+static uint32_t uni_render(uint32_t *over, uint32_t *cut)
+{
+    static tn_t ns[8][300];
+    const tn_t *nl[8];
+    uint32_t cnt[8], ch, i, crc = 0, f;
+    int32_t out[2 * CTL];
+    reset();
+    for (ch = 0; ch < 8; ch++) {
+        uint32_t k = 0;
+        for (i = 0; i < 128; i++) {
+            ns[ch][k++] = (tn_t){i * 24, 60, (uint8_t)(40 + ch * 5 + i % 7), 100};
+            if (i % 2 == 0) ns[ch][k++] = (tn_t){i * 24, 30, (uint8_t)(47 + ch * 5 + i % 5), 90};
+        }
+        nl[ch] = ns[ch]; cnt[ch] = k;
+    }
+    build(1200, 8 * 384, 8, nl, cnt);
+    player_load(pb);
+    for (ch = 0; ch < 8; ch++) {
+        synth_sound(ch, sound_find(ch % 2 ? "ANALOG" : "DIGITAL", ch % 2 ? "SAW LEAD" : "FM BASS"));
+        synth_voice(ch, VM_UNISON + (ch % 3 ? 4u + ch % 3u : 0u), 0);   /* (UNISON, UNI LO, UNI HI) */
+    }
+    player_play();
+    *over = *cut = 0;
+    for (f = 0; f < 4u * 44100u; f += CTL) {
+        player_tick(CTL);
+        if (synth_active() > VOICE_BUDGET) (*over)++;
+        if (synth_active() > uni_peak) uni_peak = synth_active();
+        for (ch = 0; ch < 8; ch++) if (trk[ch].mono_note && !(trk[ch].v[0].active && trk[ch].v[0].gate)) (*cut)++;
+        memset(out, 0, sizeof out);
+        synth_apply();
+        synth_render(out, CTL);
+        for (ch = 0; ch < 8; ch++)
+            for (i = 0; i < NVOICE; i++) {
+                const voice_t *v = &trk[ch].v[i];
+                uint8_t w[3] = {v->active, v->stage, v->note};
+                crc = crc_upd(crc, w, sizeof w);
+            }
+    }
+    player_stop(); play_frames(3u * 44100u);
+    CHECK(synth_active() == 0, "8 UNISON parts: silent after stop (%u)", synth_active());
+    return crc;
+}
+
+static void test_60_4_hostile_unknown_modes_and_8_unison_parts(void)
+{
+    uint32_t m, over, cut, crc, crc2;
+    uint8_t b[64];
+    for (m = 0; m < 16u; m++) {                 /* a nibble past VM_UNISON_HI: POLY, LAST, in the reader and the synth */
+        memset(b, 0, sizeof b);
+        b[PIECE_VOICES + 1] = (uint8_t)(m << 4);   /* (channel 4's nibble) */
+        CHECK(piece_mode(b, 3) == (m < VM_N ? m : VM_POLY) && piece_mode(b, 2) == VM_POLY, "nibble %u", m);
+        reset();
+        synth_sound(0, sine_key());
+        synth_voice(0, m, 0);
+        if (m >= VM_N) CHECK(trk[0].p[P_VOICE] == V_POLY && trk[0].p[P_PRIO] == 0 && chs[0].uni == 1u, "unknown %u: POLY", m);
+    }
+    CHECK(vm_voice(VM_N) == VM_POLY && vm_prio(VM_N) == 0 && vm_voice(255) == VM_POLY, "past the end: POLY, LAST");
+    crc = uni_render(&over, &cut);
+    CHECK(uni_peak == VOICE_BUDGET, "the extras fill the budget (peak %u)", uni_peak);
+    CHECK(over == 0 && cut == 0, "8 UNISON parts at full density: over budget %u blocks, held notes cut %u", over, cut);
+    crc2 = uni_render(&over, &cut);
+    CHECK(crc == crc2, "the same piece twice: the same voices (%08X %08X)", crc, crc2);
+    CHECK(v8_render() == V8_CRC, "a v8 piece still renders as recorded");
+    printf("60.4 unknown modes read POLY; 8 UNISON parts: never past %u voices, no held note cut, deterministic (%08X)\n",
+           VOICE_BUDGET, crc);
+}
+
 /* ---- US-34: live send ---- */
 static uint8_t lv_a[PIECE_MAX_BYTES], lv_b[PIECE_MAX_BYTES], lv_c[PIECE_MAX_BYTES];
 
@@ -1088,6 +1215,9 @@ int main(void)
     test_30_3_the_sound_brings_its_voice_an_override_wins();
     test_30_5_slide_glides_into_the_next_note();
     test_30_6_hostile_voices();
+    test_60_1_unison_stacks_detuned_voices_released_together();
+    test_60_2_low_and_high_priority_pick_the_held_note_last_unchanged();
+    test_60_4_hostile_unknown_modes_and_8_unison_parts();
     test_23_1_v1_and_v2_play_the_same_without_launches();
     test_23_3_a_queued_section_starts_at_the_next_bar_line();
     test_23_3_loop_repeats_the_section_without_gap_or_stuck_note();

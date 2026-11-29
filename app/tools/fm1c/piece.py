@@ -3,7 +3,9 @@ carries the piece's key (text2midi's, US-24) when it has one (firmware/src/piece
 documented there). A channel may carry a loop length in 1/16 steps (polymeter) and a swing (US-25), in two bytes of
 its record that were reserved before: a piece without them keeps its bytes. US-30: a channel's voice mode (a nibble of
 the header's reserved word: POLY 0, AUTO 1, MONO 2, LEGATO 3; another value reads as POLY) and glide (its record's last
-reserved byte), and a note's SLIDE (its velocity + 128); a piece without them keeps its bytes, every channel POLY."""
+reserved byte), and a note's SLIDE (its velocity + 128); a piece without them keeps its bytes, every channel POLY.
+US-60: the same nibble also says UNISON 4, and the note priority LOW / HIGH of MONO, LEGATO, UNISON (5 to 10; LAST is
+the plain value); 11 to 15 read as POLY."""
 from __future__ import annotations
 
 import struct
@@ -27,6 +29,8 @@ MAX_STEPS = 64
 MAX_SWING = 100
 MAX_GLIDE = 127
 POLY, AUTO, MONO, LEGATO = range(4)     # a channel's voice mode (US-30)
+UNISON, MONO_LO, MONO_HI, LEGATO_LO, LEGATO_HI, UNISON_LO, UNISON_HI = range(4, 11)   # (US-60; LO / HI: note priority)
+MODES = 11                              # a nibble at or past it reads as POLY
 SLIDE = 128
 ROLES = ("lead", "counter", "chords", "pad", "bass", "drums", "percussion", "arp", "drone", "fx", "other")
 DEFAULT_SOUND = 255
@@ -112,8 +116,8 @@ def _validate(p: Piece) -> None:
             raise PieceError(BAD_TABLE, f"channel {i + 1}: sound/volume/pan/source out of range")
         if not (0 <= c.steps <= MAX_STEPS and 0 <= c.swing <= MAX_SWING):
             raise PieceError(BAD_TABLE, f"channel {i + 1}: loop length 0 to {MAX_STEPS} steps, swing 0 to {MAX_SWING}")
-        if not (POLY <= c.mode <= LEGATO and 0 <= c.glide <= MAX_GLIDE):
-            raise PieceError(BAD_TABLE, f"channel {i + 1}: voice mode 0 to {LEGATO}, glide 0 to {MAX_GLIDE}")
+        if not (POLY <= c.mode < MODES and 0 <= c.glide <= MAX_GLIDE):
+            raise PieceError(BAD_TABLE, f"channel {i + 1}: voice mode 0 to {MODES - 1}, glide 0 to {MAX_GLIDE}")
         for n in c.notes:
             if not (0 <= n.tick < p.len_ticks and 0 <= n.pitch <= 127 and 1 <= n.vel <= 127 and 1 <= n.dur <= 65535):
                 raise PieceError(BAD_EVENT, f"channel {i + 1}: note out of range: {n}")
@@ -230,7 +234,7 @@ def decode(b: bytes, max_bytes: int = MAX_BYTES) -> Piece:
                 raise PieceError(BAD_EVENT, f"channel {i + 1}: bad note")
             notes.append(Note(t, pitch, dur, vel & 127, bool(vel & SLIDE)))
         mode = modes >> 4 * i & 15
-        chans.append(Channel(ROLES[role], notes, sound, vol, pan, src, steps, swing, mode if mode <= LEGATO else POLY, glide))
+        chans.append(Channel(ROLES[role], notes, sound, vol, pan, src, steps, swing, mode if mode < MODES else POLY, glide))
         end = off + 6 * nev
     if end + 4 != n:
         raise PieceError(BAD_TABLE, "trailing bytes after the events")

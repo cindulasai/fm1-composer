@@ -198,20 +198,20 @@ def test_30_4_the_channel_screen_sets_the_voice_saved_in_the_piece_reboot_same(t
     lines += [f"{t + 50} btn {BTN['PLAY']}", f"{t + 150} btn {BTN['PLAY']}",
               f"{t + 250} enc {ENC['KNOB3']} 2", f"{t + 350} enc {ENC['KNOB4']} 40",
               f"{t + 450} enc {ENC['KNOB1']} 1", f"{t + 500} enc {ENC['KNOB3']} -1", f"{t + 600} enc {ENC['KNOB4']} 5",
-              f"{t + 700} enc {ENC['KNOB3']} 9", f"{t + 800} enc {ENC['KNOB3']} -1", f"{t + 900} btn {BTN['SAVE']}"]
+              f"{t + 700} enc {ENC['KNOB3']} 20", f"{t + 800} enc {ENC['KNOB3']} -8", f"{t + 900} btn {BTN['SAVE']}"]
     log, _ = run_host(script(tmp_path, "vox1", lines, t + 1000), env={"HOST_FLASH": flash})
     assert (UI.FOOT, "VOICE 1 MONO GLIDE 0") in at(log, t + 250, t + 340), "AUTO -> POLY -> MONO"
     assert (UI.FOOT, "VOICE 1 MONO GLIDE 40") in at(log, t + 350, t + 440)
     assert (UI.FOOT, "VOICE 2 AUTO LEGATO GLIDE 0") in at(log, t + 500, t + 590), "AUTO (the first): SQR BASS's own, LEGATO"
     assert (UI.FOOT, "VOICE 2 LEGATO GLIDE 5") in at(log, t + 600, t + 690), "a glide turned in AUTO: the mode the sound plays"
-    assert (UI.FOOT, "VOICE 2 LEGATO GLIDE 5") in at(log, t + 700, t + 790), "KNOB3 stops at LEGATO"
+    assert (UI.FOOT, "VOICE 2 UNI HI GLIDE 5") in at(log, t + 700, t + 790), "KNOB3 stops at the last (US-60: UNI HI)"
     assert (UI.FOOT, "VOICE 2 MONO GLIDE 5") in at(log, t + 800, t + 890)
     assert (UI.FOOT, "SAVED") in at(log, t + 900)
     log2, _ = run_host(script(tmp_path, "vox2", ["100 btn 12", "200 btn 12", f"300 enc {ENC['KNOB3']} -1",
                                                  f"400 enc {ENC['KNOB3']} 1", f"500 enc {ENC['KNOB1']} 1",
-                                                 f"550 enc {ENC['KNOB3']} 1"], 700), env={"HOST_FLASH": flash})
+                                                 f"550 enc {ENC['KNOB3']} 3"], 700), env={"HOST_FLASH": flash})
     assert (UI.FOOT, "VOICE 1 POLY GLIDE 40") in at(log2, 300, 390) and (UI.FOOT, "VOICE 1 MONO GLIDE 40") in at(log2, 400, 490)
-    assert (UI.FOOT, "VOICE 2 LEGATO GLIDE 5") in at(log2, 550), "after the reboot: MONO 5 as saved (+1: LEGATO)"
+    assert (UI.FOOT, "VOICE 2 LEGATO GLIDE 5") in at(log2, 550), "after the reboot: MONO 5 as saved (+3: LEGATO, US-60)"
     port = f"exec:{host_bin} {flash}"
     pid = fm1c("list", "--port", port).stdout.split()[0].lstrip("#")
     assert fm1c("pull", pid, "-o", tmp_path / "b.f1p", "--port", port).returncode == 0
@@ -282,7 +282,7 @@ def test_30_8_readme_documents_voice_modes_and_slide_as_the_screen_says():
     names = re.search(r"VM_NAME\[VM_N\] = \{([^}]*)\}", comp)[1]
     sounds = re.search(r"V_NAME\[3\] = \{([^}]*)\}", comp)[1]
     alt = lambda c: "(" + "|".join(re.findall(r'"([^"]+)"', c)) + ")"
-    assert set(re.findall(r'"([^"]+)"', names)) == {"AUTO", "POLY", "MONO", "LEGATO"}
+    assert {"AUTO", "POLY", "MONO", "LEGATO"} <= set(re.findall(r'"([^"]+)"', names))   # (US-60: and UNISON, LO / HI)
     fmts = re.findall(r'ui_fmt\(b, sizeof b, "(VOICE [^"]*)"', comp)
     assert len(fmts) == 2, fmts
     pats = [re.escape(f).replace("%u", r"\d+").replace("%s", alt(sounds if " AUTO %s" in f else names), 1) for f in fmts]
@@ -320,7 +320,7 @@ def test_30_6_corrupt_mode_reads_poly_bad_glide_and_slide_bytes_refused(tmp_path
         with pytest.raises(PieceError) as e:
             decode(b)
         assert e.value.code == code and cdump(g)[0] == f"ERR {code}\n", (off, v)
-    for c in (Channel("lead", mode=4), Channel("lead", glide=128), Channel("lead", mode=-1)):
+    for c in (Channel("lead", mode=11), Channel("lead", glide=128), Channel("lead", mode=-1)):   # (US-60: 4..10 are modes)
         with pytest.raises(PieceError) as e:
             encode(Piece("x", 1200, 384, [c]))
         assert e.value.code == BAD_TABLE

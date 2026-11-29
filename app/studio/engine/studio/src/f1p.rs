@@ -13,9 +13,10 @@ pub const ROLES: [&str; 11] = ["lead", "counter", "chords", "pad", "bass", "drum
 const REST: u8 = 255;
 pub const MAX_SECT: usize = 24;
 pub const SECT_NAME: usize = 8;
-/// A channel's voice mode (US-30): POLY 0, AUTO 1 (the sound's SLOOP mode + glide), MONO 2, LEGATO 3 (piece.py's).
+/// A channel's voice mode (US-30): POLY 0, AUTO 1 (the sound's SLOOP mode + glide), MONO 2, LEGATO 3; US-60: UNISON 4,
+/// then MONO / LEGATO / UNISON with note priority LOW, HIGH: 5 to 10 (piece.py's).
 pub const AUTO: u8 = 1;
-const LEGATO: u8 = 3;
+const MODES: u8 = 11;
 const MAX_GLIDE: u8 = 127;
 
 /// Ordered as piece.py's Note: tick, pitch, dur, vel.
@@ -76,7 +77,7 @@ fn validate(p: &Piece) -> Result<(), EncodeError> {
     if !(1..=MAX_TICKS).contains(&p.len_ticks) { return bad(format!("length must be 1 to {MAX_TICKS} ticks")); }
     if p.name != clean_name(&p.name) { return bad(format!("name must be printable ASCII, 1 to {NAME_LEN} characters: {:?}", p.name)); }
     for (i, c) in p.channels.iter().enumerate() {
-        if !ROLES.contains(&c.role) || c.vol > 127 || c.pan > 127 || c.src > 15 || c.mode > LEGATO || c.glide > MAX_GLIDE {
+        if !ROLES.contains(&c.role) || c.vol > 127 || c.pan > 127 || c.src > 15 || c.mode >= MODES || c.glide > MAX_GLIDE {
             return bad(format!("channel {}: bad record", i + 1));
         }
         if c.notes.iter().any(|n| n.tick >= p.len_ticks || n.pitch > 127 || n.vel == 0 || n.vel > 127 || n.dur == 0) {
