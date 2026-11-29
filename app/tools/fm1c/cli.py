@@ -170,6 +170,24 @@ def _built(web: str) -> bool:
     return os.path.isfile(os.path.join(web, "engine", "studio.js")) and os.path.isfile(os.path.join(web, "t2m", "index.html"))
 
 
+def _stale(web: str, studio: str | None = None) -> bool:
+    """a Studio source (the engine's Rust, Studio's own JS / CSS, text2midi's window) newer than the built bundle: what is
+    served (and tested) is the code as it is now, not as it was when first built"""
+    studio = studio or STUDIO
+    try:
+        built = min(os.path.getmtime(os.path.join(web, *f)) for f in (("engine", "studio_bg.wasm"), ("t2m", "index.html")))
+    except OSError:
+        return True
+    for top in ("engine", "t2m-ui"):
+        for d, dirs, files in os.walk(os.path.join(studio, top)):
+            dirs[:] = [x for x in dirs if x not in ("node_modules", "target", "dist", ".svelte-kit")]
+            for f in files:
+                if f.endswith((".rs", ".toml", ".js", ".css", ".svelte", ".html", ".json", ".lock")) and \
+                        os.path.getmtime(os.path.join(d, f)) > built:
+                    return True
+    return False
+
+
 def _export(out: str, force: bool) -> int:
     """Studio as static files: what `fm1c studio` serves, its rewrites baked in; never local/ (the AI key) or dotfiles"""
     web = os.path.realpath(os.environ.get("FM1C_STUDIO_WEB") or os.path.join(STUDIO, "web"))   # (tests: a copy)
@@ -229,8 +247,8 @@ def cmd_studio(a) -> int:
     if not 0 <= a.port <= 65535:
         raise UsageError(f"--port must be 0 to 65535, not {a.port}")
     web = os.path.join(STUDIO, "web")
-    if not _built(web):
-        print("building COMPOSER Studio (once; needs Rust and npm) ...", flush=True)
+    if not _built(web) or _stale(web):
+        print("building COMPOSER Studio (needs Rust and npm) ...", flush=True)
         if subprocess.run(["sh", os.path.join(STUDIO, "build.sh")]).returncode != 0:
             raise UsageError("COMPOSER Studio's engine could not be built (see above)")
     try:
