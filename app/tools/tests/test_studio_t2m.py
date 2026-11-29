@@ -103,11 +103,11 @@ def test_16_4_preview_plays_and_stops(studio):
     f.click("button:has-text('Play')")
     f.wait_for_function("() => window.studioDesk.level() > 0.01", timeout=10000)
     p1 = f.evaluate("() => window.studioDesk.call('transport')")
-    f.wait_for_timeout(500)
-    p2 = f.evaluate("() => window.studioDesk.call('transport')")
-    assert p1["playing"] and p2["position"] > p1["position"]
+    assert p1["playing"]
+    f.wait_for_function("p => { const t = window.studioDesk.call('transport'); return t.playing && t.position > p }",
+                        arg=p1["position"], timeout=10000)                     # the position moves on
     f.click("button:has-text('Stop')")
-    f.wait_for_function("() => window.studioDesk.level() < 0.0001", timeout=2000)
+    f.wait_for_function("() => window.studioDesk.level() < 0.0001", timeout=10000)
     assert not f.evaluate("() => window.studioDesk.call('transport')")["playing"]
 
 
@@ -177,7 +177,6 @@ def test_16_4_mute_silences_the_preview(studio):
     f.click("button:has-text('Play')")
     f.wait_for_function("() => window.studioDesk.level() > 0.01", timeout=10000)
     f.evaluate("() => window.studioInvoke('mix', { muted: [], soloed: [], looping: false })")   # nothing muted: heard
-    f.wait_for_timeout(300)
     f.wait_for_function("() => window.studioDesk.level() > 0.01", timeout=5000)
     f.evaluate("() => window.studioInvoke('mix', { muted: [true, true, true, true, true, true, true, true], soloed: [], looping: false })")
     f.wait_for_function("() => window.studioDesk.level() < 0.0005", timeout=5000)

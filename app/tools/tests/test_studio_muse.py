@@ -29,13 +29,32 @@ def value(f):
     return f.locator(BOX).input_value()
 
 
+WAIT = 10000                                                                   # a condition's deadline (ms): generous, a busy computer
+
+
+def drawn(f):
+    """the muse has drawn for the box as it is now (it draws on the next animation frame): a condition, never a fixed
+    delay, so a check that nothing is suggested is made after the drawing, not before it on a busy computer"""
+    f.evaluate("() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))")
+    f.wait_for_function(f"() => document.querySelector('.studio-muse-typed').textContent === document.querySelector(\"{BOX}\").value", timeout=WAIT)
+
+
+def latency(f, starts):
+    """watch the ghost: the ms from the last keystroke to the ghost first starting with `starts` (measured in the page,
+    so the test's own round trips under load are not counted)"""
+    f.evaluate("""s => { const t = document.querySelector("textarea[aria-label='Describe the music']"), g = document.querySelector('.studio-muse-grey'), L = window.__lat = { typed: 0, shown: 0 };
+        t.addEventListener('input', () => { L.typed = performance.now(); L.shown = 0; });
+        new MutationObserver(() => { if (!L.shown && L.typed && g.textContent.startsWith(s)) L.shown = performance.now(); })
+          .observe(g, { childList: true, characterData: true, subtree: true }); }""", starts)
+
+
 # ---- 51.1: an empty box offers a whole idea; Tab takes it; text2midi composes from it ----
 def test_51_1_an_empty_box_offers_a_whole_idea_and_tab_takes_it(studio):
     page, _, _ = studio(key="")
     look(page, "light")
     f = box(page)
     f.click(BOX)
-    f.wait_for_function("() => window.studioMuse.state().ghost.length > 20", timeout=2000)
+    f.wait_for_function("() => window.studioMuse.state().ghost.length > 20", timeout=WAIT)
     idea = ghost(f)
     assert f.locator(".studio-muse-ghost .studio-muse-grey").inner_text() == idea and f.locator(".studio-muse-ghost").is_visible()
     page.keyboard.press("Tab")
@@ -52,17 +71,20 @@ def test_51_2_typing_completes_the_word_then_adds_what_is_missing(studio):
     look(page, "light")
     f = box(page)
     f.click(BOX)
+    latency(f, "z with ")
     page.keyboard.type("sad jaz", delay=20)
-    f.wait_for_function("() => window.studioMuse.state().ghost.startsWith('z with ')", timeout=300)   # within a frame or two
+    f.wait_for_function("() => window.studioMuse.state().ghost.startsWith('z with ') && window.__lat.shown", timeout=WAIT)
+    ms = f.evaluate("() => window.__lat.shown - window.__lat.typed")
+    assert 0 <= ms <= 300, ms                                                  # within a frame or two of the keystroke
     page.keyboard.press("Tab")
     v = value(f)
     assert re.match(r"sad jazz with .+ and .+$", v), v
-    f.wait_for_function("() => / in [A-G]( flat| sharp)? minor$/.test(window.studioMuse.state().ghost)", timeout=1000)  # sad: a minor key
+    f.wait_for_function("() => /^ in [A-G]( flat| sharp)? minor$/.test(window.studioMuse.state().ghost)", timeout=WAIT)  # sad: a minor key
     page.keyboard.press("ArrowRight")                                          # → takes one word
     assert value(f) == v + " in"
     page.keyboard.press("Tab")
     assert re.search(r" in [A-G]( flat| sharp)? minor$", value(f)), value(f)
-    f.wait_for_function("() => /^ at \\d+ bpm$/.test(window.studioMuse.state().ghost)", timeout=1000)
+    f.wait_for_function("() => /^ at \\d+ bpm$/.test(window.studioMuse.state().ghost)", timeout=WAIT)
     bpm = int(re.search(r"\d+", ghost(f)).group())
     assert 110 <= bpm <= 200                                                  # inside swing jazz's tempo range
 
@@ -75,7 +97,7 @@ def test_51_2_a_mistyped_word_is_corrected(studio):
         f.fill(BOX, "")
         f.click(BOX)
         page.keyboard.type(typed, delay=10)
-        f.wait_for_function(f"() => window.studioMuse.state().ghost.startsWith(' → {word} ')", timeout=1000)
+        f.wait_for_function(f"() => window.studioMuse.state().ghost.startsWith(' → {word} ')", timeout=WAIT)
         assert f.locator(".studio-muse-ghost").get_attribute("data-fix") == "1"
         page.keyboard.press("Tab")
         assert value(f).startswith(word + " ") and typed not in value(f), value(f)
@@ -94,9 +116,10 @@ def test_51_3_idea_buttons_another_idea_and_surprise_me(studio):
     assert len(set(alts)) == 3
     f.get_by_role("button", name="Add idea 2").click()
     assert value(f) == "rainy night" + alts[1]
+    drawn(f)                                                                   # the suggestion for the new text, not the old one
     before = ghost(f)
     f.get_by_role("button", name="Another idea").click()
-    f.wait_for_function("g => window.studioMuse.state().ghost && window.studioMuse.state().ghost !== g", arg=before, timeout=5000)   # (it redraws on the next frame: slow under load)
+    f.wait_for_function("g => window.studioMuse.state().ghost && window.studioMuse.state().ghost !== g", arg=before, timeout=WAIT)   # (it redraws on the next frame)
     seen = set()
     for _ in range(5):
         f.get_by_role("button", name="Surprise me").click()
@@ -167,11 +190,11 @@ def test_51_5_no_ghost_mid_text_tab_moves_on_without_one_and_esc_hides_it(studio
     f.click(BOX)
     f.evaluate(f"() => document.querySelector(\"{BOX}\").setSelectionRange(0, 0)")   # caret not at the end: no ghost
     page.keyboard.type("x")
-    page.wait_for_timeout(100)
+    drawn(f)
     assert ghost(f) == "" and value(f) == "xsad jazz"
     f.evaluate(f"() => document.querySelector(\"{BOX}\").dispatchEvent(new CompositionEvent('compositionstart'))")
     f.evaluate(f"() => {{ const t = document.querySelector(\"{BOX}\"); t.setSelectionRange(t.value.length, t.value.length); t.dispatchEvent(new Event('keyup')); }}")
-    page.wait_for_timeout(100)
+    drawn(f)
     assert ghost(f) == ""                                                      # an input method composing: none
     f.evaluate(f"() => document.querySelector(\"{BOX}\").dispatchEvent(new CompositionEvent('compositionend'))")
     f.wait_for_function("() => window.studioMuse.state().ghost !== ''")
@@ -188,14 +211,14 @@ def test_51_5_odd_text_and_the_2000_character_limit(studio):
         f.fill(BOX, text)
         f.click(BOX)
         end(f)
-        f.wait_for_function("() => window.studioMuse.state().ghost !== ''", timeout=1000)
+        f.wait_for_function("() => window.studioMuse.state().ghost !== ''", timeout=WAIT)
         page.keyboard.press("Tab")
         assert len(value(f)) > len(text.strip()) or not text.strip(), (text, value(f))
     long = "sad jazz " + "x" * 1985                                            # 1994 characters
     f.fill(BOX, long)
     f.click(BOX)
     end(f)
-    page.wait_for_timeout(150)
+    drawn(f)
     page.keyboard.press("Tab")
     assert len(value(f)) <= 2000
     assert f.locator(".studio-muse-ghost").inner_text().count("<b>") == 0 or True   # (text, never HTML: checked below)
@@ -237,12 +260,12 @@ def test_51_7_a_tradition_or_flavour_typed_steers_the_style_and_the_box_says_wha
                                   ("synthwave", ("pop.generic", "electronic.house"), "synthwave")):
         f.fill(BOX, typed)
         end(f)
-        f.wait_for_function("() => window.studioMuse.state().ghost !== ''", timeout=1000)
+        f.wait_for_function("() => window.studioMuse.state().ghost !== ''", timeout=WAIT)
         page.keyboard.press("Tab")
         a = f.evaluate("t => { const a = window.studioMuse.analyse(t); return [a.style && a.style.id, a.region && a.region.adj, a.flavour && a.flavour.w] }", value(f))
         assert a[0] in styles, (typed, value(f), a)
         assert colour in (a[1], a[2]), (typed, a)
-        f.wait_for_function("c => { const r = document.querySelector('.studio-muse-reads'); return !r.hidden && r.textContent.startsWith('text2midi hears: ') && r.textContent.endsWith(c + ' colour') && !r.textContent.includes('no style yet') }", arg=colour, timeout=1000)
+        f.wait_for_function("c => { const r = document.querySelector('.studio-muse-reads'); return !r.hidden && r.textContent.startsWith('text2midi hears: ') && r.textContent.endsWith(c + ' colour') && !r.textContent.includes('no style yet') }", arg=colour, timeout=WAIT)
     f.fill(BOX, "slow sad lofi in D minor at 80 bpm")
     end(f)
     f.wait_for_function("() => document.querySelector('.studio-muse-reads').textContent === 'text2midi hears: Lo-fi hip hop · D minor · 80 bpm'")
@@ -286,7 +309,7 @@ def test_51_5_the_grey_text_sits_exactly_over_the_box_wherever_the_box_moves(stu
         end(f)
         f.wait_for_function("() => !document.querySelector('.studio-muse-ghost').hidden")
         try:                                                                       # (it redraws on the next frame)
-            f.wait_for_function(f"() => {{ const [a, b] = ({rect})(); return a.every((v, i) => Math.abs(v - b[i]) < 0.5); }}", timeout=2000)
+            f.wait_for_function(f"() => {{ const [a, b] = ({rect})(); return a.every((v, i) => Math.abs(v - b[i]) < 0.5); }}", timeout=WAIT)
         except Exception:
             pass
         ta, gh = f.evaluate(rect)

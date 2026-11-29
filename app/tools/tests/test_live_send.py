@@ -317,14 +317,13 @@ STUDIO_EMU = (APP / "build" / "composer.fwsc").exists() and (APP / "studio" / "w
 def test_34_5_studio_send_while_the_fm1_plays_next_bar_then_live(studio, tmp_path):
     """Studio: a piece on the FM-1 and playing, Send another: "Plays from the next bar", then "Live on the FM-1: <name>"
     read back from its screen (its footer, pixel for pixel as the firmware draws it); once stopped, it is in the flash"""
-    import time
-    from test_studio_emu import emu, open_example, start, send, diag
+    from test_studio_emu import emu, open_example, start, send, diag, hold
     page, _, _ = studio()
     open_example(page, "funk.classic suite 1")
     f = start(page)
     assert send(page).startswith("On the FM-1")
     f.click("#big")
-    page.keyboard.down(" "); time.sleep(0.25); page.keyboard.up(" ")              # PLAY: it plays suite 1
+    hold(page)                                                                    # PLAY: it plays suite 1
     open_example(page, "funk.classic suite 2")
     page.evaluate("""() => { window.__said = []; new MutationObserver(() => window.__said.push(document.querySelector('#status').textContent))
         .observe(document.querySelector('#status'), { childList: true, characterData: true, subtree: true }); }""")
@@ -337,7 +336,7 @@ def test_34_5_studio_send_while_the_fm1_plays_next_bar_then_live(studio, tmp_pat
     ok = emu(page).evaluate("""async () => { const m = await import('../fm1link.js'); const lcd = window.composerCable.screen();
         return m.footerSays(lcd, 'LIVE: funk.classic suite 2'); }""")
     assert ok, "the FM-1's footer: LIVE: <name>"
-    page.keyboard.down(" "); time.sleep(0.25); page.keyboard.up(" ")              # stopped: saved to its flash
+    hold(page)                                                                    # stopped: saved to its flash
     page.wait_for_function("""async () => { const m = await import('./fm1link.js');
         return (await m.savedLibraries()).some((l) => l.length && l[0].name === 'funk.classic suite 2'); }""", timeout=30000)
 
@@ -453,7 +452,7 @@ def test_34_9_studio_resending_the_live_name_waits_for_the_new_switch(studio):
     page = fake_studio(studio)
     fake_send(page, "funk.classic suite 1", [(100, "NEXT: $"), (600, "LIVE: $")])
     s, n = fake_send(page, "funk.classic suite 1", [(1500, "NEXT: $"), (2500, "LIVE: $")])
-    __import__("time").sleep(3)                      # (the script played out: its last footer is the new switch)
+    emu(page).wait_for_function("() => window.__shown.length === 4", timeout=30000)   # both scripts played out (2 + 2 footers)
     switched = emu(page).evaluate("() => window.__shown")[-1]
     assert switched[1] == f"LIVE: {n}"
     said = [ms for ms, txt in page.evaluate("() => window.__said") if txt.startswith("Live on the FM-1")]
@@ -475,14 +474,13 @@ def test_34_4_studio_chained_live_sends_on_the_real_fm1(studio):
     """fm1-emu running COMPOSER: suite 1 plays, suite 2 goes LIVE, suite 1 sent again before any stop: it too switches
     at the next bar (no NEXT AT STOP: nothing was edited on the FM-1) and says it replaces suite 2, not saved yet;
     once stopped, suite 2 is not in the flash (decision 55)"""
-    import time
-    from test_studio_emu import open_example, start, send, diag
+    from test_studio_emu import open_example, start, send, diag, hold
     page, _, _ = studio()
     open_example(page, "funk.classic suite 1")
     f = start(page)
     assert send(page).startswith("On the FM-1")
     f.click("#big")
-    page.keyboard.down(" "); time.sleep(0.25); page.keyboard.up(" ")              # PLAY: suite 1 plays
+    hold(page)                                                                    # PLAY: suite 1 plays
     done = "() => /^(Live on the FM-1|On the FM-1|Plays when|Sending stopped)/.test(document.querySelector('#status').textContent)"
     open_example(page, "funk.classic suite 2")
     page.click("#send")
@@ -493,7 +491,7 @@ def test_34_4_studio_chained_live_sends_on_the_real_fm1(studio):
     page.wait_for_function(done, timeout=120000)
     st = page.text_content("#status")
     assert st.startswith('Live on the FM-1: "funk.classic suite 1" (replaces funk.classic suite 2, not saved yet)'), diag(page)
-    page.keyboard.down(" "); time.sleep(0.25); page.keyboard.up(" ")              # stopped: the live one is saved
+    hold(page)                                                                    # stopped: the live one is saved
     page.wait_for_function("""async () => { const m = await import('./fm1link.js'), ls = await m.savedLibraries();
         return ls.some((l) => l.length >= 2 && l[0].name === 'funk.classic suite 1'); }""", timeout=30000)
     names = page.evaluate("""async () => { const m = await import('./fm1link.js');

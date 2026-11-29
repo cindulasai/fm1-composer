@@ -7,7 +7,7 @@ from conftest import APP
 sys.path.insert(0, str(APP / "tools"))                    # (run alone, as CI's Pages step does)
 from fm1c import cli  # noqa: E402
 from test_studio import browser, studio  # noqa: F401,E402  (fixtures; studio_url is this module's: the static export)
-from test_studio_emu import AUDIO_TAP, EMU, FWSC, emu, open_example, send, start, t2m
+from test_studio_emu import AUDIO_TAP, EMU, FWSC, emu, hold, open_example, send, start, t2m
 
 WEB = APP / "studio" / "web"
 FM1C = str(APP / "fm1c")
@@ -91,9 +91,7 @@ def test_27_1_static_export_boots_composer_and_a_sent_piece_plays(studio, studio
     assert (studio_url + "firmware/composer.fwsc", 200) in fw, fw
     assert send(page).startswith('On the FM-1: "funk.classic suite 1"')
     f.click("#big")
-    page.keyboard.down(" ")                                          # PLAY, held as a finger does
-    page.wait_for_timeout(250)
-    page.keyboard.up(" ")
+    hold(page)                                                       # PLAY, held as a finger does
     f.wait_for_function("() => window.__fm1Peak && window.__fm1Peak() > 0.01", timeout=15000)
 
 

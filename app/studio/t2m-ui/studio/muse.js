@@ -41,6 +41,9 @@ const NAMES = { 'hiphop.lofi': 'Lo-fi hip hop', 'hiphop.trap': 'Trap', 'hiphop.b
 const VOCAB = [...new Set([...W.STYLES.flatMap((s) => s.words), ...W.MOODS.map((m) => m.w), ...W.FEELS.map((f) => f.w),
   ...W.THEMES.flatMap((t) => t.on), ...INST_WORDS, ...WORLD_WORDS, ...W.STYLES.flatMap((s) => s.nouns)])];
 const RANK = new Map(VOCAB.map((w, i) => [w, i]));
+// every word the muse itself writes (its phrases, scenes, traditions): never "corrected" as a typo (US-57: the
+// "clarinet melody" it had just added became "clarinet melodica", depending on the page's salt)
+const OWN = new Set((function words(x) { return typeof x === 'string' ? tokens(x) : x && typeof x === 'object' ? Object.values(x).flatMap(words) : []; })([W, G]));
 
 const seq = (ws, ft) => ft.length > 0 && ws.some((_, k) => ft.every((t, n) => ws[k + n] === t));   // ft appears in ws, in order
 
@@ -167,7 +170,7 @@ export function matchWord(part, r = rng(part)) {
   if (!p || VOCAB.includes(p)) return null;
   const pre = VOCAB.filter((w) => w.startsWith(p)).sort((x, y) => RANK.get(x) - RANK.get(y));
   if (pre.length) return { word: pre[Math.min(pre.length - 1, r.int(Math.min(3, pre.length)) * (p.length < 2 ? 1 : 0))], fix: false };
-  if (p.length < 3) return null;
+  if (p.length < 3 || OWN.has(p)) return null;
   const lim = p.length >= 6 ? 2 : 1;
   const near = VOCAB.map((w) => [w, Math.min(dist(p, w), w.length > p.length ? dist(p, w.slice(0, p.length)) + 0.5 : 9)])
     .filter(([, d]) => d <= lim).sort((x, y) => x[1] - y[1] || RANK.get(x[0]) - RANK.get(y[0]));
