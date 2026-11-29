@@ -6,7 +6,7 @@ from midifix import make_midi
 
 sys.path.insert(0, str(APP / "tools"))
 from fm1c.fit import FitError, Limits, fit, role_of  # noqa: E402
-from fm1c.piece import decode, encode  # noqa: E402
+from fm1c.piece import LONG_MAX, decode, encode  # noqa: E402
 
 ROLES10 = ["lead", "counter", "chords", "pad", "bass", "drums", "percussion", "arp", "drone", "fx"]
 
@@ -79,11 +79,12 @@ def test_3_4_tempo_clamped_and_reported(tmp_path):
 
 
 def test_3_4_oversize_cut_at_a_bar(tmp_path):
-    notes = [(k * 120, 40 + k % 30, 60, 90) for k in range(7000)]            # ~42 KB of events
-    f = make_midi(tmp_path / "big.mid", [("lead", 0, notes)])
-    piece, rep = fit(str(f), limits=Limits(poly=16))
-    assert len(encode(piece)) <= 32768 and piece.len_ticks % 384 == 0
-    assert any("cut to" in l and "32 KB" in l for l in rep.lines)
+    # (US-49: the cap is the FM-1's whole library, LONG_MAX, no longer 32 KB) 8 parts of 6500 16ths: ~312 KB of events
+    parts = [(r, i, [(k * 120, 40 + k % 30, 60, 90) for k in range(6500)]) for i, r in enumerate(ROLES10[:8]) if r != "drums"]
+    parts.append(("drums", 9, [(k * 120, 36, 60, 90) for k in range(6500)]))
+    piece, rep = fit(str(make_midi(tmp_path / "big.mid", parts)), limits=Limits(poly=16))
+    assert 32768 < len(encode(piece, LONG_MAX)) <= LONG_MAX and piece.len_ticks % 384 == 0
+    assert any("cut to" in l and f"{LONG_MAX // 1024} KB library" in l for l in rep.lines)
 
 
 def test_3_1_unnamed_dropped_part_is_named_by_role(tmp_path):

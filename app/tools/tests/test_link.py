@@ -106,7 +106,7 @@ def test_7_4_library_full_is_refused(tmp_path, port):
     files = [write(tmp_path, f"big{i}", big) for i in range(9)]
     r = fm1c("push", *files, "--port", port)
     assert r.returncode == 1
-    assert "pushed 8, verified 8, refused 1" in r.stdout and "library full" in r.stderr
+    assert "pushed 8, verified 8, refused 1" in r.stdout and "big: not sent" in r.stderr   # (US-49: checked first)
 
 
 @settings(max_examples=300, deadline=None)

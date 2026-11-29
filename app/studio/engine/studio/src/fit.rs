@@ -1,5 +1,5 @@
 //! A MIDI file fitted to what COMPOSER plays, exactly as app/tools/fm1c/fit.py does it (same piece, same report).
-use crate::f1p::{self, Channel, EncodeError, Note, Piece, Section, MAX_BYTES, MAX_CH, MAX_SECT, MAX_TICKS, PPQ};
+use crate::f1p::{self, Channel, EncodeError, Note, Piece, Section, LONG_MAX, MAX_CH, MAX_SECT, MAX_TICKS, PPQ};
 use crate::smf;
 use crate::sounds;
 
@@ -191,7 +191,7 @@ pub fn fit_key(bytes: &[u8], name: &str, poly: usize, key: Option<(u8, u8)>) -> 
         }
     };
     if (piece.len_ticks as i128) < length {
-        rep.push(format!("cut to {} bars to fit the FM-1's {} KB per piece", piece.len_ticks / BAR, MAX_BYTES / 1024));
+        rep.push(format!("cut to {} bars to fit the FM-1's {} KB library", piece.len_ticks / BAR, LONG_MAX / 1024));
     }
     if piece.channels.iter().all(|c| c.notes.is_empty()) {
         return Err(format!("no notes left to play after fitting it to the FM-1 ({})", rep.join("; ")));

@@ -46,7 +46,7 @@ export function library(flash) {
     const o = LIB_AT + s * SECTOR;
     if (v.getUint32(o, true) !== LIB_MAGIC || v.getUint32(o + 48, true) !== 0xffffffff) continue;
     const len = v.getUint32(o + 16, true);
-    if (len < 1 || len > 32768 || o + 64 + len > flash.length) continue;
+    if (len < 1 || len > LIB_SECT * SECTOR - 64 || o + 64 + len > flash.length) continue;
     const bytes = flash.slice(o + 64, o + 64 + len);
     if (crc32(bytes) !== v.getUint32(o + 20, true)) continue;
     const raw = flash.subarray(o + 24, o + 48);
