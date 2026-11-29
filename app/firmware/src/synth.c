@@ -251,6 +251,9 @@ static void synth_init(void)
 #ifndef VCHK
 #define VCHK(k) (k)                            /* (host tests check every voice index) */
 #endif
+#ifndef CHCHK
+#define CHCHK(c) (c)                           /* (host tests check every channel index) */
+#endif
 #define SOUNDING(v) ((v).active && (v).stage >= 1u && (v).stage <= 3u)
 static int sounding(const voice_t *v) { return SOUNDING(*v); }
 
@@ -514,7 +517,7 @@ static void synth_slide(uint32_t ch)
     track_t *t;
     uint32_t k, n = NVOICE;
     if (ch >= NPART) return;
-    t = &trk[ch];
+    t = &trk[CHCHK(ch)];
     t->slide_next = 1;
     for (k = 0; k < NVOICE; k++)
         if (t->v[k].active && t->v[k].gate && !(vlive[ch] >> k & 1u) && (n == NVOICE || t->v[k].age > t->v[n].age)) n = k;
@@ -619,7 +622,8 @@ static void synth_live_on(uint32_t ch, uint32_t note, uint32_t vel)
     if (vel == 0u) { synth_live_off(ch, note); return; }
     t = &trk[ch];
     cap = chs[ch].cap;
-    for (k = 0; k < cap && !v; k++)             /* the same live note again: retriggered */
+    for (k = 0; k < NVOICE && !v; k++)          /* the same live note again: retriggered (on any voice: the cap may
+                                                 * have shrunk since it started) */
         if (live_v(ch, k) && t->v[VCHK(k)].note == note) v = &t->v[VCHK(k)];
     if (!v && synth_live() >= LIVE_VOICES) {    /* a 5th: the oldest live note fades out */
         voice_t *o = 0;

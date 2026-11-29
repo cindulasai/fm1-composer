@@ -181,3 +181,27 @@ def test_34_4_push_no_wait_while_playing_names_each_replaced_piece_and_exits_1(t
     assert "c: replaced" not in out, out
     r = fm1c("push", "--no-wait", files[2], "--port", port)          # one piece: nothing replaced
     assert r.returncode == 0 and "replaced" not in r.stdout + r.stderr, r.stdout + r.stderr
+
+
+def test_studio_rebuilds_when_a_source_is_newer_than_its_bundle(tmp_path):
+    """fm1c studio serves (and the gate tests) Studio's code as it is now: a source newer than the bundle rebuilds it"""
+    import os, time
+    from fm1c.cli import _stale
+    web, studio = tmp_path / "web", tmp_path / "studio"
+    for f in ("engine/studio_bg.wasm", "t2m/index.html"):
+        (web / f).parent.mkdir(parents=True, exist_ok=True)
+        (web / f).write_text("x")
+    src = studio / "t2m-ui/studio/core.js"
+    src.parent.mkdir(parents=True)
+    src.write_text("x")
+    (studio / "t2m-ui/node_modules/x").mkdir(parents=True)
+    old = time.time() - 100
+    os.utime(src, (old, old))
+    assert not _stale(str(web), str(studio))
+    (studio / "t2m-ui/node_modules/x/new.js").write_text("x")          # (dependencies: not Studio's sources)
+    assert not _stale(str(web), str(studio))
+    src.write_text("y")                                               # edited after the build
+    assert _stale(str(web), str(studio))
+    os.utime(src, (old, old))
+    (web / "t2m/index.html").unlink()                                 # half a bundle: build
+    assert _stale(str(web), str(studio))

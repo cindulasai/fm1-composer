@@ -204,3 +204,63 @@ app/tools/fm1c/cli.py | raise UsageError(f"COMPOSER Studio is not built in {web}
 app/firmware/src/composer.c | _Static_assert(sizeof fxprefs <= SECTOR_MAX, "the effects fit a blob"); | compile-time: the blob is far below SECTOR_MAX, < and <= both hold
 app/firmware/src/composer.c | int was = ch < pl_v.nch && ch < v.nch;  /* (a channel both pieces have) */ | a channel past the old piece's nch holds its role's default sound and effects (no screen reaches it), so counting it as shared carries nothing
 app/firmware/src/composer.c | for (ch = 0; ch < PIECE_MAX_CH; ch++) { player_mute(ch, (int)(mute >> ch & 1u)); player_solo(ch, (int)(solo >> ch & 1u)); } | player_mute / player_solo ignore ch >= PIECE_MAX_CH, so the extra pass is a no-op
+app/tools/gen_samples.py | reserved: never an input), SLOOP's other sets and its GM kit, SLICE's BREAK, the build cache. STRGS and HORNS loop | inside the module docstring: text, not code
+app/firmware/src/synth.c | static uint8_t ch_vm[NPART], ch_vg[NPART];      /* (US-30) each channel's voice mode (VM_*) and glide, as the piece asks */ | 'and' inside a comment: text, not code
+app/tools/gen_samples.py | One SAMPLE preset is written per set (SET_PRESETS: its name and sound). A file named ..._m<n>.wav has its root | inside the module docstring: text, not code
+app/firmware/src/synth.c | for (k = 0; k < NVOICE && !v; k++)          /* the same live note again: retriggered (on any voice: the cap may | k = NVOICE: vlive is 8 bits, so live_v is false before the voice is read (short-circuit): equivalent
+app/tools/gen_samples.py | """Build the SAMPLE engine's sample sets from WAV files into a C header. | inside the module docstring: text, not code
+app/tools/gen_samples.py | Samples are stored as IMA ADPCM (4 bit). Roots come from the file names, loops | inside the module docstring: text, not code
+app/tools/gen_samples.py | from the WAV 'smpl' chunk; the ADPCM state at the loop start is stored so loops | inside the module docstring: text, not code
+app/tools/gen_samples.py | restart exactly. | inside the module docstring: text, not code
+app/tools/gen_samples.py | COMPOSER: SLOOP 2.8.5's tools/gen_samples.py (bac9c05, blob a2affba762a497b7929400475ff134ce40fd6b34), cut down | inside the module docstring: text, not code
+app/tools/gen_samples.py | (firmware/SLOOP-PROVENANCE.md). Its only inputs are the CC0 sets in assets/samples-cc0 (ATTRIBUTION.txt there): | inside the module docstring: text, not code
+app/tools/gen_samples.py | PIANO (VCSL, a grand), STRGS and HORNS (VSCO-2 CE). Not here: gen_waves.py (the Hügelton Sample Pack, all rights | inside the module docstring: text, not code
+app/tools/gen_samples.py | their steady body (kind "body", COMPOSER's) so a held note sustains; SLOOP plays them as one-shot stabs. | inside the module docstring: text, not code
+app/tools/gen_samples.py | given (MIDI note n). Pure Python (sampleio.py), no numpy: the same bytes on Python >= 3.12 (its sum()). | inside the module docstring: text, not code
+app/tools/gen_samples.py | python3 tools/gen_samples.py engines/felucca_samples.h | inside the module docstring: text, not code
+app/tools/gen_samples.py | """ | inside the module docstring: text, not code
+app/firmware/src/synth.c | q += d > 0 ? (d < st ? d : st) : (-d < st ? d : -st); | < vs <=: at d == st (or -d == st) both branches give the same step: equivalent
+app/firmware/src/synth.c | if (live_v(c, k) && (!o || trk[c].v[VCHK(k)].age < o->age)) { o = &trk[c].v[VCHK(k)]; oc = c; ok = k; } | < vs <=: ages are unique (age = ++vage per note-on), so no tie ever picks another voice: equivalent
+app/studio/t2m-ui/vite.studio.config.js | build: { outDir: here("../web/t2m"), emptyOutDir: true }, | emptyOutDir only clears files left by an earlier build first; what this build writes is the same: equivalent
+app/studio/engine/studio/src/mixer.rs | let mut wet = false; | true only keeps the reverb processing silence: every send buffer is 0 when every send is 0 (and stop resets it): same output, equivalent
+app/studio/engine/studio/src/mixer.rs | //! SoundCraft's Channel Strip (3-band EQ + compressor, crates/soundcraft-dsp, unchanged), its fader and pan | a comment: text, not code
+app/studio/engine/studio/src/mixer.rs | //! (SoundCraft's equal-power pan law), and a send to one SoundCraft Room Reverb; then the master fader. | a comment: text, not code
+app/studio/engine/studio/src/mixer.rs | //! Mute and solo are the engines' own (text2midi's behaviour: voices fade out, new notes skip). | a comment: text, not code
+app/studio/engine/studio/src/mixer.rs | /// A fader at or below this is off (−inf dB). | a comment: text, not code
+app/studio/engine/studio/src/mixer.rs | /// One channel's settings, as the page sends and reads them. | a comment: text, not code
+app/studio/engine/studio/src/mixer.rs | /// Every value in range; NaN / inf become the default. | a comment: text, not code
+app/studio/engine/studio/src/mixer.rs | /// Each channel's engine hears whether its channel sounds (text2midi's rule: muted, or another soloed, is silent). | a comment: text, not code
+app/studio/engine/studio/src/mixer.rs | /// A channel's settings (cleaned); false if there is no such channel. | a comment: text, not code
+app/studio/engine/studio/src/desk.rs | //! `t2m-session` and `t2m-audio`, without Tauri, files or a sound device. One open piece and one audio engine. | a comment: text, not code
+app/studio/engine/studio/src/desk.rs | //! Each command takes and returns JSON shaped as the Tauri command's arguments and result, so text2midi's own | a comment: text, not code
+app/studio/engine/studio/src/desk.rs | /// One command: `cmd` with `args` (JSON) → its result (JSON), or the error text the window shows. | a comment: text, not code
+app/studio/engine/studio/src/desk.rs | /// AI commands take what the browser got from the model: `brief` (checked brief JSON) or `ai_error`. | a comment: text, not code
+app/studio/engine/studio/src/desk.rs | // Studio's mixer (US-41): one channel's fader / pan / EQ / compressor / reverb send, the master fader | a comment: text, not code
+app/studio/engine/studio/src/lib.rs | //! COMPOSER Studio's engine. A brief (from the AI, or written) becomes a piece the FM-1 plays: text2midi composes it | a comment: text, not code
+app/studio/engine/studio/src/lib.rs | //! (its crates, copied unchanged), then it is fitted and encoded exactly as `fm1c compose` does. Also: the AI's system | a comment: text, not code
+app/studio/engine/studio/src/lib.rs | //! prompt, and its reply read back into a checked brief. Compiled to WASM for the page; `studio-cli` for tests. | a comment: text, not code
+app/studio/engine/studio/src/lib.rs | /// The system prompt for the AI (what a brief is, the schema, the style and groove names). | a comment: text, not code
+app/studio/engine/studio/src/lib.rs | /// The text of an OpenAI-compatible chat reply body, or why there is none. | a comment: text, not code
+app/studio/engine/studio/src/lib.rs | /// The brief in the AI's answer, repaired and checked, as JSON; or what is wrong with it (said back to the AI). | a comment: text, not code
+app/studio/engine/studio/src/lib.rs | /// text2midi's window commands (desk.rs): one session and its preview audio | a comment: text, not code
+app/studio/t2m-ui/studio/mixer.js | // Studio's mixer (US-41) on text2midi's mute / solo row, its files unchanged: each part's strip gets a fader and an | a comment: text, not code
+app/studio/t2m-ui/studio/mixer.js | // FX button (pan, a 3-band EQ, compressor, reverb send: SoundCraft's DSP in the engine, mixer.rs), and the row a | a comment: text, not code
+app/studio/t2m-ui/studio/mixer.js | // master fader. Settings are kept per piece while the page is open. Volume, pan and mute reach the FM-1 on Send | a comment: text, not code
+app/studio/t2m-ui/studio/mixer.js | // (shell.js reads window.studioMixer); EQ, compressor and reverb are Studio's own and say so. | a comment: text, not code
+app/studio/t2m-ui/studio/core.js | // desktop app; each command is what app/src-tauri/src/main.rs does, here with t2m-session and t2m-audio compiled to | a comment: text, not code
+app/studio/t2m-ui/studio/theme.css | /* Studio's mixer (US-41, mixer.js) on text2midi's mute / solo row */ | a comment: text, not code
+app/tools/tests/test_studio_look.py | # ---- 40.4: tiny and wide windows; the README screenshot ---- | a comment: text, not code
+app/tools/tests/test_engine.py | # ---- 22.4: the sounds, roles and mix through both fitters ---- | a comment: text, not code
+app/firmware/src/composer.c | for (k = 0; k < SECT_KEYS; k++) {           /* launch: at the next bar line; stopped, it plays from its start */ | equivalent: <= reads key bit SECT_KEY0+14 = 27, and fm1_in.notes has keys 0..26 only (fm1_input.h: 0 = F3 .. 26 = G5), so that bit is never set
+app/firmware/src/ui.c | ui_fmt(b, sizeof b, "FX %u %s", f->ch + 1u, ROLE_NAME[f->role < ROLE_COUNT ? f->role : ROLE_OTHER]); | equivalent: a role = ROLE_COUNT never reaches the FX page (piece.h:126 refuses any channel with role >= ROLE_COUNT when the piece is read)
+app/firmware/src/edit.c | if ((int32_t)o->n - (int32_t)need > o->lead) o->lead = (int32_t)o->n - (int32_t)need; | equivalent: a running maximum; >= only adds the tie, which assigns lead the value it already has
+app/studio/t2m-ui/studio/core.js | return call('open_prompt', { text, seed, brief: got.brief ?? undefined, asked: true, ai_error: got.why ?? undefined }); | text2midi's window never sends open_prompt (App.svelte makes pieces with make_piece): main.rs's command kept, unreachable from the page
+app/firmware/src/edit.c | for (i = 0; i < n; i++) ed_w32(ed_rec(b, i) + 12, pc_u32(ed_rec(b, i) + 12) + PIECE_CHREC); | `<=` also writes record n: the new channel's slot, zeroed and filled whole by the lines after it
+app/firmware/src/edit.c | uint32_t a = (uint32_t)(d < 0 ? -d : d) * g % L, s = d < 0 ? (L - a) % L : a, c = L - s; | d == 0 gives -0 == 0 and (L - 0) % L == 0: both branches agree at the boundary
+app/firmware/src/edit.c | bk[1] = (ed_blk_t){src, 0, j, 0, (int32_t)s, h - j, 0}; | a shift adds rests only where the old end meets the old start, so the writer's lead never exceeds the growth the first room check already counts: ws here cannot change an outcome (400 random full pieces, edit_test 31.3)
+app/firmware/src/composer.c | static uint32_t rm_ask;                         /* US-39: the channel + 1 a removal waits on (0: none) */ | the "+" is inside a comment
+app/firmware/src/composer.c | post(SC_SOUND, ch, snd[ch], role[ch] + 1u); | the synth keeps a channel's role only to choose its fallback sound when every engine block is taken (synth_test 19.5 covers that fallback); no other path reads it
+app/firmware/src/player.c | pl_mswing = swing > 100u ? 100u : swing; | swing == 100 gives 100 either way: the clamp changes nothing at the boundary
+app/firmware/src/player.c | return (uint32_t)(v < 1 ? 1 : v > 127 ? 127 : v); | at v == 1 both branches give 1: equivalent
+app/firmware/src/player.c | pl_energy = energy < -50 ? -50 : energy > 50 ? 50 : energy; | at -50 both branches give -50: equivalent
+app/firmware/src/player.c | if (pl_mswing > sw) sw = pl_mswing;          /* (US-45) the SWING macro: at least this */ | when equal, assigning the same value: equivalent
