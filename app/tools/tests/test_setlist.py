@@ -129,7 +129,8 @@ def test_46_1_the_next_piece_newest_in_the_library_plays_and_stays_selected(tmp_
     assert "SET 2/2 high" in f and f[-1] == "SET DONE", f                  # high: the library's row 0
     ok, p = peak_at(wav_frames(wav), (t0 + 300) / 1000 + 2.3, (t0 + 300) / 1000 + 3.7, PITCH["high"])
     assert ok, p
-    title = [t for ms, y, x, _, t in screen_full(log) if ms >= t0 + 5000 and y == 4 and x == 8]
+    from conftest import UI
+    title = [t for ms, y, x, _, t in screen_full(log) if ms >= t0 + 5000 and y == UI.TITLE]   # the header's title
     assert "high" in title, title                                          # LIBRARY's selection followed the set
 
 

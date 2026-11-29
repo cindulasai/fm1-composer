@@ -186,11 +186,12 @@ def _one(tmp_path, name, piece_name, extra, end):
     return log, t
 
 
-def test_52_4_the_longest_name_deleted_says_its_whole_name(tmp_path):
-    """a 24-letter name (the most a name holds): FX, FX deletes it and says the whole name (the host build stops on
-    any write past a buffer)"""
+def test_52_4_the_longest_name_deleted_says_it_cut_as_every_status_line(tmp_path):
+    """a 24-letter name (the most a name holds): FX, FX deletes it and says so, the name cut with ".." where it is wider
+    than the status line (as every status line, 55.5); the host build stops on any write past a buffer"""
     log, t = _one(tmp_path, "long2", "ABCDEFGHIJKLMNOPQRSTUVWX", [(50, FX), (150, FX)], 400)
-    assert foot(log, t + 150)[-1] == "DELETED ABCDEFGHIJKLMNOPQRSTUVWX", foot(log, t + 150)
+    said = foot(log, t + 150)[-1]
+    assert said == "DELETED ABCDEFGHIJKLMNOPQRSTUVWX" or (said.startswith("DELETED ABCDEFGHIJKLMNOP") and said.endswith("..")), said
 
 
 def test_52_4_a_name_with_a_tilde_is_asked_about_as_it_is(tmp_path):

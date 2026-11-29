@@ -179,7 +179,7 @@ def test_39_3_remove_keeps_the_mutes_below_moves_the_selection_and_allows_two_to
     tri = encode(Piece("tri", 1200, 4 * 384, [Channel(r, [Note(0, 60, 96, 100)]) for r in ("lead", "bass", "pad")]))
     (log, _), t0 = run(tmp_path, "rmlast", tri, steps, 500)
     assert (FOOT, "CH 3 REMOVED") in at(log, t0 + 200)
-    assert ">2" in strip(log, t0 + 200, t0 + 490, 1), "the selection moves to the new last channel"
+    assert (UI.strip(1) + 1, ">2") in at(log, t0 + 200, t0 + 490), "the selection moves to the new last channel"
     two = encode(Piece("two", 1200, 4 * 384, [Channel(r, [Note(0, 60, 96, 100)]) for r in ("lead", "bass")]))
     (log, _), t0 = run(tmp_path, "rmtwo", two, [(0, "enc 0 1"), *remove_keys(100), (200, f"btn {BTN['PLAY']}")], 500)
     assert (FOOT, "REMOVE CH 2? PLAY = YES") in at(log, t0 + 100, t0 + 199) and (FOOT, "CH 2 REMOVED") in at(log, t0 + 200)
