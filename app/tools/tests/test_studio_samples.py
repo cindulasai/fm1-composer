@@ -132,3 +132,16 @@ def test_36_3_parts_not_sampled_and_a_build_without_tables_use_the_preview(tmp_p
     assert v["note"] == "This build has no sample tables: PIANO, STRINGS and HORNS parts play Studio's preview sound."
     assert run(old, "samples-dump", 0, 4).stderr.strip() == "studio: no zone 0 (there are 0)"
     assert not os.environ.get("FM1_SAMPLES_H")
+
+
+def test_36_1_a_sampled_part_renders_at_its_notes_pitch_on_both_sides():
+    """studio/src/samples_tests.rs (cargo test): each set at 220 / 330 / 440 Hz plays that pitch; left = right"""
+    import os
+    env = {**os.environ, "PATH": f"{os.path.expanduser('~/.cargo/bin')}:{os.environ['PATH']}"}
+    r = subprocess.run(["cargo", "test", "--release", "-p", "studio", "--manifest-path",
+                        str(APP / "studio" / "engine" / "Cargo.toml"), "--lib", "samples::tests", "--", "--test-threads=4"],
+                       capture_output=True, text=True, env=env, timeout=900)
+    out = r.stdout + r.stderr
+    assert r.returncode == 0, out[-3000:]
+    for name in ("the_played_pitch_is_the_notes", "left_and_right_are_the_same_signal"):
+        assert f"samples::tests::test_36_1_{name} ... ok" in out, name
