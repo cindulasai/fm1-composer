@@ -43,10 +43,15 @@
 | US-40 | Studio looks like one app: blended panels, modern scrollbars | 1 | proven | 0 |
 | US-41 | Studio mixer: per-channel volume, effects, master | 1 | proven | 0 |
 | US-42 | The mixer's volume and pan go to the FM-1 with Send | 1 | proven | 0 |
+| US-43 | A bar ruler: click to play from any bar, drag to loop a region | 14 | todo | 0 |
+| US-44 | Regenerate a bar range of one part, keeping the rest | 14 | todo | 0 |
 | US-45 | ENERGY and SWING macros while a piece plays | 1 | proven | 0 |
 | US-46 | Setlists: pieces played back to back | 1 | proven | 0 |
 | US-50 | Newer FM-1 units (UC25HQ80 flash) proven supported | 11 | proven | 0 |
 | US-52 | Delete a piece from LIBRARY on the FM-1 | 15 | proven | 0 |
+| US-47 | Receive and keep a piece longer than 32 KB | 16 | todo | 0 |
+| US-48 | Play a long piece, streamed from flash | 16 | todo | 0 |
+| US-49 | fm1c and Studio send long songs whole | 16 | todo | 0 |
 
 ## Impediments
 - US-14, US-15: done-self: v3 Adversary FAILs were on criteria replaced by v4 (US-16, US-17, done); their remaining criteria (14.4 key file, 14.5 server, 15.5 emulator pin) were not re-reviewed fresh
