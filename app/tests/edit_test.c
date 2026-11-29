@@ -15,7 +15,7 @@ static int fails;
 /* ---- the model: channels of notes; the builder writes them as encode() does ---- */
 typedef struct { uint32_t tick, dur; uint8_t pitch, vel; } tn_t;
 #define MAXN 6000
-typedef struct { uint8_t role, steps; uint32_t n; tn_t note[MAXN]; } mch_t;
+typedef struct { uint8_t role, steps, mode; uint32_t n; tn_t note[MAXN]; } mch_t;   /* mode: US-30's nibble */
 static mch_t mc[PIECE_MAX_CH];
 static uint32_t m_nch, m_len, m_hold, m_hl;
 static uint8_t pb[PIECE_MAX_BYTES], want[PIECE_MAX_BYTES], before[PIECE_MAX_BYTES];
@@ -33,7 +33,7 @@ static int eqp(const uint8_t *a, const uint8_t *b) { return plen(a) == plen(b) &
 /* the model as bytes; 0 when it does not fit */
 static uint32_t build(uint8_t *b)
 {
-    uint32_t off = PIECE_HDR + m_nch * PIECE_CHREC, ch, i;
+    uint32_t off = PIECE_HDR + m_nch * PIECE_CHREC, ch, i, modes = 0;
     memset(b, 0, PIECE_MAX_BYTES);
     memcpy(b, "F1P1", 4); b[4] = 1; b[5] = (uint8_t)m_nch; put16(b + 8, 1200); put16(b + 10, 96); put32(b + 12, m_len);
     memcpy(b + 16, "tools", 5);
@@ -55,8 +55,10 @@ static uint32_t build(uint8_t *b)
             t = x->tick; off += 6; k++;
         }
         put32(c + 8, k);
+        modes |= (uint32_t)mc[ch].mode << 4u * ch;
     }
     put32(b + 40, off + 4);
+    put32(b + 44, modes);
     put32(b + off, piece_crc32(b, off));
     return off + 4;
 }
@@ -338,6 +340,91 @@ static void test_31_1_random_holds_match_the_model(void)
     CHECK(turns > 1500u, "enough turns went through (%u)", turns);
 }
 
+/* ---- US-39: a channel added / removed ---- */
+static uint32_t plen0(void)                     /* the model's size as built */
+{
+    uint32_t b = PIECE_HDR + m_nch * PIECE_CHREC + 4u, ch;
+    for (ch = 0; ch < m_nch; ch++) b += mc[ch].n * 6u;
+    return b;
+}
+static void m_remove(uint32_t k)
+{
+    for (uint32_t j = k; j + 1u < m_nch; j++) mc[j] = mc[j + 1u];
+    memset(&mc[m_nch - 1u], 0, sizeof mc[0]);
+    m_nch--;
+}
+static void test_39_1_add_and_remove_match_encode(void)
+{
+    uint32_t run, i;
+    srand(39);
+    for (run = 0; run < 300; run++) {
+        uint32_t n = 1u + (uint32_t)rand() % PIECE_MAX_CH, ch, k;
+        mreset(n, 16u * 384u);
+        for (ch = 0; ch < n; ch++) {
+            mc[ch].role = (uint8_t)(rand() % ROLE_COUNT);
+            mc[ch].mode = (uint8_t)(rand() % 4);
+            mc[ch].steps = (uint8_t)(rand() % 3 * 16);
+            for (i = (uint32_t)rand() % 40; i > 0; i--) add(ch, (uint32_t)rand() % (16u * 384u), 30u + (uint32_t)rand() % 60u, 1u + (uint32_t)rand() % 200u, 1u + (uint32_t)rand() % 127u);
+            for (i = 0; i + 1u < mc[ch].n; i++) mc[ch].note[i].pitch = (uint8_t)(mc[ch].note[i].pitch + i % 2);   /* (pairs may clash: dedupe) */
+        }
+        for (ch = 0; ch < n; ch++) {            /* no two notes at one tick and pitch, as a piece has */
+            uint32_t a, b, w = 0;
+            for (a = 0; a < mc[ch].n; a++) {
+                for (b = 0; b < w && (mc[ch].note[b].tick != mc[ch].note[a].tick || mc[ch].note[b].pitch != mc[ch].note[a].pitch); b++) {}
+                if (b == w) mc[ch].note[w++] = mc[ch].note[a];
+            }
+            mc[ch].n = w;
+        }
+        load();
+        if (n < PIECE_MAX_CH) {
+            uint32_t r = (uint32_t)rand() % ROLE_COUNT;
+            CHECK(edit_chan_add(pb, r, 255u) == ED_OK, "run %u: add to %u", run, n);
+            memset(&mc[n], 0, sizeof mc[0]);
+            mc[n].role = (uint8_t)r; mc[n].mode = 1u;   /* AUTO */
+            m_nch++;
+            same("add");
+            CHECK(edit_undoable() == 0, "add: the history forgotten");
+        }
+        if (m_nch > 1u) {
+            k = (uint32_t)rand() % m_nch;
+            CHECK(edit_chan_remove(pb, k) == ED_OK, "run %u: remove %u of %u", run, k, m_nch);
+            m_remove(k);
+            same("remove");
+        }
+    }
+}
+static void test_39_3_refusals_change_no_byte(void)
+{
+    uint32_t n, k;
+    mreset(8, 4u * 384u);
+    load();
+    memcpy(want, pb, PIECE_MAX_BYTES);
+    CHECK(edit_chan_add(pb, ROLE_BASS, 255u) == ED_ARG && memcmp(pb, want, PIECE_MAX_BYTES) == 0, "9th channel refused");
+    CHECK(edit_chan_remove(pb, 8) == ED_ARG && memcmp(pb, want, PIECE_MAX_BYTES) == 0, "no channel 9");
+    mreset(1, 4u * 384u);
+    add(0, 0, 60, 96, 100);
+    load();
+    memcpy(want, pb, PIECE_MAX_BYTES);
+    CHECK(edit_chan_remove(pb, 0) == ED_ARG && memcmp(pb, want, PIECE_MAX_BYTES) == 0, "the only channel stays");
+    CHECK(edit_chan_add(pb, ROLE_COUNT, 255u) == ED_ARG && memcmp(pb, want, PIECE_MAX_BYTES) == 0, "no such role");
+    mreset(2, 999u * 384u);                     /* full to the last few bytes: no room for 16 more */
+    for (k = 0; plen0() + 6u <= PIECE_MAX_BYTES - 4u; k++) add(0, k * 24u, 60u + k % 12u, 10, 90);
+    n = build(pb);
+    CHECK(n + PIECE_CHREC > PIECE_MAX_BYTES && piece_check(pb, n) == 0, "near full (%u B)", n);
+    edit_forget();
+    memcpy(want, pb, PIECE_MAX_BYTES);
+    CHECK(edit_chan_add(pb, ROLE_BASS, 255u) == ED_FULL && memcmp(pb, want, PIECE_MAX_BYTES) == 0, "no room: ED_FULL");
+    CHECK(edit_chan_remove(pb, 1) == ED_OK, "a removal still fits");
+    m_remove(1);
+    same("remove from a full piece");
+    mreset(3, 999u * 384u);                     /* exactly one channel record short of full: the add fits to the byte */
+    for (k = 0; k < (PIECE_MAX_BYTES - PIECE_CHREC - PIECE_HDR - 3u * PIECE_CHREC - 4u) / 6u; k++) add(0, k * 24u, 60u + k % 12u, 10, 90);
+    n = build(pb);
+    CHECK(n + PIECE_CHREC == PIECE_MAX_BYTES && piece_check(pb, n) == 0, "one record short of full (%u B)", n);
+    edit_forget();
+    CHECK(edit_chan_add(pb, ROLE_BASS, 255u) == ED_OK && plen(pb) == PIECE_MAX_BYTES, "39.3 an add that fills the piece exactly");
+}
+
 /* a note exactly 65535 ticks after the one before: one event (gap 65535), no rest first, as encode() writes it */
 static void test_31_1_a_gap_of_exactly_65535_is_one_event(void)
 {
@@ -352,8 +439,38 @@ static void test_31_1_a_gap_of_exactly_65535_is_one_event(void)
     edit_tools_end();
 }
 
+/* a piece full to its last few events, one channel's notes far apart (65535-tick rests) shifted by whole bars: either
+ * the result is the model's, or ED_FULL with no byte changed: the writer never overtakes notes it has not read */
+static void test_31_3_a_full_piece_shifted_across_long_gaps(void)
+{
+    uint32_t trial, k, oks = 0, fulls = 0;
+    srand(39);
+    for (trial = 0; trial < 400u; trial++) {
+        uint32_t ncl = 2u + (uint32_t)rand() % 4u, margin = (uint32_t)rand() % 4u, rests, g;
+        int32_t d;
+        int r;
+        mreset(2, 999u * 384u);                 /* channel 1: a few notes far apart (shifted); channel 2 fills the piece */
+        for (k = 0; k < ncl; k++) add(0, (140000u + (uint32_t)rand() % 240000u) / 24u * 24u, 90u + k, 10, 90);
+        for (k = 0; k < 200u; k++) add(0, k * 24u, 60u + k % 12u, 10, 90);
+        rests = build(pb) - plen0();            /* (the 65535-tick rests the long gaps already take) */
+        for (k = 0; plen0() + rests + 6u <= PIECE_MAX_BYTES - margin * 6u; k++) add(1, k * 24u, 40u + k % 12u, 10, 90);
+        load();
+        memcpy(before, pb, PIECE_MAX_BYTES);
+        g = 384u * (1u + (uint32_t)rand() % 300u);
+        d = (rand() % 2 ? 1 : -1) * (1 + rand() % 8);
+        r = edit_tool(pb, 0, ET_SHIFT, d, g);
+        if (r == ED_OK) { m_shift(0, d, g); same("31.3 full piece shifted across long gaps"); oks++; }
+        else { refused(r, ED_FULL, "31.3 full piece shifted across long gaps"); fulls++; }
+        if (fails) { printf("  (trial %u: d %d, g %u, margin %u)\n", trial, d, g, margin); return; }
+    }
+    CHECK(oks + fulls == 400u && oks > 0u, "31.3 every turn shifted or refused cleanly (%u shifted, %u refused)", oks, fulls);
+}
+
 int main(void)
 {
+    test_31_3_a_full_piece_shifted_across_long_gaps();
+    test_39_1_add_and_remove_match_encode();
+    test_39_3_refusals_change_no_byte();
     test_31_1_a_gap_of_exactly_65535_is_one_event();
     test_31_1_shift_wraps_in_the_part();
     test_31_1_x2_and_half();
