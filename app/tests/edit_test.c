@@ -417,6 +417,12 @@ static void test_39_3_refusals_change_no_byte(void)
     CHECK(edit_chan_remove(pb, 1) == ED_OK, "a removal still fits");
     m_remove(1);
     same("remove from a full piece");
+    mreset(3, 999u * 384u);                     /* exactly one channel record short of full: the add fits to the byte */
+    for (k = 0; k < (PIECE_MAX_BYTES - PIECE_CHREC - PIECE_HDR - 3u * PIECE_CHREC - 4u) / 6u; k++) add(0, k * 24u, 60u + k % 12u, 10, 90);
+    n = build(pb);
+    CHECK(n + PIECE_CHREC == PIECE_MAX_BYTES && piece_check(pb, n) == 0, "one record short of full (%u B)", n);
+    edit_forget();
+    CHECK(edit_chan_add(pb, ROLE_BASS, 255u) == ED_OK && plen(pb) == PIECE_MAX_BYTES, "39.3 an add that fills the piece exactly");
 }
 
 /* a note exactly 65535 ticks after the one before: one event (gap 65535), no rest first, as encode() writes it */
