@@ -5,7 +5,7 @@ run in the plain gate."""
 import os, re, struct, subprocess, sys
 from pathlib import Path
 import pytest
-from conftest import APP, run_host
+from conftest import APP, UI, run_host
 
 sys.path.insert(0, str(APP / "tools"))
 from fm1c import link  # noqa: E402
@@ -377,8 +377,9 @@ def test_18_9_strict_timing_densest_piece_every_effect(tmp_path):
     p = tmp_path / "fxref.txt"
     p.write_text("\n".join(lines) + "\n")
     log, _ = run_host(p)
-    last = {int(m[1]): m[2] for m in re.finditer(r"SCREEN (40|68|96|180) \d+ [0-9A-F]{4} (\d+)$", log, re.M)}
-    assert last == {40: "127", 68: "127", 96: "127", 180: "127"}, f"host: REVERB, DELAY, CHORUS, DRIVE at 127: {last}"
+    rows = {UI.fx(k): k for k in (0, 1, 2, 5)}                           # REVERB, DELAY, CHORUS, DRIVE
+    last = {rows[int(m[1])]: m[2] for m in re.finditer(r"SCREEN (\d+) \d+ [0-9A-F]{4} (\d+)$", log, re.M) if int(m[1]) in rows}
+    assert last == {0: "127", 1: "127", 2: "127", 5: "127"}, f"host: REVERB, DELAY, CHORUS, DRIVE at 127: {last}"
     assert lcd == rgb565(APP / f"build/host/fxref-{h2 + 500}.ppm"), "the emulator's FX screen: every effect at 127"
 
 
