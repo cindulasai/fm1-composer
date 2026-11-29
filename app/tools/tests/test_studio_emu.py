@@ -484,3 +484,19 @@ def test_42_1_the_real_fader_then_send_reaches_the_fm1_and_the_report_says_so(st
     k = next(k for k in range(sent[5]) if vol(sent, k) != vol(flat, k))
     assert vol(sent, k) == int(vol(flat, k) * 10 ** (-6 / 20) + 0.5), (vol(flat, k), vol(sent, k))
     assert f"volume {vol(flat, k)} → {vol(sent, k)}" in line, line
+
+
+def test_41_5_effects_on_during_send_reach_the_fm1_as_the_plain_piece(studio):
+    """every effect up on the lead (its FX panel), Send pressed: the FM-1 saves exactly the effects-free fitted piece"""
+    page, _, _ = studio()
+    f = open_example(page)
+    flat = f.evaluate("() => Array.from(window.studioDesk.fitted().f1p)")
+    f.click("button[aria-label='Effects lead']")
+    for label, v in (("Low", 12), ("Mid", -12), ("High", 12), ("Compressor", 1), ("Reverb", 1)):
+        f.locator(f"input[aria-label='{label} lead']").evaluate("(e, v) => { e.value = String(v); e.dispatchEvent(new Event('input')); }", v)
+    start(page)
+    status = send(page)
+    assert status.startswith('On the FM-1: "funk.classic suite 1"'), status
+    saved = page.evaluate("""async () => { const m = await import('./fm1link.js');
+        const all = (await m.savedLibraries()).flat(); all.sort((a, b) => b.seq - a.seq); return Array.from(all[0].bytes); }""")
+    assert saved == flat

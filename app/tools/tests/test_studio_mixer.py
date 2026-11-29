@@ -242,3 +242,40 @@ def test_41_5_solo_then_a_new_take_one_and_eight_parts_and_effects_while_fitting
         assert finite and peak <= 1.0, (title, peak)
         f.get_by_role("button", name="Stop", exact=True).click() if f.get_by_role("button", name="Stop", exact=True).count() else None
     assert not errors, errors
+
+
+def test_41_2_each_strip_has_a_pan_and_the_fx_panels_pan_follows_it(studio):
+    page, _, _ = studio()
+    f = open_piece(page)
+    for p in PARTS:
+        assert f.locator(f".strip input[aria-label='Pan {p}']").is_visible()
+    slide(f, "Pan lead", -0.5)
+    assert f.evaluate("() => window.studioDesk.call('mixer').strips")[0]["pan"] == -0.5      # the engine has it
+    f.click("button[aria-label='Effects lead']")
+    fx = f.get_by_role("dialog", name="Effects lead")
+    assert fx.locator("input[aria-label='Pan lead']").input_value() == "-0.5"              # the FX panel shows it
+    fx.locator("input[aria-label='Pan lead']").evaluate("e => { e.value = '0.3'; e.dispatchEvent(new Event('input')); }")
+    assert f.locator(".strip > .studio-add input[aria-label='Pan lead']").input_value() == "0.3"   # and the strip follows
+    assert f.evaluate("() => window.studioMixer.state().strips")[0]["pan"] == 0.3
+
+
+def test_41_5_a_solo_on_a_part_the_next_piece_lacks_does_not_silence_it(studio):
+    import json
+    from test_engine import BRIEFS
+    from test_studio_t2m import frame, make
+    b = json.loads((BRIEFS / "hiphop-lofi-1.json").read_text())
+    b["tracks"] = [{**t, "id": "bass", "role": "bass"} for t in b["tracks"] if t["role"] == "bass"][:1]
+    b["identity"]["title"] = "Bass Only"
+    page, _, _ = studio(script=[("reply", json.dumps(b))])
+    f = open_piece(page)
+    play(page, f)
+    f.click("button[aria-label='Solo lead']")                                 # lead alone
+    stop = f.get_by_role("button", name="Stop", exact=True)
+    (stop if stop.count() else f.get_by_role("button", name="Play", exact=True)).click()   # stopped (a piece made while
+    f.wait_for_function("() => !window.studioDesk.call('transport').playing", timeout=10000)   # playing does not open: Backlog)
+    f = frame(page)
+    make(f)                                                                   # a new piece with no lead at all
+    f.locator("h2", has_text="Bass Only").wait_for(timeout=30000)
+    f.get_by_role("button", name="Play", exact=True).click()
+    peaks = [f.evaluate("() => window.studioDesk.bench(1)")[1] for _ in range(24)]   # its bass comes in after ~12 s
+    assert max(peaks) > 0.05, peaks                                           # heard: the solo did not stick

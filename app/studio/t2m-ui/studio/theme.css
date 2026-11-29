@@ -47,6 +47,7 @@ div.mixer[role="group"] { display: grid; grid-template-columns: repeat(auto-fill
 div.mixer[role="group"] > .strip { display: flex; min-width: 0; }
 div.mixer[role="group"] > .strip > .studio-add { flex: 1; min-width: 0; }
 div.mixer[role="group"] > .strip input[type="range"] { flex: 1; min-width: 40px; width: auto; }
+div.mixer[role="group"] > .strip input.studio-pan { flex: 0 1 28px; min-width: 20px; }   /* pan: short, the fader keeps the room */
 div.mixer[role="group"] > .studio-master { display: flex; min-width: 0; }
 div.mixer[role="group"] > .studio-master input[type="range"] { flex: 1; min-width: 40px; width: auto; }
 div.mixer[role="group"] > .loop { display: flex; align-items: center; gap: 4px; }

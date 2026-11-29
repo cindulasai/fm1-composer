@@ -154,8 +154,8 @@ TOP = ["button:Send to FM-1 →", "a:text2midi", "a:fm1-emu", "a:The Firmware Hu
 GALLERY = ["button:AI settings", "textarea:Describe the music", "button:Make it", "button:Change", "input:Filter examples"] + EXAMPLES
 PIECE = GALLERY + ["button:Play", "button:Undo", "button:Redo", "button:New take", "select:How quarter-tones are written",
                    "button:Save", "button:Export MIDI"]
-PIECE += [c for p in ("lead", "chords", "bass", "drums")                  # + Studio's mixer (US-41): a fader and FX each
-          for c in (f"button:Mute {p}", f"button:Solo {p}", f"input:Volume {p}", f"button:Effects {p}")]
+PIECE += [c for p in ("lead", "chords", "bass", "drums")                  # + Studio's mixer (US-41): a fader, pan and FX each
+          for c in (f"button:Mute {p}", f"button:Solo {p}", f"input:Volume {p}", f"input:Pan {p}", f"button:Effects {p}")]
 PIECE += ["input:Master volume", "input:", "select:lead (keys.rhodes)chords (guitar.clean)b", "button:Try 3 takes"]
 
 
