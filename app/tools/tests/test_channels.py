@@ -132,16 +132,26 @@ def test_39_3_a_key_past_the_last_section_launches_nothing(tmp_path):
 
 
 def test_39_4_a_live_switch_to_the_same_role_with_another_sound_takes_the_new_sound(tmp_path):
+    """delta (PAD, sound 1) -> gamma (PAD, sound 3): after the switch, channel 1's harmonics are gamma's sound 3's,
+    not delta's sound 1's (the screen shows the piece's table either way; this listens)"""
+    import math
     from test_live_send import foot, session, sound_of
 
     def pads(name, snd):
         chans = [Channel(r, [Note(t * 96, (36 if r == "drums" else 50 + c * 5) + t % 2, 90, 100) for t in range(16)],
                          sound=snd if c == 0 else Channel(r).sound) for c, r in enumerate(["pad", "bass", "drums"])]
         return encode(Piece(name, 1000, 4 * 384, chans))
-    (ref, _), r = session(tmp_path, "snd_ref", [], 400, first=pads("gamma", 3))
-    own = sound_of(ref, r + 50, r + 390, 0, "PAD")
-    (log, _), t = session(tmp_path, "snd_sw", [(600, pads("gamma", 3))], 3000, first=pads("delta", 1))
-    was = sound_of(log, t + 50, t + 590, 0, "PAD")
-    assert own and was and own != was, (own, was)                     # same role, two sounds
-    live = min(ms for ms, txt in foot(log, t + 600) if txt == "LIVE: gamma")
-    assert sound_of(log, live, t + 2990, 0, "PAD") == own             # gamma's own sound after the switch
+
+    def timbre(first, then):
+        (log, wav), t = session(tmp_path, f"snd{first}{then}", [(600, pads("gamma", then))], 3400, first=pads("delta", first))
+        live = min(ms for ms, txt in foot(log, t + 600) if txt == "LIVE: gamma")
+        f, s0, s1 = wav_frames(wav), (live + 600) / 1000, (t + 3300) / 1000           # (after the cut notes fade)
+        v = [sum(goertzel(f, s0, s1, hz(n) * h) for n in (50, 51)) ** 0.5 for h in range(1, 9)]   # D3/D#3 harmonics
+        m = math.sqrt(sum(x * x for x in v)) or 1
+        return [x / m for x in v], sound_of(log, t + 50, t + 590, 0, "PAD")
+    got, was = timbre(1, 3)
+    want, own = timbre(3, 3)
+    old, _ = timbre(1, 1)
+    assert was != own                                                                  # two sounds, one role
+    d = lambda a, b: math.sqrt(sum((x - y) ** 2 for x, y in zip(a, b)))
+    assert d(got, old) > 0.3 and d(got, want) < d(got, old), (d(got, want), d(got, old))   # nearer sound 3 than sound 1
