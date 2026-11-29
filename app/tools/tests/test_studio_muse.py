@@ -322,3 +322,16 @@ def test_51_2_a_typed_mood_sets_the_key_and_a_suggestion_fits_the_box_to_the_las
     assert exact                                                           # a suggestion that just fits is offered whole
     assert f.evaluate("w => window.studioMuse.matchWord(w)", "jzz") == {"word": "jazz", "fix": True}   # 3 letters: corrected
     assert f.get_attribute(".studio-muse-ghost", "aria-hidden") == "true"   # screen readers skip the grey copy
+
+
+def test_51_6_with_no_mood_keys_lean_to_the_style_but_not_always_and_the_count_is_exact(studio):
+    page, _, _ = studio(key="")
+    f = box(page)
+    modes = f.evaluate("""() => { const M = window.studioMuse, out = [];
+        for (let i = 0; i < 80; i++) { const t = 'jazz at 90 bpm with a walking bass and brushed snare ', s = M.complete(t, 'n' + i);
+          for (const add of [s.add, ...s.alts]) { const k = M.analyse(t + add).key; if (k) out.push(k.mode); } }
+        return out; }""")
+    assert {"major", "minor"} <= set(modes), modes                         # 7 in 10 the style's lean, else the other
+    sz, want = f.evaluate("""() => { const W = window.studioMuse.words, A = W.ACTIONS.length, T = W.TIMES.length, P = W.PLACES.length;
+        return [window.studioMuse.size().scenes, A * T + P * T + 3 * A * P]; }""")    # scene(): 5 shapes
+    assert sz == want, (sz, want)
