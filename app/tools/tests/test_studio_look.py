@@ -151,7 +151,9 @@ EXAMPLES = [f"button:{s} suite {i} {s}"[:47] for s in
             for i in (1, 2, 3)]
 # captured from main before US-40 (the same served Studio, 1440 x 900)
 TOP = ["button:Send to FM-1 →", "a:text2midi", "a:fm1-emu", "a:The Firmware Hub"]   # (+ where hardware installs come from)
-GALLERY = ["button:AI settings", "textarea:Describe the music", "button:Make it", "button:Change", "input:Filter examples"] + EXAMPLES
+GALLERY = ["button:AI settings", "textarea:Describe the music", "button:Make it",
+           "button:Surprise me", "button:Another idea", "button:Add idea 1", "button:Add idea 2", "button:Add idea 3",   # US-51
+           "button:Change", "input:Filter examples"] + EXAMPLES
 PIECE = GALLERY + ["button:Play", "button:Undo", "button:Redo", "button:New take", "select:How quarter-tones are written",
                    "button:Save", "button:Export MIDI"]
 PIECE += [c for p in ("lead", "chords", "bass", "drums")                  # + Studio's mixer (US-41): a fader, pan and FX each

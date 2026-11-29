@@ -98,6 +98,8 @@ impl Desk {
                 let piece = self.session.piece().map_err(e)?;
                 self.engine.load(piece);
                 self.loaded = true;
+                let sets = self.voices().map(|v| v.into_iter().map(|x| x.2).collect::<Vec<_>>()).unwrap_or_default();
+                self.engine.set_sampled(&sets);   // US-36: the parts the FM-1 plays sampled, sampled here too
                 if let Some(t) = a.get("from").and_then(Value::as_i64) { self.engine.seek(t); }
                 self.engine.play();
                 self.transport()
@@ -126,10 +128,19 @@ impl Desk {
                 self.engine.set_master(db);
                 json!({ "strips": to(self.engine.strips())?, "master": self.engine.master() })
             }
+            "voices" => {
+                let v = self.voices()?;
+                let note = if crate::samples::SETS.is_empty() && v.iter().any(|x| x.1.is_some_and(|s| crate::samples::SOUNDS.contains(&crate::sounds::NAMES[usize::from(s)]))) {
+                    "This build has no sample tables: PIANO, STRINGS and HORNS parts play Studio's preview sound."
+                } else { "" };
+                json!({ "tracks": v.iter().map(|(id, snd, set)| json!({ "id": id, "sound": snd, "name": snd.map(|s| crate::sounds::NAMES[usize::from(s)]),
+                                                                          "sampled": set.map(|i| crate::samples::SOUNDS[i]) })).collect::<Vec<_>>(),
+                        "playing": self.engine.sampled().iter().map(|x| x.map(|i| crate::samples::SOUNDS[i])).collect::<Vec<_>>(), "note": note })
+            }
             "mixer" => json!({ "strips": to(self.engine.strips())?, "master": self.engine.master() }),
             other => return Err(format!("unknown command {other:?}")),
         };
-        if !matches!(cmd, "play" | "stop" | "transport" | "mix" | "strip" | "master" | "mixer" | "gallery" | "make" | "save" | "view" | "takes") {
+        if !matches!(cmd, "play" | "stop" | "transport" | "mix" | "strip" | "master" | "mixer" | "voices" | "gallery" | "make" | "save" | "view" | "takes") {
             self.reload();
         }
         Ok(out.to_string())
@@ -149,6 +160,18 @@ impl Desk {
             other => return Err(format!("unknown profile {other:?}")),
         };
         Ok(self.session.export(profile, &[]).map_err(|e| e.to_string())?.files)
+    }
+
+    /// US-36: each track's FM-1 sound after Send (the same fit), and the sample set it plays, if any:
+    /// (track id, sound id or None when the part is not on the FM-1, set).
+    pub fn voices(&self) -> Result<Vec<(String, Option<u8>, Option<usize>)>, String> {
+        let v = self.session.view().map_err(|e| e.to_string())?;
+        let (_, f) = self.fitted(crate::POLY)?;
+        Ok(v.tracks.iter().map(|t| {
+            let k = f.names.iter().position(|n| n.split(" \u{2013} ").next() == Some(t.id.as_str()));
+            let snd = k.and_then(|k| f.piece.channels.get(k)).map(|c| c.sound);
+            (t.id.clone(), snd, snd.and_then(crate::samples::set_of_sound))
+        }).collect())
     }
 
     /// The open piece fitted for the FM-1 (its approx MIDI, as fm1c convert reads it).

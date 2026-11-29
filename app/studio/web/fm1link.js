@@ -1,6 +1,6 @@
 // COMPOSER's transfer SysEx (as app/tools/fm1c/link.py writes it): PUT, the 256-byte chunks, COMMIT. And the FM-1's
 // footer read off its screen (US-34: a piece sent while it plays shows NEXT: <name>, then LIVE: <name>).
-import { FONT_S } from './font.js';
+import { UI_S, UI_XS } from './font.js';
 const CRC = new Uint32Array(256).map((_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
 export function crc32(b) { let c = ~0; for (const x of b) c = CRC[(c ^ x) & 255] ^ (c >>> 8); return ~c >>> 0; }
 
@@ -73,9 +73,13 @@ export async function savedLibraries(idb = indexedDB) {
   } finally { db.close(); }
 }
 
-// ---- the FM-1's footer (firmware/src/gfx.c draw_text_box: FONT_S centred in 240 x 16 at row 222, C_GREY on black) ----
-const GLYPHS = Uint8Array.from(atob(FONT_S.data), (c) => c.charCodeAt(0));
-const GREY = (120 >> 3) << 11 | (120 >> 2) << 5 | (120 >> 3), FOOT_Y = 222;
+// ---- the FM-1's status line (firmware/src/ui.c u_foot: UI_S, or UI_XS when too long for it, centred in x 4..236 at row 224,
+// C_SUB blended onto C_BG) ----
+const GLYPHS = new Map([UI_S, UI_XS].map((f) => [f, Uint8Array.from(atob(f.data), (c) => c.charCodeAt(0))]));
+const rgb = (r, g, b) => (r >> 3) << 11 | (g >> 2) << 5 | (b >> 3);
+const BG = rgb(10, 11, 14), SUB = rgb(150, 156, 168), FOOT_Y = 224, BOX_X = 4, BOX_W = 232;
+const mix = (a, b, t) => ((((a >> 11) * (15 - t) + (b >> 11) * t) / 15 | 0) << 11) | (((((a >> 5) & 63) * (15 - t) + ((b >> 5) & 63) * t) / 15 | 0) << 5)
+  | ((((a & 31) * (15 - t) + (b & 31) * t) / 15) | 0);   // gfx.c mix565
 
 /** the name the FM-1 shows for a piece: its 24 name bytes up to the first 0, other than 32..126 as '?' (composer.c) */
 export function screenName(piece) {
@@ -83,19 +87,25 @@ export function screenName(piece) {
   return String.fromCharCode(...[...raw.subarray(0, end)].map((c) => (c >= 32 && c <= 126 ? c : 63)));
 }
 
-/** the footer's pixels (RGB565, 240 x 16) as the FM-1 draws this text */
+/** the status line's pixels (RGB565, 240 x UI_S.h) as the FM-1 draws this text: smaller when too long, then cut with ".." (ui.c) */
 export function footerPixels(text) {
-  const f = FONT_S, w = 240, out = new Uint16Array(w * f.h);
-  const r = GREY >> 11, g = (GREY >> 5) & 63, b = GREY & 31;
-  const ramp = Array.from({ length: 16 }, (_, a) => (Math.floor(r * a / 15) << 11) | (Math.floor(g * a / 15) << 5) | Math.floor(b * a / 15));
-  const ks = [...text].map((ch) => { const c = ch.charCodeAt(0); return (c < f.first || c > f.last ? 63 : c) - f.first; });
-  let x = Math.trunc((w - ks.reduce((n, k) => n + f.adv[k], 0)) / 2);
+  const glyph = (ch) => { const c = ch.charCodeAt(0); return (c < 32 || c > 126 ? 63 : c) - 32; };   // (both fonts: 32..126)
+  let ks = [...text].map(glyph);
+  const f = ks.reduce((n, k) => n + UI_S.adv[k], 0) > BOX_W ? UI_XS : UI_S, w = 240, out = new Uint16Array(w * UI_S.h).fill(BG);
+  const width = (a) => a.reduce((n, k) => n + f.adv[k], 0);
+  if (width(ks) > BOX_W) {
+    const dot = glyph('.'), dots = 2 * f.adv[dot], keep = [];
+    let acc = 0;
+    for (const k of ks) { if (keep.length + 3 >= 48 || acc + f.adv[k] + dots > BOX_W) break; acc += f.adv[k]; keep.push(k); }
+    ks = [...keep, dot, dot];
+  }
+  let x = BOX_X + Math.trunc((BOX_W - width(ks)) / 2);
   for (const k of ks) {
     const bw = f.bw[k], bpr = (bw + 1) >> 1;
     for (let y = 0; y < f.h; y++) {
       for (let gx = 0; gx < bw; gx++) {
-        const byte = GLYPHS[f.off[k] + y * bpr + (gx >> 1)], v = gx & 1 ? byte & 15 : byte >> 4, px = x - f.pad + gx;
-        if (v && px >= 0 && px < w) out[y * w + px] = ramp[v];
+        const byte = GLYPHS.get(f)[f.off[k] + y * bpr + (gx >> 1)], v = gx & 1 ? byte & 15 : byte >> 4, px = x - f.pad + gx;
+        if (v && px >= 0 && px < w) out[y * w + px] = mix(out[y * w + px], SUB, v);
       }
     }
     x += f.adv[k];

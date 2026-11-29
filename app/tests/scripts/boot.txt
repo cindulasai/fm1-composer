@@ -1,2 +1,2 @@
-500 shot
-1000 end
+1400 shot
+1600 end

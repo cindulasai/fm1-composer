@@ -12,7 +12,8 @@
 #   PROVE_MUTANT_GATE (faster gate for mutants; default PROVE_GATE; "{tests}" in it = the story's test Files, relative
 #   to app/), PROVE_COPY (paths beside app/ the gate reads),
 #   PROVE_MIN_FREE_MB (1024). Exit 3 = environment (disk), not a test failure.
-# mutants.skip line "<file> | <trimmed source line> | <reason>" excuses an equivalent mutant; "<file> | * | <reason>" a file
+# mutants.skip line "<file> | <trimmed source line> | "<op>" -> "<op>": <reason>" excuses that one mutant (no operator
+#   named: the line's first only); "<file> | * | <reason>" a whole file
 # a story line "Mutate: no — <reason>" skips its mutation (look / copy / docs only: nothing a test can watch break)
 set -u
 root=$(cd "$(dirname "$0")" && pwd)
@@ -197,7 +198,11 @@ if [ "${1:-}" = "mutants" ]; then
         add(" and ", " or "); add(" or ", " and "); add(" && ", " || "); add(" || ", " && ")
         add("True", "False"); add("False", "True"); add("true", "false"); add("false", "true")
         for (j = 1; j <= m; j++) rank[j] = (from[j] ~ /[<>]/) ? 2 : (from[j] ~ /^ [-+*] $/) ? 3 : 1   # logic first: where bugs hide
-        while ((getline l < SKIP) > 0) { k = split(l, p, " \\| "); if (k >= 2) skip[p[1] SUBSEP p[2]] = 1 }
+        while ((getline l < SKIP) > 0) {                             # an excuse covers one operator: the one it names
+          k = split(l, p, " \\| "); if (k < 2) continue              # ("&&" -> "||": …), else the first on the line (legacy)
+          if (k >= 3 && match(p[3], /^"[^"]*" *-> *"/)) { o = substr(p[3], 2); o = substr(o, 1, index(o, "\"") - 1); gsub(/^ +| +$/, "", o); skipop[p[1] SUBSEP p[2] SUBSEP o] = 1 }
+          else skip[p[1] SUBSEP p[2]] = 1
+        }
         if ((F SUBSEP "*") in skip) exit                            # "<file> | * | <reason>" excuses the whole file
         while ((getline l < LINES) > 0) changed[l + 0] = 1
       }
@@ -206,9 +211,12 @@ if [ "${1:-}" = "mutants" ]; then
         t = $0; gsub(/^[ \t]+|[ \t]+$/, "", t)
         if (t == "" || t ~ /^(#|\/\/|\/\*|\*|--|import |from |use |package |require|"""|<!--)/) next
         if (t ~ /__name__ ==/) next                                  # (the script guard: no test imports it as main)
-        if ((F SUBSEP t) in skip) next
         code = $0; sub(/[ \t]+(\/\/|#|\/\*).*$/, "", code)            # (a trailing comment is not code)
-        for (j = 1; j <= m; j++) { k = index($0, from[j]); if (k > 0 && k + length(from[j]) <= length(code) + 1 && !quoted($0, k)) { printf "%d\t%s\t%d\t%s\t%s\n", rank[j], F, NR, from[j], to[j]; break } }
+        first = 1                                                    # every operator on the line is its own mutant
+        for (j = 1; j <= m; j++) { k = index($0, from[j]); if (k > 0 && k + length(from[j]) <= length(code) + 1 && !quoted($0, k)) {
+          o = from[j]; gsub(/^ +| +$/, "", o)
+          if (!(first && (F SUBSEP t) in skip) && !((F SUBSEP t SUBSEP o) in skipop)) printf "%d\t%s\t%d\t%s\t%s\n", rank[j], F, NR, from[j], to[j]
+          first = 0 } }
       }' "$f" >> "$cands"
   done
   tab=$(printf '\t'); sort -s -t "$tab" -k1,1n "$cands" | cut -f2- > "$cands.r" && mv "$cands.r" "$cands"

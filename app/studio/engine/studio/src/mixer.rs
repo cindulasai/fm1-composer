@@ -6,7 +6,8 @@
 use serde::{Deserialize, Serialize};
 use soundcraft_dsp::pan::{PanLaw, gains};
 use soundcraft_dsp::{Plugin, create};
-use t2m_audio::{Engine, Piece};
+use t2m_audio::{Engine, Piece, PlayNote};
+use crate::samples::SampleSynth;
 use t2m_core::Tick;
 
 /// Frames mixed per pass: the scratch buffers are this long, allocated once.
@@ -62,6 +63,9 @@ pub fn amp(db: f32) -> f32 { if db <= FLOOR_DB { 0.0 } else { 10f32.powf(db / 20
 
 struct Channel {
     engine: Engine,
+    /// US-36: a part fitted to an FM-1 sampled sound plays its set here (the engine, kept silent, keeps the time).
+    smp: Option<SampleSynth>,
+    notes: Vec<PlayNote>,
     fx: Box<dyn Plugin>,
     set: Strip,
     /// Gains used at the end of the last pass (ramped to the new ones over a pass: no zipper noise).
@@ -82,6 +86,10 @@ pub struct Mixer {
     soloed: Vec<bool>,
     /// Frames the reverb still rings after the last send closed.
     tail: usize,
+    /// The piece's tempo, end and loop (US-36: a channel switched to its samples joins them).
+    tempo: u16,
+    end: Tick,
+    looping: Option<(Tick, Tick)>,
 }
 
 fn plugin(id: &str, rate: u32) -> Box<dyn Plugin> {
@@ -110,30 +118,62 @@ impl Mixer {
             muted: Vec::new(),
             soloed: Vec::new(),
             tail: 0,
+            tempo: 120,
+            end: 0,
+            looping: None,
         }
     }
 
     /// The piece, one engine per channel (each plays only its channel's notes). Settings of kept channels stay.
     pub fn load(&mut self, piece: Piece) {
         let n = piece.tracks;
+        (self.tempo, self.end) = (piece.tempo_bpm, piece.end);
         while self.channels.len() < n {
-            self.channels.push(Channel { engine: Engine::new(self.rate), fx: plugin("channel_strip", self.rate),
+            self.channels.push(Channel { engine: Engine::new(self.rate), smp: None, notes: Vec::new(), fx: plugin("channel_strip", self.rate),
                                          set: Strip::default(), last: [1.0, 1.0, 0.0] });
         }
         self.channels.truncate(n);
         self.muted.resize(n, false);
         self.soloed.resize(n, false);
         for (t, c) in self.channels.iter_mut().enumerate() {
-            let notes = piece.notes.iter().filter(|x| x.track == t).cloned().collect();
+            let notes: Vec<PlayNote> = piece.notes.iter().filter(|x| x.track == t).cloned().collect();
+            if let Some(s) = c.smp.as_mut() { s.load(notes.clone(), piece.tempo_bpm, piece.end); }
+            c.notes = notes.clone();
             c.engine.load(Piece { notes, tempo_bpm: piece.tempo_bpm, tracks: n, end: piece.end });
         }
         self.apply_audibility();
     }
 
-    pub fn play(&mut self) { self.channels.iter_mut().for_each(|c| c.engine.play()); }
-    pub fn stop(&mut self) { self.channels.iter_mut().for_each(|c| c.engine.stop()); self.reverb.reset(); self.tail = 0; }
-    pub fn seek(&mut self, tick: Tick) { self.channels.iter_mut().for_each(|c| c.engine.seek(tick)); }
-    pub fn set_loop(&mut self, range: Option<(Tick, Tick)>) { self.channels.iter_mut().for_each(|c| c.engine.set_loop(range)); }
+    pub fn play(&mut self) { self.channels.iter_mut().for_each(|c| { c.engine.play(); if let Some(s) = c.smp.as_mut() { s.play(); } }); }
+    pub fn stop(&mut self) {
+        self.channels.iter_mut().for_each(|c| { c.engine.stop(); if let Some(s) = c.smp.as_mut() { s.stop(); } });
+        self.reverb.reset();
+        self.tail = 0;
+    }
+    pub fn seek(&mut self, tick: Tick) { self.channels.iter_mut().for_each(|c| { c.engine.seek(tick); if let Some(s) = c.smp.as_mut() { s.seek(tick); } }); }
+    pub fn set_loop(&mut self, range: Option<(Tick, Tick)>) {
+        self.looping = range;
+        self.channels.iter_mut().for_each(|c| { c.engine.set_loop(range); if let Some(s) = c.smp.as_mut() { s.set_loop(range); } });
+    }
+
+    /// US-36: which channels play an FM-1 sample set (`sets[t]`: the set, None: the preview sound). A channel that
+    /// changes over joins the transport where it is.
+    pub fn set_sampled(&mut self, sets: &[Option<usize>]) {
+        let (tempo, end, looping) = (self.tempo, self.end, self.looping);
+        for (t, c) in self.channels.iter_mut().enumerate() {
+            let want = sets.get(t).copied().flatten();
+            if c.smp.as_ref().map(SampleSynth::set) == want { continue; }
+            c.smp = want.map(|set| {
+                let mut s = SampleSynth::new(self.rate, set);
+                s.load(c.notes.clone(), tempo, end);
+                s.set_loop(looping);
+                s.sync(c.engine.position(), c.engine.is_playing());
+                s
+            });
+        }
+        self.apply_audibility();
+    }
+    pub fn sampled(&self) -> Vec<Option<usize>> { self.channels.iter().map(|c| c.smp.as_ref().map(SampleSynth::set)).collect() }
     pub fn is_playing(&self) -> bool { self.channels.iter().any(|c| c.engine.is_playing()) }
     pub fn position(&self) -> Tick {
         self.channels.iter().find(|c| c.engine.is_playing()).or(self.channels.first()).map_or(0, |c| c.engine.position())
@@ -152,7 +192,8 @@ impl Mixer {
         let solo = self.soloed.iter().any(|&s| s);
         for (t, c) in self.channels.iter_mut().enumerate() {
             let on = !self.muted[t] && (!solo || self.soloed[t]);
-            c.engine.set_mute(t, !on);
+            c.engine.set_mute(t, !on || c.smp.is_some());
+            if let Some(s) = c.smp.as_mut() { s.set_audible(on); }
         }
     }
 
@@ -204,6 +245,7 @@ impl Mixer {
         for c in self.channels.iter_mut() {
             let buf = &mut self.scratch[..n * 2];
             c.engine.render(buf);
+            if let Some(s) = c.smp.as_mut() { s.render(buf); }
             for i in 0..n { self.io[0][i] = buf[i * 2]; self.io[1][i] = buf[i * 2 + 1]; }
             if c.set.uses_strip() { c.fx.process(&mut self.io, n); }
             let (pl, pr) = gains(c.set.pan, PanLaw::Minus3);

@@ -5,7 +5,7 @@ run in the plain gate."""
 import os, re, struct, subprocess, sys
 from pathlib import Path
 import pytest
-from conftest import APP, run_host
+from conftest import APP, UI, run_host
 
 sys.path.insert(0, str(APP / "tools"))
 from fm1c import link  # noqa: E402
@@ -102,9 +102,10 @@ def host_ref(tmp, name, pieces):
             t += 2
         t += 20
     p = tmp / f"{name}.txt"
-    p.write_text("\n".join(lines + [f"{t + 500} shot", f"{t + 600} end"]) + "\n")
+    at = max(t + 500, 1400)                                    # (no pieces: past the 1.2 s start screen, as the device is)
+    p.write_text("\n".join(lines + [f"{at} shot", f"{at + 100} end"]) + "\n")
     run_host(p)
-    return rgb565(APP / f"build/host/{name}-{t + 500}.ppm")
+    return rgb565(APP / f"build/host/{name}-{at}.ppm")
 
 
 def replies(report):
@@ -124,9 +125,9 @@ def rms(s, a=0, b=None):
 
 @emu_only
 def test_9_1_boot_screen_is_host_modes(tmp_path):
-    _, lcd, _ = emu(tmp_path, 1000)
+    _, lcd, _ = emu(tmp_path, 1600)                                       # (past the start screen)
     run_host("boot")
-    assert lcd == rgb565(APP / "build/host/boot-1000.ppm")
+    assert lcd == rgb565(APP / "build/host/boot-1400.ppm")   # (named for its shot)
 
 
 @emu_only
@@ -377,8 +378,9 @@ def test_18_9_strict_timing_densest_piece_every_effect(tmp_path):
     p = tmp_path / "fxref.txt"
     p.write_text("\n".join(lines) + "\n")
     log, _ = run_host(p)
-    last = {int(m[1]): m[2] for m in re.finditer(r"SCREEN (40|68|96|180) \d+ [0-9A-F]{4} (\d+)$", log, re.M)}
-    assert last == {40: "127", 68: "127", 96: "127", 180: "127"}, f"host: REVERB, DELAY, CHORUS, DRIVE at 127: {last}"
+    rows = {UI.fx(k): k for k in (0, 1, 2, 5)}                           # REVERB, DELAY, CHORUS, DRIVE
+    last = {rows[int(m[1])]: m[2] for m in re.finditer(r"SCREEN (\d+) \d+ [0-9A-F]{4} (\d+)$", log, re.M) if int(m[1]) in rows}
+    assert last == {0: "127", 1: "127", 2: "127", 5: "127"}, f"host: REVERB, DELAY, CHORUS, DRIVE at 127: {last}"
     assert lcd == rgb565(APP / f"build/host/fxref-{h2 + 500}.ppm"), "the emulator's FX screen: every effect at 127"
 
 

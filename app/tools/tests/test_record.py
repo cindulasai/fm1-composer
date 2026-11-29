@@ -4,7 +4,7 @@ phrase plays back from the piece at the ticks it was played at. The recorder's t
 undo and hostile passes are tests/live_test.c (26.1, 26.2, 26.4)."""
 import re, shutil, sys
 import pytest
-from conftest import APP, run_host, screen, screen_full, wav_frames
+from conftest import APP, UI, run_host, screen, screen_full, wav_frames
 from test_ui import push, script, at
 from test_link import host_bin  # noqa: F401  (the fixture: xfer.c + lib.c on this computer)
 from test_cli import fm1c
@@ -61,12 +61,12 @@ def test_26_3_play_rec_a_phrase_stop_save_reboot_it_plays_back(tmp_path, host_bi
     steps += [(6500, f"btn {BTN['PLAY']}"), (6700, f"btn {BTN['SAVE']}")]
     lines += [f"{p0 + ms} {what}" for ms, what in steps]
     log, wav = run_host(script(tmp_path, "rec1", lines, p0 + 7000), env={"HOST_FLASH": flash})
-    foot = [txt for ms, y, txt in screen(log) if y == 222 and ms >= p0]
+    foot = [txt for ms, y, txt in screen(log) if y == UI.FOOT and ms >= p0]
     for want in ("KEYS C MAJ", "REC 1/8 OVERDUB", "REC 1/16 OVERDUB", "REC 1/16 REPLACE", "REC IN 4", "REC IN 3", "REC IN 2",
                  "REC IN 1", "RECORDING 1/16 OVERDUB", "REC OFF: 4 NOTES", "SAVED"):
         assert want in foot, (want, foot)
     assert foot.index("REC IN 1") < foot.index("RECORDING 1/16 OVERDUB") < foot.index("REC OFF: 4 NOTES") < foot.index("SAVED")
-    marks = [(ms, txt) for ms, y, x, c, txt in screen_full(log) if y == 30 and x == 4 and c == RED]
+    marks = [(ms, txt) for ms, y, x, c, txt in screen_full(log) if y == UI.CHIP and x == 13 and txt in ("IN", "REC")]   # the header's red chip
     assert any(txt == "IN" and p0 + 1000 <= ms < p0 + 4000 for ms, txt in marks), "the count-in shows"
     assert any(txt == "REC" and p0 + 3900 <= ms <= p0 + 4200 for ms, txt in marks), "REC shows while recording"
     f = wav_frames(wav)
@@ -92,7 +92,7 @@ def test_26_3_play_rec_a_phrase_stop_save_reboot_it_plays_back(tmp_path, host_bi
         assert abs(n.dur - hold / 1000 / TICK) <= 5, (n, hold)      # the length it was held, in ticks
 
     log2, wav2 = run_host(script(tmp_path, "rec2", ["100 btn 12"], 6000), env={"HOST_FLASH": flash})   # reboot, PLAY
-    assert (222, "PLAYING") in at(log2, 100)
+    assert (UI.FOOT, "PLAYING") in at(log2, 100)
     f2 = wav_frames(wav2)
     for _, _, hold, note, tick in PHRASE:                         # each note at its tick, from the piece
         s = 0.1 + tick * TICK
@@ -110,7 +110,7 @@ def rec_leave(tmp_path, name, steps, end, flash):
     p0 = t + 50
     lines += [f"{p0 + ms} {what}" for ms, what in steps]
     log, _ = run_host(script(tmp_path, name, lines, p0 + end), env={"HOST_FLASH": flash})
-    return p0, [(ms, txt) for ms, y, txt in screen(log) if y == 222 and ms >= p0]
+    return p0, [(ms, txt) for ms, y, txt in screen(log) if y == UI.FOOT and ms >= p0]
 
 
 @pytest.mark.parametrize("leave", list(LEAVE))

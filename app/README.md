@@ -50,12 +50,19 @@ One page, two apps you may already know, joined by a MIDI cable:
   Describe the music and press **Make it**, or pick an example. Reroll any part, try takes, lock what you like, undo,
   and hear it with **Play**. text2midi's composer runs in the page (compiled to WebAssembly); the AI is called straight
   from the page with your own key.
+- **Prompt ideas**, in text2midi's prompt box (no AI involved): as you type, grey text finishes your word and adds
+  what the prompt still lacks (a style, instruments, a key, a tempo, a scene, an arrangement idea). **Tab** takes it,
+  **→** takes one word, **Esc** hides it. Typos are fixed (`lofy` → lofi); a tradition or instrument steers it
+  (`sitar`, `kora`, `salsa`, `gamelan`: 34 traditions, 66 genre flavours). **Surprise me** writes a whole new prompt,
+  never repeating a recent style, key and tempo; **Another idea** and the idea buttons offer more. A line under the box
+  says what text2midi's keyword reader will take from it (`text2midi hears: Lo-fi hip hop · D minor · 80 bpm`).
 - **The mixer**, on the notes panel: each part has a volume fader beside its M / S buttons and an **FX** button
   (pan, a 3-band EQ, a compressor, a reverb send), and **Master** sets the whole mix. You hear it in Play.
   **Send to FM-1** takes each part's volume (× Master) and pan along, as that channel's volume and pan on the FM-1
   (the report lists each change). Mute, solo and the effects stay Studio's (SoundCraft's DSP, MIT OR Apache-2.0):
   the FM-1 has its own. Double-click a fader to put it back; settings stay with each piece while the page is open.
   The mix is soft-clipped, never past full scale.
+- **The FM-1's sampled sounds in Play.** A part that Send puts on the FM-1 as PIANO, STRINGS or HORNS plays those very samples in Studio too: the tables are built from the firmware's own `engines/felucca_samples.h`, and Studio decodes them exactly as the firmware does (tested sample for sample). The envelope and the mix around them are Studio's own, so Play sounds like the FM-1's sampled sets without being identical to them. A part on another sound plays Studio's preview sound; a build without the tables says so and uses the preview.
 - **Right: [fm1-emu](https://github.com/joakimeriksson/fm1-emu)'s own page**, the FM-1 emulator, running COMPOSER.
   Studio shows up in its **MIDI in** list as "COMPOSER Studio", like a MIDI keyboard would.
 - **Send to FM-1** fits text2midi's piece to the FM-1 (every change is listed) and plays it into that cable, into the
@@ -157,7 +164,7 @@ python3 -m http.server -d site 8000 # then open http://127.0.0.1:8000/
 | | KNOB2 / KNOB3 | length in steps (1 to 64: a longer note is a tie) / velocity of the step's notes (and of the next new one) |
 | | KNOB4 | the channel's loop length: OFF, 1 to 64 steps; shorter than the section, the channel plays its first steps over and over (polymeter: 12 against 16) |
 | | ALGORITHM | the channel's swing, 0 to 100: every 2nd 1/16 starts late, 100 = half a step (SLOOP's, MPC-style) |
-| | ENV | SLIDE on / off for the step's notes (shown under the grid: `LEN 1  VEL 100  SLIDE`): the note glides into the next step's note, on every voice mode (its voice goes on into the next note, no second voice; GLIDE 0: in about 50 ms, as an acid slide) |
+| | ENV | SLIDE on / off for the step's notes (shown on the step's card as a `SLIDE` pill): the note glides into the next step's note, on every voice mode (its voice goes on into the next note, no second voice; GLIDE 0: in about 50 ms, as an acid slide) |
 | | OCT- / OCT+ | the keys an octave down / up |
 | | FX | undo (the last 64 edits, shared with EDIT) |
 | | PLAY | plays / stops; edits go on while it plays; the playing step is blue, `PLAY 5` the selected channel's |
@@ -165,12 +172,26 @@ python3 -m http.server -d site 8000 # then open http://127.0.0.1:8000/
 | | SAVE | as in EDIT: the piece, with its loop lengths and swing |
 | | HOME (or LFO) | back to PLAYER |
 
-EDIT shows one channel as a piano roll: 16 grid steps across, the pitches of the 27 note keys down, the cursor's
-step lit, notes in amber (a note begun before the page in grey). `*` after the channel's name means unsaved edits.
+![COMPOSER's screens: the start screen, LIBRARY, the player, FX, STEPS and the piano roll](docs/fm1-screens.png)
 
-STEPS shows the 8 channels across 16 steps (one page of four): a note starting in a step amber, a note sounding on
-from an earlier step grey, the cursor framed white. Under the grid: the cursor's step and its notes (`STEP 5  E4 G4`),
-their length and velocity, the channel's loop and swing. The steps are the piece's own notes from the section's start
+At power-on COMPOSER shows its mark (four parts in their roles' colours on a tile), its name and its version for
+1.2 s; any button, key or knob, or a piece arriving over USB / MIDI, goes straight to LIBRARY.
+
+Every screen has the same shape: a header (the screen's name in a chip, amber `PLAY` while playing, grey `STOP`,
+red `IN` / `REC` while recording, then what is open and a figure on the right), the screen itself in rounded cards, a
+knob bar naming what KNOB 1 to 4 set there with their values (in LIBRARY, what its buttons do), and a status line at
+the foot. The picked row is lifted and its name amber; each part keeps its role's colour (LEAD orange, BASS blue,
+DRUMS red, PAD cyan…) on every screen. The text is Inter (SIL Open Font License, `tools/fonts/`), anti-aliased.
+`python3 tools/screens.py` renders every screen in host mode to `build/screens/` for a look (`readme.png` there is
+the picture above).
+
+EDIT shows one channel as a piano roll: 16 grid steps across, the pitches of the 27 note keys down, the cursor's
+step lit, notes in its role's colour (a note begun before the page dimmer). `*` after the channel's name means
+unsaved edits. The knob bar shows the grid, the note's length and velocity, and the note under the cursor.
+
+STEPS shows the 8 channels across 16 steps (one page of four): a note starting in a step in its role's colour, a
+note sounding on from an earlier step dimmer, the cursor framed white. Under the grid: the cursor's step and its notes
+(`STEP 5  E4 G4`), the channel's loop and swing; the knob bar: the part, the step's length and velocity, the loop. The steps are the piece's own notes from the section's start
 (no separate patterns): what STEPS changes, EDIT shows, and the other way round.
 
 The player shows each channel's role (LEAD, BASS, DRUMS…), its sound and M / S, with the position as

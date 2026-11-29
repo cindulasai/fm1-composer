@@ -333,6 +333,15 @@ static inline void fm1__unlock(uint32_t v)
     __asm__ volatile("csync\n\tsti" ::: "memory");
 }
 
+/* any knob turned and not yet taken (looks, takes nothing) */
+static int fm1_enc_any(void)
+{
+    uint32_t e;
+    for (e = 0; e < FM1_NENC; e++)
+        if (fm1_in.enc_steps[e]) return 1;
+    return 0;
+}
+
 /* detent steps turned since the last call, + = clockwise */
 static int32_t fm1_enc_take(uint32_t e)
 {
