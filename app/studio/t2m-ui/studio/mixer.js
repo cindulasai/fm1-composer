@@ -1,7 +1,7 @@
 // Studio's mixer (US-41) on text2midi's mute / solo row, its files unchanged: each part's strip gets a fader and an
 // FX button (pan, a 3-band EQ, compressor, reverb send: SoundCraft's DSP in the engine, mixer.rs), and the row a
-// master fader. Settings are kept per piece while the page is open. Volume, pan and mute reach the FM-1 on Send
-// (shell.js reads window.studioMixer); EQ, compressor and reverb are Studio's own and say so.
+// master fader. Settings are kept per piece while the page is open. Volume and pan reach the FM-1 on Send (the
+// engine applies them to the fitted piece: mixer.rs onto_fm1, US-42); mute, EQ, compressor and reverb stay Studio's.
 const ROW = '.mixer[role="group"]';
 const kept = new Map();                    // piece title -> { strips: [...], master }
 let desk = null, title = '', current = { strips: [], master: 0 };

@@ -232,6 +232,30 @@ impl Mixer {
     }
 }
 
+/// The mixer's volume and pan onto a piece fitted for the FM-1 (US-42): each channel finds its part by the track name
+/// text2midi wrote ("<id> – <instrument>"); volume × fader × master (0..127), pan + the strip's pan × 63 (0..127).
+/// Mute, solo and the effects stay Studio's (the FM-1 has its own mute / solo and effects). Changed channels are
+/// listed in the report and the piece re-encoded; a flat mixer leaves the bytes as they were.
+pub fn onto_fm1(f: &mut crate::fit::Fitted, ids: &[String], strips: &[Strip], master_db: f32) -> Result<(), String> {
+    let mut changed = Vec::new();
+    for (k, c) in f.piece.channels.iter_mut().enumerate() {
+        let name = f.names.get(k).map(String::as_str).unwrap_or("");
+        let id = name.split(" \u{2013} ").next().unwrap_or("");
+        let Some(s) = ids.iter().position(|x| x == id).and_then(|i| strips.get(i)) else { continue };
+        let vol = (f32::from(c.vol) * amp(s.gain_db) * amp(master_db)).round().clamp(0.0, 127.0) as u8;
+        let pan = (f32::from(c.pan) + s.pan * 63.0).round().clamp(0.0, 127.0) as u8;
+        if (vol, pan) != (c.vol, c.pan) {
+            changed.push(format!("{id} volume {} → {vol}, pan {} → {pan}", c.vol, c.pan));
+            (c.vol, c.pan) = (vol, pan);
+        }
+    }
+    if !changed.is_empty() {
+        f.bytes = crate::f1p::encode(&f.piece).map_err(|e| e.to_string())?;
+        f.report.push(format!("from Studio's mixer: {}", changed.join("; ")));
+    }
+    Ok(())
+}
+
 /// Keeps the mix inside −1..1 without harsh clipping; also removes any NaN (as text2midi's engine does).
 fn soft_clip(x: f32) -> f32 { if x.is_finite() { x.tanh() } else { 0.0 } }
 

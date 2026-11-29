@@ -51,9 +51,11 @@ One page, two apps you may already know, joined by a MIDI cable:
   and hear it with **Play**. text2midi's composer runs in the page (compiled to WebAssembly); the AI is called straight
   from the page with your own key.
 - **The mixer**, on the notes panel: each part has a volume fader beside its M / S buttons and an **FX** button
-  (pan, a 3-band EQ, a compressor, a reverb send), and **Master** sets the whole mix. You hear it in Play. These are
-  Studio's own (SoundCraft's DSP, MIT OR Apache-2.0): Send to FM-1 does not carry them yet. Double-click a fader to
-  put it back; settings stay with each piece while the page is open. The mix is soft-clipped, never past full scale.
+  (pan, a 3-band EQ, a compressor, a reverb send), and **Master** sets the whole mix. You hear it in Play.
+  **Send to FM-1** takes each part's volume (× Master) and pan along, as that channel's volume and pan on the FM-1
+  (the report lists each change). Mute, solo and the effects stay Studio's (SoundCraft's DSP, MIT OR Apache-2.0):
+  the FM-1 has its own. Double-click a fader to put it back; settings stay with each piece while the page is open.
+  The mix is soft-clipped, never past full scale.
 - **Right: [fm1-emu](https://github.com/joakimeriksson/fm1-emu)'s own page**, the FM-1 emulator, running COMPOSER.
   Studio shows up in its **MIDI in** list as "COMPOSER Studio", like a MIDI keyboard would.
 - **Send to FM-1** fits text2midi's piece to the FM-1 (every change is listed) and plays it into that cable, into the
