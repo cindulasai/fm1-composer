@@ -54,8 +54,8 @@ S8. `./fm1c studio` opens COMPOSER Studio: left, text2midi's own window; I type 
 | F34 | Studio's Play sounds like the FM-1 for the sampled sounds: Studio's engine renders the same samples the same way (same table, same decoder) | v11 | planned |
 | F35 | NEW SONG from a blank grid on the FM-1: from LIBRARY, make an empty piece choosing channel count (1–8), tempo and length in bars (roles in a fixed order, sounds by role, named `NEW n`: decision 64); fill it with STEPS / REC / EDIT; saved to LIBRARY like any piece | v13 | shipped |
 | F36 | Channels on the FM-1: add a channel (up to 8: role + sound, empty) or remove one (its notes go, after a confirm) in any piece, sent or made on the device; the piece stays editable and Studio-compatible (same format) | v13 | shipped |
-| F37 | Studio looks like one app: text2midi's window (left) blends with fm1-emu's page (right): one palette, type and spacing; slim modern scrollbars; today's simple layout and controls kept | v12 | planned |
-| F38 | Studio mixer in the notes panel: per-channel volume, mute / solo and pan, an FX panel per channel with pan and effects (EQ, reverb, compressor: SoundCraft's DSP, MIT OR Apache-2.0, copied with notices) + a master volume by Play; heard in Play; volume / pan go to the FM-1 on Send, mute and the effects stay Studio's | v12 | planned |
+| F37 | Studio looks like one app: text2midi's window (left) blends with fm1-emu's page (right): one palette, type and spacing; slim modern scrollbars; today's simple layout and controls kept | v12 | shipped |
+| F38 | Studio mixer in the notes panel: per-channel volume, mute / solo and pan, an FX panel per channel with pan and effects (EQ, reverb, compressor: SoundCraft's DSP, MIT OR Apache-2.0, copied with notices) + a master volume by Play; heard in Play; volume / pan go to the FM-1 on Send, mute and the effects stay Studio's | v12 | shipped |
 | F39 | Studio timeline: a bar ruler over the arrangement; click a bar to play from it, drag to loop a region, a position readout (bar · beat) | v14 | planned |
 | F40 | Regenerate a bar range of one part in Studio: 3 takes of just those bars, keep one; the rest of the piece unchanged; one undo | v14 | planned |
 | F41 | ENERGY and SWING macros while a piece plays on the FM-1: ENERGY −50..+50 scales every note's velocity, SWING 0..100 swings every channel at once; heard at once, shown on screen, not saved | v15 | planned |
@@ -211,7 +211,7 @@ ui (`app/firmware/src/composer.c`, `ui.c`) — app_main/app_audio; screens LIBRA
 - v9 — MONO / LEGATO voices with glide + SLIDE; part tools in EDIT: shift, ×2 / ½, transpose ; Studio up front in the README + a guide on COMPOSER's tile ; Send never loses a frame (US-30–US-33)
 - v10 — live send: a piece sent while playing takes over at the next bar (US-34) — verified
 - v11 — sampled instruments: piano, strings, horns (SLOOP's CC0 sets + SAMPLE engine) on the FM-1 and in Studio's Play (US-35–US-37)
-- v12 — Studio look + mixer: one blended app, modern scrollbars; per-channel volume / mute / solo / pan / EQ / reverb / compressor + master (SoundCraft DSP) (US-40–US-42)
+- v12 — Studio look + mixer: one blended app, modern scrollbars; per-channel volume / mute / solo / pan / EQ / reverb / compressor + master (SoundCraft DSP) (US-40–US-42) — verified
 - v13 — full flexibility on the FM-1: NEW SONG from a blank grid with your choice of channels; add / remove channels in any piece (US-38–US-39) — verified
 - v14 — Studio timeline: click a bar to play from it, loop a region, regenerate a bar range of one part (US-43–US-44)
 - v15 — energy / swing macros while playing, setlists chaining pieces, delete a piece on the FM-1 (US-45–US-46, US-52)

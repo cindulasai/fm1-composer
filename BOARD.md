@@ -40,9 +40,9 @@
 | US-37 | Leaving PLAYER mid-recording says what it kept | 1 | proven | 0 |
 | US-38 | NEW SONG from a blank grid, choice of channels | 1 | done | 0 |
 | US-39 | Add / remove channels in any piece on the FM-1 | 1 | done | 0 |
-| US-40 | Studio looks like one app: blended panels, modern scrollbars | 1 | proven | 0 |
-| US-41 | Studio mixer: per-channel volume, effects, master | 1 | proven | 0 |
-| US-42 | The mixer's volume and pan go to the FM-1 with Send | 1 | proven | 0 |
+| US-40 | Studio looks like one app: blended panels, modern scrollbars | 1 | done | 0 |
+| US-41 | Studio mixer: per-channel volume, effects, master | 1 | done | 0 |
+| US-42 | The mixer's volume and pan go to the FM-1 with Send | 1 | done | 0 |
 | US-43 | A bar ruler: click to play from any bar, drag to loop a region | 14 | todo | 0 |
 | US-44 | Regenerate a bar range of one part, keeping the rest | 14 | todo | 0 |
 | US-45 | ENERGY and SWING macros while a piece plays | 1 | proven | 0 |
