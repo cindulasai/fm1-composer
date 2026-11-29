@@ -626,7 +626,7 @@ static void player_input(uint32_t pressed, uint32_t keys)
     }
     for (k = 0; k < SECT_KEYS; k++) {           /* launch: at the next bar line; stopped, it plays from its start */
         uint32_t s = spage * SECT_KEYS + k;
-        char n[PIECE_SNAME + 1];
+        piece_sname_t n;
         if (!(keys >> (SECT_KEY0 + k) & 1u) || s >= pl_v.nsect) continue;
         player_launch(s);
         piece_sect_name(&pl_v, s, n);

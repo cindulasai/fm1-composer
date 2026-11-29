@@ -102,3 +102,23 @@ def test_39_3_a_live_send_waiting_holds_for_the_stop(tmp_path):
     (log, _), t0 = run(tmp_path, "chlive", three(), steps, 1400, play=True)
     texts = [txt for y, txt in at(log, t0 + 300) if y == FOOT]
     assert "NEXT: gamma" in texts and "NEXT AT STOP: gamma" in texts and "LIVE: gamma" not in texts, texts
+
+
+def test_39_3_a_role_turned_back_to_the_first_is_lead(tmp_path):
+    """NEW SONG (the channels' roles, turned with PRESETS): COUNTER turned back one is LEAD, the first role, not past
+    the end of the list"""
+    from test_new_song import ENC as NS_ENC, run as ns_run
+    steps = [(0, f"btn {BTN['SAVE']}"), (100, f"enc {NS_ENC['SELECT']} 3"),            # row 4: LEAD
+             (200, f"enc {NS_ENC['PRESETS']} 1"), (300, f"enc {NS_ENC['PRESETS']} -1")]   # COUNTER, then back
+    log, t0 = ns_run(tmp_path, "nsrole", steps, 400)
+    assert "> 4 COUNTER" in [t for _, t in at(log, t0 + 200, t0 + 299)]
+    assert "> 4 LEAD" in [t for _, t in at(log, t0 + 300, t0 + 399)], at(log, t0 + 300, t0 + 399)
+
+
+def test_39_3_a_section_of_the_longest_name_launches_and_says_its_whole_name(tmp_path):
+    """sections named with the most letters a name holds (8): its key launches it and the footer says the whole name
+    (the host build stops on any write past a buffer)"""
+    p = encode(Piece("long", 1200, 8 * 384, [Channel("lead", [Note(0, 60, 96, 100)])],
+                     [Section(0, "ABCDEFGH"), Section(4 * 384, "IJKLMNOP")]))
+    (log, _), t0 = run(tmp_path, "sname", p, [(0, f"keys {1 << 14}"), (40, "keys 0")], 300)   # F#4 + 1: section 2
+    assert (FOOT, "PLAYING IJKLMNOP") in at(log, t0), [x for x in at(log, t0) if x[0] == FOOT]
