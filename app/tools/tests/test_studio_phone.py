@@ -90,10 +90,22 @@ def touch_drag(page, a, b, steps=10):
     cdp.detach()
 
 
-def centre(loc):
-    loc.scroll_into_view_if_needed()
-    b = loc.bounding_box()
-    return b["x"] + b["width"] / 2, b["y"] + b["height"] / 2
+def centre(loc, deadline_s=5.0):
+    """the element's centre once it is attached and laid out: the ruler is rebuilt as a piece opens or the screen
+    turns, so a button found a moment ago can be replaced; wait for the current one rather than a fixed delay"""
+    import time
+    end = time.monotonic() + deadline_s
+    while True:
+        try:
+            loc.scroll_into_view_if_needed(timeout=1000)
+            b = loc.bounding_box()
+            if b and b["width"] > 0:
+                return b["x"] + b["width"] / 2, b["y"] + b["height"] / 2
+        except Exception:
+            if time.monotonic() > end:
+                raise
+        if time.monotonic() > end:
+            raise AssertionError(f"{loc} never laid out")
 
 
 def bar(f, k):
