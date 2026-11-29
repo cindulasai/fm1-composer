@@ -433,8 +433,36 @@ static void test_31_1_a_gap_of_exactly_65535_is_one_event(void)
     edit_tools_end();
 }
 
+/* a piece full to its last few events, one channel's notes far apart (65535-tick rests) shifted by whole bars: either
+ * the result is the model's, or ED_FULL with no byte changed: the writer never overtakes notes it has not read */
+static void test_31_3_a_full_piece_shifted_across_long_gaps(void)
+{
+    uint32_t trial, k, oks = 0, fulls = 0;
+    srand(39);
+    for (trial = 0; trial < 400u; trial++) {
+        uint32_t ncl = 2u + (uint32_t)rand() % 4u, margin = (uint32_t)rand() % 4u, rests, g;
+        int32_t d;
+        int r;
+        mreset(2, 999u * 384u);                 /* channel 1: a few notes far apart (shifted); channel 2 fills the piece */
+        for (k = 0; k < ncl; k++) add(0, (140000u + (uint32_t)rand() % 240000u) / 24u * 24u, 90u + k, 10, 90);
+        for (k = 0; k < 200u; k++) add(0, k * 24u, 60u + k % 12u, 10, 90);
+        rests = build(pb) - plen0();            /* (the 65535-tick rests the long gaps already take) */
+        for (k = 0; plen0() + rests + 6u <= PIECE_MAX_BYTES - margin * 6u; k++) add(1, k * 24u, 40u + k % 12u, 10, 90);
+        load();
+        memcpy(before, pb, PIECE_MAX_BYTES);
+        g = 384u * (1u + (uint32_t)rand() % 300u);
+        d = (rand() % 2 ? 1 : -1) * (1 + rand() % 8);
+        r = edit_tool(pb, 0, ET_SHIFT, d, g);
+        if (r == ED_OK) { m_shift(0, d, g); same("31.3 full piece shifted across long gaps"); oks++; }
+        else { refused(r, ED_FULL, "31.3 full piece shifted across long gaps"); fulls++; }
+        if (fails) { printf("  (trial %u: d %d, g %u, margin %u)\n", trial, d, g, margin); return; }
+    }
+    CHECK(oks + fulls == 400u && oks > 0u, "31.3 every turn shifted or refused cleanly (%u shifted, %u refused)", oks, fulls);
+}
+
 int main(void)
 {
+    test_31_3_a_full_piece_shifted_across_long_gaps();
     test_39_1_add_and_remove_match_encode();
     test_39_3_refusals_change_no_byte();
     test_31_1_a_gap_of_exactly_65535_is_one_event();
