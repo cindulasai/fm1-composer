@@ -124,9 +124,9 @@ def rms(s, a=0, b=None):
 
 @emu_only
 def test_9_1_boot_screen_is_host_modes(tmp_path):
-    _, lcd, _ = emu(tmp_path, 1000)
+    _, lcd, _ = emu(tmp_path, 1600)                                       # (past the start screen)
     run_host("boot")
-    assert lcd == rgb565(APP / "build/host/boot-1000.ppm")
+    assert lcd == rgb565(APP / "build/host/boot-1600.ppm")
 
 
 @emu_only

@@ -171,8 +171,8 @@ def test_25_4_steps_screen_keys_knobs_moving_step_save_reboot_same_pattern(tmp_p
     assert (UI.FOOT, "SAVED") in at(log, t0 + 3700)
     first = wav_frames(wav)
 
-    log2, wav2 = run_host(script(tmp_path, "steps2", ["100 btn 12"], 3000), env={"HOST_FLASH": flash})
-    assert (UI.lib(0), "> pat") in at(log2, 0, 99) and (UI.FOOT, "PLAYING") in at(log2, 100)
+    log2, wav2 = run_host(script(tmp_path, "steps2", ["1300 btn 12"], 4200), env={"HOST_FLASH": flash})   # (after the start screen)
+    assert (UI.lib(0), "> pat") in at(log2, 0, 1299) and (UI.FOOT, "PLAYING") in at(log2, 1300)
     fl = tmp_path / "xflash.bin"
     shutil.copy(flash, fl)
     port = f"exec:{host_bin} {fl}"
@@ -183,7 +183,7 @@ def test_25_4_steps_screen_keys_knobs_moving_step_save_reboot_same_pattern(tmp_p
     chans[1].notes, chans[1].steps, chans[1].swing = [Note(96, 53, 48, 80)], 12, 60
     assert (tmp_path / "back.f1p").read_bytes() == encode(Piece("pat", 1200, 4 * 384, chans)), "the saved piece: encode()'s bytes"
     second = wav_frames(wav2)
-    for f, p0 in ((first, (t0 + 1100) / 1000), (second, 0.1)):   # the same pattern, before and after the reboot
+    for f, p0 in ((first, (t0 + 1100) / 1000), (second, 1.3)):   # the same pattern, before and after the reboot
         g4 = goertzel(f, p0 + 0.52, p0 + 0.72, hz(67))            # (the LEAD is monophonic: G4, the top note)
         assert g4 > 100 * goertzel(f, p0 + 0.03, p0 + 0.22, hz(67)), "G4 at step 5"
         assert goertzel(f, p0 + 0.03, p0 + 0.22, hz(60)) > 8 * goertzel(f, p0 + 0.52, p0 + 0.72, hz(60)), "C4 at step 1"

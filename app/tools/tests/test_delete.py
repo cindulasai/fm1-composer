@@ -31,7 +31,7 @@ def selected(log, b=10 ** 9):
     return [n for s, n in rows(log, b) if s]
 
 
-def reboot(tmp_path, name, flash, lines=(), end=600):
+def reboot(tmp_path, name, flash, lines=(), end=1500):   # (past the 1.2 s start screen)
     return run_host(script(tmp_path, name, list(lines), end), env={"HOST_FLASH": str(flash)})[0]
 
 
