@@ -1,5 +1,5 @@
 COMMAND: cd app && FM1_LIVE=/nonexistent sh check.sh
-................................s                                        [100%]
-443 passed, 22 skipped in 1043.92s (0:17:23)
+.........s                                                               [100%]
+492 passed, 22 skipped in 1578.14s (0:26:18)
 emu e2e: SKIP (no fm1-live at /nonexistent: sh tools/get_emu.sh)
 EXIT_CODE: 0
