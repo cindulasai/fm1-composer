@@ -189,7 +189,6 @@ ui (`app/firmware/src/composer.c`, `ui.c`) — app_main/app_audio; screens LIBRA
 "16 voices" → narrowed to the measured number in README.
 
 ## Backlog
-- Studio: a piece made with Make it while Play is running never opens (the AI's reply arrives, the old piece stays); text2midi's window as copied — find where it drops it
 - **User's Studio wishlist (2026-11-24, to drill into stories together before specs; user: "best of the best", production / professional quality, free, made for creators publishing AI songs):**
   - B1 Modern 2026 look for Studio (https://cindulasai.github.io/fm1-composer/): keep today's simplicity, drop the dated 1990s feel (scrollbars, controls, typography, spacing); polished, professional
   - B2 Left side becomes a light DAW: per-channel volume faders, mute/solo, pan; per-channel graphic EQ; per-channel effects; a master volume beside Play

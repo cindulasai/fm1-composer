@@ -96,6 +96,17 @@ function unused(name) {
 }
 const validName = (n) => typeof n === 'string' && n && !/[/\\\0]/.test(n) && !n.startsWith('.') && n.endsWith('.t2m.json');
 
+// US-56: text2midi's window opens a piece it has just made only when nothing plays (App.svelte openNow(playing):
+// it waits under Your pieces so the music is not cut off). Studio opens it, as when nothing plays: the playing piece
+// is stopped (open_project does not reload the engine, so it would go on playing a piece no longer shown), then the
+// window's own transport poll (every 50 ms while playing) is let through, so it sees the stop before it decides.
+const polled = [];
+async function stopForNewPiece() {
+  if (!call('transport').playing) return;
+  call('stop');
+  await new Promise((seen) => { polled.push(seen); setTimeout(seen, 300); });   // (no poll running: 300 ms is plenty)
+}
+
 const commands = {
   gallery: () => call('gallery'),
   open_example: (a) => call('open_example', a),
@@ -111,6 +122,7 @@ const commands = {
     emit('compose-progress', { stage: 'saving' });
     const name = unused(fileName(made.title, made.gallery_id, made.seed));
     putProject(name, made.json);
+    await stopForNewPiece();
     return { name, title: made.title, source: made.source, note: made.note, model: made.source === 'cloud' ? got.model : null };
   },
   ai_settings: () => ai.info(),
@@ -126,7 +138,8 @@ const commands = {
   reseed: (a) => call('reseed', a), lock: (a) => takeAction() ?? call('lock', a), undo: () => call('undo'), redo: () => call('redo'),
   mix: (a) => call('mix', a),
   async play(a) { await sound(); return call('play', takeFrom(a)); },
-  stop: () => call('stop'), transport: () => call('transport'),
+  stop: () => call('stop'),
+  transport() { const t = call('transport'); for (const seen of polled.splice(0)) setTimeout(seen); return t; },
   export_midi({ profile }) {
     const files = desk.export(profile), out = [];
     for (let i = 0; i < files.count(); i++) {

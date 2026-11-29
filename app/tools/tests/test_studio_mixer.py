@@ -271,11 +271,9 @@ def test_41_5_a_solo_on_a_part_the_next_piece_lacks_does_not_silence_it(studio):
     play(page, f)
     f.click("button[aria-label='Solo chords']")                               # chords alone (strip 2: a solo kept by
                                                                               # position would silence the bass)
-    stop = f.get_by_role("button", name="Stop", exact=True)
-    (stop if stop.count() else f.get_by_role("button", name="Play", exact=True)).click()   # stopped (a piece made while
-    f.wait_for_function("() => !window.studioDesk.call('transport').playing", timeout=10000)   # playing does not open: Backlog)
     f = frame(page)
-    make(f)                                                                   # a new piece with no lead at all
+    make(f)                                                                   # a new piece with no lead at all, made
+                                                                              # while playing (US-56: it opens)
     f.locator("h2", has_text="Bass Only").wait_for(timeout=30000)
     f.get_by_role("button", name="Play", exact=True).click()
     peaks = [f.evaluate("() => window.studioDesk.bench(1)")[1] for _ in range(24)]   # its bass comes in after ~12 s
@@ -292,3 +290,58 @@ def test_41_2_the_strip_pan_moves_the_open_fx_panels_pan_and_nothing_else(studio
         "e => { e.value = '0.7'; e.dispatchEvent(new Event('input')); }")     # the strip's pan, panel open
     assert fx.locator("input[aria-label='Pan lead']").input_value() == "0.7"
     assert fx.locator("input[aria-label='Low lead']").input_value() == low   # the EQ did not move with it
+
+
+# ---- US-56: a piece made while Play is running opens (and the old one stops: the engine never plays a piece not shown) ----
+SAVED = "() => Object.keys(JSON.parse(localStorage.getItem('composer-studio.t2m-projects') || '{}')).length"
+
+
+def _titled(title):
+    import json
+    from test_engine import BRIEFS
+    b = json.loads((BRIEFS / "hiphop-lofi-1.json").read_text())
+    b["identity"]["title"] = title
+    return json.dumps(b)
+
+
+def _opened_stopped(f, title):
+    f.locator("h2", has_text=title).wait_for(timeout=30000)
+    assert f.evaluate("() => window.studioDesk.call('view').title") == title
+    f.wait_for_function("() => !window.studioDesk.call('transport').playing", timeout=5000)   # the old piece is not heard
+    f.get_by_role("button", name="Play", exact=True).wait_for(timeout=5000)                  # the window agrees
+
+
+def test_56_1_make_it_while_playing_opens_the_new_piece_and_play_plays_it(studio):
+    from test_studio_t2m import make
+    page, calls, _ = studio(script=[("reply", _titled("Made While Playing"))])
+    f = open_piece(page)
+    play(page, f)
+    make(f)
+    _opened_stopped(f, "Made While Playing")
+    assert len(calls) == 1
+    f.get_by_role("button", name="Play", exact=True).click()
+    f.wait_for_function("() => window.studioDesk.call('transport').playing", timeout=5000)
+    f.wait_for_function("() => window.studioDesk.level() > 0.01", timeout=20000)             # the new piece sounds
+    assert f.evaluate("() => window.studioDesk.call('view').title") == "Made While Playing"
+
+
+def test_56_2_make_it_twice_while_playing_or_stop_during_the_reply_one_piece_no_stale_play(studio):
+    page, calls, _ = studio(script=[("slow", _titled("Only Once")), ("reply", _titled("Never Asked"))])
+    f = open_piece(page)
+    before = f.evaluate(SAVED)
+    play(page, f)
+    f.fill("textarea", "slow sad lofi in D minor at 80 bpm")
+    f.evaluate("() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent === 'Make it');"
+               " b.click(); b.click(); }")                                     # twice, before it can grey out, playing
+    _opened_stopped(f, "Only Once")
+    page.wait_for_timeout(1500)
+    assert len(calls) == 1 and f.evaluate(SAVED) == before + 1                 # one piece made, one saved
+    assert f.locator("h2", has_text="Never Asked").count() == 0
+    page, calls, _ = studio(script=[("slow", _titled("Stopped Meanwhile"))])
+    f = open_piece(page)
+    play(page, f)
+    f.fill("textarea", "slow sad lofi in D minor at 80 bpm")
+    f.evaluate("() => { const by = (t) => [...document.querySelectorAll('button')].find((x) => x.textContent === t);"
+               " by('Make it').click(); by('Stop').click(); }")              # Stop while the reply is on its way
+    _opened_stopped(f, "Stopped Meanwhile")
+    assert f.evaluate("() => window.studioDesk.bench(1)")[1] < 1e-3           # silence: nothing stale left playing
