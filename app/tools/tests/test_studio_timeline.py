@@ -100,3 +100,18 @@ def test_43_3_a_phone_shows_the_ruler_and_piece_without_sideways_scrolling(studi
     assert f.evaluate("() => { const a = document.querySelector('aside').getBoundingClientRect(), m = document.querySelector('main').getBoundingClientRect(); return m.top >= a.bottom - 1 && m.width > 300; }")   # stacked, full width
     assert f.locator(".studio-ruler").is_visible()
     assert f.evaluate("() => getComputedStyle(document.querySelector('.studio-regen button')).borderRadius") != "0px"   # Studio's controls styled
+
+
+def test_43_2_a_region_dragged_with_loop_already_on_leaves_it_on(studio):
+    page, _, _ = studio()
+    look(page, "light")
+    f = open_piece(page)
+    f.locator(".mixer .loop input").check()                                   # Loop on before the drag
+    r = ruler(f)
+    a, b = (r.get_by_role("button", name=f"Play from bar {k}", exact=True).bounding_box() for k in (2, 4))
+    page.mouse.move(a["x"] + 3, a["y"] + 5)
+    page.mouse.down()
+    page.mouse.move(b["x"] + 3, b["y"] + 5, steps=8)
+    page.mouse.up()
+    assert f.evaluate("() => window.studioTimeline.region()") == [2, 4]
+    assert f.locator(".mixer .loop input").is_checked(), "a region never turns Loop off"
