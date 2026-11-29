@@ -155,3 +155,10 @@ def test_39_4_a_live_switch_to_the_same_role_with_another_sound_takes_the_new_so
     assert was != own                                                                  # two sounds, one role
     d = lambda a, b: math.sqrt(sum((x - y) ** 2 for x, y in zip(a, b)))
     assert d(got, old) > 0.3 and d(got, want) < d(got, old), (d(got, want), d(got, old))   # nearer sound 3 than sound 1
+
+
+def test_39_3_removing_from_eight_channels_frees_the_last_slot_cleanly(tmp_path):
+    """8 channels, the 3rd removed: 7 left, the freed 8th slot reset (the host build stops on any read or write past
+    its 8 slots)"""
+    (log, _), t0 = run(tmp_path, "rm8", eight("alpha"), [(0, "enc 0 2"), *remove_keys(100), (200, f"btn {BTN['PLAY']}")], 600)
+    assert (FOOT, "CH 3 REMOVED") in at(log, t0 + 200)
