@@ -305,3 +305,20 @@ def test_51_5_a_failing_command_reaches_text2midis_window_as_plain_text(studio):
         return r; }""")
     assert got[0][0] == "string" and "BigInt" in got[0][1], got
     assert got[1][0] == "string" and got[1][1] and "[object" not in got[1][1], got
+
+
+def test_51_2_a_typed_mood_sets_the_key_and_a_suggestion_fits_the_box_to_the_last_character(studio):
+    page, _, _ = studio(key="")
+    f = box(page)
+    modes = f.evaluate("""() => { const M = window.studioMuse, out = [];
+        for (let i = 0; i < 60; i++) { const t = 'sad jazz at 90 bpm with a walking bass and brushed snare ', s = M.complete(t, 'k' + i);
+          for (const add of [s.add, ...s.alts]) { const k = M.analyse(t.slice(0, t.length - s.replace) + add).key; if (k) out.push(k.mode); } }
+        return out; }""")
+    assert modes and set(modes) == {"minor"}, modes                        # "sad" is a minor mood: every key offered is minor
+    exact = f.evaluate("""() => { const M = window.studioMuse;
+        for (let n = 1900; n < 1995; n++) for (let k = 0; k < 40; k++) { const t = 'sad jazz ' + 'x'.repeat(n) + ' ', s = M.complete(t, 'fit' + k);
+          if (s.add && t.length - s.replace + s.add.length === 2000) return true; }
+        return false; }""")
+    assert exact                                                           # a suggestion that just fits is offered whole
+    assert f.evaluate("w => window.studioMuse.matchWord(w)", "jzz") == {"word": "jazz", "fix": True}   # 3 letters: corrected
+    assert f.get_attribute(".studio-muse-ghost", "aria-hidden") == "true"   # screen readers skip the grey copy
