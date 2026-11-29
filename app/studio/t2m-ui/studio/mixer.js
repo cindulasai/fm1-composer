@@ -53,7 +53,7 @@ function fxPanel(i, name) {
   const s = { ...STRIP, ...current.strips[i] };
   const panel = el('div', { class: 'studio-fx', role: 'dialog', 'aria-label': `Effects ${name}` },
     el('div', { class: 'studio-fx-head' }, el('strong', {}, name), el('span', { class: 'studio-db' }, dbText(s.gain_db)),
-       el('span', { class: 'studio-tag', title: 'Heard in Studio; the FM-1 gets volume, pan and mute' }, 'Studio')));
+       el('span', { class: 'studio-tag', title: 'Heard in Studio; Send gives the FM-1 volume and pan, mute and the effects stay here' }, 'Studio')));
   for (const [f, label, min, max, step] of FX) {
     const out = el('output', {}, fxText(f, s[f]));
     const input = el('input', { type: 'range', min: String(min), max: String(max), step: String(step), 'aria-label': `${label} ${name}`,

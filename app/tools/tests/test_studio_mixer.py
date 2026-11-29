@@ -36,6 +36,8 @@ def test_41_2_a_strip_per_part_and_a_master_fader(studio):
     f.click("button[aria-label='Effects bass']")
     fx = f.get_by_role("dialog", name="Effects bass")
     assert fx.is_visible() and "Studio" in fx.inner_text()                    # labelled: heard in Studio only
+    assert fx.locator(".studio-tag").get_attribute("title") == \
+        "Heard in Studio; Send gives the FM-1 volume and pan, mute and the effects stay here"   # what Send does (US-42)
     assert [fx.locator("input").nth(i).get_attribute("aria-label") for i in range(6)] == \
         [f"{x} bass" for x in ("Pan", "Low", "Mid", "High", "Compressor", "Reverb")]
     page.keyboard.press("Escape")
@@ -174,3 +176,69 @@ def test_41_1_the_mixer_renders_gain_pan_eq_solo_reverb_and_clips_softly():
     assert r.returncode == 0, out[-3000:]
     for name in MIX_TESTS:
         assert f"mixer::tests::test_41_1_{name} ... ok" in out, name
+
+
+def test_41_2_each_parts_fader_changes_that_parts_measured_level(studio):
+    """one part heard alone (the others muted): rendered on, it sounds; its own fader down, silence; back up, it sounds"""
+    page, _, _ = studio()
+    f = open_piece(page)
+    play(page, f)
+    peak = lambda s: f.evaluate("s => window.studioDesk.bench(s)", s)[1]             # noqa: E731
+    sounds = lambda: any(peak(1) > 0.005 for _ in range(32))                          # noqa: E731  (renders on until it plays)
+    for p in PARTS:
+        others = [q for q in PARTS if q != p]
+        for q in others:
+            f.click(f"button[aria-label='Mute {q}']")
+        assert sounds(), f"{p} alone sounds"
+        slide(f, f"Volume {p}", -60)
+        peak(1)                                                                       # the tail fades
+        assert max(peak(0.5) for _ in range(4)) < 1e-4, f"{p} down: silence"
+        slide(f, f"Volume {p}", 0)
+        assert sounds(), f"{p} back up sounds"
+        for q in others:
+            f.click(f"button[aria-label='Mute {q}']")
+
+
+def _brief(n, title):
+    import json
+    from test_engine import BRIEFS
+    b = json.loads((BRIEFS / "hiphop-lofi-1.json").read_text())
+    roles = ["lead", "counter", "chords", "pad", "bass", "drums", "percussion", "arp"]
+    src = b["tracks"]
+    b["tracks"] = [{**src[k % len(src)], "id": roles[k], "role": roles[k]} for k in range(n)]
+    b["identity"]["title"] = title
+    return json.dumps(b)
+
+
+def test_41_5_solo_then_a_new_take_one_and_eight_parts_and_effects_while_fitting(studio):
+    from test_studio_t2m import make
+    errors = []
+    page, _, _ = studio()
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    f = open_piece(page)
+    play(page, f)
+    f.click("button[aria-label='Solo lead']")
+    seed = f.evaluate("() => window.studioDesk.call('view').seed")
+    f.click("button:has-text('New take')")                                   # the solo'd take replaced
+    f.wait_for_function("s => window.studioDesk.call('view').seed !== s", arg=seed)
+    ms, peak, finite = f.evaluate("() => window.studioDesk.bench(1)")
+    assert finite, "a new take after a solo: no NaN"
+    page, _, _ = studio(script=[("reply", _brief(1, "One Part")), ("reply", _brief(8, "Eight Parts"))])
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    from test_studio_t2m import frame
+    f = frame(page)
+    for title in ("One Part", "Eight Parts"):
+        make(f)
+        f.locator("h2", has_text=title).wait_for(timeout=30000)
+        n = len(f.evaluate("() => window.studioDesk.call('view').tracks"))
+        f.wait_for_function("n => window.studioMixer.state().strips.length === n", arg=n)
+        assert n == (1 if title == "One Part" else 8), (title, n)
+        for t in range(n):
+            f.evaluate("t => window.studioDesk.call('strip', {track: t, low: 12, comp: 1, reverb: 1, pan: -1})", t)
+        f.get_by_role("button", name="Play", exact=True).click()
+        made = f.evaluate("() => { const m = window.studioDesk.fitted(); return [m.channels, m.f1p.length] }")   # Send's fit, effects on
+        assert 1 <= made[0] <= n and made[1] > 48, made                       # (fit keeps what the FM-1 can play)
+        ms, peak, finite = f.evaluate("() => window.studioDesk.bench(1)")
+        assert finite and peak <= 1.0, (title, peak)
+        f.get_by_role("button", name="Stop", exact=True).click() if f.get_by_role("button", name="Stop", exact=True).count() else None
+    assert not errors, errors

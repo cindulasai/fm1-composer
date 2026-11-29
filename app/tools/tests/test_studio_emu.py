@@ -461,3 +461,26 @@ def test_17_2_a_resend_that_never_arrives_is_not_called_saved(studio):
     f.evaluate("() => { window.composerCable.send = () => {}; }")      # the cable drops everything now
     status = send(page, secs=120)
     assert status.startswith("Sending stopped: the FM-1 did not save"), status
+
+
+def test_42_1_the_real_fader_then_send_reaches_the_fm1_and_the_report_says_so(studio):
+    """US-42 through the page: the lead's fader moved with the keyboard (12 × ← = −6 dB), Send pressed; the report lists
+    the mixer's change and the FM-1 gets the piece"""
+    page, _, _ = studio()
+    f = open_example(page)
+    flat = f.evaluate("() => { const m = window.studioDesk.fitted(); return Array.from(m.f1p) }")
+    f.focus("input[aria-label='Volume lead']")
+    for _ in range(12):
+        page.keyboard.press("ArrowLeft")
+    assert f.input_value("input[aria-label='Volume lead']") == "-6"
+    start(page)
+    status = send(page)
+    assert status.startswith('On the FM-1: "funk.classic suite 1"'), status
+    rep = page.locator("#report li").all_text_contents()                            # (inside a closed <details>)
+    line = next((r for r in rep if r.startswith("from Studio's mixer: lead volume")), None)
+    assert line, rep
+    sent = f.evaluate("() => Array.from(window.studioDesk.fitted().f1p)")
+    vol = lambda b, k: b[48 + 16 * k + 2]                                             # noqa: E731
+    k = next(k for k in range(sent[5]) if vol(sent, k) != vol(flat, k))
+    assert vol(sent, k) == int(vol(flat, k) * 10 ** (-6 / 20) + 0.5), (vol(flat, k), vol(sent, k))
+    assert f"volume {vol(flat, k)} → {vol(sent, k)}" in line, line

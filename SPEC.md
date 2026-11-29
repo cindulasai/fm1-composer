@@ -55,7 +55,7 @@ S8. `./fm1c studio` opens COMPOSER Studio: left, text2midi's own window; I type 
 | F35 | NEW SONG from a blank grid on the FM-1: from LIBRARY, make an empty piece choosing channel count (1–8), tempo and length in bars (roles in a fixed order, sounds by role, named `NEW n`: decision 64); fill it with STEPS / REC / EDIT; saved to LIBRARY like any piece | v13 | shipped |
 | F36 | Channels on the FM-1: add a channel (up to 8: role + sound, empty) or remove one (its notes go, after a confirm) in any piece, sent or made on the device; the piece stays editable and Studio-compatible (same format) | v13 | shipped |
 | F37 | Studio looks like one app: text2midi's window (left) blends with fm1-emu's page (right): one palette, type and spacing; slim modern scrollbars; today's simple layout and controls kept | v12 | planned |
-| F38 | Studio mixer in the notes panel: per-channel volume, mute / solo, pan and effects (EQ, reverb, compressor: SoundCraft's DSP, MIT OR Apache-2.0, copied with notices) + a master volume by Play; heard in Play; volume / pan / mute go to the FM-1 on Send | v12 | planned |
+| F38 | Studio mixer in the notes panel: per-channel volume and mute / solo, an FX panel per channel with pan and effects (EQ, reverb, compressor: SoundCraft's DSP, MIT OR Apache-2.0, copied with notices) + a master volume by Play; heard in Play; volume / pan go to the FM-1 on Send, mute and the effects stay Studio's | v12 | planned |
 | F39 | Studio timeline: a bar ruler over the arrangement; click a bar to play from it, drag to loop a region, a position readout (bar · beat) | v14 | planned |
 | F40 | Regenerate a bar range of one part in Studio: 3 takes of just those bars, keep one; the rest of the piece unchanged; one undo | v14 | planned |
 | F41 | ENERGY and SWING macros while a piece plays on the FM-1: ENERGY −50..+50 scales every note's velocity, SWING 0..100 swings every channel at once; heard at once, shown on screen, not saved | v15 | planned |
@@ -165,12 +165,15 @@ ui (`app/firmware/src/composer.c`, `ui.c`) — app_main/app_audio; screens LIBRA
 | 71 | v16 longer songs = streamed playback, not a bigger buffer: the CI build reports pool 326,948 of 344,064 B and RAM .data+.bss 72,216 of 98,304 B (2026-11-27), so a second 32 KB piece buffer cannot fit. A library piece larger than 32 KB plays by the main loop reading each channel's next events from flash into a 2 × 256 B window per channel (~4 KB pool) ahead of the interrupt, which only reads RAM (never the flash from the audio interrupt); editing / STEPS / REC stay for pieces ≤ 32 KB (a longer one says `TOO LONG TO EDIT: PLAY ONLY`). Tighter notes (variable-length events) rejected: edit.c's random access relies on 6 B events | council | yes |
 | 72 | MVP first (user, 2026-11-27: "prioritize based on importance and delivery of this product as mvp… I want the ui to be great when we are showing it to the world"): land the Studio stories people see on the public page first, in order US-40 look → US-41 mixer → US-42 mixer to FM-1 → US-43 bar ruler → US-44 regenerate bars → US-36 samples in Studio, then a UI polish pass on the live page (screenshots at phone / laptop / wide, both themes); FM-1-only stories (US-37–39, US-45–46) after; v16 longer songs parked (branch us47-long) | user | yes |
 | 74 | Delete on the FM-1 (US-52): LIBRARY FX asks in the footer, a second FX deletes (lib_del); any other button, encoder turn or key cancels and does nothing else; the selection stays in range (the next, else the one before); the setlist drops it (saved) and the loaded piece id is cleared. (On this branch the Features table ends at F38 and Decisions at 66: F44 / 74 follow main's numbering) | council | no |
+| 77 | v12 Adversary: mute stays in Studio (the .f1p has no mute; volume 0 would change the piece for good): F38 and the FX tooltip reworded to say so, as README and 42.2 already did | council | no |
+| 78 | v12 Adversary: pan lives in each strip's FX panel (as built and in README), 41.2 narrowed to that; a pan knob on the strip → Backlog | council | no |
 
 ## Claims
 "better than SLOOP" → goal, not yet a claim: README states measured facts only (channels, engines, sounds, effects vs SLOOP 2.8.5's published numbers). README: "inspired by SLOOP".
 "16 voices" → narrowed to the measured number in README.
 
 ## Backlog
+- Studio mixer: a pan knob on each strip, beside the fader (today pan is in the FX panel; decision 78)
 - **User's Studio wishlist (2026-11-24, to drill into stories together before specs; user: "best of the best", production / professional quality, free, made for creators publishing AI songs):**
   - B1 Modern 2026 look for Studio (https://cindulasai.github.io/fm1-composer/): keep today's simplicity, drop the dated 1990s feel (scrollbars, controls, typography, spacing); polished, professional
   - B2 Left side becomes a light DAW: per-channel volume faders, mute/solo, pan; per-channel graphic EQ; per-channel effects; a master volume beside Play
