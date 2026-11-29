@@ -162,3 +162,22 @@ def test_39_3_removing_from_eight_channels_frees_the_last_slot_cleanly(tmp_path)
     its 8 slots)"""
     (log, _), t0 = run(tmp_path, "rm8", eight("alpha"), [(0, "enc 0 2"), *remove_keys(100), (200, f"btn {BTN['PLAY']}")], 600)
     assert (FOOT, "CH 3 REMOVED") in at(log, t0 + 200)
+
+
+def test_39_3_remove_keeps_the_mutes_below_moves_the_selection_and_allows_two_to_one(tmp_path):
+    from test_live_send import strip
+    four = encode(Piece("four", 1200, 4 * 384, [Channel(r, [Note(0, 60, 96, 100)]) for r in ("lead", "bass", "pad", "arp")]))
+    steps = [(0, "keys 4"), (40, "keys 0"),                                   # mute channel 2 (G3, the 2nd white key)
+             (100, "enc 0 2"), *remove_keys(200), (300, f"btn {BTN['PLAY']}")]   # select channel 3, remove it
+    (log, _), t0 = run(tmp_path, "rmmute", four, steps, 600)
+    assert (FOOT, "CH 3 REMOVED") in at(log, t0 + 300)
+    assert "M" in strip(log, t0 + 300, t0 + 590, 1), "channel 2 still muted"
+    assert "M" not in strip(log, t0 + 300, t0 + 590, 2), "channel 3 (was 4) not muted"
+    steps = [(0, "enc 0 2"), *remove_keys(100), (200, f"btn {BTN['PLAY']}")]   # the last of 3 selected and removed
+    tri = encode(Piece("tri", 1200, 4 * 384, [Channel(r, [Note(0, 60, 96, 100)]) for r in ("lead", "bass", "pad")]))
+    (log, _), t0 = run(tmp_path, "rmlast", tri, steps, 500)
+    assert (FOOT, "CH 3 REMOVED") in at(log, t0 + 200)
+    assert ">2" in strip(log, t0 + 200, t0 + 490, 1), "the selection moves to the new last channel"
+    two = encode(Piece("two", 1200, 4 * 384, [Channel(r, [Note(0, 60, 96, 100)]) for r in ("lead", "bass")]))
+    (log, _), t0 = run(tmp_path, "rmtwo", two, [(0, "enc 0 1"), *remove_keys(100), (200, f"btn {BTN['PLAY']}")], 500)
+    assert (FOOT, "REMOVE CH 2? PLAY = YES") in at(log, t0 + 100, t0 + 199) and (FOOT, "CH 2 REMOVED") in at(log, t0 + 200)
