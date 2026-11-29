@@ -50,14 +50,19 @@ def test_43_2_drag_loops_the_region_esc_clears_it(studio):
     page.mouse.up()
     assert f.evaluate("() => window.studioTimeline.region()") == [3, 6]
     assert f.locator(".mixer .loop input").is_checked()                       # Loop turned on
-    f.get_by_role("button", name="Play from bar 3", exact=True).click()
     lo, hi = bars[2], bars[6]
+    LOOPING = "([lo, hi, on]) => window.studioDesk.call('loop', { from: lo, to: hi }).looping === on"   # (the same region again: asks)
+    f.wait_for_function(LOOPING, arg=[lo, hi, True], timeout=10000)           # the checkbox reached the engine
+    f.get_by_role("button", name="Play from bar 3", exact=True).click()
+    f.wait_for_function("([lo, hi]) => { const t = window.studioDesk.call('transport'); return t.playing && lo <= t.position && t.position < hi }",
+                        arg=[lo, hi], timeout=10000)                          # playing from bar 3 (it starts a moment after)
     seen = []
     for _ in range(3):                                                        # 3 passes of 4 bars at 108 BPM (~8.9 s each)
         seen += [f.evaluate("() => window.studioDesk.bench(2.2)") and f.evaluate(T)["position"] for _ in range(4)]
     assert all(lo <= p < hi for p in seen), seen
     assert len(set(p // 3840 for p in seen)) >= 3                             # it went round, inside the region
     f.locator(".mixer .loop input").uncheck()                                 # Loop off: on past it
+    f.wait_for_function(LOOPING, arg=[lo, hi, False], timeout=10000)
     f.evaluate("() => window.studioDesk.bench(10)")
     assert f.evaluate(T)["position"] >= hi
     page.keyboard.press("Escape")
@@ -95,9 +100,8 @@ def test_43_3_a_phone_shows_the_ruler_and_piece_without_sideways_scrolling(studi
     look(page, "light")
     f = open_piece(page)
     look(page, "dark", 390, 844)
-    page.wait_for_timeout(300)
-    assert f.evaluate("() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1")
-    assert f.evaluate("() => { const a = document.querySelector('aside').getBoundingClientRect(), m = document.querySelector('main').getBoundingClientRect(); return m.top >= a.bottom - 1 && m.width > 300; }")   # stacked, full width
+    f.wait_for_function("() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1", timeout=10000)
+    f.wait_for_function("() => { const a = document.querySelector('aside').getBoundingClientRect(), m = document.querySelector('main').getBoundingClientRect(); return m.top >= a.bottom - 1 && m.width > 300; }", timeout=10000)   # stacked, full width
     assert f.locator(".studio-ruler").is_visible()
     assert f.evaluate("() => getComputedStyle(document.querySelector('.studio-regen button')).borderRadius") != "0px"   # Studio's controls styled
 

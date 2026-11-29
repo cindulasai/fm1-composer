@@ -12,7 +12,7 @@ import test_studio_muse
 HERE = Path(__file__).resolve().parent
 # the files US-57 made deterministic (and this one)
 STEADY = ["test_studio_muse.py", "test_live_send.py", "test_studio_emu.py", "test_export.py", "test_studio_t2m.py",
-          "test_steady.py"]
+          "test_studio_timeline.py", "test_steady.py"]
 
 
 # ---- 57.1: the flows that flaked under load, again and again ----
