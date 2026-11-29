@@ -82,3 +82,9 @@ def test_45_3_ends_save_untouched_new_piece_resets_set_while_stopped(tmp_path, h
     (log, _), t0 = run(tmp_path, "reopen", lead(), steps, 900)
     assert (FOOT, "ENERGY +20") in at(log, t0, t0 + 199)
     assert (FOOT, "ENERGY +1") in at(log, t0 + 700, t0 + 899)
+
+
+def test_45_3_energy_turned_back_to_zero_reads_plain_zero(tmp_path):
+    (log, _), t0 = run(tmp_path, "zero", lead(), macro(0, KNOB3, -3) + macro(100, KNOB3, 3), 300)
+    assert (FOOT, "ENERGY -3") in at(log, t0, t0 + 99)
+    assert (FOOT, "ENERGY 0") in at(log, t0 + 100, t0 + 299), at(log, t0 + 100, t0 + 299)
