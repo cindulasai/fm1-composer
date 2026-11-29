@@ -1073,18 +1073,58 @@ static void newsong_input(uint32_t pressed)
     }
 }
 
+/* (US-52) LIBRARY: FX asks to delete the selected piece, FX again deletes it (lib_del: atomic, as fm1c delete); the
+ * set and the loaded piece let go of it, the selection stays in range */
+static uint32_t del_ask = SET_NONE;             /* the library id the question is about (SET_NONE: none) */
+static void library_delete(uint32_t n)
+{
+    static char del_msg[40];
+    const lib_entry_t *e = n ? lib_entry(cur) : 0;
+    char nm[PIECE_NAME + 1];
+    uint32_t id, k, max;
+    if (!e) { del_ask = SET_NONE; set_status("LIBRARY IS EMPTY"); return; }
+    id = e->id;
+    max = del_ask == id ? PIECE_NAME : 13u;     /* (the question's name cut to keep "? FX = YES" on the 30 characters) */
+    for (k = 0; k < max && e->name[k]; k++) nm[k] = e->name[k] >= 32 && e->name[k] <= 126 ? e->name[k] : '?';
+    nm[k] = 0;
+    if (del_ask != id) {
+        del_ask = id;
+        ui_fmt(del_msg, sizeof del_msg, "DELETE %s? FX = YES", nm);
+        set_status(del_msg);
+        return;
+    }
+    del_ask = SET_NONE;
+    if (lib_del(id) != LIB_OK) { set_status("DELETE FAILED"); return; }
+    if (loaded_id == id) loaded_id = 0xFFFFFFFFu;
+    set_prune();
+    n = lib_count();
+    if (cur >= n) cur = n ? n - 1u : 0u;
+    ui_fmt(del_msg, sizeof del_msg, "DELETED %s", nm);
+    set_status(del_msg);
+    dirty |= D_HEAD | D_LIST;
+}
+
 /* (US-46) LIBRARY: ARP adds the selected piece to the set, GLO clears the set, SEQ plays it */
 static void library_buttons(uint32_t pressed, uint32_t n)
 {
+    if (pressed & 1u << BTN_FX) library_delete(n);
     if ((pressed & 1u << BTN_ARP) && n) set_add(cur);
     if (pressed & 1u << BTN_GLO) { set_status(setl.n ? "SET CLEARED" : "SET IS EMPTY"); setl.n = 0; set_save(); }
     if (pressed & 1u << BTN_SEQ) set_start(0);
 }
 
-static void library_input(uint32_t pressed)
+static void library_input(uint32_t pressed, uint32_t keys)
 {
-    int32_t d = fm1_enc_take(ENC_SELECT);
+    int32_t d = fm1_enc_take(ENC_SELECT), other = fm1_enc_take(ENC_KNOB1) | fm1_enc_take(ENC_PRESETS) |
+                                                  fm1_enc_take(ENC_KNOB2) | fm1_enc_take(ENC_KNOB3);
     uint32_t n = lib_count(), said = status_n;
+    if (del_ask != SET_NONE && ((pressed & ~(1u << BTN_FX)) || d || other || keys)) {   /* (US-52) a delete asked:
+                                                 * anything but FX cancels it, and does nothing else */
+        del_ask = SET_NONE;
+        lib_msg = 0;
+        dirty |= D_FOOT;
+        return;
+    }
     library_buttons(pressed, n);
     if (status_n != said && scr == 0) { lib_msg = status; dirty |= D_FOOT; }
     if (d && n) {
@@ -1143,8 +1183,7 @@ static void app_main(void)
         }
         rc_sync();
         if (scr == 0) {
-            fm1_enc_take(ENC_KNOB1); fm1_enc_take(ENC_PRESETS); fm1_enc_take(ENC_KNOB2); fm1_enc_take(ENC_KNOB3);
-            library_input(pressed);
+            library_input(pressed, keys);
         } else if (scr == 5u) {
             newsong_input(pressed);
         } else {
@@ -1189,6 +1228,8 @@ static void app_main(void)
         if (xf_changed) {
             xf_changed = 0;
             if (cur >= lib_count()) cur = lib_count() ? lib_count() - 1u : 0u;
+            if (del_ask != SET_NONE && !scr) { del_ask = SET_NONE; lib_msg = 0; dirty |= D_FOOT; }   /* (US-52: the
+                                                 * list moved under the question: asked again) */
             dirty |= scr ? 0u : D_LIST;
         }
         if (scr == 1u && (player_section() | player_queued() << 8) != last_sect) {   /* a section began, or was queued */

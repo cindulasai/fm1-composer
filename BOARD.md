@@ -46,6 +46,7 @@
 | US-45 | ENERGY and SWING macros while a piece plays | 1 | proven | 0 |
 | US-46 | Setlists: pieces played back to back | 1 | proven | 0 |
 | US-50 | Newer FM-1 units (UC25HQ80 flash) proven supported | 11 | proven | 0 |
+| US-52 | Delete a piece from LIBRARY on the FM-1 | 15 | proven | 0 |
 
 ## Impediments
 - US-14, US-15: done-self: v3 Adversary FAILs were on criteria replaced by v4 (US-16, US-17, done); their remaining criteria (14.4 key file, 14.5 server, 15.5 emulator pin) were not re-reviewed fresh

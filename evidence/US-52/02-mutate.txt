@@ -1,0 +1,3 @@
+COMMAND: sh prove mutants US-52
+MUTANTS: 8 tried, 8 killed, 0 survived (of 8 candidates in US-52, lines changed since 867f43a)
+EXIT_CODE: 0
