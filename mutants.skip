@@ -226,3 +226,4 @@ app/firmware/src/composer.c | for (k = 0; k < SECT_KEYS; k++) {           /* lau
 app/firmware/src/ui.c | ui_fmt(b, sizeof b, "FX %u %s", f->ch + 1u, ROLE_NAME[f->role < ROLE_COUNT ? f->role : ROLE_OTHER]); | equivalent: a role = ROLE_COUNT never reaches the FX page (piece.h:126 refuses any channel with role >= ROLE_COUNT when the piece is read)
 app/firmware/src/edit.c | if ((int32_t)o->n - (int32_t)need > o->lead) o->lead = (int32_t)o->n - (int32_t)need; | equivalent: a running maximum; >= only adds the tie, which assigns lead the value it already has
 app/firmware/src/edit.c | for (i = 0; i < n; i++) ed_w32(ed_rec(b, i) + 12, pc_u32(ed_rec(b, i) + 12) + PIECE_CHREC); | `<=` also writes record n: the new channel's slot, zeroed and filled whole by the lines after it
+app/firmware/src/edit.c | uint32_t a = (uint32_t)(d < 0 ? -d : d) * g % L, s = d < 0 ? (L - a) % L : a, c = L - s; | d == 0 gives -0 == 0 and (L - 0) % L == 0: both branches agree at the boundary

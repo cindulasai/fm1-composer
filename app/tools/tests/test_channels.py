@@ -122,3 +122,26 @@ def test_39_3_a_section_of_the_longest_name_launches_and_says_its_whole_name(tmp
                      [Section(0, "ABCDEFGH"), Section(4 * 384, "IJKLMNOP")]))
     (log, _), t0 = run(tmp_path, "sname", p, [(0, f"keys {1 << 14}"), (40, "keys 0")], 300)   # F#4 + 1: section 2
     assert (FOOT, "PLAYING IJKLMNOP") in at(log, t0), [x for x in at(log, t0) if x[0] == FOOT]
+
+
+def test_39_3_a_key_past_the_last_section_launches_nothing(tmp_path):
+    p = encode(Piece("two", 1200, 8 * 384, [Channel("lead", [Note(0, 60, 96, 100)])],
+                     [Section(0, "ONE"), Section(4 * 384, "TWO")]))
+    (log, _), t0 = run(tmp_path, "sname3", p, [(0, f"keys {1 << 15}"), (40, "keys 0")], 300)   # the third section's key
+    assert not [x for x in at(log, t0) if x[0] == FOOT and x[1].startswith(("PLAYING", "NEXT"))]
+
+
+def test_39_4_a_live_switch_to_the_same_role_with_another_sound_takes_the_new_sound(tmp_path):
+    from test_live_send import foot, session, sound_of
+
+    def pads(name, snd):
+        chans = [Channel(r, [Note(t * 96, (36 if r == "drums" else 50 + c * 5) + t % 2, 90, 100) for t in range(16)],
+                         sound=snd if c == 0 else Channel(r).sound) for c, r in enumerate(["pad", "bass", "drums"])]
+        return encode(Piece(name, 1000, 4 * 384, chans))
+    (ref, _), r = session(tmp_path, "snd_ref", [], 400, first=pads("gamma", 3))
+    own = sound_of(ref, r + 50, r + 390, 0, "PAD")
+    (log, _), t = session(tmp_path, "snd_sw", [(600, pads("gamma", 3))], 3000, first=pads("delta", 1))
+    was = sound_of(log, t + 50, t + 590, 0, "PAD")
+    assert own and was and own != was, (own, was)                     # same role, two sounds
+    live = min(ms for ms, txt in foot(log, t + 600) if txt == "LIVE: gamma")
+    assert sound_of(log, live, t + 2990, 0, "PAD") == own             # gamma's own sound after the switch
