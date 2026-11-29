@@ -1,0 +1,10 @@
+COMMAND: rm -rf adversary/clone && git clone -q . adversary/clone && cd adversary/clone/app && python3 -m venv ../.venv && ../.venv/bin/pip install -q -r tools/requirements.txt && ../.venv/bin/python -m playwright install chromium-headless-shell && FM1_LIVE=/nonexistent sh check.sh
+
+[notice] A new release of pip is available: 26.1.2 -> 26.3
+[notice] To update, run: /private/tmp/claude-502/-Users-bot-Claude-Projects-text2midi-v2/f9610c42-9e33-416e-9f3e-6f8deb25d4e1/scratchpad/m55/adversary/clone/.venv/bin/python3.14 -m pip install --upgrade pip
+tests/sanflags.sh: line 16: 44346 Alarm clock: 14         ( perl -e 'alarm 5; exec @ARGV' build/san/t ) > /dev/null 2>&1
+.................................s.............s                         [100%]
+491 passed, 61 skipped in 1023.16s (0:17:03)
+studio emu e2e: SKIP (needs build/composer.fwsc from CI and studio/web/emu: sh tools/get_web_emu.sh)
+emu e2e: SKIP (no fm1-live at /nonexistent: sh tools/get_emu.sh)
+EXIT_CODE: 0
