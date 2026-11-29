@@ -169,3 +169,47 @@ def test_52_4_long_names_keep_the_question_on_the_footer(tmp_path):
     log, _ = run_host(script(tmp_path, "long1", l + [f"{t + 50} {FX}"], t + 400))
     f = [x for ms, y, xx, _, x in screen_full(log) if ms >= t + 50 and y == 220]
     assert f[-1].endswith("? FX = YES") and f[-1].startswith("DELETE A VERY") and len(f[-1]) <= 30, f
+
+
+def _one(tmp_path, name, piece_name, extra, end):
+    """one piece pushed; then extra [(ms after t, line)]: the log, t"""
+    import sys
+    from conftest import APP
+    sys.path.insert(0, str(APP / "tools"))
+    from fm1c.piece import Channel, Note, Piece, encode
+    from test_ui import push
+    l, t = push(100, encode(Piece(piece_name, 1200, 384, [Channel("lead", [Note(0, 69, 90, 100)])], [], None)))
+    lines = l
+    for ms, what in extra:
+        if isinstance(what, bytes):
+            p, _ = push(t + ms, what)
+            lines += p
+        else:
+            lines.append(f"{t + ms} {what}")
+    log, _ = run_host(script(tmp_path, name, lines, t + end))
+    return log, t
+
+
+def test_52_4_the_longest_name_deleted_says_its_whole_name(tmp_path):
+    """a 24-letter name (the most a name holds): FX, FX deletes it and says the whole name (the host build stops on
+    any write past a buffer)"""
+    log, t = _one(tmp_path, "long2", "ABCDEFGHIJKLMNOPQRSTUVWX", [(50, FX), (150, FX)], 400)
+    assert foot(log, t + 150)[-1] == "DELETED ABCDEFGHIJKLMNOPQRSTUVWX", foot(log, t + 150)
+
+
+def test_52_4_a_name_with_a_tilde_is_asked_about_as_it_is(tmp_path):
+    log, t = _one(tmp_path, "tilde", "lo~w", [(50, FX)], 300)
+    assert foot(log, t + 50)[-1] == "DELETE lo~w? FX = YES"          # '~' (126) is printable
+
+
+def test_52_2_a_piece_arriving_under_the_question_asks_again(tmp_path):
+    import sys
+    from conftest import APP
+    sys.path.insert(0, str(APP / "tools"))
+    from fm1c.piece import Channel, Note, Piece, encode
+    newer = encode(Piece("newer", 1200, 384, [Channel("lead", [Note(0, 60, 90, 100)])], [], None))
+    log, t = _one(tmp_path, "arrive", "older", [(50, FX), (100, newer), (800, FX)], 1100)
+    assert foot(log, t + 50, t + 99)[-1] == "DELETE older? FX = YES"
+    assert foot(log, t + 100, t + 799)[-1] != "DELETE older? FX = YES", foot(log, t + 100, t + 799)   # the question goes
+    assert foot(log, t + 800)[-1] == "DELETE newer? FX = YES", foot(log, t + 800)   # not deleted: asked again
+    assert names(log) == ["newer", "older"]
