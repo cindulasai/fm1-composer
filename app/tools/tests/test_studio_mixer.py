@@ -269,7 +269,8 @@ def test_41_5_a_solo_on_a_part_the_next_piece_lacks_does_not_silence_it(studio):
     page, _, _ = studio(script=[("reply", json.dumps(b))])
     f = open_piece(page)
     play(page, f)
-    f.click("button[aria-label='Solo lead']")                                 # lead alone
+    f.click("button[aria-label='Solo chords']")                               # chords alone (strip 2: a solo kept by
+                                                                              # position would silence the bass)
     stop = f.get_by_role("button", name="Stop", exact=True)
     (stop if stop.count() else f.get_by_role("button", name="Play", exact=True)).click()   # stopped (a piece made while
     f.wait_for_function("() => !window.studioDesk.call('transport').playing", timeout=10000)   # playing does not open: Backlog)
