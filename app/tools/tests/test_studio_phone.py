@@ -195,3 +195,15 @@ def test_59_3_rotate_mid_play_reflows_and_playback_and_loop_survive(studio):
         assert f.locator(".mixer .loop input").is_checked()
         seen = [f.evaluate("() => window.studioDesk.bench(2.2)") and f.evaluate(T) for _ in range(3)]
         assert all(s["playing"] and lo <= s["position"] < hi for s in seen), (w, h, seen)
+
+
+@pytest.mark.parametrize("w,h", [(390, 844), (360, 740)])
+def test_59_1_the_sticky_title_bar_keeps_most_of_a_small_screen_for_the_music(studio, w, h):
+    page, _, _ = studio(context=phone(w, h))
+    f = open_piece(page)
+    # on a phone the window itself scrolls (one column); scrolled to the arrangement's end
+    f.evaluate("() => { const d = document.scrollingElement; d.scrollTop = d.scrollHeight; }")
+    f.wait_for_function("() => document.scrollingElement.scrollTop > 200", timeout=10000)
+    over = f.evaluate("""() => { const h = document.querySelector('#app .app > main > header').getBoundingClientRect();
+        return [Math.max(0, Math.min(h.bottom, innerHeight) - Math.max(h.top, 0)), innerHeight]; }""")
+    assert over[0] <= 0.2 * over[1], (w, over)   # scrolled, the title bar covers at most a fifth of the panel (decision 90)
