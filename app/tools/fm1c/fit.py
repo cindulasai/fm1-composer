@@ -1,5 +1,5 @@
 """Fit a Standard MIDI File to what COMPOSER plays: at most 8 channels, 96 PPQ, a polyphony cap per channel,
-melodic notes in C1..C7, at most 32 KB. Every change is reported; nothing is changed silently."""
+melodic notes in C1..C7, at most the FM-1's whole library (US-49: LONG_MAX; over 32 KB it keeps it in flash). Every change is reported; nothing is changed silently."""
 from __future__ import annotations
 
 import math, os, re
@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 import mido
 
 from . import sounds
-from .piece import (AUTO, DEFAULT_SOUND, ROLES, Channel, Note, Piece, PieceError, Section, MAX_BYTES, MAX_CH, MAX_SECT,
+from .piece import (AUTO, DEFAULT_SOUND, ROLES, Channel, Note, Piece, PieceError, Section, LONG_MAX, MAX_CH, MAX_SECT,
                     MAX_TICKS, PPQ, clean_name, encode, section_name)
 
 MAX_INPUT = 8 * 1024 * 1024
@@ -296,7 +296,7 @@ def fit(path: str, name: str | None = None, limits: Limits | None = None,
     # too big: cut at a bar boundary until it fits
     while True:
         try:
-            encode(piece)
+            encode(piece, LONG_MAX)
             break
         except PieceError as e:
             if e.code != 9 or piece.len_ticks <= bar:
@@ -306,5 +306,5 @@ def fit(path: str, name: str | None = None, limits: Limits | None = None,
                 c.notes = [n for n in c.notes if n.tick < piece.len_ticks]
             piece.sections = [s for s in piece.sections if s.tick < piece.len_ticks]
     if piece.len_ticks < length:
-        rep.add(f"cut to {piece.len_ticks // bar} bars to fit the FM-1's {MAX_BYTES // 1024} KB per piece")
+        rep.add(f"cut to {piece.len_ticks // bar} bars to fit the FM-1's {LONG_MAX // 1024} KB library")
     return piece, rep

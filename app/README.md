@@ -238,13 +238,16 @@ unsaved takes its place, and the one before is never saved (no flash write while
 
 A piece over 32 KB (up to the library's free space) goes straight into the FM-1's flash as it arrives, is checked
 there and kept as one LIBRARY entry (its size shown, e.g. `120 KB`); `fm1c pull` reads it back byte for byte. Push it
-while stopped (`stop playback first`); one longer than the free space is refused (`library full`) and nothing is kept,
-nor is anything kept of a transfer cut short. Such a piece does not play yet: opening it says `TOO LONG TO PLAY YET`.
+while stopped (`stop playback first`); one longer than the free space `fm1c list` shows is not sent (`fm1c push`
+names both sizes; the FM-1 itself says `library full`) and nothing is kept, nor is anything kept of a transfer cut
+short. `fm1c convert` / `compose` and Studio's Send make such a piece whole: a 10-minute, 8-part arrangement is one
+.f1p over 32 KB, no notes cut. Such a piece does not play yet: opening it says `TOO LONG TO PLAY YET`.
 
 ## Limits, measured
 
-- A piece: up to 8 channels, 32 KB (about 5,000 notes), 96 ticks per quarter. Longer MIDI is cut, and fm1c
-  reports it. The library takes pieces over 32 KB too (`fm1c push`, up to its free space), not yet played.
+- A piece: up to 8 channels, 999 bars, 96 ticks per quarter; to edit, 32 KB (about 5,000 notes). Longer pieces,
+  up to the whole library (291 KB), go to the library (`fm1c push`, up to its free space), not yet played; only MIDI
+  past that is cut, and fm1c reports it.
 - The library: 292 KB of the FM-1's flash, every piece whole-sector (4 KB) aligned. A power cut during a
   push or a save never leaves a broken piece: you have the library as it was before, or with the new piece.
   This is tested at every single flash write in the emulator.

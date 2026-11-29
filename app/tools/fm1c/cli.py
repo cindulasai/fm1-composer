@@ -60,7 +60,7 @@ def _convert(mid: str, out: str, name: str | None, force: bool, poly: int, key=N
     piece, rep = fitmod.fit(mid, name, fitmod.Limits(poly=poly), key)
     if not any(c.notes for c in piece.channels):
         raise UsageError(f"{mid}: no notes left to play after fitting it to the FM-1 ({'; '.join(rep.lines)})")
-    data = encode(piece)
+    data = encode(piece, LONG_MAX)                     # (US-49: over 32 KB whole, as the FM-1 keeps it in flash)
     _write(out, data, force)
     notes = sum(len(c.notes) for c in piece.channels)
     print(f"{out}: '{piece.name}', {len(piece.channels)} channels, {notes} notes, "
@@ -287,6 +287,12 @@ def cmd_push(a) -> int:
     try:
         for path, data, name in pieces:
             try:
+                free = lk.info()["free"]            # (US-49) a run of whole sectors, a 64-byte header first
+                if -(-(len(data) + 64) // 4096) * 4096 > free:
+                    refused += 1
+                    print(f"{name}: not sent — {len(data)} bytes ({len(data) / 1024:.1f} KB) is more than the "
+                          f"{free // 1024} KB free on the FM-1 (fm1c list; delete a piece to make room)", file=sys.stderr)
+                    continue
                 how, pid = lk.put(data)
                 if how == "staged":
                     # decision 55: the newer of two pieces sent while playing wins, and a live piece is saved only

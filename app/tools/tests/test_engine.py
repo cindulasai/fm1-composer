@@ -5,7 +5,7 @@ from conftest import APP
 
 sys.path.insert(0, str(APP / "tools"))
 from fm1c import cli as fm1cli, fit as fitmod  # noqa: E402
-from fm1c.piece import PieceError, encode  # noqa: E402
+from fm1c.piece import LONG_MAX, PieceError, encode  # noqa: E402
 
 ENGINE = APP / "studio" / "engine"
 BRIEFS = ENGINE / "suite" / "briefs"
@@ -141,7 +141,7 @@ def fm1c_fit(path, name, poly):
         return None
     if not any(c.notes for c in piece.channels):
         return None
-    data = encode(piece)
+    data = encode(piece, LONG_MAX)
     notes = sum(len(c.notes) for c in piece.channels)
     out = (f"x.f1p: '{piece.name}', {len(piece.channels)} channels, {notes} notes, {piece.len_ticks // 384} bars, "
            f"{piece.tempo_x10 / 10:g} BPM, {len(data)} bytes, {rep.reductions} reductions\n")
@@ -299,9 +299,9 @@ def test_13_5_copied_crates_equal_text2midi_v2_at_the_named_commit():
 
 def test_13_2_oversize_cut_with_notes_on_every_bar_line(studio_cli, tmp_path):
     body = bytearray()
-    for i in range(1000):                                  # 6-note chords on every beat: ~36 KB, so it is cut at a bar
+    for i in range(8400):        # 6-note chords on every 16th: ~302 KB (US-49: over LONG_MAX), so it is cut at a bar
         for k, p in enumerate((48, 52, 55, 60, 64, 67)):
-            body += vlq(96 if (k == 0 and i) else 0) + bytes([0x90, p, 90])
+            body += vlq(24 if (k == 0 and i) else 0) + bytes([0x90, p, 90])
         for k, p in enumerate((48, 52, 55, 60, 64, 67)):
             body += vlq(0) + bytes([0x80, p, 0])
     body += b"\x00\xff\x2f\x00"

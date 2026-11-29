@@ -4,7 +4,8 @@
 use unicode_normalization::UnicodeNormalization;
 
 pub const PPQ: u32 = 96;
-pub const MAX_BYTES: usize = 32768;
+/// (US-47/49) the longest piece: the FM-1's whole library (73 sectors less a header); over 32 KB it keeps it in flash
+pub const LONG_MAX: usize = 73 * 4096 - 64;
 pub const MAX_CH: usize = 8;
 pub const MAX_TICKS: u32 = 96 * 4 * 999;
 pub const NAME_LEN: usize = 24;
@@ -45,7 +46,7 @@ pub enum EncodeError { TooBig(usize), Invalid(String) }
 impl std::fmt::Display for EncodeError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            EncodeError::TooBig(n) => write!(f, "piece is {n} bytes; the FM-1 takes at most {MAX_BYTES}"),
+            EncodeError::TooBig(n) => write!(f, "piece is {n} bytes; the FM-1 takes at most {LONG_MAX}"),
             EncodeError::Invalid(s) => f.write_str(s),
         }
     }
@@ -154,7 +155,7 @@ pub fn encode(p: &Piece) -> Result<Vec<u8>, EncodeError> {
         off += e.len();
     }
     let total = off + 4;
-    if total > MAX_BYTES { return Err(EncodeError::TooBig(total)); }
+    if total > LONG_MAX { return Err(EncodeError::TooBig(total)); }
     let mut b = Vec::with_capacity(total);
     b.extend_from_slice(b"F1P1");
     b.extend_from_slice(&[if p.sections.is_empty() { 1 } else { 2 }, p.channels.len() as u8, 0, 0]);
