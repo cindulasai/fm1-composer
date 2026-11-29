@@ -143,3 +143,24 @@ div.mixer[role="group"] > .loop { display: flex; align-items: center; gap: 4px; 
 .studio-step button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .studio-regen output:empty { display: none; }
 @media (max-width: 720px) { #app .app > main > header { margin: -12px -12px 0; padding: 12px 12px 8px; } }
+/* US-59: touch (a phone, or any coarse pointer): every control at least 40 px to touch; sliders 40 tall around their
+   track; the ruler a 40 px strip (tap a bar, drag across bars); the strips in their own row (layout.js), never squeezed
+   into a lane header */
+@media (max-width: 720px), (pointer: coarse) {
+  #app button, #app select, #app input:not([type="range"]):not([type="checkbox"]), #app .studio-fxbtn,
+  #app .studio-regen button, #app .studio-regen select, #app .studio-regen input[type=number], #app .studio-step button,
+  #app .studio-muse-btn, #app .studio-muse-chip { min-height: 40px; height: auto; }
+  #app button, #app .studio-fxbtn { min-width: 40px; }
+  #app .studio-ruler button { min-width: 0; min-height: 0; height: 100%; }   /* a bar is as wide as the arrangement makes it */
+  #app input[type="range"], #app .mixer input[type="range"] { height: 40px; }
+  #app div.mixer[role="group"] { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 8px; }
+  #app div.mixer[role="group"] > .strip { align-items: center; gap: 6px; }
+  #app div.mixer[role="group"] > .strip input.studio-pan { flex: 0 0 48px; min-width: 40px; }
+  #app .mixer .loop { min-height: 40px; min-width: 40px; padding: 0 8px; cursor: pointer; }
+  #app .mixer .loop input[type="checkbox"] { width: 20px; height: 20px; }
+  .studio-ruler { height: 40px; touch-action: none; }
+  .studio-ruler button { line-height: 40px; }
+  .studio-pos { line-height: 40px; }
+  #app .app > main > header .actions { flex-wrap: wrap; gap: 8px; }
+  .studio-fx { max-width: calc(100vw - 32px); }
+}

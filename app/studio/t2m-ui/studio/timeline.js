@@ -75,7 +75,11 @@ function build(canvas) {
     b.textContent = i % step === 0 ? String(i + 1) : '';
     b.setAttribute('aria-label', `Play from bar ${i + 1}`);
     if (starts.has(bars[i])) b.classList.add('sect');
-    b.addEventListener('pointerdown', (e) => { drag = { from: i, to: i }; e.preventDefault(); });
+    b.addEventListener('pointerdown', (e) => {
+      drag = { from: i, to: i, was: region };
+      e.preventDefault();
+      if (b.hasPointerCapture(e.pointerId)) b.releasePointerCapture(e.pointerId);   // a finger: the bars it crosses get pointerenter (US-59)
+    });
     b.addEventListener('pointerenter', () => { if (drag) { drag.to = i; region = [Math.min(drag.from, i), Math.max(drag.from, i)]; paint(); } });
     b.addEventListener('click', (e) => { if (e.detail === 0) playFrom(i); });   // keyboard: Enter / Space
     b.addEventListener('dblclick', clearRegion);
@@ -120,6 +124,7 @@ export function attach(d) {
     if (from === to) { region = region && region[0] === region[1] ? null : region; playFrom(from); }   // no width: a click
     else setRegion(from, to);
   });
+  document.addEventListener('pointercancel', () => { if (drag) { region = drag.was; drag = null; paint(); } });   // (the browser took the touch: nothing set)
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') clearRegion(); });
   new MutationObserver(() => sync()).observe(document.body, { childList: true, subtree: true });
   window.addEventListener('resize', () => { key = ''; sync(); });

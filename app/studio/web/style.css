@@ -26,3 +26,21 @@ iframe { display: block; width: 100%; height: 100%; min-width: 0; border: 1px so
 footer { padding: 8px 16px; font-size: 12px; }
 footer a { color: inherit; }
 @media (max-width: 900px) { main { flex: none; grid-template-columns: minmax(0, 1fr); grid-template-rows: 60vh 80vh; } #split { display: none; } }   /* stacked: the page scrolls down, the footer after both */
+#fm1-toggle { display: none; }
+/* phones (US-59), portrait or landscape: one column; the piece fills the screen, a row divider under it sets its height
+   (--split-h, shell.js), then a collapsible FM-1; every control at least 40 px to touch. (Same query in shell.js.) */
+@media (max-width: 720px), (max-height: 500px) and (max-width: 900px) {
+  header { padding: 8px 12px; gap: 8px 12px; }
+  header button { min-height: 40px; }
+  main { flex: none; display: flex; flex-direction: column; padding: 0 8px; }
+  #t2m { height: calc(var(--split-h, 86) * 1svh); flex: none; }
+  #split { display: grid; flex: none; height: 40px; cursor: row-resize; }
+  #split::after { width: 48px; height: 5px; }
+  #fm1-toggle { display: flex; align-items: center; gap: 8px; min-height: 44px; width: 100%; margin: 0 0 8px; background: var(--c-surface);
+                color: var(--c-text); border-color: var(--c-line); text-align: left; }
+  #fm1-toggle::before { content: '\25BE'; transition: transform .15s; }
+  #fm1-toggle[aria-expanded="false"]::before { transform: rotate(-90deg); }
+  #fm1 { height: min(80svh, 150vw); flex: none; }
+  #fm1.folded { height: 0; border: 0; visibility: hidden; }   /* folded, not unloaded: the emulator keeps running for Send */
+  footer { padding: 8px 12px 16px; }
+}
