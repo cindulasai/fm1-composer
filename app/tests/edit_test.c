@@ -338,8 +338,23 @@ static void test_31_1_random_holds_match_the_model(void)
     CHECK(turns > 1500u, "enough turns went through (%u)", turns);
 }
 
+/* a note exactly 65535 ticks after the one before: one event (gap 65535), no rest first, as encode() writes it */
+static void test_31_1_a_gap_of_exactly_65535_is_one_event(void)
+{
+    mreset(1, 999u * 384u);
+    add(0, 100, 60, 10, 100);
+    add(0, 100 + 65535u, 62, 10, 100);
+    load();
+    CHECK(edit_tool(pb, 0, ET_SHIFT, 1, 12) == ED_OK, "shift");
+    m_shift(0, 1, 12);
+    same("31.1 a gap of exactly 65535 after a shift");
+    CHECK(pc_u32(pb + PIECE_HDR + 8) == 2u, "two events, no rest (%u)", pc_u32(pb + PIECE_HDR + 8));
+    edit_tools_end();
+}
+
 int main(void)
 {
+    test_31_1_a_gap_of_exactly_65535_is_one_event();
     test_31_1_shift_wraps_in_the_part();
     test_31_1_x2_and_half();
     test_31_1_transpose_and_refusals();
