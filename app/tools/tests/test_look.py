@@ -295,7 +295,7 @@ def test_55_1_every_tour_screen_and_the_readme_picture_are_what_the_firmware_dra
 def test_55_3_the_loop_pill_comes_first_and_the_section_pills_follow_it(tmp_path):
     """SEQ in PLAYER: LOOP is drawn at the strip's left, every section pill to the right of it, none overlapping it"""
     lines, t = push(100, piece("loops", 3, 8, 1200, ("intro", "verse", "hook"), seed=2))
-    lines += [f"{t + 300} btn {BTN['PLAY']}", f"{t + 700} btn {BTN['SEQ']}"]
+    lines += [f"{t + 300} btn {BTN['PLAY']}", f"{t + 700} btn {BTN['SEQ']}", f"{t + 1000} shot"]
     log = run(tmp_path, "loop55", lines, t + 1500)
     from conftest import screen_full as drawn                                       # (every text drawn, in place)
     strip = [(ms, x, txt) for ms, y, x, c, txt in drawn(log) if y == UI.SECT and ms >= t + 700]
@@ -305,6 +305,9 @@ def test_55_3_the_loop_pill_comes_first_and_the_section_pills_follow_it(tmp_path
     secs = [x for x, txt in row if re.match(r"^\d ", txt)]
     assert loop and secs, row
     assert min(secs) >= max(loop) + text_w("UI_XS", "LOOP") + 8, row
+    im, top = ppm("loop55", t + 1000), UI.SECT - 2                                # the strip's top: the pills' top edge
+    mid = max(loop) + text_w("UI_XS", "LOOP") // 2
+    assert near(im.getpixel((mid, top)), (255, 176, 32)), im.getpixel((mid, top))   # LOOP: dark, ringed in amber
 
 
 def test_55_6_importing_the_font_generator_writes_nothing():
