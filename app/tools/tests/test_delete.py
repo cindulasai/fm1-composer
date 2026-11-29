@@ -213,3 +213,14 @@ def test_52_2_a_piece_arriving_under_the_question_asks_again(tmp_path):
     assert foot(log, t + 100, t + 799)[-1] != "DELETE older? FX = YES", foot(log, t + 100, t + 799)   # the question goes
     assert foot(log, t + 800)[-1] == "DELETE newer? FX = YES", foot(log, t + 800)   # not deleted: asked again
     assert names(log) == ["newer", "older"]
+
+
+def test_52_2_every_encoder_turn_cancels_and_a_second_fx_only_asks(tmp_path):
+    """each of the 7 encoders (SELECT, ALGORITHM, KNOB1-4, PRESETS) turned after FX cancels: FX again asks, never deletes"""
+    for enc in range(7):
+        flash = tmp_path / f"e{enc}.bin"
+        (log, _), t0 = lib(tmp_path, f"enc{enc}", [(0, FX), (200, f"enc {enc} 1"), (400, FX)], 700, flash=flash)
+        f = foot(log, t0)
+        assert not any(x.startswith("DELETED") for x in f), (enc, f)
+        assert f[-1].startswith("DELETE ") and f[-1].endswith("? FX = YES"), (enc, f)
+        assert count(reboot(tmp_path, f"enc{enc}b", flash)) == "3 PIECES", enc

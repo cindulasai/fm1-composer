@@ -1115,8 +1115,9 @@ static void library_buttons(uint32_t pressed, uint32_t n)
 
 static void library_input(uint32_t pressed, uint32_t keys)
 {
-    int32_t d = fm1_enc_take(ENC_SELECT), other = fm1_enc_take(ENC_KNOB1) | fm1_enc_take(ENC_PRESETS) |
-                                                  fm1_enc_take(ENC_KNOB2) | fm1_enc_take(ENC_KNOB3);
+    int32_t d = fm1_enc_take(ENC_SELECT), other = fm1_enc_take(ENC_ALGORITHM) | fm1_enc_take(ENC_KNOB1) | fm1_enc_take(ENC_KNOB2) |
+                                                  fm1_enc_take(ENC_KNOB3) | fm1_enc_take(ENC_KNOB4) | fm1_enc_take(ENC_PRESETS);
+                                                /* (every encoder read here: a turn cancels a delete, and none waits for PLAYER) */
     uint32_t n = lib_count(), said = status_n;
     if (del_ask != SET_NONE && ((pressed & ~(1u << BTN_FX)) || d || other || keys)) {   /* (US-52) a delete asked:
                                                  * anything but FX cancels it, and does nothing else */
