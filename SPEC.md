@@ -63,7 +63,7 @@ S8. `./fm1c studio` opens COMPOSER Studio: left, text2midi's own window; I type 
 | F43 | Longer songs: a piece up to the library's free space (not 32 KB) sent, kept and played (streamed from flash, play only above 32 KB) | v16 | planned |
 | F44 | Delete a piece on the FM-1: LIBRARY, FX on the selected piece asks (`DELETE <name>? FX = YES`), FX again deletes it from flash (atomic, as `fm1c delete`), anything else cancels; the setlist and the open piece let go of it | v15 | shipped |
 | F47 | The FM-1's look: a header chip per screen, rounded cards, role colours, a knob bar naming KNOB 1..4 and their values, a quiet status line; anti-aliased Inter text | v17 | shipped |
-| F45 | Prompt muse in Studio's prompt box: grey suggestions as you type (Tab adds, → one word, Esc hides), typos corrected, three idea buttons, Surprise me (never a recent style/key/tempo); a phrase library + grammar, no language model | v12 | planned |
+| F45 | Prompt muse in Studio's prompt box: grey suggestions as you type (Tab adds, → one word, Esc hides), typos corrected, three idea buttons, Surprise me (never a recent style/key/tempo); a phrase library + grammar, no language model | v12 | shipped |
 | F46 | Studio's notes panel as a DAW: each part's mute / solo / fader / FX in its lane header, the whole arrangement in view, a draggable divider between the two windows, title and transport stay on top, an empty panel shows three ways in | v12 | shipped |
 
 ## Design
