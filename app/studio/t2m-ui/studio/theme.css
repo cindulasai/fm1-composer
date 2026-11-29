@@ -125,6 +125,8 @@ div.mixer[role="group"] > .loop { display: flex; align-items: center; gap: 4px; 
 #app .mixer.studio-lanes > .strip > .studio-add { position: absolute; inset: 0; margin: 0; display: block; pointer-events: none; }
 #app .mixer.studio-lanes > .strip > .studio-add > input[type="range"] { position: absolute; left: 0; right: 0; bottom: 2px; width: auto; height: 12px;
   pointer-events: auto; }
+#app .mixer.studio-lanes > .strip > .studio-add > input[type="range"]:not(.studio-pan) { right: 50px; }   /* the fader, then */
+#app .mixer.studio-lanes > .strip > .studio-add > input.studio-pan { left: auto; right: 0; width: 44px; min-width: 0; }  /* the pan */
 #app .mixer.studio-lanes > .strip > .studio-add > .studio-fxbtn { position: absolute; right: 0; top: 27px; height: 18px; padding: 0 5px; font-size: 10px;
   line-height: 16px; pointer-events: auto; }
 #app .mixer.studio-lanes > .strip > .studio-fx { pointer-events: auto; top: 60px; }

@@ -146,3 +146,15 @@ def test_53_5_narrow_or_changing_the_controls_stay_usable(studio):
     assert g["c"][0] <= g["strips"][0]["m"][0] and g["c"][1] + RIBBON <= g["strips"][0]["m"][1] <= g["c"][1] + RIBBON + LANE
     look(page, "light", 390, 844)                                                 # phone: the list above, the notes below
     f.wait_for_function("() => document.querySelector('#app .app > aside').getBoundingClientRect().bottom <= document.querySelector('#app .app > main').getBoundingClientRect().top + 1")
+
+
+def test_53_1_in_a_lane_header_the_fader_and_the_pan_do_not_overlap(studio):
+    page, _, _ = studio()
+    look(page, "dark", 1280, 800)
+    f = open_piece(page)
+    for p in ("lead", "chords", "bass", "drums"):
+        v = f.locator(f".studio-lanes input[aria-label='Volume {p}']").bounding_box()
+        n = f.locator(f".studio-lanes input[aria-label='Pan {p}']").bounding_box()
+        assert v and n and v["width"] >= 60 and n["width"] >= 24, (p, v, n)
+        assert v["x"] + v["width"] <= n["x"] or n["x"] + n["width"] <= v["x"] or \
+               v["y"] + v["height"] <= n["y"] or n["y"] + n["height"] <= v["y"], (p, v, n)     # side by side, not stacked
