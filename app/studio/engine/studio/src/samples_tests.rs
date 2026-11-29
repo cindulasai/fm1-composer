@@ -44,3 +44,22 @@ fn test_36_1_left_and_right_are_the_same_signal() {
         assert_eq!(f[0], f[1]);
     }
 }
+
+#[test]
+fn test_36_1_nothing_sounds_before_play_or_after_stop() {
+    let beat = TICKS_PER_QUARTER;
+    let note = |start| PlayNote { start, end: start + beat, hz: 220.0, vel: 100, track: 0, timbre: Timbre::Sine, bend: Vec::new() };
+    let mut s = SampleSynth::new(RATE, 0);
+    s.load(vec![note(0), note(beat)], 120, beat * 2);
+    let mut out = vec![0.0f32; RATE as usize / 4 * 2];
+    s.render(&mut out);
+    assert!(out.iter().all(|&x| x == 0.0), "loaded, not played: silence");
+    s.play();
+    let mut out = vec![0.0f32; RATE as usize / 10 * 2];
+    s.render(&mut out);
+    assert!(out.iter().any(|&x| x.abs() > 1e-3), "played: the first note sounds");
+    s.stop();
+    let mut out = vec![0.0f32; RATE as usize * 2];                         // a second: past the second note's start
+    s.render(&mut out);
+    assert!(out.iter().all(|&x| x == 0.0), "stopped: silence, the second note never starts");
+}
