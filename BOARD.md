@@ -49,9 +49,9 @@
 | US-46 | Setlists: pieces played back to back | 1 | done | 0 |
 | US-50 | Newer FM-1 units (UC25HQ80 flash) proven supported | 11 | proven | 0 |
 | US-52 | Delete a piece from LIBRARY on the FM-1 | 15 | done | 0 |
-| US-47 | Receive and keep a piece longer than 32 KB | 16 | proven | 0 |
-| US-48 | Play a long piece, streamed from flash | 16 | proven | 0 |
-| US-49 | fm1c and Studio send long songs whole | 16 | proven | 0 |
+| US-47 | Receive and keep a piece longer than 32 KB | 16 | done-self | 0 |
+| US-48 | Play a long piece, streamed from flash | 16 | done-self | 0 |
+| US-49 | fm1c and Studio send long songs whole | 16 | done-self | 0 |
 | US-55 | A clean, friendly look on every FM-1 screen | 17 | done-self | 0 |
 | US-51 | Prompt muse: suggestions as you type, Surprise me, no language model | 12 | proven | 0 |
 

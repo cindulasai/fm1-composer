@@ -60,7 +60,7 @@ S8. `./fm1c studio` opens COMPOSER Studio: left, text2midi's own window; I type 
 | F40 | Regenerate a bar range of one part in Studio: 3 takes of just those bars, keep one; the rest of the piece unchanged; one undo | v14 | shipped |
 | F41 | ENERGY and SWING macros while a piece plays on the FM-1: ENERGY −50..+50 scales every note's velocity, SWING 0..100 swings every channel at once; heard at once, shown on screen, not saved | v15 | shipped |
 | F42 | Setlists on the FM-1: up to 16 library pieces in an order, played back to back (each takes over at the end of the one before, as a live send); kept across power-off | v15 | shipped |
-| F43 | Longer songs: a piece up to the library's free space (not 32 KB) sent, kept and played (streamed from flash, play only above 32 KB) | v16 | planned |
+| F43 | Longer songs: a piece up to the library's free space (not 32 KB) sent, kept and played (streamed from flash, play only above 32 KB) | v16 | shipped |
 | F44 | Delete a piece on the FM-1: LIBRARY, FX on the selected piece asks (`DELETE <name>? FX = YES`), FX again deletes it from flash (atomic, as `fm1c delete`), anything else cancels; the setlist and the open piece let go of it | v15 | shipped |
 | F47 | The FM-1's look: a header chip per screen, rounded cards, role colours, a knob bar naming KNOB 1..4 and their values, a quiet status line; anti-aliased Inter text | v17 | shipped |
 | F45 | Prompt muse in Studio's prompt box: grey suggestions as you type (Tab adds, → one word, Esc hides), typos corrected, three idea buttons, Surprise me (never a recent style/key/tempo); a phrase library + grammar, no language model | v12 | planned |
@@ -228,5 +228,5 @@ ui (`app/firmware/src/composer.c`, `ui.c`) — app_main/app_audio; screens LIBRA
 - v13 — full flexibility on the FM-1: NEW SONG from a blank grid with your choice of channels; add / remove channels in any piece (US-38–US-39) — verified
 - v14 — Studio timeline: click a bar to play from it, loop a region, regenerate a bar range of one part (US-43–US-44) — verified (self: Adversary paused, decision 86)
 - v15 — energy / swing macros while playing, setlists chaining pieces, delete a piece on the FM-1 (US-45–US-46, US-52) — verified
-- v16 — longer songs: pieces up to the library's free space, received into and streamed from flash, sent whole by fm1c / Studio (US-47–US-49; decision 71)
+- v16 — longer songs: pieces up to the library's free space, received into and streamed from flash, sent whole by fm1c / Studio (US-47–US-49; decision 71) — verified (self: Adversary paused, decision 86)
 - v17 — the COMPOSER firmware's look: clean, friendly, every control's meaning on screen (US-55) — verified (self: Adversary paused, decision 86)
