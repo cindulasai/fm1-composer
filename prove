@@ -185,7 +185,8 @@ if [ "${1:-}" = "mutants" ]; then
         t = $0; gsub(/^[ \t]+|[ \t]+$/, "", t)
         if (t == "" || t ~ /^(#|\/\/|\/\*|\*|--|import |from |use |package |require|"""|<!--)/) next
         if ((F SUBSEP t) in skip) next
-        for (j = 1; j <= m; j++) if (index($0, from[j]) > 0) { printf "%s\t%d\t%s\t%s\n", F, NR, from[j], to[j]; break }
+        code = $0; sub(/[ \t]+(\/\/|#|\/\*).*$/, "", code)            # (a trailing comment is not code)
+        for (j = 1; j <= m; j++) { k = index($0, from[j]); if (k > 0 && k + length(from[j]) <= length(code) + 1) { printf "%s\t%d\t%s\t%s\n", F, NR, from[j], to[j]; break } }
       }' "$f" >> "$cands"
   done
   scope="lines changed since $(git rev-parse --short "$base" 2>/dev/null || echo "$base")"; [ "$base" = all ] && scope="whole files"
