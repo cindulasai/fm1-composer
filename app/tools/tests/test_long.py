@@ -238,6 +238,82 @@ def test_48_3_a_set_plays_a_long_piece_then_a_short_one(tmp_path):
 
 
 
+# ---- US-58: a set plays a long piece as its next song ----
+SET_ADD = lambda n: [(k * 50, f"btn {BTN['ARP']}" if k % 2 == 0 else "enc 0 -1") for k in range(2 * n - 1)]
+
+
+def set_run(tmp_path, name, pieces, secs, flash=None, extra=()):
+    """pieces pushed in this order (LIBRARY newest first), added to a set oldest first, SEQ: (log, t0 at SEQ)"""
+    lines, t = [], 100
+    for p in pieces:
+        more, t = push(t, p)
+        lines += more
+    t0 = t + 50
+    steps = [(0, f"enc 0 {len(pieces) - 1}")] + [(50 + ms, w) for ms, w in SET_ADD(len(pieces))]
+    seq = 50 + 50 * (2 * len(pieces) - 1) + 50
+    lines += [f"{t0 + ms} {w}" for ms, w in steps] + [f"{t0 + seq} btn {BTN['SEQ']}"] + [f"{t0 + seq + ms} {w}" for ms, w in extra]
+    log, _ = run_host(script(tmp_path, name, lines, int(t0 + seq + secs * 1000)), TRACE, env={"HOST_FLASH": str(flash)} if flash else None)
+    return log, t0 + seq
+
+
+def long_notes(on, a, b):
+    """each channel's pitches (velocity 90: the long pieces) heard from a to b ms"""
+    return [[p for ms, c, p, v in on if c == k and v == 90 and a <= ms <= b] for k in range(8)]
+
+
+LONG_MS = (700 * STEP + 384) * TICK_MS                                               # dense(.., 700): 9.55 s
+NEXT_MS = (700 * STEP + 384) // 384 * 384 * TICK_MS                                  # its last bar line: the switch
+
+
+def test_58_1_a_set_short_long_short_plays_all_three_in_order(tmp_path):
+    from test_setlist import tune
+    log, t0 = set_run(tmp_path, "set58a", [tune("low"), dense("longset", 700), tune("mid")], 2 + LONG_MS / 1000 + 2 + 1.5)
+    fs = foot(log, t0)
+    assert "SET 1/3 low" in fs and "SET 2/3 longset" in fs and "SET 3/3 mid" in fs and fs[-1] == "SET DONE", fs
+    assert not [f for f in fs if f.startswith(("SKIPPED", "STREAM LATE"))], fs
+    on = ons(log)
+    low = [ms for ms, c, p, v in on if v == 100 and p == 57]
+    mid = [ms for ms, c, p, v in on if v == 100 and p == 69]
+    assert len(low) == 4 and len(mid) == 4, (low, mid)
+    first = min(ms for ms, c, p, v in on if v == 90)
+    assert abs(first - (low[0] + 2000)) <= 15, (first, low[0])                      # at low's end: no gap, nothing lost
+    for k, ps in enumerate(long_notes(on, first, mid[0])):
+        assert ps == [pitch(i, k) for i in range(700)], (k, len(ps))                # every note, in order, none twice
+    assert abs(mid[0] - (first + NEXT_MS)) <= 30, (mid[0], first)                   # then mid, at its last bar line
+
+
+def test_58_2_two_long_pieces_back_to_back_play_both(tmp_path):
+    log, t0 = set_run(tmp_path, "set58b", [dense("longa", 700), dense("longb", 700)], 2 * LONG_MS / 1000 + 1.5)
+    fs = foot(log, t0)
+    assert "SET 1/2 longa" in fs and "SET 2/2 longb" in fs and fs[-1] == "SET DONE", fs
+    assert not [f for f in fs if f.startswith(("SKIPPED", "STREAM LATE"))], fs
+    on = ons(log)
+    first = min(ms for ms, *_ in on)
+    for k, ps in enumerate(long_notes(on, first, first + 2 * LONG_MS + 500)):
+        assert ps == [pitch(i, k) for i in range(700)] * 2, (k, len(ps))            # both, every note, in order
+    b0 = [ms for ms, c, p, v in on if c == 0][700]                                  # the second's first note
+    assert abs(b0 - (first + NEXT_MS)) <= 30, (b0, first)                           # the second at the first's last bar line
+
+
+def test_58_2_a_long_next_piece_corrupted_or_deleted_before_its_turn_is_passed_over(tmp_path):
+    from fm1c import link
+    from test_setlist import tune, unreadable
+    flash = tmp_path / "f.bin"
+    set_run(tmp_path, "set58c", [tune("low"), dense("longbad", 700), tune("mid")], 0.1, flash)
+    unreadable(flash, "longbad")
+    log, _ = run_host(script(tmp_path, "set58d", ["200 btn " + str(BTN["SEQ"])], 5500), TRACE, env={"HOST_FLASH": str(flash)})
+    fs = foot(log, 200)
+    assert "SET 1/3 low" in fs and "SKIPPED longbad" in fs and "SET 3/3 mid" in fs and fs[-1] == "SET DONE", fs
+    assert [p for ms, c, p, v in ons(log)] == [57] * 4 + [69] * 4, "low, then mid: nothing of the bad one"
+    flash = tmp_path / "g.bin"                                                       # deleted while low plays its bar 1
+    set_run(tmp_path, "set58e", [tune("low", 2), dense("longgone", 700), tune("mid")], 0.1, flash)
+    gone = link.frame(6, struct.pack("<I", 1)).hex()                                 # (ids from 0: low, longgone, mid)
+    log, _ = run_host(script(tmp_path, "set58f", ["200 btn " + str(BTN["SEQ"]), f"700 sysex {gone}"], 7500), TRACE,
+                      env={"HOST_FLASH": str(flash)})
+    fs = foot(log, 200)
+    assert "SET 1/3 low" in fs and "SET 3/3 mid" in fs and fs[-1] == "SET DONE", fs
+    assert [p for ms, c, p, v in ons(log)] == [57] * 8 + [69] * 4, "low, then mid"
+
 
 def ten_minutes(tmp_path):
     """a 10-minute, 8-part arrangement: 300 bars at 120 BPM, every part on every 8th (19,200 notes, ~115 KB)"""

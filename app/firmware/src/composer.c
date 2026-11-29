@@ -130,11 +130,17 @@ static int32_t clampi(int32_t v, int32_t lo, int32_t hi) { return v < lo ? lo : 
 /* (US-48) a piece longer than play_buf: its head in play_buf, the rest streamed from flash (player.c); play only */
 #define LONG_NONE 0xFFFFFFFFu
 static uint32_t long_id = LONG_NONE, late_seen;
-static int long_rd(uint32_t off, uint8_t *dst, uint32_t n)
+/* (US-58) two readers: long_rd[long_at] reads the playing piece, the other a set's next one (long_nx_len bytes, 0:
+ * none armed streamed); they trade places at its switch */
+static uint32_t long_ids[2] = {LONG_NONE, LONG_NONE}, long_at, long_nx_len;
+static int long_read(uint32_t k, uint32_t off, uint8_t *dst, uint32_t n)
 {
-    int i = lib_find(long_id);
+    int i = lib_find(long_ids[k]);
     return i < 0 ? LIB_NONE : lib_pread((uint32_t)i, off, dst, n);
 }
+static int long_rd0(uint32_t off, uint8_t *dst, uint32_t n) { return long_read(0, off, dst, n); }
+static int long_rd1(uint32_t off, uint8_t *dst, uint32_t n) { return long_read(1, off, dst, n); }
+static const piece_rd_t long_rd[2] = {long_rd0, long_rd1};
 static int play_only(void)                      /* 1: the piece is streamed, the edit refused (nothing changed) */
 {
     if (long_id == LONG_NONE) return 0;
@@ -328,7 +334,9 @@ static void lv_prepare(int arm)
         if (ch < v.nch) keep |= 1u << ch;
     }
     lv_tempo = v.tempo_x10;
-    if (arm) { player_next(xf_buf, v.tempo_x10, mute & keep, solo & keep); lv_status("NEXT", v.name); }
+    if (arm && long_nx_len) player_next_stream(xf_buf, long_nx_len, long_rd[long_at ^ 1u], v.tempo_x10, mute & keep, solo & keep);
+    else if (arm) player_next(xf_buf, v.tempo_x10, mute & keep, solo & keep);
+    if (arm) lv_status("NEXT", v.name);
     else { pl_nx_mute = mute & keep; pl_nx_solo = solo & keep; }
 }
 
@@ -354,11 +362,13 @@ static void lv_take(void)
     if (player_swaps() == lv_swaps) return;
     lv_swaps = player_swaps();
     if (rc.mode) rc_end(play_buf, ED_OK);       /* (a recording pass ends with the piece it was in) */
-    n = pc_u32(xf_buf + 40);
+    n = long_nx_len ? PIECE_HEAD_MAX : pc_u32(xf_buf + 40);   /* (US-58: a set's long next piece: its head) */
     player_hold();
     for (k = 0; k < n; k++) play_buf[k] = xf_buf[k];
     player_moved(play_buf);
-    long_id = LONG_NONE;                        /* (US-48: a live-sent piece is all in RAM) */
+    if (long_nx_len) long_at ^= 1u;             /* (its reader now reads the playing piece) */
+    long_id = long_nx_len ? long_ids[long_at] : LONG_NONE;   /* (US-48: a live-sent piece is all in RAM) */
+    long_nx_len = 0;
     xfer_taken();
     for (ch = 0; ch < PIECE_MAX_CH; ch++) {
         role[ch] = lv_tab[ch].role;
@@ -399,6 +409,7 @@ static void lv_put_begins(void)
 {
     lv_take();
     if (set_take != SET_NONE) { set_take = SET_NONE; set_on = 0; pl_loop = 1; }   /* (US-46) a push ends the set */
+    long_nx_len = 0;
     if (pl_nx) { player_next(0, 0, 0, 0); set_status(""); }
 }
 
@@ -430,9 +441,9 @@ static int open_piece(uint32_t i)
     if (mac_e || mac_s) { mac_e = 0; mac_s = 0; player_macros(0, 0); }   /* (US-45) a new piece: no macros */
     player_stop();
     while (player_playing()) platform_poll();
-    long_id = e->len > sizeof play_buf ? e->id : LONG_NONE;
-    if (long_id != LONG_NONE ? lib_pread(i, 0, play_buf, PIECE_HEAD_MAX) || piece_check_at(play_buf, e->len, long_rd) ||
-                                   player_load_stream(play_buf, e->len, long_rd)
+    long_id = long_ids[long_at] = e->len > sizeof play_buf ? e->id : LONG_NONE;
+    if (long_id != LONG_NONE ? lib_pread(i, 0, play_buf, PIECE_HEAD_MAX) || piece_check_at(play_buf, e->len, long_rd[long_at]) ||
+                                   player_load_stream(play_buf, e->len, long_rd[long_at])
                              : (n = lib_read(i, play_buf, sizeof play_buf)) < 0 || piece_check(play_buf, (uint32_t)n) ||
                                    player_load(play_buf)) {
         long_id = LONG_NONE;
@@ -526,21 +537,33 @@ static void set_start(uint32_t k)
     if (gone) { ui_fmt(gone_msg, sizeof gone_msg, "%u PIECE%s LEFT THE SET", (unsigned)gone, gone > 1u ? "S" : ""); set_status(gone_msg); }
 }
 
-/* (main loop, a set playing) in the last bar: the next piece armed as a live send, or (unreadable) skipped */
+/* (main loop, a set playing) in the last bar: the next piece armed as a live send, or (unreadable) skipped. A long
+ * one (US-58): its head in xf_buf, checked where it lies, armed streamed through the reader the playing piece is not
+ * using */
 static void set_poll(void)
 {
-    uint32_t pos = player_pos(), end = pl_v.len_ticks;
+    uint32_t pos = player_pos(), end = pl_v.len_ticks, k = long_at ^ 1u;
+    const char *skipped = 0;
     if (!set_on || set_take != SET_NONE || pl_nx || set_at + 1u >= setl.n || edited || save_pending) return;
     if (xf_state != XS_IDLE || pos + 4u * PIECE_PPQ < end) return;
     while (set_at + 1u < setl.n) {
-        int i = lib_find(setl.id[set_at + 1u]), n = i < 0 ? -1 : lib_read((uint32_t)i, xf_buf, sizeof xf_buf);
-        if (n >= 0 && !piece_check(xf_buf, (uint32_t)n)) {
+        int i = lib_find(setl.id[set_at + 1u]), n = -1;
+        const lib_entry_t *e = i < 0 ? 0 : lib_entry((uint32_t)i);
+        long_nx_len = 0;
+        if (e && e->len > sizeof play_buf) {
+            long_ids[k] = e->id;
+            if (!lib_pread((uint32_t)i, 0, xf_buf, PIECE_HEAD_MAX) && !piece_check_at(xf_buf, e->len, long_rd[k])) long_nx_len = e->len;
+        } else if (e) {
+            n = lib_read((uint32_t)i, xf_buf, sizeof xf_buf);
+        }
+        if (long_nx_len || (n >= 0 && !piece_check(xf_buf, (uint32_t)n))) {
             set_take = setl.id[set_at + 1u];
             lv_prepare(1);
-            set_say("P", set_at, pl_v.name);    /* (lv_prepare says NEXT: the footer keeps what plays) */
+            if (skipped) set_say("S", 0, skipped);   /* (US-58: what was skipped stays said until the next plays) */
+            else set_say("P", set_at, pl_v.name);   /* (lv_prepare says NEXT: the footer keeps what plays) */
             return;
         }
-        if (i >= 0) set_say("S", 0, lib_entry((uint32_t)i)->name);
+        if (e) set_say("S", 0, skipped = e->name);
         set_at++;                               /* (unreadable: the one after it) */
     }
     pl_loop = 0;                                /* (none left to follow: this one plays out) */
@@ -1258,7 +1281,7 @@ static void app_main(void)
         rc_sync();
         if (was_playing && !playing && set_on) {   /* (US-46) a stop ends the set: played out, or stopped */
             uint32_t done = set_at + 1u >= setl.n && set_take == SET_NONE;
-            set_on = 0; set_take = SET_NONE; pl_loop = 1;
+            set_on = 0; set_take = SET_NONE; pl_loop = 1; long_nx_len = 0;
             if (done && !save_pending && !lv_unsaved) { set_status("SET DONE"); was_playing = 0; }
         }
         if (was_playing && !playing) {
