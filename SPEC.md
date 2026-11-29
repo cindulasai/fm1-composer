@@ -56,8 +56,8 @@ S8. `./fm1c studio` opens COMPOSER Studio: left, text2midi's own window; I type 
 | F36 | Channels on the FM-1: add a channel (up to 8: role + sound, empty) or remove one (its notes go, after a confirm) in any piece, sent or made on the device; the piece stays editable and Studio-compatible (same format) | v13 | shipped |
 | F37 | Studio looks like one app: text2midi's window (left) blends with fm1-emu's page (right): one palette, type and spacing; slim modern scrollbars; today's simple layout and controls kept | v12 | planned |
 | F38 | Studio mixer in the notes panel: per-channel volume, mute / solo, pan and effects (EQ, reverb, compressor: SoundCraft's DSP, MIT OR Apache-2.0, copied with notices) + a master volume by Play; heard in Play; volume / pan / mute go to the FM-1 on Send | v12 | planned |
-| F39 | Studio timeline: a bar ruler over the arrangement; click a bar to play from it, drag to loop a region, a position readout (bar · beat) | v14 | planned |
-| F40 | Regenerate a bar range of one part in Studio: 3 takes of just those bars, keep one; the rest of the piece unchanged; one undo | v14 | planned |
+| F39 | Studio timeline: a bar ruler over the arrangement; click a bar to play from it, drag to loop a region, a position readout (bar · beat) | v14 | shipped |
+| F40 | Regenerate a bar range of one part in Studio: 3 takes of just those bars, keep one; the rest of the piece unchanged; one undo | v14 | shipped |
 | F41 | ENERGY and SWING macros while a piece plays on the FM-1: ENERGY −50..+50 scales every note's velocity, SWING 0..100 swings every channel at once; heard at once, shown on screen, not saved | v15 | shipped |
 | F42 | Setlists on the FM-1: up to 16 library pieces in an order, played back to back (each takes over at the end of the one before, as a live send); kept across power-off | v15 | shipped |
 | F43 | Longer songs: a piece up to the library's free space (not 32 KB) sent, kept and played (streamed from flash, play only above 32 KB) | v16 | planned |
@@ -221,7 +221,7 @@ ui (`app/firmware/src/composer.c`, `ui.c`) — app_main/app_audio; screens LIBRA
 - v11 — sampled instruments: piano, strings, horns (SLOOP's CC0 sets + SAMPLE engine) on the FM-1 and in Studio's Play (US-35–US-37) — verified
 - v12 — Studio look + mixer: one blended app, modern scrollbars; per-channel volume / mute / solo / pan / EQ / reverb / compressor + master (SoundCraft DSP) (US-40–US-42)
 - v13 — full flexibility on the FM-1: NEW SONG from a blank grid with your choice of channels; add / remove channels in any piece (US-38–US-39) — verified
-- v14 — Studio timeline: click a bar to play from it, loop a region, regenerate a bar range of one part (US-43–US-44)
+- v14 — Studio timeline: click a bar to play from it, loop a region, regenerate a bar range of one part (US-43–US-44) — verified (self: Adversary paused, decision 86)
 - v15 — energy / swing macros while playing, setlists chaining pieces, delete a piece on the FM-1 (US-45–US-46, US-52) — verified
 - v16 — longer songs: pieces up to the library's free space, received into and streamed from flash, sent whole by fm1c / Studio (US-47–US-49; decision 71)
 - v17 — the COMPOSER firmware's look: clean, friendly, every control's meaning on screen (US-55) — verified (self: Adversary paused, decision 86)
