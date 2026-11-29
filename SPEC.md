@@ -152,6 +152,7 @@ ui (`app/firmware/src/composer.c`, `ui.c`) — app_main/app_audio; screens LIBRA
 | 64 | NEW SONG (US-38): SAVE on LIBRARY opens the set-up (the list itself unchanged); names `NEW n` (no text entry on the FM-1); the empty piece saved at once and opened in PLAYER; a new channel's sound = its role's own (PRESETS in PLAYER changes it); voice AUTO | council | no |
 | 65 | Channels (US-39): PLAYER, hold SEL + OCT+ adds after the last (role: first of DRUMS, BASS, CHORDS, LEAD, PAD, ARP, COUNTER, PERC the piece lacks), hold SEL + OCT- removes the selected after `PLAY = YES`; per-channel choices move with their channels; an edit (holds a live send: decision 53); the undo history restarts (entries name channels by number) | council | no |
 | 66 | 8.5's empty-library mash replaced: SAVE there is NEW SONG now, so the mash without SAVE plays nothing, with it only empty `NEW n` pieces appear | council | no |
+| 67 | `prove` updated to build-something v2.1: mutation only on lines the story changed (vs merge-base with main), ENVIRONMENT/FLAKY named; closes run with PROVE_COPY=".github README.md LICENSING.md docs" (tests read them beside app/). Whole-file sampling kept re-finding old lines | council | no |
 
 ## Claims
 "better than SLOOP" → goal, not yet a claim: README states measured facts only (channels, engines, sounds, effects vs SLOOP 2.8.5's published numbers). README: "inspired by SLOOP".
