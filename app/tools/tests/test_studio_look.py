@@ -114,7 +114,7 @@ def test_40_2_slim_rounded_scrollbars_in_every_scrolling_area_of_the_left_panel(
     look(page, scheme)
     areas = f.evaluate(SCROLLERS_JS)
     names = {a["name"] for a in areas}
-    assert any(n.split(".")[0] == "aside" for n in names) and any(n.startswith("div.host") for n in names), areas  # examples, arrangement
+    assert any(n.split(".")[0] == "aside" for n in names) and any(n.split(".")[0] == "main" for n in names), areas  # examples, notes (US-53: the arrangement fits, no sideways bar)
     for a in areas:
         assert 0 < a["v"] <= 8 or a["v"] == 0 and a["h"] > 0, a                            # slim, not 15 px
         assert a["h"] <= 8, a
@@ -154,6 +154,7 @@ TOP = ["button:Send to FM-1 →", "a:text2midi", "a:fm1-emu", "a:The Firmware Hu
 GALLERY = ["button:AI settings", "textarea:Describe the music", "button:Make it",
            "button:Surprise me", "button:Another idea", "button:Add idea 1", "button:Add idea 2", "button:Add idea 3",   # US-51
            "button:Change", "input:Filter examples"] + EXAMPLES
+START = ["button:Write a prompt", "button:Give me a prompt", "button:Open the first example"]   # US-53: the empty panel's ways in
 PIECE = GALLERY + ["button:Play", "button:Undo", "button:Redo", "button:New take", "select:How quarter-tones are written",
                    "button:Save", "button:Export MIDI"]
 PIECE += [f"button:Play from bar {k}" for k in range(1, 41)]                # + the bar ruler (US-43): funk suite 1, 40 bars
@@ -170,7 +171,7 @@ def test_40_3_same_controls_labels_and_order_as_before(studio):
     look(page, "light")
     f = t2m(page)
     assert page.evaluate(CONTROLS_JS) == TOP
-    assert f.evaluate(CONTROLS_JS) == GALLERY
+    assert f.evaluate(CONTROLS_JS) == GALLERY + START
     open_piece(page)
     page.wait_for_timeout(300)
     assert f.evaluate(CONTROLS_JS) == PIECE

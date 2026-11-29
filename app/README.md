@@ -56,7 +56,10 @@ One page, two apps you may already know, joined by a MIDI cable:
   (`sitar`, `kora`, `salsa`, `gamelan`: 34 traditions, 66 genre flavours). **Surprise me** writes a whole new prompt,
   never repeating a recent style, key and tempo; **Another idea** and the idea buttons offer more. A line under the box
   says what text2midi's keyword reader will take from it (`text2midi hears: Lo-fi hip hop · D minor · 80 bpm`).
-- **The mixer**, on the notes panel: each part has a volume fader beside its M / S buttons and an **FX** button
+- **The notes panel** shows the whole piece; the title and Play stay on top as you scroll. Drag the divider between
+  text2midi and the FM-1 to give either more room (arrow keys too; double-click resets). An empty panel offers
+  three ways in: write a prompt, have one written, or open an example.
+- **The mixer**, in each part's header on the arrangement: M / S, a volume fader and an **FX** button
   (pan, a 3-band EQ, a compressor, a reverb send), and **Master** sets the whole mix. You hear it in Play.
   **Send to FM-1** takes each part's volume (× Master) and pan along, as that channel's volume and pan on the FM-1
   (the report lists each change). Mute, solo and the effects stay Studio's (SoundCraft's DSP, MIT OR Apache-2.0):

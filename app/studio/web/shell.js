@@ -117,3 +117,33 @@ $('#send').addEventListener('click', async () => {
     $('#send').disabled = !openPiece();
   }
 });
+
+// the divider between the two windows (US-53): drag, arrow keys, double-click resets; remembered in this browser
+{
+  const split = document.getElementById('split'), KEY = 'composer-studio.split';
+  // by default text2midi's side gets room for its list and a whole arrangement (896 px: 232 list + 600 lanes + padding and a scrollbar), within 62–72 %
+  const def = () => Math.max(62, Math.min(72, Math.ceil((896 / Math.max(1, document.querySelector('main').clientWidth)) * 100)));
+  let saved = NaN;
+  const set = (p, keep = true) => {
+    p = Math.max(35, Math.min(80, Math.round(p)));
+    document.querySelector('main').style.setProperty('--split', `${p}%`);
+    split.setAttribute('aria-valuenow', String(p));
+    if (keep) { saved = p; try { localStorage.setItem(KEY, String(p)); } catch { /* private window: not remembered */ } }
+  };
+  try { saved = parseFloat(localStorage.getItem(KEY)); } catch { /* none */ }
+  set(Number.isFinite(saved) ? saved : def(), false);
+  addEventListener('resize', () => { if (!Number.isFinite(saved)) set(def(), false); });
+  const at = (e) => { const r = document.querySelector('main').getBoundingClientRect(); return ((e.clientX - r.left) / r.width) * 100; };
+  split.addEventListener('pointerdown', (e) => { split.setPointerCapture(e.pointerId); document.body.classList.add('splitting'); e.preventDefault(); });
+  split.addEventListener('pointermove', (e) => { if (split.hasPointerCapture(e.pointerId)) set(at(e)); });
+  const end = (e) => { if (split.hasPointerCapture?.(e.pointerId)) split.releasePointerCapture(e.pointerId); document.body.classList.remove('splitting'); };
+  split.addEventListener('pointerup', end);
+  split.addEventListener('pointercancel', end);
+  split.addEventListener('dblclick', () => { set(def(), false); saved = NaN; try { localStorage.removeItem(KEY); } catch { /* none */ } });
+  split.addEventListener('keydown', (e) => {
+    const now = +split.getAttribute('aria-valuenow'), step = e.shiftKey ? 10 : 2;
+    const next = { ArrowLeft: now - step, ArrowRight: now + step, Home: 35, End: 80 }[e.key];
+    if (next !== undefined) { set(next); e.preventDefault(); }
+  });
+}
+

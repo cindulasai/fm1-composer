@@ -4,9 +4,10 @@
 import { emit } from './event.js';
 import * as ai from './ai.js';
 import { attach as attachMixer } from './mixer.js';
-import { attach as attachMuse } from './muse.js';
 import { attach as attachTimeline, takeFrom } from './timeline.js';
 import { attach as attachRegen, takeAction } from './regen.js';
+import { attach as attachMuse } from './muse.js';
+import { attach as attachLayout } from './layout.js';
 
 const engineUrl = new URL('../engine/studio.js', location.href).href;
 let ready = null, E = null, desk = null, ctx = null, node = null, level = 0;
@@ -151,7 +152,8 @@ const commands = {
   },
 };
 
-attachMuse();                                                             // the prompt box needs no engine
+attachMuse();
+attachLayout();                                                             // the prompt box needs no engine
 
 export async function invoke(cmd, args) {
   window.studioInvoke ||= invoke;
