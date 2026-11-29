@@ -248,3 +248,29 @@ def test_55_9_the_start_screen_shows_composers_mark_then_gives_way(tmp_path):
     lines, t = push(300, piece("early", 2, 2, 1200))
     lib = [ms for ms, y, x, c, txt in screen_full(boot("bootpush", lines, t + 300)) if txt == "LIBRARY" and x == 13]
     assert lib and lib[0] < 400, lib                                          # a piece arriving
+
+
+def test_55_4_the_playing_step_lights_up_even_on_an_empty_row(tmp_path):
+    """STEPS while playing: the step under the playhead is C_PLAY blue on a row with no notes"""
+    from fm1c.piece import Channel, Note, Piece, encode
+    from test_ui import push, script, shot
+    p = encode(Piece("ph", 1200, 4 * 384, [Channel("lead", [Note(0, 60, 24, 100)]), Channel("bass")]))
+    lines, t = push(100, p)
+    lines += [f"{t + 50} btn 12", f"{t + 150} btn 5"] + [f"{t + ms} shot" for ms in (500, 700, 900)]
+    run_host(script(tmp_path, "phead", lines, t + 1000))
+    lit = 0
+    for ms in (500, 700, 900):
+        img = shot("phead", t + ms)
+        row = [img.getpixel((24 + i * 13 + 6, 28 + 13 + 6)) for i in range(16)]          # channel 2 (empty), 16 steps
+        lit += sum(1 for r, g, b in row if abs(r - 90) < 12 and abs(g - 170) < 12 and b > 240)
+    assert lit >= 2, lit                                                               # (one step lit in each shot)
+
+
+def test_55_6_a_name_with_a_tilde_is_asked_about_as_it_is(tmp_path):
+    from fm1c.piece import Channel, Note, Piece, encode
+    from test_setlist import foot
+    from test_ui import push, script
+    lines, t = push(100, encode(Piece("lo~w", 1200, 384, [Channel("lead", [Note(0, 60, 24, 100)])])))
+    t0 = max(t + 50, 1300)                                                             # (after the start screen)
+    log, _ = run_host(script(tmp_path, "tilde", lines + [f"{t0} btn 2"], t0 + 300))
+    assert foot(log, t0)[-1] == "DELETE lo~w? FX = YES", foot(log, t0)               # '~' (126) is printable

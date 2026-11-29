@@ -225,3 +225,4 @@ app/studio/t2m-ui/vite.studio.config.js | build: { outDir: here("../web/t2m"), e
 app/firmware/src/composer.c | for (k = 0; k < SECT_KEYS; k++) {           /* launch: at the next bar line; stopped, it plays from its start */ | equivalent: <= reads key bit SECT_KEY0+14 = 27, and fm1_in.notes has keys 0..26 only (fm1_input.h: 0 = F3 .. 26 = G5), so that bit is never set
 app/firmware/src/ui.c | ui_fmt(b, sizeof b, "FX %u %s", f->ch + 1u, ROLE_NAME[f->role < ROLE_COUNT ? f->role : ROLE_OTHER]); | equivalent: a role = ROLE_COUNT never reaches the FX page (piece.h:126 refuses any channel with role >= ROLE_COUNT when the piece is read)
 app/firmware/src/edit.c | if ((int32_t)o->n - (int32_t)need > o->lead) o->lead = (int32_t)o->n - (int32_t)need; | equivalent: a running maximum; >= only adds the tie, which assigns lead the value it already has
+app/firmware/src/gfx.c | if (2 * r > h) r = h / 2; | 2r == h means r == h / 2 already: the clamp changes nothing at the boundary
