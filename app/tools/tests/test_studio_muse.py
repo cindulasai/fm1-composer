@@ -335,3 +335,14 @@ def test_51_6_with_no_mood_keys_lean_to_the_style_but_not_always_and_the_count_i
     sz, want = f.evaluate("""() => { const W = window.studioMuse.words, A = W.ACTIONS.length, T = W.TIMES.length, P = W.PLACES.length;
         return [window.studioMuse.size().scenes, A * T + P * T + 3 * A * P]; }""")    # scene(): 5 shapes
     assert sz == want, (sz, want)
+
+
+def test_51_6_another_idea_varies_and_surprise_never_runs_dry(studio):
+    page, _, _ = studio(key="")
+    f = box(page)
+    words = f.evaluate("""() => [0, 1, 2, 3, 4, 5, 6, 7].map((i) => window.studioMuse.complete('jazz with a s', 'visit' + i).add.split(/[ ,]/)[0])""")
+    assert len(set(words)) > 1, words                                      # a half word: "Another idea" finishes it another way
+    out = f.evaluate("""() => { const M = window.studioMuse, h = [], got = [];
+        for (let k = 0; k < 120; k++) { const p = M.surprise('dry', h); got.push(!!(p && p.text)); if (p) h.push(p.sig); }
+        return got; }""")                                                  # every signature seen: still a prompt
+    assert all(out), out.index(False)
