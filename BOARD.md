@@ -36,7 +36,7 @@
 | US-33 | Send never loses a frame: the jack queues frames | 1 | done | 1 |
 | US-34 | Live send: takes over at the next bar | 1 | done | 1 |
 | US-35 | Piano, strings, horns from samples on the FM-1 | 1 | proven | 0 |
-| US-36 | Studio Play sounds like the FM-1 (samples) | 1 | todo | 0 |
+| US-36 | Studio Play sounds like the FM-1 (samples) | 1 | proven | 0 |
 | US-37 | Leaving PLAYER mid-recording says what it kept | 1 | proven | 0 |
 | US-38 | NEW SONG from a blank grid, choice of channels | 1 | proven | 0 |
 | US-39 | Add / remove channels in any piece on the FM-1 | 1 | proven | 0 |
