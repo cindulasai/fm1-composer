@@ -115,3 +115,14 @@ def test_43_2_a_region_dragged_with_loop_already_on_leaves_it_on(studio):
     page.mouse.up()
     assert f.evaluate("() => window.studioTimeline.region()") == [2, 4]
     assert f.locator(".mixer .loop input").is_checked(), "a region never turns Loop off"
+
+
+def test_43_1_the_ruler_numbers_bar_1_and_every_step_after_it(studio):
+    page, _, _ = studio()
+    look(page, "light")
+    f = open_piece(page)
+    labels = ruler(f).locator("button").all_text_contents()
+    assert labels[0] == "1", labels[:8]
+    shown = [i for i, t in enumerate(labels) if t]
+    step = shown[1] - shown[0] if len(shown) > 1 else 1
+    assert all(labels[i] == str(i + 1) for i in shown) and shown == list(range(0, len(labels), step)), labels
