@@ -228,3 +228,14 @@ def test_16_5_test_ai_without_a_model_and_deepseeks_request(studio):
     r = calls[-1]
     assert r.url == "https://api.deepseek.com/chat/completions" and r.headers["authorization"] == "Bearer dk-test"
     assert r.post_data_json["max_tokens"] == 8000 and "reasoning_split" not in r.post_data_json
+
+
+def test_16_5_a_long_title_is_saved_under_text2midis_40_character_name(studio):
+    b = json.loads(brief_text())
+    b["identity"]["title"] = "Abcdefghij Klmnopqrst Uvwxyzabcd Efghijklmn Opqrstuvwx"
+    page, _, _ = studio(script=[("reply", json.dumps(b))])
+    f = frame(page)
+    make(f)
+    f.locator("h2", has_text="Abcdefghij").wait_for(timeout=30000)
+    name = f.evaluate("() => window.studioInvoke('save_project')")
+    assert name.startswith("abcdefghij-klmnopqrst-uvwxyzabcd-efghijk-")   # main.rs project_file_name: 40 characters
