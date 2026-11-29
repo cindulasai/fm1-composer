@@ -78,6 +78,8 @@ def test_39_3_eight_max_one_min_and_no_room(tmp_path):
     one = encode(Piece("one", 1200, 4 * 384, [Channel("lead", [Note(0, 60, 96, 100)])]))
     (log, _), t0 = run(tmp_path, "ch1", one, [*remove_keys(0), (100, f"btn {BTN['PLAY']}")], 300)
     assert (FOOT, "A SONG NEEDS 1 CHANNEL") in at(log, t0, t0 + 99) and (FOOT, "STOPPED") not in at(log, t0 + 100)
+    after = [txt for _, txt in at(log, t0 + 100)]                            # PLAY after it: nothing new, the channel stays
+    assert not any("REMOVE" in txt for txt in after) and "STEPS" not in after, after
     full = encode(Piece("full", 1200, 999 * 384, [Channel("lead", [Note(i, 60 + i % 12, 10, 90) for i in range((32768 - 68 - 8) // 6)])]))
     assert 32768 - 16 < len(full) <= 32768
     (log, _), t0 = run(tmp_path, "chfull", full, [*add_keys(0)], 200)

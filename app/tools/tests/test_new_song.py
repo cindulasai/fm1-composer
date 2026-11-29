@@ -2,7 +2,7 @@
 PRESETS its role, KNOB2 tempo, KNOB3 bars); PLAY makes the empty piece, saved at once as NEW n, and opens it in PLAYER.
 The piece re-read from flash (fm1c pull) is byte for byte fm1c's encode() of the same empty piece."""
 import sys
-from conftest import APP, run_host, screen
+from conftest import APP, run_host, screen, wav_frames
 from test_ui import push, script, at
 from test_link import host_bin  # noqa: F401  (the fixture: xfer.c + lib.c on this computer)
 from test_cli import fm1c
@@ -110,13 +110,19 @@ def test_38_3_library_full_makes_nothing(tmp_path, host_bin):
     log, t0 = run(tmp_path, "nsfull", steps, 300, pieces=[*big, small], flash=flash)
     assert (FOOT, "LIBRARY FULL") in at(log, t0 + 100, t0 + 199)
     assert not any(txt.startswith("NEW ") for _, txt in at(log, t0 + 100, t0 + 199)) and (4, "10 PIECES") in at(log, t0 + 200)
-    assert sorted(pulled(tmp_path, host_bin, flash)) == sorted([f"big{k}" for k in range(9)] + ["small"])
+    got = pulled(tmp_path, host_bin, flash)
+    assert sorted(got) == sorted([f"big{k}" for k in range(9)] + ["small"])
+    for p in [*big, small]:                                                  # the library untouched: byte for byte
+        assert got[decode(p).name] == p, decode(p).name
 
 
 def test_38_3_an_empty_piece_plays_silent_and_loops_its_length(tmp_path):
     steps = [(0, f"btn {BTN['SAVE']}"), (100, f"enc {ENC['KNOB2']} 127"), (200, f"enc {ENC['KNOB3']} -9"),
              (300, f"btn {BTN['PLAY']}"), (400, f"btn {BTN['PLAY']}")]
     log, t0 = run(tmp_path, "nsplay", steps, 3000)
+    w = wav_frames(APP / "build/host/nsplay.wav")                                # an empty piece played: silence
+    seg = w[int((t0 + 500) / 1000 * 44100) * 2:int((t0 + 2900) / 1000 * 44100) * 2]
+    assert seg and max(abs(v) for v in seg) < 50, max(abs(v) for v in seg)
     assert (4, "240 BPM 1 BARS") in at(log, t0 + 200, t0 + 299)               # clamped: 240, 1 bar
     pos = [txt for ms, y, txt in screen(log) if y == 26 and ms >= t0 + 400]
     assert "1:4" in pos and pos.index("1:4") < len(pos) - 1 - pos[::-1].index("1:1"), pos   # back to 1:1: it loops

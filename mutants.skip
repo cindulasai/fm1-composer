@@ -264,3 +264,8 @@ app/firmware/src/player.c | pl_mswing = swing > 100u ? 100u : swing; | swing == 
 app/firmware/src/player.c | return (uint32_t)(v < 1 ? 1 : v > 127 ? 127 : v); | at v == 1 both branches give 1: equivalent
 app/firmware/src/player.c | pl_energy = energy < -50 ? -50 : energy > 50 ? 50 : energy; | at -50 both branches give -50: equivalent
 app/firmware/src/player.c | if (pl_mswing > sw) sw = pl_mswing;          /* (US-45) the SWING macro: at least this */ | when equal, assigning the same value: equivalent
+app/firmware/src/composer.c | if (loaded_id == id) loaded_id = 0xFFFFFFFFu; | loaded_id is read only in the PLAYER, and LIBRARY reaches the PLAYER only by opening a piece, which sets loaded_id first (HOME in LIBRARY stays in LIBRARY): no input can tell this line apart
+app/studio/engine/studio/src/samples.rs | let held_mul = if decay > 0.0 { (-decay / self.rate as f32).exp() } else { 1.0 }; | at decay 0 both give 1.0 (exp(-0)): equivalent
+app/studio/engine/studio/src/samples.rs | if !v.releasing && (!self.playing || self.pos >= self.notes.get(v.note).map_or(0, |n| n.end) as f64) { v.releasing = true; } | the position moves in fractional ticks per frame: releasing at the end tick or one frame after it, ~0.02 ms, no ear or test can tell
+app/studio/engine/studio/src/samples.rs | while self.cursor < self.notes.len() && (self.notes[self.cursor].start as f64) <= self.pos { | a note starting exactly on this frame starts here or on the next frame (1/48000 s later): inaudible, equivalent
+app/studio/engine/studio/src/samples.rs | if v.env < 1e-4 || (v.ended && v.frac >= 1.0) { v.on = false; } | an ended voice outputs 0 either way; frac exactly 1.0 only delays turning it off by one silent frame: equivalent
