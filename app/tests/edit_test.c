@@ -393,6 +393,18 @@ static void test_39_1_add_and_remove_match_encode(void)
         }
     }
 }
+/* 39.1: a removal, like an add, forgets the undo history (the old notes no longer fit the channels) */
+static void test_39_1_a_remove_forgets_the_history(void)
+{
+    mreset(2, 4u * 384u);
+    add(0, 0, 60, 96, 100);
+    add(1, 0, 40, 96, 100);
+    load();
+    edit_mark();
+    CHECK(edit_insert(pb, 1, 96, 41, 24, 100) == ED_OK && edit_undoable() > 0, "39.1 an edit to undo");
+    CHECK(edit_chan_remove(pb, 0) == ED_OK && edit_undoable() == 0, "39.1 remove: the history forgotten");
+}
+
 static void test_39_3_refusals_change_no_byte(void)
 {
     uint32_t n, k;
@@ -470,6 +482,7 @@ int main(void)
 {
     test_31_3_a_full_piece_shifted_across_long_gaps();
     test_39_1_add_and_remove_match_encode();
+    test_39_1_a_remove_forgets_the_history();
     test_39_3_refusals_change_no_byte();
     test_31_1_a_gap_of_exactly_65535_is_one_event();
     test_31_1_shift_wraps_in_the_part();

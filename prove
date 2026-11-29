@@ -25,7 +25,7 @@ if [ "${1:-}" = "audit" ]; then
     function close_story() {
       if (story == "") return
       st = status[story]
-      if (st == "") { print story ": in " FILENAME " but missing from BOARD.md" >> P; return }
+      if (st == "") { print story ": in " sfile " but missing from BOARD.md" >> P; return }
       if (st == "proven" || st == "done" || st == "done-self") {
         if (open > 0) print story ": status " st " with " open " unticked criteria" >> P
         if (files == "") print story ": no Files: line" >> P
@@ -41,7 +41,7 @@ if [ "${1:-}" = "audit" ]; then
       next
     }
     FNR == 1 { close_story(); story = "" }
-    /^### US-[0-9]+/ { close_story(); story = $2; files = ""; open = 0; soft = 0; next }
+    /^### US-[0-9]+/ { close_story(); story = $2; sfile = FILENAME; files = ""; open = 0; soft = 0; next }
     story == "" { next }
     /Files:/ { f = $0; sub(/.*Files:[ \t]*/, "", f); files = f; next }
     /^- \[ \]/ { open++; next }
