@@ -102,9 +102,10 @@ def host_ref(tmp, name, pieces):
             t += 2
         t += 20
     p = tmp / f"{name}.txt"
-    p.write_text("\n".join(lines + [f"{t + 500} shot", f"{t + 600} end"]) + "\n")
+    at = max(t + 500, 1400)                                    # (no pieces: past the 1.2 s start screen, as the device is)
+    p.write_text("\n".join(lines + [f"{at} shot", f"{at + 100} end"]) + "\n")
     run_host(p)
-    return rgb565(APP / f"build/host/{name}-{t + 500}.ppm")
+    return rgb565(APP / f"build/host/{name}-{at}.ppm")
 
 
 def replies(report):
