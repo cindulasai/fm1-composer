@@ -1,0 +1,3 @@
+COMMAND: sh prove mutants US-53
+MUTANTS: 0 tried, 0 killed, 0 survived (of 30 candidates in US-53, lines changed since ca1d61c)
+EXIT_CODE: 0
