@@ -1,14 +1,17 @@
 """US-47: a piece longer than 32 KB is received straight into the FM-1's flash (no 32 KB RAM copy), checked there and
 kept as one LIBRARY entry: fm1c push / list / pull against COMPOSER's own transfer code and library (tests/xfer_host),
-then LIBRARY in host mode on the same flash. (The frame-by-frame and power-cut cases: tests/xfer_test.c, lib_test.c.)"""
+then LIBRARY in host mode on the same flash. (The frame-by-frame and power-cut cases: tests/xfer_test.c, lib_test.c.)
+US-48: it plays, streamed from flash (play only): every note, sections, mutes / solos / tempo / macros; edits refused;
+a live send or a set's next piece takes over from it. (Frame for frame and STREAM LATE: tests/player_test.c.)"""
+import re
 import sys
 from conftest import APP, UI, lib_rows, run_host, screen_raw
 from test_cli import fm1c
 from test_link import host_bin, port  # noqa: F401  (the fixtures)
-from test_ui import script
+from test_ui import push, script
 
 sys.path.insert(0, str(APP / "tools"))
-from fm1c.piece import LONG_MAX, MAX_TICKS, Channel, Note, Piece, decode, encode  # noqa: E402
+from fm1c.piece import LONG_MAX, MAX_TICKS, Channel, Note, Piece, Section, decode, encode  # noqa: E402
 
 ROLES = ("lead", "counter", "chords", "pad", "bass", "drums", "percussion", "arp")
 
@@ -39,7 +42,7 @@ def test_47_2_push_then_pull_byte_for_byte_and_list_shows_its_size(tmp_path, por
     assert r.returncode == 0 and out.read_bytes() == data, r.stderr
 
 
-def test_47_2_library_lists_it_120k_and_opening_it_refuses_cleanly(tmp_path, port):
+def test_47_2_library_lists_it_120k_and_it_opens(tmp_path, port):
     flash = tmp_path / "flash.bin"
     f = tmp_path / "long.f1p"
     f.write_bytes(long_piece())
@@ -49,8 +52,7 @@ def test_47_2_library_lists_it_120k_and_opening_it_refuses_cleanly(tmp_path, por
     sizes = [t for ms, y, x, c, t in screen_raw(log) if y == UI.lib(0) + 2 and x >= 180]
     assert "120 KB" in sizes, sizes
     foot = [t for ms, y, x, c, t in screen_raw(log) if ms >= 1600 and y == UI.FOOT]
-    assert foot and foot[-1] == "TOO LONG TO PLAY YET", foot                      # (US-48 plays it); no crash
-    assert lib_rows(log)[0] == (True, "long")                                     # still LIBRARY
+    assert foot and foot[-1] == "PLAYING", foot                                   # (US-48: it plays, streamed)
 
 
 def test_47_3_longer_than_the_free_space_is_library_full_and_nothing_kept(tmp_path, port):
@@ -84,3 +86,149 @@ def test_47_3_too_long_for_any_library_is_refused_before_sending(tmp_path, port)
     f.write_bytes(b"F1P1" + bytes(LONG_MAX))
     r = fm1c("push", f, "--port", port)
     assert r.returncode == 2 and "is more than" in r.stderr and "Traceback" not in r.stderr, r.stderr
+
+
+# ---- US-48: playing a long piece, streamed from flash ----
+TRACE = '-DPL_TRACE(c,p,v)=printf("%u ms  ON %u %u %u\\n",(unsigned)fm1_ms,(unsigned)(c),(unsigned)(p),(unsigned)(v))'
+BTN = {"OCT_DOWN": 0, "OCT_UP": 1, "SEL": 3, "LFO": 5, "EDIT": 6, "HOME": 8, "SAVE": 9, "ARP": 10, "SEQ": 11,
+       "PLAY": 12, "REC": 13}
+KNOB2, KNOB3 = 3, 4
+STEP, TICK_MS = 6, 60000 / (300 * 96)            # a note every 6 ticks at 300 BPM
+
+
+def pitch(i, k):
+    return 36 + (i * 7 + k) % 60
+
+
+def dense(name="dense", per=2550):
+    """8 channels of `per` notes, one every 6 ticks, 300 BPM, sections A B C D, a silent bar at the end: 2550 ->
+    20,400 notes, 122 KB, 32 s"""
+    n = per * STEP + 384
+    chans = [Channel(r, [Note(i * STEP, pitch(i, k), 3, 90) for i in range(per)]) for k, r in enumerate(ROLES)]
+    secs = [Section(q * (n // 4) // 384 * 384, nm) for q, nm in enumerate("ABCD")]
+    return encode(Piece(name, 3000, n, chans, secs), LONG_MAX)
+
+
+def ons(log):
+    """[(ms, channel, pitch, velocity)] of each note-on (TRACE)"""
+    return [tuple(map(int, m)) for m in re.findall(r"^ *(\d+) ms  ON (\d+) (\d+) (\d+)$", log, re.M)]
+
+
+def foot(log, a=0, b=1 << 30):
+    return [t for ms, y, x, c, t in screen_raw(log) if a <= ms <= b and y == UI.FOOT]
+
+
+def played(tmp_path, name, data, steps, end, flash=None):
+    """data pushed, opened from LIBRARY and playing from t0; steps [(ms after t0, what)]: (log, t0)"""
+    lines, t = push(100, data)
+    t0 = t + 50
+    lines += [f"{t0} btn {BTN['PLAY']}"] + [f"{t0 + ms} {w}" for ms, w in steps]
+    log, _ = run_host(script(tmp_path, name, lines, int(t0 + end)), TRACE, env={"HOST_FLASH": str(flash)} if flash else None)
+    return log, t0
+
+
+def test_48_2_the_120k_piece_plays_to_its_end_every_note_play_only_shown(tmp_path):
+    data = dense()
+    assert len(data) > 120000
+    log, t0 = played(tmp_path, "long48a", data, [], 2550 * STEP * TICK_MS + 500)   # (the silent bar: before it loops)
+    on = ons(log)
+    for k in range(8):
+        ps = [p for ms, c, p, v in on if c == k]
+        assert ps == [pitch(i, k) for i in range(2550)], (k, len(ps))             # every note, in order, none twice
+    first = min(ms for ms, *_ in on)
+    last = max(ms for ms, *_ in on)
+    assert t0 <= first <= t0 + 20 and abs(last - first - 2549 * STEP * TICK_MS) < 15, (first, last)   # on time
+    heads = [t for ms, y, x, c, t in screen_raw(log) if y == UI.RIGHT and ms > t0]
+    assert "PLAY ONLY  300 BPM" in heads, heads                                    # beside its name
+    assert not [f for f in foot(log) if f.startswith("STREAM LATE")], foot(log)
+    pos = [t for ms, y, x, c, t in screen_raw(log) if y == UI.POS and ms > t0]
+    assert all(any(p.startswith(s + " ") for p in pos) for s in "ABCD"), "it plays through its sections"
+
+
+def test_48_2_sections_launch_mutes_solos_tempo_and_macros_work(tmp_path):
+    sect = dense()
+    steps = [(1000, "keys 4"), (1040, "keys 0"),                                      # mute channel 2
+             (2000, "keys 4"), (2040, "keys 0"),                                      # back on
+             (2500, f"btndown {BTN['SEL']}"), (2520, "keys 16"), (2560, "keys 0"), (2580, f"btnup {BTN['SEL']}"),   # solo 3
+             (3500, f"btndown {BTN['SEL']}"), (3520, "keys 16"), (3560, "keys 0"), (3580, f"btnup {BTN['SEL']}"),
+             (4000, f"enc {KNOB2} -100"),                                             # 300 -> 200 BPM
+             (5000, f"btndown {BTN['SEL']}"), (5020, f"enc {KNOB3} 50"), (5040, f"btnup {BTN['SEL']}"),   # ENERGY +50
+             (6000, f"keys {1 << 16}"), (6040, "keys 0")]                            # launch D
+    log, t0 = played(tmp_path, "long48b", sect, steps, 8000)
+    on = ons(log)
+    chans = lambda a, b: {c for ms, c, p, v in on if t0 + a <= ms <= t0 + b}
+    assert 1 not in chans(1060, 1990) and 1 in chans(2060, 2400), "a mute silences its channel, then it plays again"
+    assert chans(2600, 3490) == {2} and chans(3600, 3990) == set(range(8)), "a solo: only it"
+    def gap(a, b):                                                                    # ms between channel 1's notes
+        ms = [o[0] for o in on if o[1] == 0 and t0 + a <= o[0] <= t0 + b]
+        return [y - x for x, y in zip(ms, ms[1:])]
+    before, after = gap(3600, 3990), gap(4100, 4900)
+    mean = lambda g: sum(g) / len(g)                                                  # (host mode stamps whole ms)
+    assert 12 <= mean(before) <= 13 and 18 <= mean(after) <= 19.5, (before, after)   # 12.5 ms -> 18.75 ms a note
+    assert {v for ms, c, p, v in on if t0 + 3600 <= ms <= t0 + 4900} == {90}
+    assert {v for ms, c, p, v in on if t0 + 5100 <= ms <= t0 + 5900} == {127}, "ENERGY +50: 90 -> 127"
+    pos = [(ms, t) for ms, y, x, c, t in screen_raw(log) if y == UI.POS and ms > t0 + 6000]
+    d = [ms for ms, t in pos if t == "D 1:1"]
+    assert d and d[0] <= t0 + 6000 + 1200 + 50, pos[:5]                               # at the next bar line (200 BPM)
+    di = 3 * ((2550 * STEP + 384) // 4 // 384 * 384) // STEP                         # D's first note
+    nxt = [p for ms, c, p, v in on if c == 0 and ms >= d[0] - 15][:3]
+    assert pitch(di, 0) in nxt, (nxt, pitch(di, 0))
+
+
+def test_48_3_edits_on_a_long_piece_are_refused_nothing_changed(tmp_path, port):
+    data = dense()
+    f = tmp_path / "dense.f1p"
+    f.write_bytes(data)
+    assert fm1c("push", f, "--port", port).returncode == 0
+    flash = tmp_path / "flash.bin"
+    tries = [(200, f"btn {BTN['PLAY']}"),                                             # stopped, then each edit
+             (400, f"btn {BTN['EDIT']}"), (600, f"btn {BTN['LFO']}"), (800, f"btn {BTN['REC']}"),
+             (1000, f"btndown {BTN['SEL']}"), (1020, f"btn {BTN['OCT_UP']}"), (1060, f"btnup {BTN['SEL']}"),
+             (1200, f"btndown {BTN['SEL']}"), (1220, f"btn {BTN['OCT_DOWN']}"), (1260, f"btnup {BTN['SEL']}"),
+             (1400, f"enc {KNOB3} 1"),
+             (1600, f"btn {BTN['PLAY']}"), (1800, f"btn {BTN['EDIT']}"),                # and while playing
+             (2000, f"btn {BTN['PLAY']}"), (2200, f"btn {BTN['SAVE']}"), (2400, f"btn {BTN['HOME']}")]
+    log, _ = run_host(script(tmp_path, "long48c", ["100 btn 12"] + [f"{100 + ms} {w}" for ms, w in tries], 2800),
+                      env={"HOST_FLASH": str(flash)})
+    for ms, _ in tries[1:4] + [tries[5], tries[8], tries[10], tries[12]]:
+        fs = foot(log, 100 + ms, 100 + ms + 150)
+        assert fs and fs[-1] == "TOO LONG TO EDIT: PLAY ONLY", (ms, fs)
+    chips = {t for ms, y, x, c, t in screen_raw(log) if y == UI.CHIP and ms > 300}
+    assert not chips & {"EDIT", "STEPS", "IN", "REC"}, chips                         # never left the PLAYER
+    assert "UNSAVED: HOME AGAIN TO DISCARD" not in foot(log) and lib_rows(log, 2500)[0] == (True, "dense")
+    out = tmp_path / "back.f1p"
+    assert fm1c("pull", ids(port)[0], "-o", out, "--port", port).returncode == 0 and out.read_bytes() == data
+    assert "1 piece, " in fm1c("list", "--port", port).stdout                       # nothing added or changed
+
+
+def test_48_3_a_live_send_of_a_short_piece_onto_a_long_one(tmp_path):
+    from test_live_send import beta
+    short = beta()
+    lines, t = push(100, dense())
+    t0 = t + 50
+    more, _ = push(t0 + 1000, short)
+    lines += [f"{t0} btn {BTN['PLAY']}"] + more + [f"{t0 + 3500} btn {BTN['EDIT']}"]
+    log, _ = run_host(script(tmp_path, "long48d", lines, t0 + 4000), TRACE)
+    live = [ms for ms, y, x, c, txt in screen_raw(log) if y == UI.FOOT and txt == "LIVE: beta"]
+    assert live and live[0] < t0 + 2000 + 900, live                                  # at the long piece's next bar
+    on = ons(log)
+    assert {c for ms, c, p, v in on if live[0] + 50 <= ms <= t0 + 3400} == {0, 1, 2}, "beta's 3 channels play"
+    heads = [t for ms, y, x, c, t in screen_raw(log) if y == UI.RIGHT and ms > live[0]]
+    assert heads and not any("PLAY ONLY" in h for h in heads), heads
+    chips = [t for ms, y, x, c, t in screen_raw(log) if y == UI.CHIP and ms >= t0 + 3500]
+    assert "EDIT" in chips, "the short piece edits again"
+
+
+def test_48_3_a_set_plays_a_long_piece_then_a_short_one(tmp_path):
+    from test_setlist import tune
+    lines, t = push(100, tune("mid"))
+    more, t = push(t, dense("longset", 700))                                          # 33.8 KB, 8.75 s
+    lines += more
+    t0 = t + 50                                                                       # LIBRARY: longset, mid
+    steps = [(0, f"btn {BTN['ARP']}"), (50, "enc 0 1"), (100, f"btn {BTN['ARP']}"), (200, f"btn {BTN['SEQ']}")]
+    lines += [f"{t0 + ms} {w}" for ms, w in steps]
+    log, _ = run_host(script(tmp_path, "long48e", lines, int(t0 + 200 + 700 * STEP * TICK_MS + 800 + 2500)), TRACE)
+    fs = foot(log, t0 + 200)
+    assert "SET 1/2 longset" in fs and "SET 2/2 mid" in fs and fs[-1] == "SET DONE", fs
+    on = ons(log)
+    assert [p for ms, c, p, v in on if v == 100] == [69] * 4, "then mid plays its 4 notes"

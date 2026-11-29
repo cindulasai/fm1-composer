@@ -8,10 +8,10 @@
 
 static uint32_t now;                            /* the frame the current block starts at */
 typedef struct { uint32_t frame; uint8_t on, ch, pitch; } rec_t;
-static rec_t rec[20000];
+static rec_t rec[50000];
 static uint32_t nrec, nchoff, nhush;
-static void t_on(uint32_t ch, uint32_t p, uint32_t v) { if (nrec < 20000u) rec[nrec++] = (rec_t){now, 1, (uint8_t)ch, (uint8_t)p}; synth_on(ch, p, v); }
-static void t_off(uint32_t ch, uint32_t p) { if (nrec < 20000u) rec[nrec++] = (rec_t){now, 0, (uint8_t)ch, (uint8_t)p}; synth_off(ch, p); }
+static void t_on(uint32_t ch, uint32_t p, uint32_t v) { if (nrec < 50000u) rec[nrec++] = (rec_t){now, 1, (uint8_t)ch, (uint8_t)p}; synth_on(ch, p, v); }
+static void t_off(uint32_t ch, uint32_t p) { if (nrec < 50000u) rec[nrec++] = (rec_t){now, 0, (uint8_t)ch, (uint8_t)p}; synth_off(ch, p); }
 static void t_choff(uint32_t ch) { nchoff++; synth_ch_off(ch); }
 static void t_hush(void) { nhush++; synth_hush(); }
 #define PL_NOTE_ON t_on
@@ -859,8 +859,146 @@ static void test_34_4_newer_wins_bar_line_moved_bytes_dropped_channels(void)
     printf("34.4 the newer of two armed pieces wins, once; armed on a bar line: the next; dropped / muted channels; moved bytes\n");
 }
 
+/* ---- US-48: a piece streamed from flash ---- */
+static uint8_t fl48[130000];                    /* "flash": the piece as the library keeps it */
+static uint8_t head48[PIECE_HEAD_MAX];          /* what RAM holds of it: its head */
+static uint32_t fl48_n, rd_calls, rd_irq;
+static int in_irq;
+static int rd48(uint32_t off, uint8_t *dst, uint32_t n)
+{
+    rd_calls++;
+    if (in_irq) rd_irq++;                       /* (a flash read from the interrupt: the test fails) */
+    if (off > fl48_n || n > fl48_n - off) return -1;
+    memcpy(dst, fl48 + off, n);
+    return 0;
+}
+/* nch channels of per notes into fl48: chord notes a tick, a tick every step; tempo: its length */
+static uint32_t build48(uint32_t nch, const uint32_t *per, const uint32_t *step, const uint32_t *chord, uint32_t tempo)
+{
+    uint32_t off = PIECE_HDR + nch * PIECE_CHREC, ch, j, len = 1;
+    memset(fl48, 0, sizeof fl48);
+    for (ch = 0; ch < nch; ch++) {
+        uint32_t end = (per[ch] - 1u) / chord[ch] * step[ch] + 2u;
+        if (end > len) len = end;
+    }
+    memcpy(fl48, "F1P1", 4); fl48[4] = 1; fl48[5] = (uint8_t)nch; put16(fl48 + 8, tempo); put16(fl48 + 10, 96); put32(fl48 + 12, len);
+    memcpy(fl48 + 16, "long", 4);
+    for (ch = 0; ch < nch; ch++) {
+        uint8_t *c = fl48 + PIECE_HDR + ch * PIECE_CHREC;
+        uint32_t t = 0;
+        c[0] = ROLE_PAD; c[1] = 255; c[2] = 100; c[3] = 64;
+        put32(c + 8, per[ch]); put32(c + 12, off);
+        for (j = 0; j < per[ch]; j++) {
+            uint32_t tk = j / chord[ch] * step[ch];
+            put16(fl48 + off, tk - t); put16(fl48 + off + 2, 1);
+            fl48[off + 4] = (uint8_t)(40u + j % chord[ch] * 5u + (j / chord[ch] * 7u + ch) % 24u); fl48[off + 5] = 100;
+            t = tk; off += 6;
+        }
+    }
+    put32(fl48 + 40, off + 4);
+    put32(fl48 + off, piece_crc32(fl48, off));
+    return fl48_n = off + 4;
+}
+static uint32_t pitch48(uint32_t ch, uint32_t j, uint32_t chord) { return 40u + j % chord * 5u + (j / chord * 7u + ch) % 24u; }
+static int load48(void)                         /* (main loop) checked where it lies, loaded streamed */
+{
+    memcpy(head48, fl48, sizeof head48);
+    return piece_check_at(head48, fl48_n, rd48) == PE_OK && player_load_stream(head48, fl48_n, rd48) == 0;
+}
+/* blocks: the main loop (player_stream) before each, but for blocks [hold, hold + nhold); the interrupt marked */
+static void run48(uint32_t frames, int streamed, uint32_t hold, uint32_t nhold)
+{
+    uint32_t f, b = 0;
+    for (f = 0; f < frames; f += CTL, b++) {
+        if (streamed && (b < hold || b >= hold + nhold)) player_stream();
+        in_irq = 1;
+        player_tick(CTL);
+        in_irq = 0;
+        now += CTL;
+    }
+}
+
+static void test_48_1_streamed_plays_the_same_note_calls_as_from_ram(void)
+{
+    static rec_t a[50000];
+    uint32_t per[8], step[8], chord[8], n, na, i, same, ch;
+    for (ch = 0; ch < 8; ch++) { per[ch] = 620; step[ch] = 6; chord[ch] = 1; }
+    n = build48(8, per, step, chord, 3000);
+    CHECK(n > 29000u && n <= PIECE_MAX_BYTES, "a 30 KB piece: %u", n);
+    memcpy(pb, fl48, n);
+    reset();                                    /* from RAM */
+    CHECK(piece_check(pb, n) == PE_OK && player_load(pb) == 0, "RAM load");
+    pl_loop = 0;
+    player_play();
+    run48(frame_of(4000, 3000), 0, 0, 0);
+    memcpy(a, rec, nrec * sizeof rec[0]);
+    na = nrec;
+    reset();                                    /* streamed, from "flash" */
+    rd_calls = rd_irq = 0;
+    CHECK(load48(), "streamed load");
+    pl_loop = 0;
+    player_play();
+    run48(frame_of(4000, 3000), 1, 0, 0);
+    for (i = 0, same = nrec == na; same && i < na; i++)
+        same = a[i].frame == rec[i].frame && a[i].on == rec[i].on && a[i].ch == rec[i].ch && a[i].pitch == rec[i].pitch;
+    CHECK(na == 2u * 8u * 620u && same, "30 KB: the same %u note calls frame for frame (streamed %u, first differs at %u)", na, nrec, i);
+    CHECK(rd_irq == 0 && rd_calls > 8u * 620u / PL_WEV, "only the main loop read flash: %u reads, %u from the interrupt", rd_calls, rd_irq);
+    CHECK(sizeof pl_win <= 4096u, "the windows: %u B", (unsigned)sizeof pl_win);
+
+    for (ch = 0; ch < 8; ch++) { per[ch] = 2550; step[ch] = 6; chord[ch] = 1; }
+    n = build48(8, per, step, chord, 3000);     /* 120 KB: against an offline render of its notes */
+    reset();
+    rd_calls = rd_irq = 0;
+    CHECK(n > 120000u && load48(), "a 120 KB piece loads streamed: %u", n);
+    pl_loop = 0;
+    player_play();
+    run48(frame_of(2550u * 6u + 200u, 3000), 1, 0, 0);
+    for (ch = 0; ch < 8; ch++) {
+        uint32_t k = 0, ok = 1;
+        for (i = 0; i < nrec; i++) {
+            if (!rec[i].on || rec[i].ch != ch) continue;
+            ok = ok && k < 2550u && rec[i].pitch == pitch48(ch, k, 1) && near_frame(rec[i].frame, frame_of(k * 6u, 3000));
+            k++;
+        }
+        CHECK(k == 2550u && ok, "120 KB channel %u: %u of 2550 notes, each its pitch at its frame: %u", ch, k, ok);
+    }
+    CHECK(rd_irq == 0 && player_late() == 0, "no flash read from the interrupt (%u), none late (%u)", rd_irq, player_late());
+    printf("48.1 streamed = RAM frame for frame (30 KB), a 120 KB piece = its offline render, the interrupt reads only RAM\n");
+}
+
+static void test_48_3_a_window_not_refilled_in_time_makes_notes_late_never_wrong(void)
+{
+    uint32_t per[2] = {2000, 50}, step[2] = {1, 10}, chord[2] = {4, 1}, ch, i, late = 0, early = 0;
+    build48(2, per, step, chord, 3000);
+    reset();
+    rd_calls = rd_irq = 0;
+    CHECK(load48(), "load");
+    pl_loop = 0;
+    player_play();
+    run48(frame_of(600, 3000), 1, 100, (44100u / 20u + CTL - 1u) / CTL);   /* the main loop held 50 ms */
+    for (ch = 0; ch < 2; ch++) {
+        uint32_t k = 0, ok = 1;
+        for (i = 0; i < nrec; i++) {
+            uint32_t exact;
+            if (!rec[i].on || rec[i].ch != ch) continue;
+            exact = frame_of(k / chord[ch] * step[ch], 3000);
+            ok = ok && k < per[ch] && rec[i].pitch == pitch48(ch, k, chord[ch]);   /* the right note, in order */
+            if (rec[i].frame + CTL <= exact) early++;
+            if (rec[i].frame > exact) late += ch == 0 ? 1u : 1000u;
+            k++;
+        }
+        CHECK(k == per[ch] && ok, "channel %u: all %u notes, each the right one: %u (%u)", ch, per[ch], ok, k);
+    }
+    CHECK(early == 0 && late > 0 && late < 1000u, "the starved channel's notes late (%u), the other on time, none early (%u)", late, early);
+    CHECK(player_late() > 0 && player_late() == late, "STREAM LATE counted: %u (%u late)", player_late(), late);
+    CHECK(rd_irq == 0, "no flash read from the interrupt");
+    printf("48.3 a window not refilled in time (main loop held 50 ms): its notes wait, late not wrong, STREAM LATE counted\n");
+}
+
 int main(void)
 {
+    test_48_1_streamed_plays_the_same_note_calls_as_from_ram();
+    test_48_3_a_window_not_refilled_in_time_makes_notes_late_never_wrong();
     test_34_1_live_switch_at_the_next_bar_no_hanging_note_no_gap();
     test_34_4_newer_wins_bar_line_moved_bytes_dropped_channels();
     test_30_1_a_v8_piece_renders_bit_identical();

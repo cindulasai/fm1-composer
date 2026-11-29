@@ -119,12 +119,28 @@ static void midi_in(int main_loop)
 static void app_idle(void)
 {
     if (idle_ok) midi_in(0);
+    player_stream();                            /* (US-48: a long redraw keeps the windows filled too) */
 }
 
 static uint32_t status_n;                       /* (each set_status: LIBRARY shows what its own buttons said) */
 static const char *lib_msg;
 static void set_status(const char *s) { status = s; status_n++; dirty |= D_FOOT; }
 static int32_t clampi(int32_t v, int32_t lo, int32_t hi) { return v < lo ? lo : v > hi ? hi : v; }
+
+/* (US-48) a piece longer than play_buf: its head in play_buf, the rest streamed from flash (player.c); play only */
+#define LONG_NONE 0xFFFFFFFFu
+static uint32_t long_id = LONG_NONE, late_seen;
+static int long_rd(uint32_t off, uint8_t *dst, uint32_t n)
+{
+    int i = lib_find(long_id);
+    return i < 0 ? LIB_NONE : lib_pread((uint32_t)i, off, dst, n);
+}
+static int play_only(void)                      /* 1: the piece is streamed, the edit refused (nothing changed) */
+{
+    if (long_id == LONG_NONE) return 0;
+    set_status("TOO LONG TO EDIT: PLAY ONLY");
+    return 1;
+}
 
 static void post(uint32_t op, uint32_t ch, uint32_t a, uint32_t b)
 {
@@ -188,6 +204,7 @@ static void voice_turn(int32_t dm, int32_t dg)
     static const uint8_t ORDER[VM_N] = {VM_AUTO, VM_POLY, VM_MONO, VM_LEGATO};
     uint32_t vm = piece_mode(play_buf, sel), i, g = ch_rec(sel)[PIECE_CH_GLIDE];
     int r = ED_OK;
+    if (play_only()) return;
     for (i = 0; i < VM_N && ORDER[i] != vm; i++) {}
     if (dm) vm = ORDER[clampi((int32_t)i + dm, 0, (int32_t)VM_N - 1)];
     if (dg) {
@@ -341,6 +358,7 @@ static void lv_take(void)
     player_hold();
     for (k = 0; k < n; k++) play_buf[k] = xf_buf[k];
     player_moved(play_buf);
+    long_id = LONG_NONE;                        /* (US-48: a live-sent piece is all in RAM) */
     xfer_taken();
     for (ch = 0; ch < PIECE_MAX_CH; ch++) {
         role[ch] = lv_tab[ch].role;
@@ -401,7 +419,7 @@ static void lv_poll(uint32_t playing)
     else lv_prepare(0);
 }
 
-/* open library entry i: copy it to RAM, check it, load the player, apply the saved choices */
+/* open library entry i: copy it to RAM (or its head: streamed), check it, load the player, apply the saved choices */
 static int open_piece(uint32_t i)
 {
     const lib_entry_t *e = lib_entry(i);
@@ -412,10 +430,16 @@ static int open_piece(uint32_t i)
     if (mac_e || mac_s) { mac_e = 0; mac_s = 0; player_macros(0, 0); }   /* (US-45) a new piece: no macros */
     player_stop();
     while (player_playing()) platform_poll();
-    if ((n = lib_read(i, play_buf, sizeof play_buf)) < 0 || piece_check(play_buf, (uint32_t)n) || player_load(play_buf)) {
-        set_status(e->len > sizeof play_buf ? "TOO LONG TO PLAY YET" : "CANNOT READ THIS PIECE");   /* (US-47: US-48 plays it) */
+    long_id = e->len > sizeof play_buf ? e->id : LONG_NONE;
+    if (long_id != LONG_NONE ? lib_pread(i, 0, play_buf, PIECE_HEAD_MAX) || piece_check_at(play_buf, e->len, long_rd) ||
+                                   player_load_stream(play_buf, e->len, long_rd)
+                             : (n = lib_read(i, play_buf, sizeof play_buf)) < 0 || piece_check(play_buf, (uint32_t)n) ||
+                                   player_load(play_buf)) {
+        long_id = LONG_NONE;
+        set_status("CANNOT READ THIS PIECE");
         return -1;
     }
+    late_seen = 0;
     loaded_id = e->id;
     lk_keys_off();
     lk_midi_off();
@@ -657,6 +681,7 @@ static void player_input(uint32_t pressed, uint32_t keys)
                                                  * other button: the main loop keeps it) */
     if ((fm1_in.buttons & 1u << BTN_SEL) && (pressed & (1u << BTN_OCT_UP | 1u << BTN_OCT_DOWN))) {
         static char b[40];
+        if (play_only()) return;
         if (pressed & 1u << BTN_OCT_UP) chan_add();
         else if (pl_v.nch < 2u) set_status("A SONG NEEDS 1 CHANNEL");
         else { rm_ask = sel + 1u; ui_fmt(b, sizeof b, "REMOVE CH %u? PLAY = YES", sel + 1u); set_status(b); }
@@ -666,7 +691,7 @@ static void player_input(uint32_t pressed, uint32_t keys)
         rc_end(play_buf, ED_OK);
         pressed &= ~(1u << BTN_REC);
     }
-    if (pressed & 1u << BTN_REC) rc_arm(sel);
+    if ((pressed & 1u << BTN_REC) && !play_only()) rc_arm(sel);
     if (pressed & 1u << BTN_GLO) { rc.replace ^= 1u; rc_label(); }
     if ((d = fm1_enc_take(ENC_ALGORITHM))) { rc.quant = (uint32_t)clamp((int32_t)rc.quant + d, 0, 4); rc_label(); }
     if (pressed & 1u << BTN_PLAY) {
@@ -677,7 +702,7 @@ static void player_input(uint32_t pressed, uint32_t keys)
         if (player_playing()) { save_pending = 1; set_status("SAVES WHEN STOPPED"); }
         else save_all();
     }
-    if (pressed & 1u << BTN_EDIT) {
+    if ((pressed & 1u << BTN_EDIT) && !play_only()) {
         uint32_t g = GRID[ed_gi];
         if (player_playing()) ed_tick = player_pos() - player_pos() % (16u * g);
         ed_tick -= ed_tick % g;
@@ -687,7 +712,7 @@ static void player_input(uint32_t pressed, uint32_t keys)
         set_status(player_playing() ? "STOP TO EDIT" : "");
         return;
     }
-    if (pressed & 1u << BTN_LFO) {              /* STEPS, from the playing section's start */
+    if ((pressed & 1u << BTN_LFO) && !play_only()) {   /* STEPS, from the playing section's start */
         uint32_t s = player_section();
         st_base = s < pl_v.nsect ? piece_sect_start(&pl_v, s) : 0u;
         st_step = 0;
@@ -1162,8 +1187,14 @@ static void app_main(void)
         uint32_t rel, pressed, keys, playing;
         const char *rc_left;
         platform_poll();
+        player_stream();                        /* (US-48) a streamed piece's windows, ahead of the interrupt */
         midi_in(1);
         playing = (uint32_t)player_playing();
+        if (player_late() != late_seen) {       /* (US-48) notes that waited for the stream */
+            static char lb[24];
+            late_seen = player_late();
+            if (late_seen) { ui_fmt(lb, sizeof lb, "STREAM LATE %u", late_seen); set_status(lb); }
+        }
 #ifdef UX_MAX
         {                                       /* a frame from the MIDI jack: the same transfer as USB */
             const uint8_t *sp;
@@ -1299,7 +1330,8 @@ static void app_main(void)
                     ui_fmt(k4, sizeof k4, "%u", (uint32_t)ch_rec(sel)[PIECE_CH_GLIDE]);
                 }
                 ui_player_t p = {title, status, pl_v.nch, sel, mute, solo, tempo_x10, player_pos(), role, snd,
-                                 &pl_v, player_section(), player_queued(), sloop, rc.mode, player_playing(), k3l, k3, k4l, k4};
+                                 &pl_v, player_section(), player_queued(), sloop, rc.mode, player_playing(), k3l, k3, k4l, k4,
+                                 long_id != LONG_NONE ? "PLAY ONLY" : 0};
                 ui_player(dirty, &p);
             }
             idle_ok = 0;

@@ -299,6 +299,7 @@ typedef struct {
     uint32_t rec;                               /* REC: 0 off, 1 counting in, 2 recording */
     uint32_t playing;
     const char *k3l, *k3v, *k4l, *k4v;          /* what KNOB 3 / 4 set now (the voice, or KEYS' scale and root) */
+    const char *tag;                            /* (US-48) beside the name: "PLAY ONLY" (a streamed piece), or 0 */
 } ui_player_t;
 
 /* the sections as pills: from the one before the playing one, as many as fit: "N NAME"; LOOP first when it is on */
@@ -331,6 +332,7 @@ static void ui_player(uint32_t dirty, const ui_player_t *p)
     if (dirty & (D_ALL | D_HEAD | D_POS)) {
         if (p->tempo_x10 % 10u) ui_fmt(b, sizeof b, "%u.%u BPM", p->tempo_x10 / 10u, p->tempo_x10 % 10u);
         else ui_fmt(b, sizeof b, "%u BPM", p->tempo_x10 / 10u);
+        if (p->tag) { char tb[40]; ui_fmt(tb, sizeof tb, "%s  %s", p->tag, b); ui_fmt(b, sizeof b, "%s", tb); }
         if (p->rec) u_head(p->rec == 1u ? "IN" : "REC", C_REC, C_TXT, p->name, b, p->playing ? 1 : 2);
         else u_head(p->playing ? "PLAY" : "STOP", p->playing ? C_ACC : C_LIFT, p->playing ? C_INK : C_SUB, p->name, b,
                     p->playing ? 1 : 2);

@@ -239,7 +239,11 @@ unsaved takes its place, and the one before is never saved (no flash write while
 A piece over 32 KB (up to the library's free space) goes straight into the FM-1's flash as it arrives, is checked
 there and kept as one LIBRARY entry (its size shown, e.g. `120 KB`); `fm1c pull` reads it back byte for byte. Push it
 while stopped (`stop playback first`); one longer than the free space is refused (`library full`) and nothing is kept,
-nor is anything kept of a transfer cut short. Such a piece does not play yet: opening it says `TOO LONG TO PLAY YET`.
+nor is anything kept of a transfer cut short. Such a piece plays streamed from flash: PLAYER shows `PLAY ONLY` beside
+its name, and sections, mutes, solos, tempo and the macros work as for any piece, but EDIT, STEPS, REC, voice / glide
+and adding or removing a channel say `TOO LONG TO EDIT: PLAY ONLY` and change nothing. A live send or a set's next
+piece takes over from it as usual. If the stream ever falls behind, a note sounds late (never a wrong one) and the
+footer says `STREAM LATE <n>`.
 
 ## Limits, measured
 

@@ -210,7 +210,8 @@ static void piece_sect_name(const piece_view_t *v, uint32_t i, char *out)   /* o
     out[PIECE_SNAME] = 0;
 }
 
-static void piece_cursor(const piece_ch_t *c, piece_cur_t *cur) { cur->p = c->ev; cur->left = c->nev; cur->tick = 0; }
+/* (US-48: a streamed piece's view has ev 0: read this way, it has no notes; player.c reads it through its windows) */
+static void piece_cursor(const piece_ch_t *c, piece_cur_t *cur) { cur->p = c->ev; cur->left = c->ev ? c->nev : 0u; cur->tick = 0; }
 
 static int piece_next(piece_cur_t *cur, piece_note_t *n)        /* 1 = a note in *n, 0 = the end; rests skipped */
 {
