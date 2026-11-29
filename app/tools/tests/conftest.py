@@ -21,11 +21,113 @@ def screen(log):
     return [(ms, y, txt) for ms, y, _, _, txt in screen_full(log)]
 
 
-def screen_full(log):
-    """[(ms, y, x, colour RGB565, text)]"""
+def screen_raw(log):
+    """[(ms, y, x, colour RGB565, text)] exactly as drawn"""
     import re
     return [(int(m[1]), int(m[2]), int(m[3]), int(m[4], 16), m[5])
             for m in re.finditer(r"^ *(\d+) ms  SCREEN (\d+) (\d+) ([0-9A-F]{4}) ?(.*)$", log, re.M)]
+
+
+def screen_full(log):
+    """[(ms, y, x, colour RGB565, text)], a list row's text marked as the pick ("> name", ">1", ">REVERB") when it is
+    drawn amber, else "  name", " 1", " REVERB": the screen read as rows of text (US-55 shows the pick by colour)"""
+    out = []
+    for ms, y, x, c, txt in screen_raw(log):
+        on = c == UI.ACC
+        if x == 18 and any(y == UI.lib(i) for i in range(UI.LIB_ROWS)) or x == 20 and any(y == UI.ns(i) for i in range(8)):
+            txt = ("> " if on else "  ") + txt
+        elif x == 16 and 58 <= y < 188 or x == 14 and any(y == UI.fx(k) for k in range(6)):
+            txt = (">" if on else " ") + txt
+        out.append((ms, y, x, c, txt))
+    return out
+
+
+def rgb565(r, g, b):
+    return (r >> 3) << 11 | (g >> 2) << 5 | b >> 3
+
+
+class UI:
+    """firmware/src/ui.c's layout (US-55): the y (and x) each kind of text is drawn at, the colours that mean something"""
+    CHIP, TITLE, RIGHT = 6, 4, 6               # the header: the screen's name in its chip, what is open, the figure
+    KB_LAB, KB_VAL = 192, 205                  # the knob bar: labels over values, cells 60 px wide from x 2
+    FOOT = 224                                 # the status line
+    POS, SECT = 28, 60                         # PLAYER: bar:beat, the section pills
+    ACC, TXT, SUB, DIM, REC, PLAY = (rgb565(255, 176, 32), rgb565(242, 242, 238), rgb565(150, 156, 168),
+                                     rgb565(86, 92, 104), rgb565(255, 72, 72), rgb565(90, 170, 255))
+    INK = rgb565(28, 20, 4)                    # text on an amber chip / pill (the playing section)
+    LIB_ROWS = 5
+    EMPTY = 74                                 # LIBRARY EMPTY
+    NS_COUNT = 30                              # NEW SONG: "4 CHANNELS"
+    ST_INFO, ST_LOOP = 141, 167                # STEPS: the cursor's step, the loop and swing (PLAY n at the right)
+
+    @staticmethod
+    def lib(i):                                # LIBRARY row i (from the top shown): the name at x 18, its size at x 180
+        return 34 + 31 * i
+
+    @staticmethod
+    def strip(ch, sections=False):             # PLAYER channel ch: role at x 28, sound at x 96, M / S at x 219
+        pitch = 13 if sections else 16
+        return (80 if sections else 60) + ch * pitch + (pitch - 15) // 2
+
+    @staticmethod
+    def badge(ch, sections=False):             # PLAYER channel ch's M / S
+        pitch = 13 if sections else 16
+        return (80 if sections else 60) + ch * pitch + (pitch - 14) // 2 + 2
+
+    @staticmethod
+    def fx(k):                                 # FX row k: the name at x 14, the value at x 192
+        return 34 + 26 * k
+
+    @staticmethod
+    def ns(i):                                 # NEW SONG channel i: "N ROLE" at x 20
+        return 53 + 17 * i
+
+
+def knobs(log, t0=0, t1=1 << 30):
+    """the knob bar as last drawn in [t0, t1]: [(label, value)] x 4 ("" for an empty cell)"""
+    lab, val = [""] * 4, [""] * 4
+    for ms, y, x, _, txt in screen_raw(log):
+        if t0 <= ms <= t1 and y in (UI.KB_LAB, UI.KB_VAL) and (x - 2) % 60 == 0:
+            if y == UI.KB_LAB and x == 2:      # (every bar begins with cell 1: a new bar, empty cells logged as none)
+                lab, val = [""] * 4, [""] * 4
+            (lab if y == UI.KB_LAB else val)[(x - 2) // 60] = txt
+    return list(zip(lab, val))
+
+
+def knob_bars(log, t0=0, t1=1 << 30):
+    """every knob bar drawn in [t0, t1], in order: [[(label, value)] x 4]"""
+    bars = []
+    for ms, y, x, _, txt in screen_raw(log):
+        if t0 <= ms <= t1 and y in (UI.KB_LAB, UI.KB_VAL) and (x - 2) % 60 == 0:
+            if y == UI.KB_LAB and x == 2:
+                bars.append([["", ""] for _ in range(4)])
+            if bars:
+                bars[-1][(x - 2) // 60][y == UI.KB_VAL] = txt
+    return [[tuple(c) for c in b] for b in bars]
+
+
+def step_lens(log, t0=0, t1=1 << 30):
+    """STEPS' cursor step as each pass in [t0, t1] drew it: "LEN n  VEL n" (the knob bar), "  SLIDE" when its pill shows"""
+    out, slide = [], {ms for ms, y, x, c, txt in screen_raw(log) if txt == "SLIDE" and UI.ST_INFO <= y < UI.ST_LOOP}
+    by = {}
+    for ms, y, x, _, txt in screen_raw(log):
+        if t0 <= ms <= t1 and y == UI.KB_VAL and x in (62, 122):
+            by.setdefault(ms, {})[x] = txt
+    for ms in sorted(by):
+        if set(by[ms]) == {62, 122}:
+            out.append(f"LEN {by[ms][62]}  VEL {by[ms][122]}" + ("  SLIDE" if ms in slide else ""))
+    return out
+
+
+def lib_rows(log, t0=0, t1=1 << 30):
+    """LIBRARY's rows as last drawn in [t0, t1]: [(picked, name)], top first (picked: drawn amber)"""
+    rows = {}
+    for ms, y, x, c, txt in screen_raw(log):
+        if t0 <= ms <= t1 and x == 18 and any(y == UI.lib(i) for i in range(UI.LIB_ROWS)):
+            if y == UI.lib(0):
+                rows = {}
+            rows[y] = (c == UI.ACC, txt)
+    return [rows[k] for k in sorted(rows)]
 
 
 def wav_frames(path):

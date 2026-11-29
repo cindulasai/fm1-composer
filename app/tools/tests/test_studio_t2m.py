@@ -57,6 +57,7 @@ def test_16_2_make_it_asks_the_ai_and_opens_the_piece(studio):
     assert v["title"] == "Dusty Rain" and len(v["tracks"]) >= 3
     roll = re.search(r"Piano roll.*?(\d+) notes", f.inner_text("body"), re.S)
     assert roll and int(roll.group(1)) > 0                                # text2midi's piano roll, with notes in it
+    f.locator("text=Written with MiniMax · MiniMax-M3.1-Flash.").first.wait_for(timeout=5000)   # which model wrote it
 
 
 def test_16_3_takes_lock_undo_redo_reseed_as_in_text2midi(studio):
@@ -134,6 +135,7 @@ def test_16_5_no_key_says_so_and_uses_the_offline_reader(studio):
     make(f)
     f.locator("text=No AI model is set up").first.wait_for(timeout=30000)
     assert not calls
+    assert "Written with" not in f.inner_text("body")                     # (no model wrote it)
 
 
 def test_16_5_projects_round_trip_and_reload_mid_flow(studio):
@@ -226,3 +228,14 @@ def test_16_5_test_ai_without_a_model_and_deepseeks_request(studio):
     r = calls[-1]
     assert r.url == "https://api.deepseek.com/chat/completions" and r.headers["authorization"] == "Bearer dk-test"
     assert r.post_data_json["max_tokens"] == 8000 and "reasoning_split" not in r.post_data_json
+
+
+def test_16_5_a_long_title_is_saved_under_text2midis_40_character_name(studio):
+    b = json.loads(brief_text())
+    b["identity"]["title"] = "Abcdefghij Klmnopqrst Uvwxyzabcd Efghijklmn Opqrstuvwx"
+    page, _, _ = studio(script=[("reply", json.dumps(b))])
+    f = frame(page)
+    make(f)
+    f.locator("h2", has_text="Abcdefghij").wait_for(timeout=30000)
+    name = f.evaluate("() => window.studioInvoke('save_project')")
+    assert name.startswith("abcdefghij-klmnopqrst-uvwxyzabcd-efghijk-")   # main.rs project_file_name: 40 characters

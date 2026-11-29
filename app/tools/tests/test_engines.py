@@ -5,7 +5,7 @@ tests/synth_test.c; the FM1_STRICT run of 20.6 is test_emu.py."""
 import re, subprocess, sys
 from pathlib import Path
 
-from conftest import APP, run_host, screen, wav_frames
+from conftest import APP, UI, run_host, screen, wav_frames
 from test_fm6 import provenance, push                     # (it puts tools/ on the path: fm1c)
 from test_ui import catalog
 from fm1c.piece import Piece, Channel, Note, encode  # noqa: E402
@@ -36,9 +36,10 @@ BTN_PLAY, ENC_PRESETS, SAW_LEAD, KITS = 12, 6, 3, 32
 
 def test_20_4_presets_reach_phys_digital_voice_strip_names_wav_sounds(tmp_path):
     names = catalog(tmp_path)
-    firsts = {"PHYS": 80, "DIGITAL": 80 + 26, "VOICE": 80 + 26 + 22}           # (v5 ids: after FM6's 72..79)
-    assert len(names) == 80 + 26 + 22 + 7
-    assert [names[i] for i in firsts.values()] == ["BELL TREE", "RHODES", "CHOIR AAH"]
+    firsts = {"PHYS": 80, "DIGITAL": 80 + 26, "VOICE": 80 + 26 + 22,         # (v5 ids: after FM6's 72..79)
+              "SAMPLE": 80 + 26 + 22 + 7}                                     # (v11, US-35: PIANO STRINGS HORNS)
+    assert len(names) == 80 + 26 + 22 + 7 + 3
+    assert [names[i] for i in firsts.values()] == ["BELL TREE", "RHODES", "CHOIR AAH", "PIANO"]
     notes = [Note(t * 96, 60 + (t % 4) * 2, 90, 110) for t in range(64)]
     data = encode(Piece("eng", 1200, 64 * 96, [Channel("lead", notes)]))
     lines, t = push(100, data)
@@ -52,6 +53,6 @@ def test_20_4_presets_reach_phys_digital_voice_strip_names_wav_sounds(tmp_path):
     s = screen(log)
     f = wav_frames(wav)
     for ms, eng, sid, _ in turns:
-        assert (64, names[sid]) in [(y, txt) for m, y, txt in s if ms <= m < ms + 1000], f"the strip shows {eng}'s {names[sid]}"
+        assert (UI.strip(0), names[sid]) in [(y, txt) for m, y, txt in s if ms <= m < ms + 1000], f"the strip shows {eng}'s {names[sid]}"
         x = f[int((ms + 300) / 1000 * 44100) * 2:int((ms + 900) / 1000 * 44100) * 2]
         assert max(abs(v) for v in x) > 1000 and sum(v * v for v in x) / len(x) > 1e4, f"{eng} {names[sid]} is heard"

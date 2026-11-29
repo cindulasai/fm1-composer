@@ -18,6 +18,8 @@ rather than a live groovebox, and is built on the same community platform (Dingh
 > **Status:** developed and tested in the emulator [fm1-emu](https://github.com/joakimeriksson/fm1-emu)
 > (including its on-chip timing mode). It has **not yet been run on a real FM-1**. Installing a community
 > firmware on hardware is at your own risk.
+> Both FM-1 flash chips are supported: the original Puya P25Q80 and the UC25HQ80 in newer units
+> (JEDEC 0xB36014), by the app and by its update loader; the build refuses firmware that does not check for both.
 
 ## Quick start (in the emulator)
 
@@ -48,6 +50,19 @@ One page, two apps you may already know, joined by a MIDI cable:
   Describe the music and press **Make it**, or pick an example. Reroll any part, try takes, lock what you like, undo,
   and hear it with **Play**. text2midi's composer runs in the page (compiled to WebAssembly); the AI is called straight
   from the page with your own key.
+- **Prompt ideas**, in text2midi's prompt box (no AI involved): as you type, grey text finishes your word and adds
+  what the prompt still lacks (a style, instruments, a key, a tempo, a scene, an arrangement idea). **Tab** takes it,
+  **→** takes one word, **Esc** hides it. Typos are fixed (`lofy` → lofi); a tradition or instrument steers it
+  (`sitar`, `kora`, `salsa`, `gamelan`: 34 traditions, 66 genre flavours). **Surprise me** writes a whole new prompt,
+  never repeating a recent style, key and tempo; **Another idea** and the idea buttons offer more. A line under the box
+  says what text2midi's keyword reader will take from it (`text2midi hears: Lo-fi hip hop · D minor · 80 bpm`).
+- **The mixer**, on the notes panel: each part has a volume fader beside its M / S buttons and an **FX** button
+  (pan, a 3-band EQ, a compressor, a reverb send), and **Master** sets the whole mix. You hear it in Play.
+  **Send to FM-1** takes each part's volume (× Master) and pan along, as that channel's volume and pan on the FM-1
+  (the report lists each change). Mute, solo and the effects stay Studio's (SoundCraft's DSP, MIT OR Apache-2.0):
+  the FM-1 has its own. Double-click a fader to put it back; settings stay with each piece while the page is open.
+  The mix is soft-clipped, never past full scale.
+- **The FM-1's sampled sounds in Play.** A part that Send puts on the FM-1 as PIANO, STRINGS or HORNS plays those very samples in Studio too: the tables are built from the firmware's own `engines/felucca_samples.h`, and Studio decodes them exactly as the firmware does (tested sample for sample). The envelope and the mix around them are Studio's own, so Play sounds like the FM-1's sampled sets without being identical to them. A part on another sound plays Studio's preview sound; a build without the tables says so and uses the preview.
 - **Right: [fm1-emu](https://github.com/joakimeriksson/fm1-emu)'s own page**, the FM-1 emulator, running COMPOSER.
   Studio shows up in its **MIDI in** list as "COMPOSER Studio", like a MIDI keyboard would.
 - **Send to FM-1** fits text2midi's piece to the FM-1 (every change is listed) and plays it into that cable, into the
@@ -101,6 +116,7 @@ python3 -m http.server -d site 8000 # then open http://127.0.0.1:8000/
 | | ARP | adds the selected piece to the **setlist** (up to 16; the same piece may come more than once): `SET 3: name` |
 | | SEQ | plays the setlist: each piece takes over at the end of the one before, with no gap (`SET 2/3 name`); the last plays once, then `SET DONE`. STOP, HOME or a piece pushed meanwhile ends it; SEQ again starts from the top. Kept across power-off; a piece deleted from the library leaves the set |
 | | GLO | clears the setlist (`SET CLEARED`) |
+| | FX | deletes the selected piece, after a question: the footer asks `DELETE name? FX = YES`, FX again deletes it from flash (`DELETED name`; the selection moves to the next). Any other button, an encoder turn or a key cancels and does nothing else. A deleted piece leaves the setlist too |
 | PLAYER | PLAY | stops / plays (from the start) |
 | | hold SEL + OCT+ | adds a channel after the last (up to 8), selected: its role the first of DRUMS, BASS, CHORDS, LEAD, PAD, ARP, COUNTER, PERC the piece lacks, PRESETS picks its sound; fill it with STEPS, REC or EDIT. Full: `8 CHANNELS MAX`; no room in the piece: `PIECE FULL` |
 | | hold SEL + OCT- | removes the selected channel and its notes once you say yes (`REMOVE CH 3? PLAY = YES`; any other button keeps it). The channels after it move down one, their sounds, effects, mutes and solos with them; while playing, its notes let go at once. A song keeps at least 1 channel. Both are edits: SAVE keeps them, and the undo history starts again |
@@ -148,7 +164,7 @@ python3 -m http.server -d site 8000 # then open http://127.0.0.1:8000/
 | | KNOB2 / KNOB3 | length in steps (1 to 64: a longer note is a tie) / velocity of the step's notes (and of the next new one) |
 | | KNOB4 | the channel's loop length: OFF, 1 to 64 steps; shorter than the section, the channel plays its first steps over and over (polymeter: 12 against 16) |
 | | ALGORITHM | the channel's swing, 0 to 100: every 2nd 1/16 starts late, 100 = half a step (SLOOP's, MPC-style) |
-| | ENV | SLIDE on / off for the step's notes (shown under the grid: `LEN 1  VEL 100  SLIDE`): the note glides into the next step's note, on every voice mode (its voice goes on into the next note, no second voice; GLIDE 0: in about 50 ms, as an acid slide) |
+| | ENV | SLIDE on / off for the step's notes (shown on the step's card as a `SLIDE` pill): the note glides into the next step's note, on every voice mode (its voice goes on into the next note, no second voice; GLIDE 0: in about 50 ms, as an acid slide) |
 | | OCT- / OCT+ | the keys an octave down / up |
 | | FX | undo (the last 64 edits, shared with EDIT) |
 | | PLAY | plays / stops; edits go on while it plays; the playing step is blue, `PLAY 5` the selected channel's |
@@ -156,22 +172,41 @@ python3 -m http.server -d site 8000 # then open http://127.0.0.1:8000/
 | | SAVE | as in EDIT: the piece, with its loop lengths and swing |
 | | HOME (or LFO) | back to PLAYER |
 
-EDIT shows one channel as a piano roll: 16 grid steps across, the pitches of the 27 note keys down, the cursor's
-step lit, notes in amber (a note begun before the page in grey). `*` after the channel's name means unsaved edits.
+![COMPOSER's screens: the start screen, LIBRARY, the player, FX, STEPS and the piano roll](docs/fm1-screens.png)
 
-STEPS shows the 8 channels across 16 steps (one page of four): a note starting in a step amber, a note sounding on
-from an earlier step grey, the cursor framed white. Under the grid: the cursor's step and its notes (`STEP 5  E4 G4`),
-their length and velocity, the channel's loop and swing. The steps are the piece's own notes from the section's start
+At power-on COMPOSER shows its mark (four parts in their roles' colours on a tile), its name and its version for
+1.2 s; any button, key or knob, or a piece arriving over USB / MIDI, goes straight to LIBRARY.
+
+Every screen has the same shape: a header (the screen's name in a chip, amber `PLAY` while playing, grey `STOP`,
+red `IN` / `REC` while recording, then what is open and a figure on the right), the screen itself in rounded cards, a
+knob bar naming what KNOB 1 to 4 set there with their values (in LIBRARY, what its buttons do), and a status line at
+the foot. The picked row is lifted and its name amber; each part keeps its role's colour (LEAD orange, BASS blue,
+DRUMS red, PAD cyan…) on every screen. The text is Inter (SIL Open Font License, `tools/fonts/`), anti-aliased.
+`python3 tools/screens.py` renders every screen in host mode to `build/screens/` for a look (`readme.png` there is
+the picture above).
+
+EDIT shows one channel as a piano roll: 16 grid steps across, the pitches of the 27 note keys down, the cursor's
+step lit, notes in its role's colour (a note begun before the page dimmer). `*` after the channel's name means
+unsaved edits. The knob bar shows the grid, the note's length and velocity, and the note under the cursor.
+
+STEPS shows the 8 channels across 16 steps (one page of four): a note starting in a step in its role's colour, a
+note sounding on from an earlier step dimmer, the cursor framed white. Under the grid: the cursor's step and its notes
+(`STEP 5  E4 G4`), the channel's loop and swing; the knob bar: the part, the step's length and velocity, the loop. The steps are the piece's own notes from the section's start
 (no separate patterns): what STEPS changes, EDIT shows, and the other way round.
 
 The player shows each channel's role (LEAD, BASS, DRUMS…), its sound and M / S, with the position as
-bar:beat. There are 135 sounds: 40 from six Felucca engines plus COMPOSER's own drum kits, then SLOOP's (copied
+bar:beat. There are 138 sounds: 40 from six Felucca engines plus COMPOSER's own drum kits, then SLOOP's (copied
 unchanged): 32 synthesized kits (ids 40–71), FM6's DX7 patches (72–79), PHYS physical models (plucked strings, bells,
-bars, drum heads, sitar: 80–105), DIGITAL 4-operator FM keys and mallets (106–127) and VOICE sung vowels (128–134).
-PHYS can play on all 8 channels at once, FM6 on 3. A piece starts each channel on its instrument's sound:
-text2midi's instrument (named in the track), else the part's General MIDI program (an electric piano plays TINE EP,
-an upright bass ROUND BASS, a GM drum kit one of the kits; the one table is `tools/fm1c/sounds.py`). A part with
-neither starts on its role's default sound, and fm1c lists it in its report.
+bars, drum heads, sitar: 80–105), DIGITAL 4-operator FM keys and mallets (106–127) and VOICE sung vowels (128–134),
+then three recorded instruments played by SLOOP's SAMPLE engine (`engines/eng_sample.c`, IMA ADPCM): **PIANO** (a
+Steinway B grand, from VCSL), **STRINGS** (violin and viola sections) and **HORNS** (trumpet and trombone, both from
+VSCO-2 CE), ids 135–137. They are SLOOP's CC0 sample sets (`assets/samples-cc0`, each file's source in its
+`ATTRIBUTION.txt`), 59.5 KB of flash in all; a held STRINGS or HORNS note loops, a held PIANO note fades out.
+PHYS can play on all 8 channels at once, FM6 on 3, the sampled sounds on all 8. A piece starts each channel on its
+instrument's sound: text2midi's instrument (named in the track), else the part's General MIDI program (the pianos,
+programs 0–7, play PIANO; the strings, 40–51, STRINGS; the brass, 56–63, HORNS; an upright bass ROUND BASS, a GM
+drum kit one of the kits; the one table is `tools/fm1c/sounds.py`). A part with neither starts on its role's default
+sound, and fm1c lists it in its report.
 
 Every channel has SLOOP's effects: sends to a shared reverb (SLOOP's feedback delay network), a delay that follows
 the tempo (1/8 note) and a chorus, plus a low-pass FILTER with RESO and DRIVE (SLOOP's DIST). After them, SLOOP's
@@ -242,9 +277,14 @@ The gate runs, in order:
 GPL-3.0-only, see `../LICENSING.md`. COMPOSER is built on these:
 - Dinghy (zvenson)
 - Felucca (Leo Kuroshita, Hügelton Instruments)
-- SLOOP (isod89)
+- SLOOP (isod89): its engines, effects and voice code, copied (GPL-3.0); the SAMPLE engine `engines/eng_sample.c`
+  and its generator `tools/gen_samples.py` with them
+- The PIANO, STRINGS and HORNS samples: SLOOP's CC0 sets from Versilian Studios' VCSL and VSCO-2 CE (CC0 1.0,
+  public domain), `assets/samples-cc0/ATTRIBUTION.txt`
 - Felucca-Engines (MIT)
 - fm1-emu (Joakim Eriksson, MIT): used for testing, and Studio's FM-1 on the page
 - text2midi (the composer crates in `studio/engine`, copied unchanged; see `studio/engine/PROVENANCE.md`)
+- SoundCraft (storytold, MIT OR Apache-2.0): Studio's mixer effects, its DSP crate copied unchanged into
+  `studio/engine/crates/soundcraft-dsp` (see its `PROVENANCE.md`, `LICENSE-MIT`, `LICENSE-APACHE`)
 
 "M-VAVE" and "FM-1" belong to their owners; COMPOSER is not made or endorsed by them.

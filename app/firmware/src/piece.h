@@ -35,6 +35,7 @@
 #define PIECE_MAX_SECT 24u
 #define PIECE_SECT 12u
 #define PIECE_SNAME 8u
+typedef char piece_sname_t[PIECE_SNAME + 1];   /* a section's name and its end: what piece_sect_name writes */
 #define PIECE_CH_STEPS 5u                       /* a channel record's loop length, its swing */
 #define PIECE_CH_SWING 6u
 #define PIECE_MAX_STEPS 64u
@@ -202,7 +203,7 @@ static void piece_view(const uint8_t *b, piece_view_t *v)       /* only after pi
 static uint32_t piece_sect_start(const piece_view_t *v, uint32_t i) { return pc_u32(v->sect + i * PIECE_SECT); }
 /* section i's end: the next one's start, the last one's the piece's end */
 static uint32_t piece_sect_end(const piece_view_t *v, uint32_t i) { return i + 1u < v->nsect ? piece_sect_start(v, i + 1u) : v->len_ticks; }
-static void piece_sect_name(const piece_view_t *v, uint32_t i, char *out)   /* out: PIECE_SNAME + 1 */
+static void piece_sect_name(const piece_view_t *v, uint32_t i, char *out)   /* out: a piece_sname_t */
 {
     uint32_t k;
     for (k = 0; k < PIECE_SNAME; k++) out[k] = (char)v->sect[i * PIECE_SECT + 4u + k];

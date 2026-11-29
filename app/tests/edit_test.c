@@ -393,6 +393,18 @@ static void test_39_1_add_and_remove_match_encode(void)
         }
     }
 }
+/* 39.1: a removal, like an add, forgets the undo history (the old notes no longer fit the channels) */
+static void test_39_1_a_remove_forgets_the_history(void)
+{
+    mreset(2, 4u * 384u);
+    add(0, 0, 60, 96, 100);
+    add(1, 0, 40, 96, 100);
+    load();
+    edit_mark();
+    CHECK(edit_insert(pb, 1, 96, 41, 24, 100) == ED_OK && edit_undoable() > 0, "39.1 an edit to undo");
+    CHECK(edit_chan_remove(pb, 0) == ED_OK && edit_undoable() == 0, "39.1 remove: the history forgotten");
+}
+
 static void test_39_3_refusals_change_no_byte(void)
 {
     uint32_t n, k;
@@ -417,12 +429,62 @@ static void test_39_3_refusals_change_no_byte(void)
     CHECK(edit_chan_remove(pb, 1) == ED_OK, "a removal still fits");
     m_remove(1);
     same("remove from a full piece");
+    mreset(3, 999u * 384u);                     /* exactly one channel record short of full: the add fits to the byte */
+    for (k = 0; k < (PIECE_MAX_BYTES - PIECE_CHREC - PIECE_HDR - 3u * PIECE_CHREC - 4u) / 6u; k++) add(0, k * 24u, 60u + k % 12u, 10, 90);
+    n = build(pb);
+    CHECK(n + PIECE_CHREC == PIECE_MAX_BYTES && piece_check(pb, n) == 0, "one record short of full (%u B)", n);
+    edit_forget();
+    CHECK(edit_chan_add(pb, ROLE_BASS, 255u) == ED_OK && plen(pb) == PIECE_MAX_BYTES, "39.3 an add that fills the piece exactly");
+}
+
+/* a note exactly 65535 ticks after the one before: one event (gap 65535), no rest first, as encode() writes it */
+static void test_31_1_a_gap_of_exactly_65535_is_one_event(void)
+{
+    mreset(1, 999u * 384u);
+    add(0, 100, 60, 10, 100);
+    add(0, 100 + 65535u, 62, 10, 100);
+    load();
+    CHECK(edit_tool(pb, 0, ET_SHIFT, 1, 12) == ED_OK, "shift");
+    m_shift(0, 1, 12);
+    same("31.1 a gap of exactly 65535 after a shift");
+    CHECK(pc_u32(pb + PIECE_HDR + 8) == 2u, "two events, no rest (%u)", pc_u32(pb + PIECE_HDR + 8));
+    edit_tools_end();
+}
+
+/* a piece full to its last few events, one channel's notes far apart (65535-tick rests) shifted by whole bars: either
+ * the result is the model's, or ED_FULL with no byte changed: the writer never overtakes notes it has not read */
+static void test_31_3_a_full_piece_shifted_across_long_gaps(void)
+{
+    uint32_t trial, k, oks = 0, fulls = 0;
+    srand(39);
+    for (trial = 0; trial < 400u; trial++) {
+        uint32_t ncl = 2u + (uint32_t)rand() % 4u, margin = (uint32_t)rand() % 4u, rests, g;
+        int32_t d;
+        int r;
+        mreset(2, 999u * 384u);                 /* channel 1: a few notes far apart (shifted); channel 2 fills the piece */
+        for (k = 0; k < ncl; k++) add(0, (140000u + (uint32_t)rand() % 240000u) / 24u * 24u, 90u + k, 10, 90);
+        for (k = 0; k < 200u; k++) add(0, k * 24u, 60u + k % 12u, 10, 90);
+        rests = build(pb) - plen0();            /* (the 65535-tick rests the long gaps already take) */
+        for (k = 0; plen0() + rests + 6u <= PIECE_MAX_BYTES - margin * 6u; k++) add(1, k * 24u, 40u + k % 12u, 10, 90);
+        load();
+        memcpy(before, pb, PIECE_MAX_BYTES);
+        g = 384u * (1u + (uint32_t)rand() % 300u);
+        d = (rand() % 2 ? 1 : -1) * (1 + rand() % 8);
+        r = edit_tool(pb, 0, ET_SHIFT, d, g);
+        if (r == ED_OK) { m_shift(0, d, g); same("31.3 full piece shifted across long gaps"); oks++; }
+        else { refused(r, ED_FULL, "31.3 full piece shifted across long gaps"); fulls++; }
+        if (fails) { printf("  (trial %u: d %d, g %u, margin %u)\n", trial, d, g, margin); return; }
+    }
+    CHECK(oks + fulls == 400u && oks > 0u, "31.3 every turn shifted or refused cleanly (%u shifted, %u refused)", oks, fulls);
 }
 
 int main(void)
 {
+    test_31_3_a_full_piece_shifted_across_long_gaps();
     test_39_1_add_and_remove_match_encode();
+    test_39_1_a_remove_forgets_the_history();
     test_39_3_refusals_change_no_byte();
+    test_31_1_a_gap_of_exactly_65535_is_one_event();
     test_31_1_shift_wraps_in_the_part();
     test_31_1_x2_and_half();
     test_31_1_transpose_and_refusals();

@@ -13,7 +13,7 @@ from fm1c.piece import Channel, Note, Piece, encode  # noqa: E402
 
 BTN = {"GLO": 7, "HOME": 8, "PLAY": 12, "ARP": 10, "SEQ": 11}
 SELECT = 0
-FOOT = 222
+FOOT = 224                                                   # (conftest UI.FOOT)
 PITCH = {"low": 57, "mid": 69, "high": 81}                   # A3, A4, A5: each piece one note, heard apart
 
 
@@ -34,7 +34,7 @@ def lib(tmp_path, name, steps, end, names=("low", "mid", "high"), flash=None):
 
 
 def foot(log, a, b=10 ** 9):
-    return [txt for y, txt in at(log, a, b) if y in (FOOT, 220)]             # (PLAYER 222, LIBRARY 220)
+    return [txt for y, txt in at(log, a, b) if y == FOOT]                       # (every screen's status line)
 
 
 ADD3 = [(0, f"btn {BTN['ARP']}"), (50, f"enc {SELECT} 2"), (100, f"btn {BTN['ARP']}"),     # high, low, mid
@@ -100,3 +100,58 @@ def test_46_3_a_corrupt_saved_set_starts_empty(tmp_path):
     flash.write_bytes(bytes(data))
     (log, _) = run_host(script(tmp_path, "bad2", [f"200 btn {BTN['SEQ']}"], 600), env={"HOST_FLASH": str(flash)})
     assert "SET IS EMPTY" in foot(log, 200)
+
+
+def unreadable(flash, name):
+    """the library entry `name` kept (its CRCs made to match) but its piece made unreadable (a bad magic)"""
+    import struct
+    import zlib
+    b = bytearray(flash.read_bytes())
+    i = 0
+    while (i := b.find(b"LIB1", i)) >= 0:
+        ln = struct.unpack_from("<I", b, i + 16)[0]
+        if b[i + 24:i + 48].rstrip(b"\0") == name.encode():
+            b[i + 64] ^= 0xFF
+            struct.pack_into("<I", b, i + 20, zlib.crc32(bytes(b[i + 64:i + 64 + ln])))
+            struct.pack_into("<I", b, i + 4, zlib.crc32(bytes(b[i + 8:i + 48])))
+            flash.write_bytes(bytes(b))
+            return
+        i += 4
+    raise AssertionError(f"no entry {name}")
+
+
+def test_46_1_the_next_piece_newest_in_the_library_plays_and_stays_selected(tmp_path):
+    from conftest import screen_full
+    add = [(0, f"enc {SELECT} 2"), (50, f"btn {BTN['ARP']}"), (100, f"enc {SELECT} -2"), (150, f"btn {BTN['ARP']}")]   # low, high
+    steps = add + [(300, f"btn {BTN['SEQ']}"), (4800, f"btn {BTN['HOME']}"), (5000, f"btn {BTN['PLAY']}")]
+    (log, wav), t0 = lib(tmp_path, "newest", steps, 5400)
+    f = foot(log, t0 + 300, t0 + 4799)
+    assert "SET 2/2 high" in f and f[-1] == "SET DONE", f                  # high: the library's row 0
+    ok, p = peak_at(wav_frames(wav), (t0 + 300) / 1000 + 2.3, (t0 + 300) / 1000 + 3.7, PITCH["high"])
+    assert ok, p
+    from conftest import UI
+    title = [t for ms, y, x, _, t in screen_full(log) if ms >= t0 + 5000 and y == UI.TITLE]   # the header's title
+    assert "high" in title, title                                          # LIBRARY's selection followed the set
+
+
+def test_46_2_an_unreadable_piece_in_the_set_is_skipped_and_said(tmp_path):
+    flash = tmp_path / "f.bin"                                             # set: low, high; high unreadable
+    lib(tmp_path, "unr1", [(0, f"enc {SELECT} 2"), (50, f"btn {BTN['ARP']}"), (100, f"enc {SELECT} -2"), (150, f"btn {BTN['ARP']}")], 400, flash=flash)
+    unreadable(flash, "high")
+    (log, _) = run_host(script(tmp_path, "unr2", [f"200 btn {BTN['SEQ']}"], 3200), env={"HOST_FLASH": str(flash)})
+    f = foot(log, 200)
+    assert "SET 1/2 low" in f and "SKIPPED high" in f and f[-1] == "SET DONE", f
+    flash2 = tmp_path / "g.bin"                                            # set: high alone, unreadable: nothing plays
+    lib(tmp_path, "unr3", [(0, f"btn {BTN['ARP']}")], 300, flash=flash2)
+    unreadable(flash2, "high")
+    (log, wav) = run_host(script(tmp_path, "unr4", [f"200 btn {BTN['SEQ']}"], 1200), env={"HOST_FLASH": str(flash2)})
+    f = foot(log, 200)
+    assert f and f[-1] == "SET DONE" and not any(x.startswith("SET 1/") or x.startswith("SET 2/") for x in f), f
+
+
+def test_46_3_a_full_set_of_an_unreadable_piece_stops_at_its_end(tmp_path):
+    flash = tmp_path / "f.bin"                                             # 16 x high, unreadable: no read past the set
+    lib(tmp_path, "unr16", [(40 * k, f"btn {BTN['ARP']}") for k in range(16)], 900, flash=flash)
+    unreadable(flash, "high")
+    (log, _) = run_host(script(tmp_path, "unr16b", [f"200 btn {BTN['SEQ']}"], 1200), env={"HOST_FLASH": str(flash)})
+    assert foot(log, 200)[-1:] == ["SET DONE"], foot(log, 200)

@@ -5,7 +5,7 @@ import hashlib, importlib.util, math, os, random, re, struct, subprocess, sys
 from pathlib import Path
 
 import pytest
-from conftest import APP, run_host, screen, wav_frames
+from conftest import APP, UI, run_host, screen, wav_frames
 
 sys.path.insert(0, str(APP / "tools"))
 from fm1c import link  # noqa: E402
@@ -53,7 +53,7 @@ def test_19_2_copies_are_sloops_files_unchanged():
     assert {c for c, *_ in rows} >= {"app/engines/fm6_core.c", "app/engines/eng_fm6.c", "app/engines/fm6_bank.c"}
     src = sloop_src()
     for comp, up, b, changed in rows:
-        if comp.startswith("app/engines/"):
+        if comp.startswith("app/engines/") and comp != "app/engines/eng_sample.c":   # (US-35: its user slots cut)
             assert changed.startswith("no"), comp                          # FM6's files: byte for byte
         if changed.startswith("no"):
             assert blob(APP.parent / comp) == b, f"{comp} is not SLOOP's {up} @ bac9c05"
@@ -158,8 +158,8 @@ def test_19_4_presets_reach_fm6_strip_names_it_and_it_sounds_different(tmp_path)
         runs[name] = run_host(p)
     log, wav = runs["fm6_tine"]
     s = [(y, txt) for ms, y, txt in screen(log) if ms >= t + 300]
-    assert (64, "TINE EP") in s, "the strip shows the FM6 patch's name"
-    assert (64, "SAW LEAD") in [(y, txt) for ms, y, txt in screen(runs["fm6_saw"][0]) if ms >= t + 50]
+    assert (UI.strip(0), "TINE EP") in s, "the strip shows the FM6 patch's name"
+    assert (UI.strip(0), "SAW LEAD") in [(y, txt) for ms, y, txt in screen(runs["fm6_saw"][0]) if ms >= t + 50]
     a, b = wav_frames(runs["fm6_saw"][1]), wav_frames(wav)
     s0, s1 = (t + 800) / 1000, (t + 800) / 1000 + 0.1
     ea = sum(v * v for v in a[int(s0 * 44100) * 2:int(s1 * 44100) * 2])

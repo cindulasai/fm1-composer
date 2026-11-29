@@ -82,3 +82,26 @@ def test_45_3_ends_save_untouched_new_piece_resets_set_while_stopped(tmp_path, h
     (log, _), t0 = run(tmp_path, "reopen", lead(), steps, 900)
     assert (FOOT, "ENERGY +20") in at(log, t0, t0 + 199)
     assert (FOOT, "ENERGY +1") in at(log, t0 + 700, t0 + 899)
+
+
+def test_45_3_energy_turned_back_to_zero_reads_plain_zero(tmp_path):
+    (log, _), t0 = run(tmp_path, "zero", lead(), macro(0, KNOB3, -3) + macro(100, KNOB3, 3), 300)
+    assert (FOOT, "ENERGY -3") in at(log, t0, t0 + 99)
+    assert (FOOT, "ENERGY 0") in at(log, t0 + 100, t0 + 299), at(log, t0 + 100, t0 + 299)
+
+
+def test_45_3_stop_play_and_a_live_send_keep_the_macros(tmp_path):
+    """ENERGY -50 set, then STOP and PLAY: still quieter than without; set, then a live send takes over: the new piece
+    (heard at its own pitch) is quieter too"""
+    from test_live import peak_at
+    from test_setlist import tune, PITCH
+    sp = [(200, f"btn {BTN['PLAY']}"), (400, f"btn {BTN['PLAY']}")]
+    (_, w0), t0 = run(tmp_path, "sp0", lead(), sp, 3500, play=True)
+    (_, w1), t1 = run(tmp_path, "sp1", lead(), macro(0, KNOB3, -50) + sp, 3500, play=True)
+    a, b = rms(wav_frames(w0), (t0 + 900) / 1000, (t0 + 3300) / 1000), rms(wav_frames(w1), (t1 + 900) / 1000, (t1 + 3300) / 1000)
+    assert b < 0.8 * a, ("STOP / PLAY", a, b)
+    (_, w0), t0 = run(tmp_path, "lv0", tune("mid"), [(200, tune("high"))], 4500, play=True)
+    (_, w1), t1 = run(tmp_path, "lv1", tune("mid"), macro(0, KNOB3, -50) + [(200, tune("high"))], 4500, play=True)
+    assert peak_at(wav_frames(w1), (t1 + 2400) / 1000, (t1 + 3800) / 1000, PITCH["high"])[0], "the sent piece plays"
+    a, b = rms(wav_frames(w0), (t0 + 2400) / 1000, (t0 + 4300) / 1000), rms(wav_frames(w1), (t1 + 2400) / 1000, (t1 + 4300) / 1000)
+    assert b < 0.8 * a, ("live send", a, b)

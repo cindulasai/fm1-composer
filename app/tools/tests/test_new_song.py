@@ -2,7 +2,7 @@
 PRESETS its role, KNOB2 tempo, KNOB3 bars); PLAY makes the empty piece, saved at once as NEW n, and opens it in PLAYER.
 The piece re-read from flash (fm1c pull) is byte for byte fm1c's encode() of the same empty piece."""
 import sys
-from conftest import APP, run_host, screen
+from conftest import APP, UI, run_host, screen, wav_frames
 from test_ui import push, script, at
 from test_link import host_bin  # noqa: F401  (the fixture: xfer.c + lib.c on this computer)
 from test_cli import fm1c
@@ -14,7 +14,7 @@ from fm1c.piece import Channel, Note, Piece, decode, encode  # noqa: E402
 BTN = {"HOME": 8, "SAVE": 9, "PLAY": 12, "LFO": 5}
 ENC = {"SELECT": 0, "KNOB1": 2, "KNOB2": 3, "KNOB3": 4, "PRESETS": 6}
 AUTO = 1                                                         # a channel's voice: the sound's own (fm1c POLY, AUTO, …)
-FOOT = 222
+FOOT = UI.FOOT
 
 
 def run(tmp_path, name, steps, end, pieces=(), flash=None):
@@ -55,16 +55,16 @@ def test_38_1_set_up_screen_then_an_empty_piece_of_those_channels(tmp_path, host
              (600, f"enc {ENC['KNOB2']} -2"), (700, f"enc {ENC['KNOB3']} -4"), (800, f"btn {BTN['PLAY']}")]
     log, t0 = run(tmp_path, "ns1", steps, 1000, flash=flash)
     first = at(log, t0, t0 + 99)
-    for want in ((4, "NEW SONG"), (4, "120 BPM 8 BARS"), (28, "4 CHANNELS"), (50, "> 1 DRUMS"), (70, "  2 BASS"),
-                 (90, "  3 CHORDS"), (110, "  4 LEAD"), (FOOT, "PLAY MAKES IT  HOME CANCELS")):
+    for want in ((UI.CHIP, "NEW SONG"), (UI.RIGHT, "120 BPM 8 BARS"), (UI.NS_COUNT, "4 CHANNELS"), (UI.ns(0), "> 1 DRUMS"), (UI.ns(1), "  2 BASS"),
+                 (UI.ns(2), "  3 CHORDS"), (UI.ns(3), "  4 LEAD"), (FOOT, "PLAY MAKES IT  HOME CANCELS")):
         assert want in first, (want, first)                                   # the defaults
-    assert (150, "  6 ARP") in at(log, t0 + 100, t0 + 199)                    # 6 channels: PAD, ARP added
-    assert (110, "> 4 OTHER") in at(log, t0 + 300, t0 + 399)                  # LEAD, one back: wraps to OTHER
-    assert (90, "> 3 PAD") in at(log, t0 + 500, t0 + 599)                     # CHORDS + 1: PAD
-    assert (4, "118 BPM 4 BARS") in at(log, t0 + 700, t0 + 799)
+    assert (UI.ns(5), "  6 ARP") in at(log, t0 + 100, t0 + 199)                    # 6 channels: PAD, ARP added
+    assert (UI.ns(3), "> 4 OTHER") in at(log, t0 + 300, t0 + 399)                  # LEAD, one back: wraps to OTHER
+    assert (UI.ns(2), "> 3 PAD") in at(log, t0 + 500, t0 + 599)                     # CHORDS + 1: PAD
+    assert (UI.RIGHT, "118 BPM 4 BARS") in at(log, t0 + 700, t0 + 799)
     player = at(log, t0 + 800, t0 + 999)
-    assert (4, "NEW 1") in player and (4, "118 BPM") in player and (26, "1:1") in player
-    assert (FOOT, "NEW SONG: EMPTY, FILL IT WITH STEPS OR REC") in player
+    assert (4, "NEW 1") in player and (UI.RIGHT, "118 BPM") in player and (UI.POS, "1:1") in player
+    assert (FOOT, "EMPTY: FILL IT WITH STEPS OR REC") in player
     roles = ("drums", "bass", "pad", "other", "pad", "arp")
     assert pulled(tmp_path, host_bin, flash) == {"NEW 1": empty("NEW 1", 1180, 4, roles)}   # saved at once
 
@@ -77,7 +77,7 @@ def test_38_2_filled_with_steps_saved_newest_first_one_format(tmp_path, host_bin
     log, t0 = run(tmp_path, "ns2", steps, 1000, pieces=[song(name="older")], flash=flash)
     assert (FOOT, "SAVED") in at(log, t0 + 700, t0 + 799)
     lib = at(log, t0 + 800)
-    assert (28, "> NEW 1") in lib and (4, "2 PIECES") in lib                  # newest first
+    assert (UI.lib(0), "> NEW 1") in lib and (UI.RIGHT, "2 PIECES") in lib                  # newest first
     raw = pulled(tmp_path, host_bin, flash)["NEW 1"]
     back = decode(raw)
     assert encode(back) == raw and len(back.channels) == 4
@@ -92,10 +92,10 @@ def test_38_3_one_and_eight_channels_clashing_names_and_cancel(tmp_path, host_bi
              (700, f"btn {BTN['SAVE']}"), (800, f"enc {ENC['KNOB1']} 9"), (850, f"enc {ENC['SELECT']} 9"),
              (900, f"btn {BTN['PLAY']}")]
     log, t0 = run(tmp_path, "ns3", steps, 1100, pieces=[song(name="NEW 1")], flash=flash)
-    assert (4, "1 PIECE") in at(log, t0 + 100, t0 + 199)                     # HOME: back, the library as it was
-    assert (28, "1 CHANNEL") in at(log, t0 + 300, t0 + 399) and (50, "> 1 DRUMS") in at(log, t0 + 350, t0 + 399)
+    assert (UI.RIGHT, "1 PIECE") in at(log, t0 + 100, t0 + 199)                     # HOME: back, the library as it was
+    assert (UI.NS_COUNT, "1 CHANNEL") in at(log, t0 + 300, t0 + 399) and (UI.ns(0), "> 1 DRUMS") in at(log, t0 + 350, t0 + 399)
     assert (4, "NEW 2") in at(log, t0 + 400, t0 + 599)                        # NEW 1 taken: the next free
-    assert (28, "8 CHANNELS") in at(log, t0 + 800, t0 + 899) and (190, "> 8 PERC") in at(log, t0 + 850, t0 + 899)
+    assert (UI.NS_COUNT, "8 CHANNELS") in at(log, t0 + 800, t0 + 899) and (UI.ns(7), "> 8 PERC") in at(log, t0 + 850, t0 + 899)
     got = pulled(tmp_path, host_bin, flash)
     assert sorted(got) == ["NEW 1", "NEW 2", "NEW 3"]
     assert got["NEW 2"] == empty("NEW 2", 1200, 8, ["drums"])
@@ -109,15 +109,21 @@ def test_38_3_library_full_makes_nothing(tmp_path, host_bin):
     steps = [(0, f"btn {BTN['SAVE']}"), (100, f"btn {BTN['PLAY']}"), (200, f"btn {BTN['HOME']}")]
     log, t0 = run(tmp_path, "nsfull", steps, 300, pieces=[*big, small], flash=flash)
     assert (FOOT, "LIBRARY FULL") in at(log, t0 + 100, t0 + 199)
-    assert not any(txt.startswith("NEW ") for _, txt in at(log, t0 + 100, t0 + 199)) and (4, "10 PIECES") in at(log, t0 + 200)
-    assert sorted(pulled(tmp_path, host_bin, flash)) == sorted([f"big{k}" for k in range(9)] + ["small"])
+    assert not any(txt.startswith("NEW ") for _, txt in at(log, t0 + 100, t0 + 199)) and (UI.RIGHT, "10 PIECES") in at(log, t0 + 200)
+    got = pulled(tmp_path, host_bin, flash)
+    assert sorted(got) == sorted([f"big{k}" for k in range(9)] + ["small"])
+    for p in [*big, small]:                                                  # the library untouched: byte for byte
+        assert got[decode(p).name] == p, decode(p).name
 
 
 def test_38_3_an_empty_piece_plays_silent_and_loops_its_length(tmp_path):
     steps = [(0, f"btn {BTN['SAVE']}"), (100, f"enc {ENC['KNOB2']} 127"), (200, f"enc {ENC['KNOB3']} -9"),
              (300, f"btn {BTN['PLAY']}"), (400, f"btn {BTN['PLAY']}")]
     log, t0 = run(tmp_path, "nsplay", steps, 3000)
-    assert (4, "240 BPM 1 BARS") in at(log, t0 + 200, t0 + 299)               # clamped: 240, 1 bar
-    pos = [txt for ms, y, txt in screen(log) if y == 26 and ms >= t0 + 400]
+    w = wav_frames(APP / "build/host/nsplay.wav")                                # an empty piece played: silence
+    seg = w[int((t0 + 500) / 1000 * 44100) * 2:int((t0 + 2900) / 1000 * 44100) * 2]
+    assert seg and max(abs(v) for v in seg) < 50, max(abs(v) for v in seg)
+    assert (UI.RIGHT, "240 BPM 1 BARS") in at(log, t0 + 200, t0 + 299)               # clamped: 240, 1 bar
+    pos = [txt for ms, y, txt in screen(log) if y == UI.POS and ms >= t0 + 400]
     assert "1:4" in pos and pos.index("1:4") < len(pos) - 1 - pos[::-1].index("1:1"), pos   # back to 1:1: it loops
     assert (FOOT, "PLAYING") in at(log, t0 + 400, t0 + 499) and not any("1:5" in p or "2:" in p for p in pos)

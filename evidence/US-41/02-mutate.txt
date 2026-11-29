@@ -1,0 +1,3 @@
+COMMAND: sh prove mutants US-41
+MUTANTS: 11 tried, 11 killed, 0 survived (of 75 candidates in US-41)
+EXIT_CODE: 0

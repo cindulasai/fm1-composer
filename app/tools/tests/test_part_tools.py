@@ -1,7 +1,7 @@
 """US-31: EDIT's part tools through host mode: hold EDIT, turn KNOB1 SHIFT / KNOB2 X2 1/2 / KNOB3 TRANSPOSE; the roll
 and the footer show it, FX takes the whole hold back, SAVE keeps it (the piece read back with the real fm1c)."""
 import re, shutil, sys
-from conftest import APP, run_host
+from conftest import APP, UI, run_host
 from test_ui import script, at, shot
 from test_edit_ui import BTN, ENC, run, song, cell, amber, key
 from test_link import host_bin  # noqa: F401  (the fixture: xfer.c + lib.c on this computer)
@@ -11,7 +11,7 @@ sys.path.insert(0, str(APP / "tools"))
 from fm1c.piece import Piece, Channel, Note, encode, decode  # noqa: E402
 
 E = BTN["EDIT"]
-FOOT = 222
+FOOT = UI.FOOT
 FOUR = [Note(0, 60, 24, 100), Note(96, 64, 24, 90), Note(192, 67, 24, 80), Note(400, 62, 24, 70)]   # bars 1-2
 
 
@@ -33,8 +33,8 @@ def test_31_2_hold_edit_turn_knobs_roll_footer_one_undo(tmp_path):
     b = shot(tmp_path.name, t0 + 500)
     assert amber(cell(b, 1, 57)) and not amber(cell(b, 1, 60)) and amber(cell(b, 5, 61))   # 3 semitones down
     assert "X2" in foot(log, t0 + 600, t0 + 699) and "1/2" in foot(log, t0 + 750, t0 + 799)
-    assert (4, "EDIT 1 LEAD *") in at(log, t0 + 200, t0 + 299)
-    assert (4, "BAR 1  1/8") in at(log, t0 + 900, t0 + 999), "let go: KNOB1 is the grid again"
+    assert (4, "1 LEAD *") in at(log, t0 + 200, t0 + 299)
+    assert (UI.RIGHT, "BAR 1  1/8") in at(log, t0 + 900, t0 + 999), "let go: KNOB1 is the grid again"
     assert "UNDONE" in foot(log, t0 + 1000, t0 + 1099)
     c = shot(tmp_path.name, t0 + 1100)
     assert amber(cell(c, 0, 60)) and amber(cell(c, 2, 64))                      # (grid 1/8 now: C4 step 0, E4 step 2)
@@ -66,7 +66,7 @@ def test_31_3_refusals_empty_drums_playing(tmp_path):
     steps = [(100, f"btndown {E}"), (200, f"enc {ENC['KNOB1']} 1"), (300, f"enc {ENC['KNOB2']} 1"), (400, f"btnup {E}")]
     (log, _), t0 = run(tmp_path, [empty], steps, 500, name="tempty")
     assert "EMPTY CHANNEL" in foot(log, t0 + 200, t0 + 299) and "EMPTY CHANNEL" in foot(log, t0 + 300, t0 + 399)
-    assert (4, "EDIT 1 LEAD *") not in at(log, t0)                                  # (never marked: nothing changed)
+    assert (4, "1 LEAD *") not in at(log, t0)                                  # (never marked: nothing changed)
     dr = encode(Piece("dr", 1200, 4 * 384, [drums]))
     steps = [(100, f"btndown {E}"), (200, f"enc {ENC['KNOB3']} 1"), (300, "shot"), (400, f"enc {ENC['KNOB1']} 1"),
              (500, f"btnup {E}"), (600, f"btn {BTN['PLAY']}"), (700, f"btndown {E}"), (800, f"enc {ENC['KNOB3']} 1"),

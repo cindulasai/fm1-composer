@@ -12,7 +12,8 @@ const KEYWORDS: [(&str, &str); 15] = [("counter", "counter"), ("drum", "drums"),
     ("bass", "bass"), ("chord", "chords"), ("comp", "chords"), ("pad", "pad"), ("string", "pad"), ("arp", "arp"),
     ("drone", "drone"), ("fx", "fx"), ("effect", "fx"), ("lead", "lead"), ("melody", "lead")];
 
-pub struct Fitted { pub piece: Piece, pub bytes: Vec<u8>, pub report: Vec<String> }
+/// `names`: each channel's source track name in the MIDI (text2midi writes "<part id> – <instrument>"), in channel order.
+pub struct Fitted { pub piece: Piece, pub bytes: Vec<u8>, pub report: Vec<String>, pub names: Vec<String> }
 
 impl Fitted {
     pub fn notes(&self) -> usize { self.piece.channels.iter().map(|c| c.notes.len()).sum() }
@@ -95,6 +96,7 @@ pub fn fit_key(bytes: &[u8], name: &str, poly: usize, key: Option<(u8, u8)>) -> 
         rep.push(format!("part '{label}' ({}, {} notes) dropped: the FM-1 plays {MAX_CH} channels", p.role, p.notes.len()));
     }
     parts.truncate(MAX_CH);
+    let names: Vec<String> = parts.iter().map(|p| p.name.clone()).collect();   // one channel per part, in order
 
     let scale = |t: i128| floor_div(t * PPQ as i128 + floor_div(tpq, 2), tpq);
     let (mut chans, mut end, mut unknown, mut fm6) = (Vec::new(), 1i128, Vec::new(), 0);
@@ -121,7 +123,7 @@ pub fn fit_key(bytes: &[u8], name: &str, poly: usize, key: Option<(u8, u8)>) -> 
                 unknown.push(format!("'{}'", if p.name.is_empty() { p.role } else { p.name.as_str() }));
                 255
             }
-            Some(s) if s >= sounds::FM6_FIRST => {
+            Some(s) if (sounds::FM6_FIRST..sounds::FM6_FIRST + sounds::FM6_ALT.len() as u8).contains(&s) => {
                 fm6 += 1;
                 if fm6 > sounds::FM6_POOL {
                     let alt = sounds::FM6_ALT[(s - sounds::FM6_FIRST) as usize];
@@ -194,5 +196,5 @@ pub fn fit_key(bytes: &[u8], name: &str, poly: usize, key: Option<(u8, u8)>) -> 
     if piece.channels.iter().all(|c| c.notes.is_empty()) {
         return Err(format!("no notes left to play after fitting it to the FM-1 ({})", rep.join("; ")));
     }
-    Ok(Fitted { piece, bytes, report: rep })
+    Ok(Fitted { piece, bytes, report: rep, names })
 }

@@ -5,22 +5,12 @@
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
-typedef struct { int h; } felucca_font_t;
-static const felucca_font_t FONT_S, FONT_L;
-#define RGB(r, g, b) ((uint16_t)(((r) >> 3) << 11 | ((g) >> 2) << 5 | (b) >> 3))
-#define C_BLACK 0
-#define C_WHITE 0xFFFF
+#include <stdarg.h>
 #define APP_NAME "COMPOSER"
 #include "piece.h"
 typedef struct { uint32_t id, seq, len, first, span; char name[25]; } lib_entry_t;
-static char drawn[64][32];                      /* the text drawn, the widest fill */
-static uint32_t ndrawn, widest;
-static void draw_text_box(uint32_t x, uint32_t y, uint32_t w, const felucca_font_t *f, const char *s, uint16_t c, int a)
-{
-    (void)x; (void)y; (void)w; (void)f; (void)c; (void)a;
-    if (ndrawn < 64u) { strncpy(drawn[ndrawn], s, 31); drawn[ndrawn++][31] = 0; }
-}
-static uint16_t fb[240 * 240];                  /* the screen the fills paint (clipped to 240 x 240) */
+static uint16_t fb[240 * 240];                  /* the screen: fills and canvas blits paint it (clipped to 240 x 240) */
+static uint32_t widest;                         /* the widest fill's right edge */
 static void lcd_fill(uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint16_t c)
 {
     uint32_t i, j;
@@ -28,16 +18,43 @@ static void lcd_fill(uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint16_t c)
     for (j = y; j < y + h && j < 240u; j++)
         for (i = x; i < x + w && i < 240u; i++) fb[j * 240u + i] = c;
 }
+static void lcd_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint16_t *px)   /* (byte-swapped, as the panel) */
+{
+    uint32_t i, j;
+    for (j = 0; j < h && y + j < 240u; j++)
+        for (i = 0; i < w && x + i < 240u; i++) fb[(y + j) * 240u + x + i] = (uint16_t)(px[j * w + i] >> 8 | px[j * w + i] << 8);
+}
+static void lcd_sync(void) {}
+#define DINGHY_HOST                             /* (the canvas in plain memory, as host mode has it) */
+#include "gfx.c"                                /* the real canvas and fonts (Inter, ui_font.h) */
+#undef DINGHY_HOST
+static const uint8_t FX_MAX[6] = {127, 127, 127, 127, 10, 127};   /* (fx.c's: the FX bars; not drawn here) */
 static uint32_t lib_count(void) { return 0; }
 static const lib_entry_t *lib_entry(uint32_t i) { (void)i; return 0; }
 static uint32_t lib_free(void) { return 0; }
 static const char *sound_name(uint32_t id) { (void)id; return ""; }
-static int32_t text_w(const felucca_font_t *f, const char *s) { (void)f; return (int32_t)strlen(s) * 8; }
 #define PL_NONE 255u
 #include "edit.c"
 #include "steps.c"                              /* (STEPS draws its rows) */
 
+static char drawn[64][32];                      /* the text drawn (ui.c's host log line, caught) */
+static uint32_t ndrawn, fm1_ms;
+static int ui_log(const char *fmt, ...)
+{
+    va_list a;
+    const char *s;
+    va_start(a, fmt);
+    (void)va_arg(a, unsigned); (void)va_arg(a, unsigned); (void)va_arg(a, unsigned); (void)va_arg(a, unsigned);
+    s = va_arg(a, const char *);
+    va_end(a);
+    if (ndrawn < 64u) { strncpy(drawn[ndrawn], s, 31); drawn[ndrawn++][31] = 0; }
+    return 0;
+}
+#define DINGHY_HOST
+#define printf ui_log
 #include "ui.c"
+#undef printf
+#undef DINGHY_HOST
 
 static int fails;
 #define CHECK(c, ...) do { if (!(c)) { fails++; printf("FAIL %s:%d ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
@@ -60,7 +77,20 @@ static void strip_and_roll_edges(void)
     p.sec = p.queued = PL_NONE;
     ndrawn = 0;
     ui_sections(&p, 202);
-    CHECK(was_drawn("1 AAA") && was_drawn("5 AAA") && !was_drawn("6 AAA"), "the 5th ends at 240: it fits; the 6th does not");
+    {                                           /* the pills that fit in 236 px are drawn, from the first; the next is not */
+        int32_t x = 6, k = 0;
+        char nm[8];
+        for (i = 0; i < 6u; i++) {
+            ui_fmt(nm, sizeof nm, "%u AAA", i + 1u);
+            if (x + text_w(&UI_XS, nm) + 14 > 236) break;
+            x += text_w(&UI_XS, nm) + 18;
+            k++;
+            CHECK(was_drawn(nm), "%s fits (ends at %d): drawn", nm, x - 4);
+        }
+        CHECK(k >= 4 && k < 6, "4 or 5 of the 6 fit: %d", k);
+        ui_fmt(nm, sizeof nm, "%u AAA", (uint32_t)k + 1u);
+        CHECK(!was_drawn(nm), "%s does not fit: not drawn", nm);
+    }
     memset(pc, 0, sizeof pc);                   /* one note, 0..384: it ends where the roll's 2nd page starts */
     memcpy(pc, "F1P1", 4); pc[4] = 1; pc[5] = 1; pc[8] = 0xB0; pc[9] = 4; pc[10] = 96; pc[13] = 3;   /* 1200, 96 PPQ, 768 */
     pc[PIECE_HDR] = ROLE_LEAD; pc[PIECE_HDR + 2] = 100; pc[PIECE_HDR + 3] = 64; pc[PIECE_HDR + 8] = 1; pc[PIECE_HDR + 12] = PIECE_HDR + PIECE_CHREC;
@@ -92,14 +122,14 @@ static void steps_cursor_leaves_no_trail(void)
     u.status = ""; u.piece = pc; u.role = role; u.at = at; u.len = 24; u.vel = 100;
     u.step = 15;
     ui_steps(D_ALL, &u);
-    CHECK(fb[ST_Y * 240u + x] == C_WHITE, "the cursor on step 16 draws its right edge at x %u", x);
+    CHECK(fb[ST_Y * 240u + x] == C_TXT, "the cursor on step 16 draws its right edge at x %u", x);
     u.step = 14;
     fb[(ST_Y + PIECE_MAX_CH * ST_H + 2u) * 240u + ST_X + 5u] = 0x1234u;   /* below the 8 rows: the footer's */
     ui_steps(D_POS, &u);
     CHECK(fb[(ST_Y + PIECE_MAX_CH * ST_H + 2u) * 240u + ST_X + 5u] == 0x1234u, "the grid redraws its 8 rows, nothing below");
-    CHECK(fb[ST_Y * 240u + x] == C_BLACK && fb[(ST_Y + ST_H / 2u) * 240u + x] == C_BLACK,
+    CHECK(fb[ST_Y * 240u + x] == C_BG && fb[(ST_Y + ST_H / 2u) * 240u + x] == C_BG,
           "the cursor moved to step 15: step 16's right edge (x %u) is cleared", x);
-    CHECK(fb[ST_Y * 240u + x - ST_W] == C_WHITE, "step 15's right edge is the cursor's now");
+    CHECK(fb[ST_Y * 240u + x - ST_W] == C_TXT, "step 15's right edge is the cursor's now");
 }
 
 int main(void)

@@ -1,26 +1,53 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* ui.c: COMPOSER's screens, drawn only where something changed (240 x 240, FONT_S rows).
- *   LIBRARY  the pieces, newest first; SELECT moves, PLAY opens one, playing it
- *   PLAYER   the piece: name, tempo, bar:beat (in a section: its name and the bar:beat in it), then a strip per channel
- *            (role, sound, M / S); a piece with sections: the sections strip under them (playing amber, queued white)
+/* ui.c: COMPOSER's screens (240 x 240), drawn only where something changed. One look throughout (US-55):
+ *   a header: the screen's name in a chip (PLAY amber while playing, REC red), what is open, a figure on the right;
+ *   the body: rounded cards, the picked one lifted and its name amber, each part in its role's colour;
+ *   the knob bar: what KNOB 1..4 set here and their values (LIBRARY: what its buttons do);
+ *   the status line at the foot.
+ * Each piece is drawn into the canvas (gfx.c), text anti-aliased (ui_font.h, from Inter), then blitted at once.
+ *   LIBRARY  the pieces, newest first, five cards and a scroll bar; SELECT moves, PLAY opens one, playing it
+ *   PLAYER   the piece: bar:beat (in a section: its name and the bar:beat in it), its sections as pills (playing amber,
+ *            queued outlined), then a row per channel (role colour, role, sound, M / S)
+ *   FX       one channel's six effects, each a row with a bar
  *   EDIT     one channel as a piano roll: 16 grid steps across, the 27 note keys' pitches down, the cursor's step lit
- *   STEPS    the 8 channels x 16 steps of a page (a note starts amber, sounds on grey, the playing step blue, the cursor
- *            framed white), then the cursor's step: its notes, length, velocity, SLIDE (US-30), the channel's loop and swing */
-#define C_ACC RGB(255, 165, 0)                  /* amber */
-#define C_REC RGB(255, 48, 48)                  /* REC's red */
-#define C_GREY RGB(120, 120, 120)
-#define C_MUTE RGB(70, 70, 70)
-#define LIB_ROWS 9u
+ *   STEPS    the 8 channels x 16 steps of a page (a note starts in its role's colour, sounds on dimmer, the playing step
+ *            blue, the cursor framed white), then the cursor's step: its notes, SLIDE (US-30), the loop and swing */
+#define C_BG RGB(10, 11, 14)
+#define C_CARD RGB(24, 26, 32)
+#define C_LIFT RGB(40, 43, 52)                  /* the picked card */
+#define C_LINE2 RGB(46, 50, 60)
+#define C_TXT RGB(242, 242, 238)
+#define C_SUB RGB(150, 156, 168)
+#define C_DIM2 RGB(86, 92, 104)
+#define C_ACC RGB(255, 176, 32)                 /* amber: where you are */
+#define C_INK RGB(28, 20, 4)                    /* text on amber */
+#define C_REC RGB(255, 72, 72)                  /* REC's red */
+#define C_PLAY RGB(90, 170, 255)                /* the playing step */
 enum { D_ALL = 1, D_LIST = 2, D_HEAD = 4, D_POS = 8, D_FOOT = 16, D_STRIPS = 32, D_ROLL = 64, D_SECT = 128 };
-#define C_ROW RGB(24, 24, 24)                   /* the roll: black-key rows, beat lines, the cursor's step */
-#define C_BEAT RGB(48, 48, 48)
-#define C_CUR RGB(60, 50, 20)
+/* the layout (tools/tests/conftest.py UI mirrors it) */
+#define UI_HEAD_H 26u
+#define UI_KB_Y 188u                            /* the knob bar */
+#define UI_FOOT_Y 222u                          /* the status line */
+#define LIB_ROWS 5u
+#define LIB_Y 30u
+#define LIB_H 31u
+#define PL_POS_Y 28u
+#define PL_SECT_Y 58u
+#define FX_Y 30u
+#define FX_H 26u
+#define NS_Y 52u
+#define NS_H 17u
 #define ROLL_X 24u
 #define ROLL_Y 26u
 #define ROLL_W 13u                              /* a step */
 #define ROLL_H 6u                               /* a pitch */
 #define ROLL_STEPS 16u
 #define ROLL_KEYS 27u                           /* F3 .. G5, as the note keys */
+#define ST_X 24u                                /* STEPS: the grid */
+#define ST_Y 28u
+#define ST_W 13u
+#define ST_H 13u
+#define ST_INFO_Y 138u
 
 /* the formats the screens need, %s %u %c (the device has no printf) */
 static void ui_fmt(char *b, uint32_t max, const char *f, ...)
@@ -50,74 +77,216 @@ static void ui_fmt(char *b, uint32_t max, const char *f, ...)
 }
 
 static const char *const ROLE_NAME[ROLE_COUNT] = {"LEAD", "COUNTER", "CHORDS", "PAD", "BASS", "DRUMS", "PERC", "ARP", "DRONE", "FX", "OTHER"};
+static const uint16_t ROLE_C[ROLE_COUNT] = {RGB(255, 138, 61), RGB(255, 210, 63), RGB(123, 211, 137), RGB(94, 200, 229),
+                                           RGB(108, 140, 255), RGB(255, 93, 115), RGB(199, 125, 255), RGB(61, 219, 176),
+                                           RGB(160, 164, 184), RGB(247, 143, 179), RGB(130, 134, 142)};
+static uint16_t role_c(uint32_t r) { return ROLE_C[r < ROLE_COUNT ? r : ROLE_OTHER]; }
 
-/* every line of text goes through here; host builds log it, so tests read the screen as text */
-static void ui_text(uint32_t x, uint32_t y, uint32_t w, const felucca_font_t *f, const char *s, uint16_t c, int align)
+/* the canvas a piece of the screen is drawn in: begin, draw (canvas coordinates), end blits it */
+static uint32_t u_x, u_y;
+static void u_begin(uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint16_t bg) { cv_begin(w, h, bg); u_x = x; u_y = y; }
+static void u_end(void) { cv_blit(u_x, u_y); }
+
+/* every line of text goes through here, cut to its box (".." at the end); host builds log it, so tests read the
+ * screen as text: "SCREEN <y> <x> <colour> <text>" at screen coordinates */
+static void u_text(int32_t x, int32_t y, int32_t w, const felucca_font_t *f, const char *s, uint16_t c, int align)
 {
-    draw_text_box(x, y, w, f, s, c, align);
+    char b[48];
+    int32_t tw = text_w(f, s), tx = 0;
+    if (tw > w) {                               /* too long: as much as fits, then ".." */
+        uint32_t n = 0, dots = (uint32_t)text_w(f, "..");
+        int32_t acc = 0;
+        while (s[n] && n + 3u < sizeof b && acc + f->adv[glyph(f, (uint8_t)s[n])] + (int32_t)dots <= w)
+            acc += f->adv[glyph(f, (uint8_t)s[n])], b[n] = s[n], n++;
+        b[n] = '.'; b[n + 1u] = '.'; b[n + 2u] = 0;
+        s = b;
+        tw = text_w(f, s);
+    }
+    if (align == 1) tx = (w - tw) / 2;
+    else if (align == 2) tx = w - tw;
+    cv_text(x + tx, y, f, s, c);
 #ifdef DINGHY_HOST
-    printf("%6u ms  SCREEN %u %u %04X %s\n", fm1_ms, y, x, c, s);
+    printf("%6u ms  SCREEN %u %u %04X %s\n", fm1_ms, u_y + (uint32_t)y, u_x + (uint32_t)x, c, s);
 #endif
+}
+
+/* a pill of text: fill, text colour; returns its width */
+static int32_t u_pill(int32_t x, int32_t y, const felucca_font_t *f, const char *s, uint16_t fill, uint16_t c, uint16_t ring)
+{
+    int32_t w = text_w(f, s) + 14, h = (int32_t)f->h + 3;
+    if (ring != fill) { cv_rrect(x, y, w, h, h / 2, ring); cv_rrect(x + 1, y + 1, w - 2, h - 2, h / 2 - 1, fill); }
+    else cv_rrect(x, y, w, h, h / 2, fill);
+    u_text(x + 7, y + 2, w - 14, f, s, c, 0);
+    return w;
+}
+
+/* the header: chip (the screen), title, a figure on the right; state 1 playing (a triangle), 2 stopped (a square) */
+static void u_head(const char *chip, uint16_t chip_c, uint16_t chip_t, const char *title, const char *right, int state)
+{
+    int32_t x, rx = 234;
+    u_begin(0, 0, 240, UI_HEAD_H, C_BG);
+    x = 6 + u_pill(6, 4, &UI_XS, chip, chip_c, chip_t, chip_c) + 7;
+    if (state) {
+        int32_t i;
+        rx = 220;
+        if (state == 1)
+            for (i = 0; i < 10; i++) {          /* a triangle pointing right, 10 x 12 */
+                int32_t hh = 12 - i * 6 / 5;
+                cv_rect(224 + i, 7 + (12 - hh) / 2, 1, hh, C_ACC);
+            }
+        else cv_rrect(224, 8, 10, 10, 2, C_SUB);
+    }
+    {
+        int32_t rw = right && right[0] ? text_w(&UI_S, right) : 0;
+        if (rw) u_text(rx - rw, 6, rw, &UI_S, right, C_SUB, 2);
+        if (title && title[0]) u_text(x, 4, rx - rw - 8 - x, &UI_M, title, C_TXT, 0);
+    }
+    u_end();
+}
+
+/* the knob bar: what KNOB 1..4 (or the buttons named) do here, a label over a value; "" leaves a cell empty */
+static void u_knobs(const char *const lab[4], const char *const val[4])
+{
+    uint32_t i;
+    u_begin(0, UI_KB_Y, 240, UI_FOOT_Y - UI_KB_Y, C_BG);
+    cv_rect(8, 0, 224, 1, C_LINE2);
+    for (i = 0; i < 4u; i++) {
+        if (!lab[i][0]) continue;
+        if (i) cv_rect((int32_t)(i * 60u), 8, 1, 22, C_CARD);
+        u_text((int32_t)(i * 60u) + 2, 4, 56, &UI_XS, lab[i], C_DIM2, 1);
+        u_text((int32_t)(i * 60u) + 2, 17, 56, text_w(&UI_S, val[i]) > 56 ? &UI_XS : &UI_S, val[i], C_TXT, 1);   /* (a long one, smaller) */
+    }
+    u_end();
+}
+
+static void u_foot(const char *s, uint16_t c)
+{
+    u_begin(0, UI_FOOT_Y, 240, 240u - UI_FOOT_Y, C_BG);
+    u_text(4, 2, 232, text_w(&UI_S, s) > 232 ? &UI_XS : &UI_S, s, c, 1);   /* (a long one smaller, so it stays whole) */
+    u_end();
+}
+
+static void u_clear(void) { lcd_fill(0, 0, 240, 240, C_BG); }
+
+/* the start screen: COMPOSER's mark (four parts in their roles' colours, as a little mixer), its name, what it is */
+static void ui_splash(const char *ver)
+{
+    static const uint8_t ROLE_BAR[4] = {ROLE_LEAD, ROLE_CHORDS, ROLE_BASS, ROLE_DRUMS};
+    static const uint8_t BAR_H[4] = {30, 18, 38, 24};
+    char b[24];
+    uint32_t i;
+    u_clear();                                  /* (the canvas holds 240 x 64 pixels: drawn in strips that fit) */
+    u_begin(80, 38, 80, 80, C_BG);
+    cv_rrect(4, 4, 72, 72, 20, C_CARD);                                     /* the tile */
+    for (i = 0; i < 4u; i++) {                                              /* four parts, standing on one line */
+        int32_t h = BAR_H[i];
+        cv_rrect(17 + (int32_t)i * 13, 56 - h, 8, h, 4, role_c(ROLE_BAR[i]));
+    }
+    cv_rrect(17, 60, 47, 3, 1, C_LINE2);
+    u_end();
+    u_begin(0, 128, 240, 46, C_BG);
+    u_text(0, 2, 240, &UI_XL, APP_NAME, C_TXT, 1);
+    u_end();
+    u_begin(0, 176, 240, 20, C_BG);
+    u_text(0, 1, 240, &UI_S, "songs from words, on the FM-1", C_SUB, 1);
+    u_end();
+    u_begin(0, 202, 240, 30, C_BG);
+    cv_rrect(108, 0, 24, 3, 1, C_ACC);                                      /* one touch of amber */
+    ui_fmt(b, sizeof b, "version %s", ver);
+    u_text(0, 12, 240, &UI_XS, b, C_DIM2, 1);
+    u_end();
 }
 
 /* NEW SONG (US-38): the set-up of an empty piece */
 typedef struct { uint32_t n, sel, tempo_x10, bars; uint8_t role[PIECE_MAX_CH]; const char *status; } ns_t;
 static void ui_newsong(uint32_t dirty, const ns_t *s)
 {
-    char b[40];
+    char b[40], t[8], br[8], nn[8];
     uint32_t i;
-    if (dirty & D_ALL) lcd_fill(0, 0, 240, 240, C_BLACK);
+    if (dirty & D_ALL) u_clear();
     if (dirty & (D_ALL | D_HEAD)) {
-        ui_text(8, 4, 120, &FONT_S, "NEW SONG", C_ACC, 0);
         ui_fmt(b, sizeof b, "%u BPM %u BARS", s->tempo_x10 / 10u, s->bars);
-        ui_text(112, 4, 120, &FONT_S, b, C_GREY, 2);
+        u_head("NEW SONG", C_ACC, C_INK, "", b, 0);
     }
     if (dirty & (D_ALL | D_LIST | D_HEAD)) {
+        u_begin(0, 28, 240, 22, C_BG);
         ui_fmt(b, sizeof b, "%u CHANNEL%s", s->n, s->n == 1u ? "" : "S");
-        ui_text(8, 28, 224, &FONT_S, b, C_WHITE, 0);
+        u_text(10, 2, 220, &UI_M, b, C_TXT, 0);
+        u_end();
         for (i = 0; i < PIECE_MAX_CH; i++) {
-            uint32_t y = 50u + i * 20u;
-            if (i >= s->n) { lcd_fill(0, y, 240, 20, C_BLACK); continue; }
-            ui_fmt(b, sizeof b, "%s%u %s", i == s->sel ? "> " : "  ", i + 1u, ROLE_NAME[s->role[i]]);
-            ui_text(4, y, 232, &FONT_S, b, i == s->sel ? C_ACC : C_WHITE, 0);
+            u_begin(0, NS_Y + i * NS_H, 240, NS_H, C_BG);
+            if (i < s->n) {
+                if (i == s->sel) cv_rrect(4, 0, 232, (int32_t)NS_H - 1, 6, C_LIFT);
+                cv_rrect(10, 4, 4, 8, 2, role_c(s->role[i]));
+                ui_fmt(b, sizeof b, "%u %s", i + 1u, ROLE_NAME[s->role[i]]);
+                u_text(20, 1, 200, &UI_S, b, i == s->sel ? C_ACC : C_TXT, 0);
+            }
+            u_end();
+        }
+        ui_fmt(nn, sizeof nn, "%u", s->n);
+        ui_fmt(t, sizeof t, "%u", s->tempo_x10 / 10u);
+        ui_fmt(br, sizeof br, "%u", s->bars);
+        {
+            const char *const lab[4] = {"PARTS", "TEMPO", "BARS", ""}, *const val[4] = {nn, t, br, ""};
+            u_knobs(lab, val);
         }
     }
-    if (dirty & (D_ALL | D_FOOT)) ui_text(0, 222, 240, &FONT_S, s->status, C_GREY, 1);
+    if (dirty & (D_ALL | D_FOOT)) u_foot(s->status, C_SUB);
 }
 
 static void ui_library(uint32_t dirty, uint32_t cur, uint32_t *top, const char *msg)   /* msg: the footer (US-46), else the space free */
 {
     char b[40];
     uint32_t i, n = lib_count();
-    if (dirty & D_ALL) lcd_fill(0, 0, 240, 240, C_BLACK);
+    if (dirty & D_ALL) u_clear();
     if (dirty & (D_ALL | D_HEAD | D_LIST)) {
-        ui_text(8, 4, 120, &FONT_S, APP_NAME, C_ACC, 0);
         ui_fmt(b, sizeof b, "%u PIECE%s", n, n == 1u ? "" : "S");
-        ui_text(128, 4, 104, &FONT_S, n ? b : "", C_GREY, 2);
+        u_head("LIBRARY", C_ACC, C_INK, APP_NAME, n ? b : "", 0);
     }
     if (dirty & (D_ALL | D_LIST)) {
         if (cur < *top) *top = cur;
         if (cur >= *top + LIB_ROWS) *top = cur - LIB_ROWS + 1u;
         if (!n) {
-            lcd_fill(0, 28, 240, LIB_ROWS * 20u, C_BLACK);
-            ui_text(0, 112, 240, &FONT_S, "LIBRARY EMPTY", C_GREY, 1);
-            ui_text(0, 136, 240, &FONT_S, "push pieces with fm1c", C_GREY, 1);
-            ui_text(0, 160, 240, &FONT_S, "or SAVE: NEW SONG", C_GREY, 1);
+            lcd_fill(0, LIB_Y, 240, LIB_ROWS * LIB_H, C_BG);
+            u_begin(0, 64, 240, 76, C_BG);
+            cv_rrect(20, 0, 200, 76, 12, C_CARD);
+            u_text(20, 10, 200, &UI_M, "LIBRARY EMPTY", C_TXT, 1);
+            u_text(20, 34, 200, &UI_S, "push pieces with fm1c", C_SUB, 1);
+            u_text(20, 52, 200, &UI_S, "or SAVE: NEW SONG", C_SUB, 1);
+            u_end();
         } else {
+            uint32_t th = LIB_ROWS * LIB_H - 4u, t0 = th * *top / n, t1 = th * (*top + LIB_ROWS < n ? *top + LIB_ROWS : n) / n;
             for (i = 0; i < LIB_ROWS; i++) {
                 const lib_entry_t *e = lib_entry(*top + i);
-                uint32_t y = 28u + i * 20u;
-                if (!e) { lcd_fill(0, y, 240, 20, C_BLACK); continue; }
-                ui_fmt(b, sizeof b, "%s%s", *top + i == cur ? "> " : "  ", e->name[0] ? e->name : "untitled");
-                ui_text(4, y, 190, &FONT_S, b, *top + i == cur ? C_ACC : C_WHITE, 0);
-                ui_fmt(b, sizeof b, "%uK", (e->len + 1023u) / 1024u);
-                ui_text(194, y, 40, &FONT_S, b, C_GREY, 2);
+                uint32_t y0 = i * LIB_H;
+                u_begin(0, LIB_Y + y0, 240, LIB_H, C_BG);
+                if (e) {
+                    int on = *top + i == cur;
+                    cv_rrect(6, 0, 224, (int32_t)LIB_H - 3, 8, on ? C_LIFT : C_CARD);
+                    if (on) cv_rrect(10, 7, 3, 14, 1, C_ACC);
+                    u_text(18, 4, 160, &UI_M, e->name[0] ? e->name : "untitled", on ? C_ACC : C_TXT, 0);
+                    ui_fmt(b, sizeof b, "%u KB", (e->len + 1023u) / 1024u);
+                    u_text(180, 6, 42, &UI_S, b, C_SUB, 2);
+                }
+                if (n > LIB_ROWS) {             /* the scroll bar: where these rows are in the library */
+                    uint32_t r;
+                    for (r = 0; r < LIB_H; r++) {
+                        uint32_t yy = y0 + r;
+                        if (yy < th) cv_rect(234, (int32_t)r, 2, 1, yy >= t0 && yy < t1 ? C_SUB : C_CARD);
+                    }
+                }
+                u_end();
             }
+        }
+        {
+            const char *const lab[4] = {"SELECT", "PLAY", "SAVE", n ? "FX" : ""},
+                              *const val[4] = {n ? "PICK" : "-", n ? "OPEN" : "-", "NEW", n ? "DELETE" : ""};
+            u_knobs(lab, val);
         }
     }
     if (dirty & (D_ALL | D_LIST | D_FOOT)) {
         ui_fmt(b, sizeof b, "%u KB FREE", lib_free() / 1024u);
-        ui_text(0, 220, 240, &FONT_S, msg && msg[0] ? msg : b, msg && msg[0] ? C_WHITE : C_GREY, 1);
+        u_foot(msg && msg[0] ? msg : b, msg && msg[0] ? C_TXT : C_SUB);
     }
 }
 
@@ -128,67 +297,88 @@ typedef struct {
     const piece_view_t *v;                      /* its sections */
     uint32_t sec, queued, sloop;                /* playing, queued (PL_NONE: none), section loop on */
     uint32_t rec;                               /* REC: 0 off, 1 counting in, 2 recording */
+    uint32_t playing;
+    const char *k3l, *k3v, *k4l, *k4v;          /* what KNOB 3 / 4 set now (the voice, or KEYS' scale and root) */
 } ui_player_t;
 
-/* the sections strip: from the one before the playing one, as many as fit: "N NAME"; LOOP first when it is on */
+/* the sections as pills: from the one before the playing one, as many as fit: "N NAME"; LOOP first when it is on */
 static void ui_sections(const ui_player_t *p, uint32_t y)
 {
     char b[16], n[PIECE_SNAME + 1];
-    uint32_t i = p->sec != PL_NONE && p->sec ? p->sec - 1u : 0u, x = 0;
-    lcd_fill(0, y, 240, 18, C_BLACK);
-    if (p->sloop) { ui_text(0, y, 44, &FONT_S, "LOOP", C_ACC, 0); x = 48; }
+    uint32_t i = p->sec != PL_NONE && p->sec ? p->sec - 1u : 0u;
+    int32_t x = 6;
+    u_begin(0, y, 240, 18, C_BG);
+    if (p->sloop) x += u_pill(x, 0, &UI_XS, "LOOP", C_BG, C_ACC, C_ACC) + 4;
     for (; i < p->v->nsect; i++) {
-        uint32_t w;
+        int32_t w;
         piece_sect_name(p->v, i, n);
         ui_fmt(b, sizeof b, "%u %s", i + 1u, n);
-        w = (uint32_t)text_w(&FONT_S, b);
-        if (x + w > 240u) break;
-        ui_text(x, y, w, &FONT_S, b, i == p->sec ? C_ACC : i == p->queued ? C_WHITE : C_GREY, 0);
-        x += w + 10u;
+        w = text_w(&UI_XS, b) + 14;
+        if (x + w > 236) break;
+        if (i == p->sec) u_pill(x, 0, &UI_XS, b, C_ACC, C_INK, C_ACC);
+        else if (i == p->queued) u_pill(x, 0, &UI_XS, b, C_CARD, C_TXT, C_TXT);
+        else u_pill(x, 0, &UI_XS, b, C_CARD, C_SUB, C_CARD);
+        x += w + 4;
     }
+    u_end();
 }
 
 static void ui_player(uint32_t dirty, const ui_player_t *p)
 {
-    char b[40];
-    uint32_t ch, pitch = p->v->nsect ? 17u : 19u;   /* (with sections, the strips make room for theirs) */
-    if (dirty & D_ALL) lcd_fill(0, 0, 240, 240, C_BLACK);
-    if (dirty & (D_ALL | D_HEAD)) {
-        ui_text(8, 4, 150, &FONT_S, p->name, C_ACC, 0);
+    char b[40], t[8], pt[16];
+    uint32_t ch, y0 = p->v->nsect ? 80u : 60u, pitch = p->v->nsect ? 13u : 16u;
+    if (dirty & D_ALL) u_clear();
+    if (dirty & (D_ALL | D_HEAD | D_POS)) {
         if (p->tempo_x10 % 10u) ui_fmt(b, sizeof b, "%u.%u BPM", p->tempo_x10 / 10u, p->tempo_x10 % 10u);
         else ui_fmt(b, sizeof b, "%u BPM", p->tempo_x10 / 10u);
-        ui_text(158, 4, 76, &FONT_S, b, C_WHITE, 2);
+        if (p->rec) u_head(p->rec == 1u ? "IN" : "REC", C_REC, C_TXT, p->name, b, p->playing ? 1 : 2);
+        else u_head(p->playing ? "PLAY" : "STOP", p->playing ? C_ACC : C_LIFT, p->playing ? C_INK : C_SUB, p->name, b,
+                    p->playing ? 1 : 2);
     }
     if (dirty & (D_ALL | D_POS | D_SECT)) {
+        u_begin(0, PL_POS_Y, 240, 28, C_BG);
         if (p->sec != PL_NONE && p->sec < p->v->nsect) {
             char n[PIECE_SNAME + 1];
-            uint32_t t = p->pos - piece_sect_start(p->v, p->sec);
+            uint32_t tt = p->pos - piece_sect_start(p->v, p->sec);
             piece_sect_name(p->v, p->sec, n);
-            ui_fmt(b, sizeof b, "%s %u:%u", n, t / (4u * PIECE_PPQ) + 1u, t / PIECE_PPQ % 4u + 1u);
+            ui_fmt(b, sizeof b, "%s %u:%u", n, tt / (4u * PIECE_PPQ) + 1u, tt / PIECE_PPQ % 4u + 1u);
         } else {
             ui_fmt(b, sizeof b, "%u:%u", p->pos / (4u * PIECE_PPQ) + 1u, p->pos / PIECE_PPQ % 4u + 1u);
         }
-        ui_text(0, 26, 240, &FONT_L, b, C_WHITE, 1);
-        if (p->rec) ui_text(4, 30, 36, &FONT_S, p->rec == 1u ? "IN" : "REC", C_REC, 0);
+        u_text(4, 0, 232, &UI_L, b, C_TXT, 1);
+        u_end();
     }
+    if (p->v->nsect && (dirty & (D_ALL | D_SECT))) ui_sections(p, PL_SECT_Y);
     if (dirty & (D_ALL | D_STRIPS)) {
         for (ch = 0; ch < PIECE_MAX_CH; ch++) {
-            uint32_t y = 64u + ch * pitch;
-            int heard = p->solo ? (int)(p->solo >> ch & 1u) : !(p->mute >> ch & 1u);
-            uint16_t c = ch == p->sel ? C_ACC : heard ? C_WHITE : C_MUTE;
-            if (ch >= p->nch) { lcd_fill(0, y, 240, pitch, C_BLACK); continue; }
-            ui_fmt(b, sizeof b, "%s%u", ch == p->sel ? ">" : " ", ch + 1u);
-            ui_text(0, y, 24, &FONT_S, b, c, 0);
-            ui_text(26, y, 70, &FONT_S, ROLE_NAME[p->role[ch]], c, 0);
-            ui_text(98, y, 108, &FONT_S, sound_name(p->sound[ch]), c, 0);
-            ui_text(206, y, 30, &FONT_S, p->solo >> ch & 1u ? "S" : p->mute >> ch & 1u ? "M" : "", c, 2);
+            int heard = p->solo ? (int)(p->solo >> ch & 1u) : !(p->mute >> ch & 1u), on = ch == p->sel;
+            int32_t ty = ((int32_t)pitch - 15) / 2;
+            u_begin(0, y0 + ch * pitch, 240, pitch, C_BG);
+            if (ch < p->nch) {
+                if (on) cv_rrect(4, 0, 232, (int32_t)pitch, 5, C_LIFT);
+                cv_rrect(9, (int32_t)pitch / 2 - 4, 4, 8, 2, heard ? role_c(p->role[ch]) : C_DIM2);
+                ui_fmt(b, sizeof b, "%u", ch + 1u);
+                u_text(16, ty + 1, 10, &UI_XS, b, on ? C_ACC : C_DIM2, 0);
+                u_text(28, ty, 66, &UI_S, ROLE_NAME[p->role[ch]], on ? C_ACC : heard ? C_TXT : C_DIM2, 0);
+                u_text(96, ty, 112, &UI_S, sound_name(p->sound[ch]), heard ? C_SUB : C_DIM2, 0);
+                if (p->solo >> ch & 1u) u_pill(212, ((int32_t)pitch - 14) / 2, &UI_XS, "S", C_ACC, C_INK, C_ACC);
+                else if (p->mute >> ch & 1u) u_pill(212, ((int32_t)pitch - 14) / 2, &UI_XS, "M", C_DIM2, C_TXT, C_DIM2);
+            }
+            u_end();
         }
     }
-    if (p->v->nsect && (dirty & (D_ALL | D_SECT))) ui_sections(p, 202);
-    if (dirty & (D_ALL | D_FOOT)) ui_text(0, 222, 240, &FONT_S, p->status, C_GREY, 1);
+    if (dirty & (D_ALL | D_STRIPS | D_HEAD | D_FOOT)) {
+        ui_fmt(pt, sizeof pt, "PART %u", p->sel + 1u);
+        ui_fmt(t, sizeof t, "%u", p->tempo_x10 / 10u);
+        {
+            const char *const lab[4] = {pt, "TEMPO", p->k3l, p->k4l}, *const val[4] = {ROLE_NAME[p->role[p->sel]], t, p->k3v, p->k4v};
+            u_knobs(lab, val);
+        }
+    }
+    if (dirty & (D_ALL | D_FOOT)) u_foot(p->status, C_SUB);
 }
 
-/* FX: one channel's effects, a row each; the picked row in amber */
+/* FX: one channel's effects, a row each with a bar; the picked row lifted, amber */
 typedef struct {
     const char *status;
     uint32_t ch, role, sound, row;
@@ -199,25 +389,33 @@ static const char *const FX_NAME[UI_FX] = {"REVERB", "DELAY", "CHORUS", "FILTER"
 
 static void ui_fx(uint32_t dirty, const ui_fx_t *f)
 {
-    char b[40];
-    uint32_t k;
-    if (dirty & D_ALL) lcd_fill(0, 0, 240, 240, C_BLACK);
+    char b[40], pt[16];
+    uint32_t k, r = f->role < ROLE_COUNT ? f->role : ROLE_OTHER;
+    if (dirty & D_ALL) u_clear();
     if (dirty & (D_ALL | D_HEAD)) {
-        ui_fmt(b, sizeof b, "FX %u %s", f->ch + 1u, ROLE_NAME[f->role < ROLE_COUNT ? f->role : ROLE_OTHER]);
-        ui_text(8, 4, 120, &FONT_S, b, C_ACC, 0);
-        ui_text(128, 4, 106, &FONT_S, sound_name(f->sound), C_WHITE, 2);
+        ui_fmt(b, sizeof b, "%u %s", f->ch + 1u, ROLE_NAME[r]);
+        u_head("FX", C_ACC, C_INK, b, sound_name(f->sound), 0);
     }
     if (dirty & (D_ALL | D_STRIPS)) {
         for (k = 0; k < UI_FX; k++) {
-            uint32_t y = 40u + k * 28u;
-            uint16_t c = k == f->row ? C_ACC : C_WHITE;
-            ui_fmt(b, sizeof b, "%s%s", k == f->row ? ">" : " ", FX_NAME[k]);
-            ui_text(16, y, 130, &FONT_S, b, c, 0);
+            int on = k == f->row;
+            u_begin(0, FX_Y + k * FX_H, 240, FX_H, C_BG);
+            if (on) cv_rrect(4, 1, 232, (int32_t)FX_H - 2, 8, C_LIFT);
+            u_text(14, 4, 90, &UI_M, FX_NAME[k], on ? C_ACC : C_SUB, 0);
+            cv_rrect(110, 11, 80, 4, 2, on ? C_CARD : C_CARD);
+            if (f->v[k]) cv_rrect(110, 11, 4 + 76 * (int32_t)f->v[k] / FX_MAX[k], 4, 2, role_c(r));
             ui_fmt(b, sizeof b, "%u", f->v[k]);
-            ui_text(150, y, 74, &FONT_S, b, c, 2);
+            u_text(192, 4, 34, &UI_M, b, on ? C_ACC : C_TXT, 2);
+            u_end();
+        }
+        ui_fmt(b, sizeof b, "%u", f->v[f->row < UI_FX ? f->row : 0]);
+        ui_fmt(pt, sizeof pt, "PART %u", f->ch + 1u);
+        {
+            const char *const lab[4] = {FX_NAME[f->row < UI_FX ? f->row : 0], pt, "", "SELECT"}, *const val[4] = {b, ROLE_NAME[r], "", "ROW"};
+            u_knobs(lab, val);
         }
     }
-    if (dirty & (D_ALL | D_FOOT)) ui_text(0, 222, 240, &FONT_S, f->status, C_GREY, 1);
+    if (dirty & (D_ALL | D_FOOT)) u_foot(f->status, C_SUB);
 }
 
 static const char *const NOTE_NAME[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
@@ -243,56 +441,56 @@ static void ui_len(char *b, uint32_t max, uint32_t len)
 
 static void ui_edit(uint32_t dirty, const ui_edit_t *e)
 {
-    char b[48], l[12];
+    char b[48], l[12], v[8], nt[8];
     uint32_t page = e->tick - e->tick % (ROLL_STEPS * e->grid), i;
-    if (dirty & D_ALL) lcd_fill(0, 0, 240, 240, C_BLACK);
+    uint16_t rc = role_c(e->role), dimc = mix565(C_BG, rc, 7);
+    if (dirty & D_ALL) u_clear();
     if (dirty & (D_ALL | D_HEAD | D_ROLL)) {
-        ui_fmt(b, sizeof b, "EDIT %u %s%s", e->ch + 1u, ROLE_NAME[e->role], e->edited ? " *" : "");
-        ui_text(8, 4, 130, &FONT_S, b, C_ACC, 0);
+        char r[24];
+        ui_fmt(r, sizeof r, "%u %s%s", e->ch + 1u, ROLE_NAME[e->role], e->edited ? " *" : "");
         ui_fmt(b, sizeof b, "BAR %u  %s", e->tick / (4u * PIECE_PPQ) + 1u, GRID_NAME[e->gi]);
-        ui_text(138, 4, 96, &FONT_S, b, C_WHITE, 2);
+        u_head("EDIT", C_ACC, C_INK, r, b, 0);
     }
     if (dirty & (D_ALL | D_ROLL)) {
-        piece_view_t v;
+        piece_view_t pv;
         piece_cur_t c;
         piece_note_t n;
         uint32_t end = page + ROLL_STEPS * e->grid;
         for (i = 0; i < ROLL_KEYS; i++) {       /* rows, top = highest */
             uint32_t p = e->low + ROLL_KEYS - 1u - i, k = p % 12u;
             int black = k == 1u || k == 3u || k == 6u || k == 8u || k == 10u;
-            lcd_fill(ROLL_X, ROLL_Y + i * ROLL_H, ROLL_STEPS * ROLL_W, ROLL_H, black ? C_ROW : C_BLACK);
-            lcd_fill(0, ROLL_Y + i * ROLL_H, ROLL_X, ROLL_H, k == 0u ? C_GREY : C_BLACK);   /* C rows marked at the left */
+            lcd_fill(ROLL_X, ROLL_Y + i * ROLL_H, ROLL_STEPS * ROLL_W, ROLL_H, black ? C_CARD : C_BG);
+            lcd_fill(0, ROLL_Y + i * ROLL_H, ROLL_X, ROLL_H, C_BG);
+            if (k == 0u) lcd_fill(8, ROLL_Y + i * ROLL_H + 1u, 12, ROLL_H - 2u, C_DIM2);   /* C rows marked at the left */
         }
         for (i = 0; i < ROLL_STEPS; i++) {
             uint32_t t = page + i * e->grid;
-            if (t % PIECE_PPQ == 0u) lcd_fill(ROLL_X + i * ROLL_W, ROLL_Y, 1, ROLL_KEYS * ROLL_H, C_BEAT);
+            if (t % PIECE_PPQ == 0u) lcd_fill(ROLL_X + i * ROLL_W, ROLL_Y, 1, ROLL_KEYS * ROLL_H, C_LINE2);
         }
-        lcd_fill(ROLL_X + (e->tick - page) / e->grid * ROLL_W, ROLL_Y, ROLL_W, ROLL_KEYS * ROLL_H, C_CUR);
-        piece_view(e->piece, &v);
-        piece_cursor(&v.ch[e->ch], &c);
+        lcd_fill(ROLL_X + (e->tick - page) / e->grid * ROLL_W, ROLL_Y, ROLL_W, ROLL_KEYS * ROLL_H, C_LIFT);
+        piece_view(e->piece, &pv);
+        piece_cursor(&pv.ch[e->ch], &c);
         while (piece_next(&c, &n) && n.tick < end) {
             uint32_t s0, s1;
             if (n.tick + n.dur <= page || n.pitch < e->low || n.pitch >= e->low + ROLL_KEYS) continue;
             s0 = n.tick > page ? (n.tick - page) / e->grid : 0u;
             s1 = (n.tick + n.dur - 1u < end ? n.tick + n.dur - 1u - page : end - 1u - page) / e->grid;
             lcd_fill(ROLL_X + s0 * ROLL_W + 1u, ROLL_Y + (e->low + ROLL_KEYS - 1u - n.pitch) * ROLL_H + 1u,
-                     (s1 - s0 + 1u) * ROLL_W - 1u, ROLL_H - 1u, n.tick >= page ? C_ACC : C_GREY);
+                     (s1 - s0 + 1u) * ROLL_W - 1u, ROLL_H - 1u, n.tick >= page ? rc : dimc);
         }
     }
     if (dirty & (D_ALL | D_ROLL | D_FOOT)) {
         ui_len(l, sizeof l, e->len);
-        if (e->has) ui_fmt(b, sizeof b, "%s%u  LEN %s  VEL %u", NOTE_NAME[e->pitch % 12u], e->pitch / 12u - 1u, l, e->vel);
-        else ui_fmt(b, sizeof b, "NEW  LEN %s  VEL %u", l, e->vel);
-        ui_text(0, 196, 240, &FONT_S, b, C_WHITE, 1);
-        ui_text(0, 222, 240, &FONT_S, e->status, C_GREY, 1);
+        ui_fmt(v, sizeof v, "%u", e->vel);
+        if (e->has) ui_fmt(nt, sizeof nt, "%s%u", NOTE_NAME[e->pitch % 12u], e->pitch / 12u - 1u);
+        else ui_fmt(nt, sizeof nt, "NEW");
+        {
+            const char *const lab[4] = {"GRID", "LENGTH", "VEL", "NOTE"}, *const val[4] = {GRID_NAME[e->gi], l, v, nt};
+            u_knobs(lab, val);
+        }
+        u_foot(e->status, C_SUB);
     }
 }
-
-#define ST_X 24u                                /* STEPS: the grid */
-#define ST_Y 24u
-#define ST_W 13u
-#define ST_H 17u
-#define C_PLAY RGB(80, 160, 255)
 
 typedef struct {
     const char *status;
@@ -306,44 +504,51 @@ static void ui_steps(uint32_t dirty, const ui_steps_t *s)
 {
     char b[48];
     uint32_t page = s->step / ST_PAGE, t0 = s->base + page * ST_PAGE * ST_TICKS, ch, i, o;
+    const uint8_t *rec = s->piece + PIECE_HDR + s->ch * PIECE_CHREC;
     piece_view_t v;
     piece_view(s->piece, &v);
-    if (dirty & D_ALL) lcd_fill(0, 0, 240, 240, C_BLACK);
+    if (dirty & D_ALL) u_clear();
     if (dirty & (D_ALL | D_HEAD | D_ROLL)) {
-        ui_fmt(b, sizeof b, "STEPS %u %s%s", s->ch + 1u, ROLE_NAME[s->role[s->ch]], s->edited ? " *" : "");
-        ui_text(8, 4, 150, &FONT_S, b, C_ACC, 0);
+        char r[24];
+        ui_fmt(r, sizeof r, "%u %s%s", s->ch + 1u, ROLE_NAME[s->role[s->ch]], s->edited ? " *" : "");
         ui_fmt(b, sizeof b, "%u-%u", page * ST_PAGE + 1u, page * ST_PAGE + ST_PAGE);
-        ui_text(158, 4, 76, &FONT_S, b, C_WHITE, 2);
+        u_head("STEPS", C_ACC, C_INK, r, b, 0);
+        u_begin(0, ST_Y, ST_X, PIECE_MAX_CH * ST_H, C_BG);
         for (ch = 0; ch < PIECE_MAX_CH; ch++) {
             ui_fmt(b, sizeof b, "%u", ch + 1u);
-            ui_text(0, ST_Y + ch * ST_H, 22, &FONT_S, b, ch == s->ch ? C_ACC : ch < v.nch ? C_WHITE : C_MUTE, 0);
+            if (ch < v.nch) cv_rrect(15, (int32_t)(ch * ST_H) + 3, 3, 7, 1, role_c(s->role[ch]));
+            u_text(3, (int32_t)(ch * ST_H), 10, &UI_XS, b, ch == s->ch ? C_ACC : ch < v.nch ? C_SUB : C_CARD, 0);
         }
+        u_end();
     }
     if (dirty & (D_ALL | D_ROLL | D_POS)) {
         uint32_t x = ST_X + s->step % ST_PAGE * ST_W, y = ST_Y + s->ch * ST_H;
-        lcd_fill(ST_X, ST_Y, ST_PAGE * ST_W + 1u, PIECE_MAX_CH * ST_H + 1u, C_BLACK);
+        lcd_fill(ST_X, ST_Y, ST_PAGE * ST_W + 1u, PIECE_MAX_CH * ST_H + 1u, C_BG);
         for (ch = 0; ch < PIECE_MAX_CH; ch++) {
             uint8_t cell[ST_PAGE];
+            uint16_t rc = ch < v.nch ? role_c(s->role[ch]) : C_BG;
             steps_row(&v, ch, t0, cell);
             for (i = 0; i < ST_PAGE; i++) {
                 uint32_t t = t0 + i * ST_TICKS;
-                uint16_t c = ch >= v.nch || t >= v.len_ticks ? C_BLACK : cell[i] == 2u ? C_ACC : cell[i] ? C_GREY : i % 4u ? C_ROW : C_BEAT;
-                if (c != C_BLACK && s->at[ch] >= t && s->at[ch] < t + ST_TICKS) c = C_PLAY;
+                uint16_t c = ch >= v.nch || t >= v.len_ticks ? C_BG : cell[i] == 2u ? rc : cell[i] ? mix565(C_BG, rc, 6) : i % 4u ? C_CARD : C_LIFT;
+                if (c != C_BG && s->at[ch] >= t && s->at[ch] < t + ST_TICKS) c = cell[i] ? mix565(c, C_TXT, 8) : C_PLAY;
                 lcd_fill(ST_X + i * ST_W + 1u, ST_Y + ch * ST_H + 1u, ST_W - 1u, ST_H - 1u, c);
             }
         }
-        lcd_fill(x, y, ST_W + 1u, 1, C_WHITE);  /* the cursor */
-        lcd_fill(x, y + ST_H, ST_W + 1u, 1, C_WHITE);
-        lcd_fill(x, y, 1, ST_H, C_WHITE);
-        lcd_fill(x + ST_W, y, 1, ST_H, C_WHITE);
+        lcd_fill(x, y, ST_W + 1u, 1, C_TXT);    /* the cursor */
+        lcd_fill(x, y + ST_H, ST_W + 1u, 1, C_TXT);
+        lcd_fill(x, y, 1, ST_H, C_TXT);
+        lcd_fill(x + ST_W, y, 1, ST_H, C_TXT);
         if (s->at[s->ch] >= s->base && s->at[s->ch] < s->base + PIECE_MAX_STEPS * ST_TICKS)
             ui_fmt(b, sizeof b, "PLAY %u", (s->at[s->ch] - s->base) / ST_TICKS + 1u);
         else
             b[0] = 0;
-        ui_text(160, 202, 76, &FONT_S, b, C_PLAY, 2);
+        u_begin(160, ST_INFO_Y + 28u, 80, 18, C_BG);
+        u_text(0, 1, 74, &UI_S, b, C_PLAY, 2);
+        u_end();
     }
     if (dirty & (D_ALL | D_ROLL | D_FOOT)) {
-        const uint8_t *rec = s->piece + PIECE_HDR + s->ch * PIECE_CHREC;
+        char ln[8], vl[8], lp[8];
         ui_fmt(b, sizeof b, "STEP %u ", s->step + 1u);
         for (i = 0; i < s->n && i < ST_CHORD; i++) {
             for (o = 0; b[o]; o++) {}
@@ -351,12 +556,25 @@ static void ui_steps(uint32_t dirty, const ui_steps_t *s)
         }
         for (o = 0; b[o]; o++) {}
         ui_fmt(b + o, sizeof b - o, "%s", !s->n ? " -" : s->n > ST_CHORD ? " +" : "");
-        ui_text(0, 166, 240, &FONT_S, b, C_WHITE, 1);
-        ui_fmt(b, sizeof b, "LEN %u  VEL %u%s", s->len, s->vel, s->n && s->notes[0].slide ? "  SLIDE" : "");
-        ui_text(0, 184, 240, &FONT_S, b, C_WHITE, 1);
+        u_begin(0, ST_INFO_Y, 240, 26, C_BG);
+        cv_rrect(4, 0, 232, 25, 8, C_CARD);
+        u_text(12, 3, 160, &UI_M, b, C_TXT, 0);
+        if (s->n && s->notes[0].slide) u_pill(178, 4, &UI_XS, "SLIDE", C_ACC, C_INK, C_ACC);
+        u_end();
         if (rec[PIECE_CH_STEPS]) ui_fmt(b, sizeof b, "LOOP %u  SWING %u", rec[PIECE_CH_STEPS], rec[PIECE_CH_SWING]);
         else ui_fmt(b, sizeof b, "LOOP OFF  SWING %u", rec[PIECE_CH_SWING]);
-        ui_text(0, 202, 156, &FONT_S, b, C_GREY, 0);
+        u_begin(0, ST_INFO_Y + 28u, 160, 18, C_BG);
+        u_text(12, 1, 148, &UI_S, b, C_SUB, 0);
+        u_end();
+        ui_fmt(ln, sizeof ln, "%u", s->len);
+        ui_fmt(vl, sizeof vl, "%u", s->vel);
+        if (rec[PIECE_CH_STEPS]) ui_fmt(lp, sizeof lp, "%u", rec[PIECE_CH_STEPS]);
+        else ui_fmt(lp, sizeof lp, "OFF");
+        ui_fmt(b, sizeof b, "PART %u", s->ch + 1u);
+        {
+            const char *const lab[4] = {b, "LENGTH", "VEL", "LOOP"}, *const val[4] = {ROLE_NAME[s->role[s->ch]], ln, vl, lp};
+            u_knobs(lab, val);
+        }
     }
-    if (dirty & (D_ALL | D_FOOT)) ui_text(0, 222, 240, &FONT_S, s->status, C_GREY, 1);
+    if (dirty & (D_ALL | D_FOOT)) u_foot(s->status, C_SUB);
 }
