@@ -280,6 +280,97 @@ static void test_52_4_power_cut_mid_delete(void)
     }
 }
 
+/* ---- 47.3: a power cut while a long piece is written straight to flash (lib_w*): at any erase or write, the
+ * library mounts clean after it: no entry for it, the others intact, the free space as before it began, and the next
+ * long piece goes in whole ---- */
+static uint8_t lbuf[60000], lgot[60000];
+static void lfill(uint32_t seed, uint32_t n) { uint32_t i, x = seed * 2654435761u + 7u; for (i = 0; i < n; i++) { x = x * 1664525u + 1013904223u; lbuf[i] = (uint8_t)(x >> 24); } }
+static int32_t long_put(const char *name, uint32_t n)   /* the long path, as xfer.c drives it: 256 B a frame */
+{
+    uint32_t off;
+    int rc = lib_wbegin(n);
+    if (rc != LIB_OK) return rc;
+    for (off = 0; off < n; off += 256u)
+        if ((rc = lib_wdata(off, lbuf + off, n - off < 256u ? n - off : 256u)) != LIB_OK) return rc;
+    return lib_wend(name);
+}
+static int long_intact(uint32_t i, uint32_t n)
+{
+    uint32_t off;
+    if (!lib_entry(i) || lib_entry(i)->len != n) return 0;
+    for (off = 0; off < n; off += 1000u) if (lib_pread(i, off, lgot + off, n - off < 1000u ? n - off : 1000u)) return 0;
+    return !memcmp(lgot, lbuf, n);
+}
+
+static void test_47_3_power_cut_mid_long_put(void)
+{
+    uint32_t run, cuts = 0;
+    for (run = 0; run < 300; run++) {
+        int32_t a, b, d, id;
+        uint32_t free0, k, had;
+        erase_all();
+        if (run % 2u) memset(fl, 0x00, sizeof fl);   /* (all dirty: each sector erased as the data reaches it) */
+        lib_w_on = 0;
+        lib_mount();
+        fill(1, 3000); a = lib_put("a", buf, 3000);
+        fill(2, 20000); d = lib_put("gone", buf, 20000);   /* deleted: dirty sectors the long piece may need erased */
+        fill(3, 900); b = lib_put("b", buf, 900);
+        CHECK(a >= 0 && b >= 0 && d >= 0 && lib_del((uint32_t)d) == LIB_OK, "run %u: set up", run);
+        free0 = lib_free();
+        lfill(run, 50000);
+        rnd_state = run * 977u + 1u;
+        cut_at = 1 + run % 230u; ops = 0;      /* (~200 writes and the erases: the cut lands anywhere, header included) */
+        id = long_put("long", 50000);
+        if (!cut_hit) {
+            CHECK(id >= 0 && long_intact((uint32_t)lib_find((uint32_t)id), 50000), "run %u: no cut: whole", run);
+            continue;
+        }
+        cuts++;
+        powered = 1; cut_hit = 0; cut_at = 0;   /* reboot: RAM forgets the put in progress */
+        lib_w_on = 0;
+        lib_mount();
+        had = lib_count() == 3u;                /* (a cut past the header's first 48 B: committed, so whole) */
+        if (had) { k = (uint32_t)lib_find(lib_entry(0)->id); CHECK(!strcmp(lib_entry(0)->name, "long") && long_intact(k, 50000), "run %u: committed: whole", run); }
+        CHECK(lib_count() == 2u + had && lib_find((uint32_t)a) >= 0 && lib_find((uint32_t)b) >= 0, "run %u: no entry for it: %u", run, lib_count());
+        fill(1, 3000); CHECK(lib_read((uint32_t)lib_find((uint32_t)a), got, sizeof got) == 3000 && !memcmp(got, buf, 3000), "run %u: a intact", run);
+        fill(3, 900); CHECK(lib_read((uint32_t)lib_find((uint32_t)b), got, sizeof got) == 900 && !memcmp(got, buf, 900), "run %u: b intact", run);
+        if (!had) CHECK(lib_free() == free0, "run %u: free as before %u / %u", run, lib_free(), free0);
+        lfill(run + 1000u, 50000);
+        id = long_put("next", 50000);
+        CHECK(id >= 0 && (k = (uint32_t)lib_find((uint32_t)id), long_intact(k, 50000)), "run %u: the next long piece whole", run);
+        lib_mount();
+        CHECK(lib_count() == 3u + had && long_intact((uint32_t)lib_find((uint32_t)id), 50000), "run %u: and after a remount", run);
+    }
+    CHECK(cuts > 250, "cuts %u", cuts);
+    CHECK(outside == 0, "nothing outside the library touched");
+}
+
+/* ---- 47.1: the long path's own calls ---- */
+static void test_47_1_long_entries_and_their_run(void)
+{
+    int32_t id, s;
+    uint32_t span = (LIB_HDR + 50000u + 4095u) / 4096u;
+    erase_all(); lib_w_on = 0; lib_mount();
+    CHECK(lib_wbegin(0) == LIB_BAD && lib_wbegin(LIB_LONG_MAX + 1u) == LIB_BAD, "lengths");
+    CHECK(lib_wdata(0, lbuf, 10) == LIB_BAD && lib_wend("x") == LIB_BAD, "nothing begun");
+    lfill(5, 50000);
+    CHECK(lib_wbegin(50000) == LIB_OK && lib_w_span == span, "a run of %u sectors kept", span);
+    CHECK(lib_wdata(49990, lbuf, 11) == LIB_BAD, "past its end");
+    fill(4, 2000);                              /* a put meanwhile (a SAVE on the FM-1) passes the run by */
+    s = lib_put("meanwhile", buf, 2000);
+    CHECK(s >= 0 && (uint32_t)lib_entry(0)->first - lib_w_first >= lib_w_span, "a put meanwhile lands outside the run");
+    CHECK(long_put("long", 50000) >= 0, "long put");   /* (a new begin: the old run dropped) */
+    id = (int32_t)lib_entry(0)->id;
+    CHECK(lib_count() == 2 && long_intact(0, 50000) && lib_entry(0)->span == span && !strcmp(lib_entry(0)->name, "long"), "one entry");
+    lib_mount();
+    CHECK(lib_count() == 2 && lib_entry(0)->id == (uint32_t)id && long_intact(0, 50000), "after a remount");
+    CHECK(lib_read(0, got, LIB_MAX) == LIB_BAD, "too long to read whole");
+    CHECK(lib_del((uint32_t)id) == LIB_OK && lib_free() == REGION - 4096u, "deleted: its sectors free");
+    lfill(6, 50000);
+    CHECK(lib_wbegin(50000) == LIB_OK && lib_wdata(0, lbuf, 5000) == LIB_OK && lib_wabort() == LIB_OK && !lib_w_on, "abort");
+    CHECK(lib_count() == 1 && lib_free() == REGION - 4096u, "abort: nothing kept, the free space as before");
+}
+
 int main(void)
 {
     test_6_1_put_remount_newest_first();
@@ -289,6 +380,8 @@ int main(void)
     test_6_4_hostile_calls();
     test_6_2_power_cut_anywhere();
     test_52_4_power_cut_mid_delete();
+    test_47_1_long_entries_and_their_run();
+    test_47_3_power_cut_mid_long_put();
     printf("%s\n", fails ? "FAILED" : "ok");
     return fails ? 1 : 0;
 }

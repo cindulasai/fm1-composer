@@ -10,7 +10,11 @@
  * until a put.
  *
  * Interface: lib_mount, lib_count, lib_entry, lib_read, lib_pread, lib_put, lib_del, lib_find, lib_free, lib_room. Entries
- * are listed newest first. The flash calls are LIB_READ / LIB_ERASE / LIB_WRITE (the host tests' flash sim). */
+ * are listed newest first. The flash calls are LIB_READ / LIB_ERASE / LIB_WRITE (the host tests' flash sim).
+ * (US-47) A piece longer than LIB_MAX is written straight to flash as it arrives, never whole in RAM: lib_wbegin keeps
+ * a run of sectors for it (lib_fit then passes it by), lib_wdata writes each part (erasing a dirty sector as the data
+ * reaches it), lib_wread reads it back, lib_wend writes its header (the commit, as lib_put's), lib_wabort erases what
+ * was written. A power cut before the header leaves dirty sectors: no entry, as any put cut short. */
 #ifndef LIB_READ
 #define LIB_READ(off, p, n) st_read(off, p, n)
 #define LIB_ERASE(off) lib_erase_dev(off)
@@ -23,6 +27,7 @@ static int lib_erase_dev(uint32_t off) { uint32_t took; fm1_wdt_feed(); return f
 #define LIB_MAGIC 0x3142494Cu                   /* "LIB1" */
 #define LIB_MAX PIECE_MAX_BYTES
 #define LIB_SPAN_MAX ((LIB_HDR + LIB_MAX + LIB_SECTOR - 1u) / LIB_SECTOR)
+#define LIB_LONG_MAX (LIB_SECT * LIB_SECTOR - LIB_HDR)   /* (US-47) the longest piece: the whole library */
 enum { LIB_OK = 0, LIB_FULL = -1, LIB_EIO = -2, LIB_BAD = -3, LIB_NONE = -4 };
 enum { LS_FREE, LS_DIRTY, LS_USED };
 
@@ -42,6 +47,8 @@ _Static_assert(sizeof(lib_hdr_t) == LIB_HDR, "lib header is 64 bytes");
 static lib_entry_t lib_ent[LIB_SECT];
 static uint8_t lib_st[LIB_SECT];
 static uint32_t lib_n, lib_seq;
+static uint32_t lib_w_first, lib_w_span, lib_w_prep, lib_w_len;   /* (US-47) the long piece being written: its run, */
+static uint8_t lib_w_on;                                          /* the sectors made ready so far, its length */
 
 static uint32_t lib_crc(uint32_t c, const uint8_t *p, uint32_t n)   /* start at 0; CRC-32 as piece.h, 4 bits a step */
 {
@@ -107,7 +114,7 @@ static void lib_mount(void)
         lib_hdr_t h;
         uint32_t span = 0, dc;
         if (!LIB_READ(lib_at(s), &h, sizeof h) && h.magic == LIB_MAGIC && h.hcrc == lib_hcrc(&h) && h.len >= 1u &&
-            h.len <= LIB_MAX) {
+            h.len <= LIB_LONG_MAX) {
             span = (LIB_HDR + h.len + LIB_SECTOR - 1u) / LIB_SECTOR;
             if (s + span > LIB_SECT) span = 0;
         }
@@ -183,7 +190,8 @@ static int lib_fit(uint32_t span)
     uint32_t best_dirty = 0;
     for (s = 0; s + span <= LIB_SECT; s++) {
         uint32_t dirty = 0;
-        for (k = 0; k < span && lib_st[s + k] != LS_USED; k++) dirty += lib_st[s + k] == LS_DIRTY;
+        for (k = 0; k < span && lib_st[s + k] != LS_USED && !(lib_w_on && s + k - lib_w_first < lib_w_span); k++)
+            dirty += lib_st[s + k] == LS_DIRTY;
         if (k == span && (best < 0 || dirty < best_dirty)) { best = (int)s; best_dirty = dirty; }
     }
     return best;
@@ -197,11 +205,30 @@ static uint32_t lib_room(void)                  /* the biggest piece that fits n
     return 0;
 }
 
+/* write entry s's header (the commit) for len bytes of data whose CRC is dcrc: its new id, or LIB_EIO */
+static int32_t lib_commit(uint32_t s, const char *name, uint32_t len, uint32_t dcrc)
+{
+    lib_hdr_t h;
+    uint32_t k;
+    __builtin_memset(&h, 0xFF, sizeof h);
+    h.magic = LIB_MAGIC;
+    h.id = lib_seq;
+    h.seq = lib_seq;
+    h.len = len;
+    h.dcrc = dcrc;
+    for (k = 0; k < PIECE_NAME; k++) h.name[k] = 0;
+    for (k = 0; name && name[k] && k < PIECE_NAME; k++) h.name[k] = name[k] >= 32 && name[k] < 127 ? name[k] : '?';
+    h.hcrc = lib_hcrc(&h);
+    if (LIB_WRITE(lib_at(s), &h, sizeof h)) return LIB_EIO;
+    lib_seq++;
+    lib_mount();                                /* (re-read: the table is what flash says) */
+    return lib_find(h.id) >= 0 ? (int32_t)h.id : LIB_EIO;
+}
+
 /* store a piece: its new id (>= 0), or LIB_BAD (length), LIB_FULL (no room; nothing changed), LIB_EIO */
 static int32_t lib_put(const char *name, const uint8_t *buf, uint32_t len)
 {
-    lib_hdr_t h;
-    uint32_t span, k, dc;
+    uint32_t span, k, dc, crc;
     int s;
     if (len < 1u || len > LIB_MAX) return LIB_BAD;   /* (no more entries than sectors: lib_ent cannot overflow) */
     span = (LIB_HDR + len + LIB_SECTOR - 1u) / LIB_SECTOR;
@@ -212,21 +239,74 @@ static int32_t lib_put(const char *name, const uint8_t *buf, uint32_t len)
             lib_st[s + k] = LS_FREE;
         }
     for (k = 0; k < span; k++) lib_st[s + k] = LS_DIRTY;   /* written to from here on */
-    __builtin_memset(&h, 0xFF, sizeof h);
-    h.magic = LIB_MAGIC;
-    h.id = lib_seq;
-    h.seq = lib_seq;
-    h.len = len;
-    h.dcrc = lib_crc(0, buf, len);
-    for (k = 0; k < PIECE_NAME; k++) h.name[k] = 0;
-    for (k = 0; name && name[k] && k < PIECE_NAME; k++) h.name[k] = name[k] >= 32 && name[k] < 127 ? name[k] : '?';
-    h.hcrc = lib_hcrc(&h);
+    crc = lib_crc(0, buf, len);
     if (LIB_WRITE(lib_at((uint32_t)s) + LIB_HDR, buf, len)) return LIB_EIO;
-    if (lib_flash_crc(lib_at((uint32_t)s) + LIB_HDR, len, &dc) || dc != h.dcrc) return LIB_EIO;   /* read back */
-    if (LIB_WRITE(lib_at((uint32_t)s), &h, sizeof h)) return LIB_EIO;                            /* commit */
-    lib_seq++;
-    lib_mount();                                /* (re-read: the table is what flash says) */
-    return lib_find(h.id) >= 0 ? (int32_t)h.id : LIB_EIO;
+    if (lib_flash_crc(lib_at((uint32_t)s) + LIB_HDR, len, &dc) || dc != crc) return LIB_EIO;   /* read back */
+    return lib_commit((uint32_t)s, name, len, crc);
+}
+
+/* (US-47) a long piece, straight to flash. lib_wbegin: keep a run for len bytes: LIB_OK, LIB_BAD (length), LIB_FULL
+ * (nothing changed). One at a time: a new begin drops the one before (lib_wabort). */
+static int lib_wabort(void);
+static int lib_wbegin(uint32_t len)
+{
+    uint32_t span;
+    int s;
+    if (lib_w_on) lib_wabort();
+    if (len < 1u || len > LIB_LONG_MAX) return LIB_BAD;
+    span = (LIB_HDR + len + LIB_SECTOR - 1u) / LIB_SECTOR;
+    if ((s = lib_fit(span)) < 0) return LIB_FULL;
+    lib_w_first = (uint32_t)s;
+    lib_w_span = span;
+    lib_w_prep = 0;
+    lib_w_len = len;
+    lib_w_on = 1;
+    return LIB_OK;
+}
+
+/* n bytes of the long piece at off: LIB_OK, LIB_BAD (none begun, past its end), LIB_EIO */
+static int lib_wdata(uint32_t off, const uint8_t *p, uint32_t n)
+{
+    uint32_t need;
+    if (!lib_w_on || off > lib_w_len || n > lib_w_len - off) return LIB_BAD;
+    need = (LIB_HDR + off + n + LIB_SECTOR - 1u) / LIB_SECTOR;
+    for (; lib_w_prep < need; lib_w_prep++) {   /* each sector made ready once, as the data reaches it */
+        uint32_t s = lib_w_first + lib_w_prep;
+        if (lib_st[s] == LS_DIRTY && LIB_ERASE(lib_at(s))) return LIB_EIO;
+        lib_st[s] = LS_DIRTY;                   /* written to from here on */
+    }
+    return n && LIB_WRITE(lib_at(lib_w_first) + LIB_HDR + off, p, n) ? LIB_EIO : LIB_OK;
+}
+
+/* n bytes of the long piece from off, as written: 0, or LIB_BAD / LIB_EIO (piece_rd_t's shape: piece_check_at) */
+static int lib_wread(uint32_t off, uint8_t *dst, uint32_t n)
+{
+    if (!lib_w_on || off > lib_w_len || n > lib_w_len - off) return LIB_BAD;
+    return LIB_READ(lib_at(lib_w_first) + LIB_HDR + off, dst, n) ? LIB_EIO : LIB_OK;
+}
+
+/* the long piece is whole and checked: its header written (the commit): its new id, or LIB_BAD / LIB_EIO */
+static int32_t lib_wend(const char *name)
+{
+    uint32_t dc;
+    if (!lib_w_on) return LIB_BAD;
+    lib_w_on = 0;
+    if (lib_flash_crc(lib_at(lib_w_first) + LIB_HDR, lib_w_len, &dc)) return LIB_EIO;
+    return lib_commit(lib_w_first, name, lib_w_len, dc);
+}
+
+/* the long piece given up: what was written erased (free again, as before it began): LIB_OK, LIB_EIO */
+static int lib_wabort(void)
+{
+    uint32_t k;
+    int rc = LIB_OK;
+    if (!lib_w_on) return LIB_OK;
+    lib_w_on = 0;
+    for (k = 0; k < lib_w_prep; k++) {
+        if (LIB_ERASE(lib_at(lib_w_first + k))) { rc = LIB_EIO; continue; }   /* (left dirty: erased when needed) */
+        lib_st[lib_w_first + k] = LS_FREE;
+    }
+    return rc;
 }
 
 /* delete by id: LIB_OK, LIB_NONE, LIB_EIO */

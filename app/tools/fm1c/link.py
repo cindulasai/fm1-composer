@@ -19,7 +19,7 @@ CHUNK = 256
 NAK_TEXT = {1: "damaged frame", 2: "chunk out of order", 3: "size not allowed", 4: "no transfer in progress",
             5: "incomplete piece", 6: "not a valid piece", 7: "library full", 8: "flash error",
             9: "busy: a pushed piece is waiting for playback to stop", 10: "no such piece", 11: "unknown command",
-            12: "transfer timed out"}
+            12: "transfer timed out", 13: "stop playback first: a piece over 32 KB is written straight to flash"}
 
 
 class LinkError(Exception):

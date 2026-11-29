@@ -236,10 +236,15 @@ stop instead (`NEXT AT STOP: <name>`). Replaced: a piece pushed while the one be
 unsaved takes its place, and the one before is never saved (no flash write while music plays); `fm1c` says
 `<a>: replaced by <b> before it was saved, not in LIBRARY` and exits 1.
 
+A piece over 32 KB (up to the library's free space) goes straight into the FM-1's flash as it arrives, is checked
+there and kept as one LIBRARY entry (its size shown, e.g. `120 KB`); `fm1c pull` reads it back byte for byte. Push it
+while stopped (`stop playback first`); one longer than the free space is refused (`library full`) and nothing is kept,
+nor is anything kept of a transfer cut short. Such a piece does not play yet: opening it says `TOO LONG TO PLAY YET`.
+
 ## Limits, measured
 
 - A piece: up to 8 channels, 32 KB (about 5,000 notes), 96 ticks per quarter. Longer MIDI is cut, and fm1c
-  reports it.
+  reports it. The library takes pieces over 32 KB too (`fm1c push`, up to its free space), not yet played.
 - The library: 292 KB of the FM-1's flash, every piece whole-sector (4 KB) aligned. A power cut during a
   push or a save never leaves a broken piece: you have the library as it was before, or with the new piece.
   This is tested at every single flash write in the emulator.

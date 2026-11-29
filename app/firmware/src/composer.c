@@ -413,7 +413,7 @@ static int open_piece(uint32_t i)
     player_stop();
     while (player_playing()) platform_poll();
     if ((n = lib_read(i, play_buf, sizeof play_buf)) < 0 || piece_check(play_buf, (uint32_t)n) || player_load(play_buf)) {
-        set_status("CANNOT READ THIS PIECE");
+        set_status(e->len > sizeof play_buf ? "TOO LONG TO PLAY YET" : "CANNOT READ THIS PIECE");   /* (US-47: US-48 plays it) */
         return -1;
     }
     loaded_id = e->id;
@@ -1146,7 +1146,7 @@ static void library_input(uint32_t pressed, uint32_t keys)
         player_play();
         status = "PLAYING";
         dirty = D_ALL;
-    }
+    } else if (status_n != said && scr == 0) { lib_msg = status; dirty |= D_FOOT; }   /* (US-47: why it did not open) */
 }
 
 static void app_main(void)

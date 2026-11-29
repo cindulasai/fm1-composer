@@ -15,7 +15,7 @@ import webbrowser
 from . import emu as emumod
 from . import fit as fitmod
 from . import link as linkmod
-from .piece import PieceError, decode, encode
+from .piece import LONG_MAX, PieceError, decode, encode
 
 STUDIO = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "studio")
 DEFAULT_T2M = os.path.expanduser("~/Claude/Projects/text2midi_v2/target/release/t2m-cli")
@@ -276,9 +276,9 @@ def cmd_push(a) -> int:
     pieces = []
     for path in a.files:
         with open(path, "rb") as f:
-            data = f.read(linkmod.CHUNK * 129)
+            data = f.read(LONG_MAX + 1)         # (US-47: over 32 KB goes straight to the FM-1's flash)
         try:
-            pieces.append((path, data, decode(data).name))
+            pieces.append((path, data, decode(data, LONG_MAX).name))
         except PieceError as e:
             raise UsageError(f"{path}: {e}") from e
     port = linkmod.open_port(a.port)
@@ -360,7 +360,7 @@ def cmd_pull(a) -> int:
         data = lk.get(a.id, hit[0]["len"])
     finally:
         lk.port.close()
-    decode(data)                                                  # what came back is a whole piece
+    decode(data, LONG_MAX)                                        # what came back is a whole piece
     out = a.out or f"{hit[0]['name'] or 'piece'}.f1p"
     _write(out, data, a.force)
     print(f"#{a.id} -> {out} ({len(data)} bytes)")

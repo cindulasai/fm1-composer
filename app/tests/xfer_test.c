@@ -34,8 +34,11 @@ static uint32_t rcmd, rlen;
 
 static int send_raw(const uint8_t *f, uint32_t n)
 {
-    uint32_t before = nsent;
-    int ours = xfer_frame(f, n, now, playing);
+    uint32_t before;
+    int ours;
+    if (nsent >= 400u) nsent = 0;               /* (US-47: a long put sends more frames than are kept) */
+    before = nsent;
+    ours = xfer_frame(f, n, now, playing);
     rcmd = 0; rlen = 0;
     if (nsent > before) {
         const uint8_t *w = sent[nsent - 1u];
@@ -95,7 +98,7 @@ static int put(const uint8_t *b, uint32_t n)   /* BEGIN, DATA..., END; the END r
     return (int)rcmd;
 }
 
-static void fresh(void) { memset(fl, 0xFF, sizeof fl); lib_mount(); xf_state = XS_IDLE; xf_expired = 0; now = 1000; playing = 0; }
+static void fresh(void) { memset(fl, 0xFF, sizeof fl); lib_w_on = 0; xf_long = 0; lib_mount(); xf_state = XS_IDLE; xf_expired = 0; now = 1000; playing = 0; }
 
 static void test_7_1_put_32k_then_get(void)
 {
@@ -166,7 +169,7 @@ static void test_7_4_hostile(void)
     CHECK(send_raw(f, 9) && nak(XF_EFRAME), "a byte with bit 7");
     CHECK(send_raw(f, 4) && nak(XF_EFRAME), "no payload");
     send(0x55, 0, 0); CHECK(nak(XF_ECMD), "unknown command");
-    send32(0x03, 32769); CHECK(nak(XF_ESIZE), "oversize");
+    send32(0x03, LIB_LONG_MAX + 1u); CHECK(nak(XF_ESIZE), "oversize (US-47: past the whole library)");
     send32(0x03, 10); CHECK(nak(XF_ESIZE), "undersize");
     send32(0x03, PIECE_HDR); CHECK(rcmd == 0x43, "a header-sized piece may begin"); send(0x08, 0, 0);
     send32(0x03, PIECE_HDR - 1u); CHECK(nak(XF_ESIZE), "one byte under a header");
@@ -245,6 +248,167 @@ static void test_7_4_a_repeated_chunk_is_answered_again(void)
     CHECK(lib_read(0, got, sizeof got) == (int)n && !memcmp(got, pc, n), "the bytes as sent");
 }
 
+/* ---- US-47: a piece longer than 32 KB, straight to flash ---- */
+static uint8_t lp[LIB_LONG_MAX];
+/* a valid 8-channel piece of nev notes a channel: 180 + 48 * nev bytes (2500: 120,180 B, 20,000 notes) */
+static uint32_t make_long(uint32_t nev, uint32_t seed)
+{
+    uint32_t ch, i, off = PIECE_HDR + 8u * PIECE_CHREC, n = off + 8u * nev * 6u + 4u;
+    memset(lp, 0, n);
+    memcpy(lp, "F1P1", 4); lp[4] = 1; lp[5] = 8; lp[8] = 0xB0; lp[9] = 0x04; lp[10] = 96;
+    xf_wr32(lp + 12, 96u * 4u * 999u);
+    snprintf((char *)lp + 16, 24, "long %u", seed);
+    xf_wr32(lp + 40, n);
+    for (ch = 0; ch < 8u; ch++) {
+        uint8_t *c = lp + PIECE_HDR + ch * PIECE_CHREC;
+        c[0] = (uint8_t)ch; c[1] = 255; c[2] = 100; c[3] = 64;
+        xf_wr32(c + 8, nev); xf_wr32(c + 12, off);
+        for (i = 0; i < nev; i++, off += 6u) {
+            lp[off] = (uint8_t)(i ? 48 : ch); lp[off + 2] = 24; lp[off + 4] = (uint8_t)(36 + (i * 5u + ch + seed) % 60u); lp[off + 5] = 90;
+        }
+    }
+    xf_wr32(lp + off, piece_crc32(lp, off));
+    return n;
+}
+static void reseal(uint32_t n) { xf_wr32(lp + n - 4u, piece_crc32(lp, n - 4u)); }
+static uint8_t snap[sizeof fl];
+static int flash_as(void) { return !memcmp(fl, snap, sizeof fl); }
+
+static void test_47_1_a_long_piece_goes_straight_to_flash_and_is_one_entry(void)
+{
+    uint32_t n = make_long(2500, 1), id, off = 0, span = (LIB_HDR + n + 4095u) / 4096u, k;
+    static uint8_t back[LIB_LONG_MAX];
+    fresh();
+    CHECK(n == 120180u && n > PIECE_MAX_BYTES && piece_check_at(lp, n, 0) == PE_SIZE, "a 120 KB piece, too long for RAM: %u", n);
+    memset(xf_buf, 0xA5, sizeof xf_buf);
+    send32(0x03, n); CHECK(rcmd == 0x43 && xf_long, "begin: straight to flash");
+    for (off = 0; off < n; off += XF_CHUNK) {   /* each frame is in flash once answered */
+        uint8_t p[4 + XF_CHUNK];
+        uint32_t c = n - off > XF_CHUNK ? XF_CHUNK : n - off;
+        xf_wr32(p, off); memcpy(p + 4, lp + off, c);
+        send(0x04, p, 4 + c);
+        if (rcmd != 0x44 || memcmp(fl + lib_w_first * 4096u + LIB_HDR + off, lp + off, c)) { CHECK(0, "frame at %u not in flash", off); break; }
+    }
+    for (k = 0; k < sizeof xf_buf && xf_buf[k] == 0xA5; k++) {}
+    CHECK(k == sizeof xf_buf, "the 32 KB staging buffer never touched (no RAM copy)");
+    CHECK(lib_count() == 0, "no entry before END");
+    send(0x05, 0, 0);
+    CHECK(rcmd == 0x45 && rlen == 4 && xf_state == XS_IDLE && !xf_long, "saved: %02X", rcmd);
+    id = xf_rd32(rp);
+    CHECK(lib_count() == 1 && lib_entry(0)->id == id && lib_entry(0)->len == n && lib_entry(0)->span == span && !strcmp(lib_entry(0)->name, "long 1"), "one library entry, %u sectors", span);
+    CHECK(lib_free() == sizeof fl - span * 4096u, "free less its sectors: %u", lib_free());
+    { uint8_t i0 = 0; send(0x02, &i0, 1); }
+    CHECK(rcmd == 0x42 && xf_rd32(rp + 1) == id && xf_rd32(rp + 5) == n, "LIST: its size (fm1c list)");
+    for (off = 0; off < n;) {
+        uint8_t q[8];
+        xf_wr32(q, id); xf_wr32(q + 4, off);
+        send(0x07, q, 8);
+        if (rcmd != 0x47 || xf_rd32(rp) != off || rlen <= 4) { CHECK(0, "get at %u", off); break; }
+        memcpy(back + off, rp + 4, rlen - 4); off += rlen - 4;
+    }
+    CHECK(off == n && !memcmp(back, lp, n), "GET: byte for byte");
+    lib_mount();
+    CHECK(lib_count() == 1 && lib_entry(0)->len == n && lib_entry(0)->id == id, "kept across a remount");
+    CHECK(lib_read(0, back, PIECE_MAX_BYTES) == LIB_BAD, "never read whole into a 32 KB buffer (US-48 streams it)");
+    n = make_long(2500, 2);                     /* the check reads the piece back from flash in windows */
+    lp[PIECE_HDR + 8u * PIECE_CHREC + 7u * 2500u * 6u + 4u] = 200;   /* the last channel's first note: pitch 200 */
+    reseal(n);
+    CHECK(put(lp, n) == 0x7F && nak(XF_EPIECE) && lib_count() == 1, "structure checked from flash (its CRC good, a note bad)");
+    n = make_long(1000, 3);
+    CHECK(put(lp, n) == 0x45 && lib_count() == 2, "a second long piece");
+}
+
+static void test_47_3_hostile_long_puts(void)
+{
+    uint32_t n, k, free0, cnt;
+    uint8_t p[4 + XF_CHUNK];
+    fresh();                                    /* longer than the free space: LIBRARY FULL, nothing kept */
+    for (k = 0; k < 5; k++) { make_piece(32768 - (32768 - 68) % 6, 10 + k); CHECK(put(pc, 32768 - (32768 - 68) % 6) == 0x45, "fill %u", k); }
+    n = make_long(2500, 4);
+    CHECK(lib_free() < n + LIB_HDR, "less free than the piece: %u", lib_free());
+    memcpy(snap, fl, sizeof fl); free0 = lib_free();
+    send32(0x03, n); CHECK(nak(XF_EFULL) && xf_state == XS_IDLE && flash_as() && lib_free() == free0 && lib_count() == 5, "LIBRARY FULL at BEGIN, flash untouched");
+    xf_wr32(p, 0); memcpy(p + 4, lp, 256); send(0x04, p, 260); CHECK(nak(XF_ENOPUT), "no put after it");
+    n = make_long(1500, 5);                     /* (72,180 B: fits the 28 sectors left) */
+    CHECK(put(lp, n) == 0x45 && lib_count() == 6, "one that fits still does");
+
+#define LONG_BEGIN(sz) do { fresh(); memcpy(snap, fl, sizeof fl); free0 = lib_free(); send32(0x03, sz); CHECK(rcmd == 0x43, "begin"); } while (0)
+#define DATA_AT(o) do { uint32_t c_ = n - (o) > XF_CHUNK ? XF_CHUNK : n - (o); xf_wr32(p, o); memcpy(p + 4, lp + (o), c_); send(0x04, p, 4 + c_); } while (0)
+#define ERASED(what) CHECK(xf_state == XS_IDLE && !lib_w_on && flash_as() && lib_free() == free0 && lib_count() == 0, what ": refused, what was written erased")
+    n = make_long(2500, 6);
+    LONG_BEGIN(n);                              /* a frame lost */
+    for (k = 0; k < 40; k++) DATA_AT(k * 256u);
+    CHECK(!flash_as(), "(40 frames in flash)");
+    DATA_AT(41u * 256u); CHECK(nak(XF_ESEQ), "a frame lost: out of order");
+    ERASED("a lost frame");
+    xf_wr32(p, 40u * 256u); send(0x04, p, 260); CHECK(nak(XF_ENOPUT), "the put is over");
+
+    LONG_BEGIN(n);                              /* out of order: an older frame */
+    for (k = 0; k < 40; k++) DATA_AT(k * 256u);
+    DATA_AT(39u * 256u); CHECK(rcmd == 0x44 && xf_rd32(rp) == 40u * 256u, "the last frame again: answered again (its answer lost)");
+    lp[39u * 256u + 9u] ^= 1; DATA_AT(39u * 256u); lp[39u * 256u + 9u] ^= 1;
+    CHECK(nak(XF_ESEQ), "the last frame again with other bytes: refused");
+    ERASED("a changed frame");
+    LONG_BEGIN(n);
+    for (k = 0; k < 40; k++) DATA_AT(k * 256u);
+    DATA_AT(10u * 256u); CHECK(nak(XF_ESEQ), "an older frame");
+    ERASED("an older frame");
+
+    for (cnt = 0; cnt < 2; cnt++) {             /* a bad CRC: the piece's own, or one byte changed in transit */
+        LONG_BEGIN(n);
+        for (k = 0; k * 256u < n; k++) {
+            uint32_t o = k * 256u;
+            if (cnt == 0 && o + 256u >= n) lp[n - 1u] ^= 0x10;
+            if (cnt == 1 && k == 200) lp[o + 3u] ^= 0x01;
+            DATA_AT(o);
+            if (cnt == 0 && o + 256u >= n) lp[n - 1u] ^= 0x10;
+            if (cnt == 1 && k == 200) lp[o + 3u] ^= 0x01;
+        }
+        send(0x05, 0, 0); CHECK(nak(XF_EPIECE), "a bad CRC (%u): not a valid piece", cnt);
+        ERASED("a bad CRC");
+    }
+    LONG_BEGIN(n);                              /* END early: refused, the put goes on */
+    for (k = 0; k < 10; k++) DATA_AT(k * 256u);
+    send(0x05, 0, 0); CHECK(nak(XF_ESHORT) && xf_state == XS_RECV, "END before all data");
+    send(0x08, 0, 0); CHECK(rcmd == 0x48, "ABORT");
+    ERASED("an abort");
+    LONG_BEGIN(n);                              /* a damaged frame, then the sender's ABORT */
+    for (k = 0; k < 10; k++) DATA_AT(k * 256u);
+    { uint8_t f[9] = {0x7D, 0x46, 0x31, 0x04, 0x00, 0x10, 0x20, 0x30, 0x40}; CHECK(send_raw(f, 9) && nak(XF_EFRAME), "damaged frame"); }
+    send(0x08, 0, 0);
+    ERASED("a damaged frame + abort");
+    LONG_BEGIN(n);                              /* idle 5 s */
+    for (k = 0; k < 10; k++) DATA_AT(k * 256u);
+    now += 5001; xfer_poll(now, 0);
+    ERASED("a timeout");
+    DATA_AT(10u * 256u); CHECK(nak(XF_ETIMEOUT), "then: timed out");
+    LONG_BEGIN(n);                              /* a new BEGIN gives the long put up */
+    for (k = 0; k < 10; k++) DATA_AT(k * 256u);
+    send32(0x03, n); CHECK(rcmd == 0x43 && lib_w_on && lib_w_prep == 0 && flash_as(), "a new BEGIN: the half-written one erased");
+    send(0x08, 0, 0);
+    LONG_BEGIN(n);                              /* the flash fails mid-way */
+    for (k = 0; k < 10; k++) DATA_AT(k * 256u);
+    broken = 1; DATA_AT(10u * 256u); broken = 0;
+    CHECK(nak(XF_EIO) && xf_state == XS_IDLE && !lib_w_on && lib_count() == 0, "flash failing: EIO, the put over");
+
+    fresh(); playing = 1;                       /* while playing: refused (an erase would silence it), nothing kept */
+    memcpy(snap, fl, sizeof fl);
+    send32(0x03, n); CHECK(nak(XF_EPLAYING) && xf_state == XS_IDLE && flash_as(), "playing: refused");
+    playing = 0;
+    CHECK(put(lp, n) == 0x45 && lib_count() == 1, "stopped: the long put works");
+    {                                           /* pieces <= 32 KB as before: in RAM, flash untouched until END */
+        uint32_t m = make_piece(32768 - (32768 - 68) % 6, 20), o;
+        memcpy(snap, fl, sizeof fl);
+        send32(0x03, m); CHECK(rcmd == 0x43 && !xf_long, "32 KB: the RAM path");
+        for (o = 0; o < m; o += 256u) { uint32_t c = m - o > 256u ? 256u : m - o; xf_wr32(p, o); memcpy(p + 4, pc + o, c); send(0x04, p, 4 + c); }
+        CHECK(rcmd == 0x44 && flash_as() && !memcmp(xf_buf, pc, m), "in the staging buffer, nothing in flash yet");
+        send(0x05, 0, 0); CHECK(rcmd == 0x45 && lib_count() == 2, "saved as before");
+    }
+#undef LONG_BEGIN
+#undef DATA_AT
+#undef ERASED
+}
+
 int main(void)
 {
     test_7_4_a_repeated_chunk_is_answered_again();
@@ -253,6 +417,8 @@ int main(void)
     test_7_2_staged_while_playing();
     test_7_4_hostile();
     test_7_4_pack7_round_trip();
+    test_47_1_a_long_piece_goes_straight_to_flash_and_is_one_entry();
+    test_47_3_hostile_long_puts();
     printf("%s\n", fails ? "FAILED" : "ok");
     return fails ? 1 : 0;
 }

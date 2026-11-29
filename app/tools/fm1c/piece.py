@@ -18,6 +18,7 @@ MAX_SECT = 24
 SECT_NAME = 8
 PPQ = 96
 MAX_BYTES = 32768
+LONG_MAX = (73 * 4096) - 64                # (US-47) a piece the FM-1 keeps in flash: up to its whole library
 MAX_CH = 8
 MAX_TICKS = 96 * 4 * 999
 NAME_LEN = 24
@@ -141,7 +142,7 @@ def _events(ch: Channel) -> bytes:
     return bytes(out)
 
 
-def encode(p: Piece) -> bytes:
+def encode(p: Piece, max_bytes: int = MAX_BYTES) -> bytes:
     _validate(p)
     evs = [_events(c) for c in p.channels]
     sect = b""
@@ -156,8 +157,8 @@ def encode(p: Piece) -> bytes:
                              len(e) // 6, off)
         off += len(e)
     total = off + 4
-    if total > MAX_BYTES:
-        raise PieceError(TOO_BIG, f"piece is {total} bytes; the FM-1 takes at most {MAX_BYTES}")
+    if total > max_bytes:
+        raise PieceError(TOO_BIG, f"piece is {total} bytes; the FM-1 takes at most {max_bytes}")
     hdr = MAGIC + struct.pack("<BBHHHI", VERSION_SECT if p.sections else VERSION, len(p.channels), 0, p.tempo_x10, PPQ, p.len_ticks)
     modes = sum(c.mode << 4 * i for i, c in enumerate(p.channels))
     hdr += p.name.encode("ascii").ljust(NAME_LEN, b"\0") + struct.pack("<II", total, modes)
@@ -165,11 +166,11 @@ def encode(p: Piece) -> bytes:
     return body + struct.pack("<I", zlib.crc32(body) & 0xFFFFFFFF)
 
 
-def decode(b: bytes) -> Piece:
-    """The inverse of encode, with the same checks as piece_check() in piece.h."""
+def decode(b: bytes, max_bytes: int = MAX_BYTES) -> Piece:
+    """The inverse of encode, with the same checks as piece_check() in piece.h (max_bytes LONG_MAX: piece_check_at's)."""
     n = len(b)
-    if n > MAX_BYTES:
-        raise PieceError(TOO_BIG, f"{n} bytes is more than {MAX_BYTES}")
+    if n > max_bytes:
+        raise PieceError(TOO_BIG, f"{n} bytes is more than {max_bytes}")
     if n < 48 + 16 + 4:
         raise PieceError(SHORT, "too short to be a piece")
     if b[:4] != MAGIC:
