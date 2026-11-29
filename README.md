@@ -29,6 +29,15 @@ launch live.
 
 The full guide, every control and the Mac / Linux tool: **[app/README.md](app/README.md)**.
 
+## On the FM-1
+
+![COMPOSER on the FM-1's screen: the start screen, LIBRARY, the player, FX, STEPS and the piano roll](docs/fm1-screens.png)
+
+COMPOSER's screens are calm dark cards with one amber accent for where you are. Every screen has a chip naming it, a
+knob bar saying what KNOB 1 to 4 do there, and a status line that always fits. Each part keeps its own colour
+(lead orange, bass blue, drums red…) everywhere, and the text is the Inter typeface, smoothed. It starts with
+COMPOSER's mark for a moment; any button goes straight to your library.
+
 ## What's in this repo
 
 - **COMPOSER**: community firmware for the M-VAVE FM-1 that plays a library of up to 8-part pieces made on your

@@ -1,0 +1,7 @@
+COMMAND: sh prove mutants US-55
+awk: towc: multibyte conversion failure on: 'è330§@'
+
+ input record number 2, file app/tools/fonts/InterVariable.ttf
+ source line number 12
+MUTANTS: the gate is red before any mutation ‚Äî fix that first
+EXIT_CODE: 2

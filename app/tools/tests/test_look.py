@@ -222,3 +222,29 @@ def test_55_7_studio_reads_the_new_status_line_off_the_screen_long_names_cut_as_
     assert any(f.startswith("LIVE: ") for f in foot), foot
     if name.startswith("W"):
         assert any(f.endswith("..") for f in foot if f.startswith("LIVE: ")), "too wide even in UI_XS: cut with .."
+
+
+def test_55_9_the_start_screen_shows_composers_mark_then_gives_way(tmp_path):
+    """boot: the mark (a tile, four bars in LEAD / CHORDS / BASS / DRUMS colours), COMPOSER and what it is; LIBRARY at
+    1.2 s by itself, at once on a button, a knob or a piece arriving"""
+    from PIL import Image
+    def boot(name, lines, end):
+        p = tmp_path / f"{name}.txt"
+        p.write_text("\n".join(lines + [f"{end} end"]) + "\n")
+        log, _ = run_host(p)
+        return log
+    log = boot("boot", ["600 shot"], 1500)
+    first = [(y, txt) for ms, y, x, c, txt in screen_full(log) if ms < 100]
+    assert (128 + 2, "COMPOSER") in first and (177, "songs from words, on the FM-1") in first, first
+    im = Image.open(APP / "build/host/boot-600.ppm").convert("RGB")
+    bars = [im.getpixel((97 + 13 * i + 4, 38 + 50)) for i in range(4)]     # each bar's middle, near its foot
+    want = [(255, 138, 61), (123, 211, 137), (108, 140, 255), (255, 93, 115)]
+    assert all(max(abs(a - b) for a, b in zip(px, w)) <= 8 for px, w in zip(bars, want)), bars
+    lib = [ms for ms, y, x, c, txt in screen_full(log) if txt == "LIBRARY" and x == 13]
+    assert lib and 1200 <= lib[0] < 1300, lib                                 # by itself, at 1.2 s
+    for name, what in (("bootbtn", f"300 btn {BTN['SEL']}"), ("bootenc", f"300 enc {ENC['SELECT']} 1")):
+        lib = [ms for ms, y, x, c, txt in screen_full(boot(name, [what], 800)) if txt == "LIBRARY" and x == 13]
+        assert lib and 300 <= lib[0] < 400, (name, lib)                       # at once
+    lines, t = push(300, piece("early", 2, 2, 1200))
+    lib = [ms for ms, y, x, c, txt in screen_full(boot("bootpush", lines, t + 300)) if txt == "LIBRARY" and x == 13]
+    assert lib and lib[0] < 400, lib                                          # a piece arriving

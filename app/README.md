@@ -163,12 +163,18 @@ python3 -m http.server -d site 8000 # then open http://127.0.0.1:8000/
 | | SAVE | as in EDIT: the piece, with its loop lengths and swing |
 | | HOME (or LFO) | back to PLAYER |
 
+![COMPOSER's screens: the start screen, LIBRARY, the player, FX, STEPS and the piano roll](docs/fm1-screens.png)
+
+At power-on COMPOSER shows its mark (four parts in their roles' colours on a tile), its name and its version for
+1.2 s; any button, key or knob, or a piece arriving over USB / MIDI, goes straight to LIBRARY.
+
 Every screen has the same shape: a header (the screen's name in a chip, amber `PLAY` while playing, grey `STOP`,
 red `IN` / `REC` while recording, then what is open and a figure on the right), the screen itself in rounded cards, a
 knob bar naming what KNOB 1 to 4 set there with their values (in LIBRARY, what its buttons do), and a status line at
 the foot. The picked row is lifted and its name amber; each part keeps its role's colour (LEAD orange, BASS blue,
 DRUMS red, PAD cyan…) on every screen. The text is Inter (SIL Open Font License, `tools/fonts/`), anti-aliased.
-`python3 tools/screens.py` renders every screen in host mode to `build/screens/` for a look.
+`python3 tools/screens.py` renders every screen in host mode to `build/screens/` for a look (`readme.png` there is
+the picture above).
 
 EDIT shows one channel as a piano roll: 16 grid steps across, the pitches of the 27 note keys down, the cursor's
 step lit, notes in its role's colour (a note begun before the page dimmer). `*` after the channel's name means

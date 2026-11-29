@@ -99,7 +99,9 @@ static void app_audio(int32_t *out, uint32_t n)
     }
 }
 
-static int app_sysex(const uint8_t *p, uint32_t n) { return xfer_frame(p, n, fm1_ms, player_playing()); }
+#define SPLASH_MS 1200u
+static uint32_t splash_on = 1;                /* the start screen is up: the first screen waits (US-55) */
+static int app_sysex(const uint8_t *p, uint32_t n) { splash_on = 0; return xfer_frame(p, n, fm1_ms, player_playing()); }
 
 /* MIDI IN: notes on the piece's channels (live.c), as long as the synth's queue has room for what one may post (so a
  * call from a redraw never waits); a lost note message (the main loop only): every MIDI note ends */
@@ -1154,6 +1156,7 @@ static void app_main(void)
     if (blob_load(0, &prefs, sizeof prefs) || prefs.magic != PREF_MAGIC) prefs_reset();
     if (blob_load(1, &fxprefs, sizeof fxprefs) || fxprefs.magic != FXP_MAGIC) fxprefs_reset();
     set_load();
+    ui_splash(APP_VER);
     for (;;) {
         uint32_t rel, pressed, keys, playing;
         const char *rc_left;
@@ -1164,7 +1167,7 @@ static void app_main(void)
         {                                       /* a frame from the MIDI jack: the same transfer as USB */
             const uint8_t *sp;
             uint32_t sn;
-            if (uart_sysex_get(&sp, &sn)) { xfer_frame(sp, sn, fm1_ms, (int)playing); uart_sysex_done(); }
+            if (uart_sysex_get(&sp, &sn)) { splash_on = 0; xfer_frame(sp, sn, fm1_ms, (int)playing); uart_sysex_done(); }
         }
 #endif
         lv_poll(playing);
@@ -1172,6 +1175,9 @@ static void app_main(void)
         pressed = fm1_input_edges(&rel);
         keys = fm1_input_note_edges() | (fm1_in.notes & ~held);   /* (also a press shorter than a pass) */
         held = fm1_in.notes;
+        if (splash_on) {                        /* 1.2 s, or until a button, a key, a knob or a transfer (before a screen takes them) */
+            if (fm1_ms >= SPLASH_MS || pressed || keys || fm1_enc_any()) splash_on = 0;
+        }
         rc_left = 0;
         if (scr == 1u && rc.mode && (pressed & (1u << BTN_HOME | 1u << BTN_EDIT | 1u << BTN_LFO | 1u << BTN_FX))) {
             rc_end(play_buf, ED_OK);            /* leaving the PLAYER ends a pass: what it kept shows on the next screen */
@@ -1256,7 +1262,7 @@ static void app_main(void)
             if (scr == 1u && sh != sel_was) dirty |= D_FOOT;
             sel_was = sh;
         }
-        if (dirty) {
+        if (dirty && !splash_on) {
             idle_ok = 1;
             if (scr == 0) ui_library(dirty, cur, &top, lib_msg);
             else if (scr == 5u) { ns.status = status; ui_newsong(dirty, &ns); }

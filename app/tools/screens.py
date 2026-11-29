@@ -40,7 +40,7 @@ def push(t, data):
 
 def tour():
     """script lines and [(ms, screen name)]"""
-    lines, t, shots = [], 300, []
+    lines, t, shots = ["200 shot"], 300, [(200, "0-start")]      # (the start screen, before the first piece arrives)
     for p in (piece("rainy night lofi", 4, 8, 780, seed=3),
               piece("funk classic suite", 6, 16, 1080, ("intro", "verse", "hook", "verse2", "hook2", "outro"), seed=5),
               piece("cinematic sunrise", 8, 32, 900, ("dawn", "rise", "peak", "fade"), seed=7)):
@@ -85,6 +85,9 @@ def tour():
     return lines, shots, t + 300
 
 
+README_SHOTS = ("0-start", "1b-library-moved", "2-player-playing", "3-fx", "5-steps", "4-edit")
+
+
 def main(out=None):
     from PIL import Image
     out = Path(out or APP / "build/screens")
@@ -113,6 +116,13 @@ def main(out=None):
         sheet.paste(im.resize((w, h), Image.NEAREST), (x, y + 20))
         d.text((x, y + 4), name, fill=(220, 220, 220))
     sheet.save(out / "tour.png")
+    pick = dict(imgs)                                                   # the README's picture: six screens, 3 x 2
+    six = [pick[n] for n in README_SHOTS]
+    gap = 12
+    rd = Image.new("RGB", (3 * (w + gap) + gap, 2 * (h + gap) + gap), (24, 26, 32))
+    for i, im in enumerate(six):
+        rd.paste(im.resize((w, h), Image.NEAREST), (gap + (i % 3) * (w + gap), gap + (i // 3) * (h + gap)))
+    rd.save(out / "readme.png")
     print(out / "tour.png")
 
 

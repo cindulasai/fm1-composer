@@ -168,6 +168,35 @@ static void u_foot(const char *s, uint16_t c)
 
 static void u_clear(void) { lcd_fill(0, 0, 240, 240, C_BG); }
 
+/* the start screen: COMPOSER's mark (four parts in their roles' colours, as a little mixer), its name, what it is */
+static void ui_splash(const char *ver)
+{
+    static const uint8_t ROLE_BAR[4] = {ROLE_LEAD, ROLE_CHORDS, ROLE_BASS, ROLE_DRUMS};
+    static const uint8_t BAR_H[4] = {30, 18, 38, 24};
+    char b[24];
+    uint32_t i;
+    u_clear();                                  /* (the canvas holds 240 x 64 pixels: drawn in strips that fit) */
+    u_begin(80, 38, 80, 80, C_BG);
+    cv_rrect(4, 4, 72, 72, 20, C_CARD);                                     /* the tile */
+    for (i = 0; i < 4u; i++) {                                              /* four parts, standing on one line */
+        int32_t h = BAR_H[i];
+        cv_rrect(17 + (int32_t)i * 13, 56 - h, 8, h, 4, role_c(ROLE_BAR[i]));
+    }
+    cv_rrect(17, 60, 47, 3, 1, C_LINE2);
+    u_end();
+    u_begin(0, 128, 240, 46, C_BG);
+    u_text(0, 2, 240, &UI_XL, APP_NAME, C_TXT, 1);
+    u_end();
+    u_begin(0, 176, 240, 20, C_BG);
+    u_text(0, 1, 240, &UI_S, "songs from words, on the FM-1", C_SUB, 1);
+    u_end();
+    u_begin(0, 202, 240, 30, C_BG);
+    cv_rrect(108, 0, 24, 3, 1, C_ACC);                                      /* one touch of amber */
+    ui_fmt(b, sizeof b, "version %s", ver);
+    u_text(0, 12, 240, &UI_XS, b, C_DIM2, 1);
+    u_end();
+}
+
 /* NEW SONG (US-38): the set-up of an empty piece */
 typedef struct { uint32_t n, sel, tempo_x10, bars; uint8_t role[PIECE_MAX_CH]; const char *status; } ns_t;
 static void ui_newsong(uint32_t dirty, const ns_t *s)
