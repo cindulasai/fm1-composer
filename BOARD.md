@@ -45,10 +45,10 @@
 | US-42 | The mixer's volume and pan go to the FM-1 with Send | 1 | proven | 0 |
 | US-43 | A bar ruler: click to play from any bar, drag to loop a region | 14 | todo | 0 |
 | US-44 | Regenerate a bar range of one part, keeping the rest | 14 | todo | 0 |
-| US-45 | ENERGY and SWING macros while a piece plays | 1 | proven | 0 |
-| US-46 | Setlists: pieces played back to back | 1 | proven | 0 |
+| US-45 | ENERGY and SWING macros while a piece plays | 1 | done | 0 |
+| US-46 | Setlists: pieces played back to back | 1 | done | 0 |
 | US-50 | Newer FM-1 units (UC25HQ80 flash) proven supported | 11 | proven | 0 |
-| US-52 | Delete a piece from LIBRARY on the FM-1 | 15 | proven | 0 |
+| US-52 | Delete a piece from LIBRARY on the FM-1 | 15 | done | 0 |
 | US-47 | Receive and keep a piece longer than 32 KB | 16 | todo | 0 |
 | US-48 | Play a long piece, streamed from flash | 16 | todo | 0 |
 | US-49 | fm1c and Studio send long songs whole | 16 | todo | 0 |
