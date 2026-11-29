@@ -279,3 +279,15 @@ def test_41_5_a_solo_on_a_part_the_next_piece_lacks_does_not_silence_it(studio):
     f.get_by_role("button", name="Play", exact=True).click()
     peaks = [f.evaluate("() => window.studioDesk.bench(1)")[1] for _ in range(24)]   # its bass comes in after ~12 s
     assert max(peaks) > 0.05, peaks                                           # heard: the solo did not stick
+
+
+def test_41_2_the_strip_pan_moves_the_open_fx_panels_pan_and_nothing_else(studio):
+    page, _, _ = studio()
+    f = open_piece(page)
+    f.click("button[aria-label='Effects lead']")
+    fx = f.get_by_role("dialog", name="Effects lead")
+    low = fx.locator("input[aria-label='Low lead']").input_value()
+    f.locator(".strip > .studio-add input[aria-label='Pan lead']").evaluate(
+        "e => { e.value = '0.7'; e.dispatchEvent(new Event('input')); }")     # the strip's pan, panel open
+    assert fx.locator("input[aria-label='Pan lead']").input_value() == "0.7"
+    assert fx.locator("input[aria-label='Low lead']").input_value() == low   # the EQ did not move with it
