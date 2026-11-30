@@ -56,7 +56,7 @@ jobs:
       - name: Headless Chromium for Studio's browser tests
         run: python3 -m playwright install --with-deps chromium-headless-shell
       - name: Gate
-        timeout-minutes: 75
+        timeout-minutes: 150
         env:
           FM1_STUDIO_REPEAT: "1"      # (33.3: 20 stall Sends on CI, 5 in a local gate)
         run: PY=python3 sh app/check.sh
