@@ -1,7 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* US-65: gen.c on the host, for tools/tests/test_gen.py: gen_host STYLE MOOD KEY TEMPO BARS ROLES SEED NAME OUT.f1p
  * (ROLES: piece.h role numbers, comma separated) writes the piece gen_song makes; prints its bytes and the time.
- * GEN_HOST_WORK=N gives it N bytes of work area (to 64 KB) in place of 32 KB: a longer score, then cut to 32 KB. */
+ * GEN_HOST_WORK=N gives it N bytes of work area (to 64 KB) in place of 32 KB: a longer score, then cut to 32 KB.
+ * US-70: [ARTS PROG] after OUT: each part's GEN_ART_* (comma separated) and the progression (0: the style's own), or
+ * "vary": gen_vary's for the seed, as the FM-1 draws them; the line then also says "arts A,B,.. prog P". */
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -19,7 +21,10 @@ int main(int argc, char **argv)
     uint32_t bars = 0;
     int n;
     FILE *f;
-    if (argc != 10) { fprintf(stderr, "usage: gen_host STYLE MOOD KEY TEMPO BARS ROLES SEED NAME OUT\n"); return 2; }
+    if (argc != 10 && argc != 11 && argc != 12) {
+        fprintf(stderr, "usage: gen_host STYLE MOOD KEY TEMPO BARS ROLES SEED NAME OUT [ARTS PROG | vary]\n");
+        return 2;
+    }
     memset(&o, 0, sizeof o);
     o.style = (uint8_t)atoi(argv[1]); o.mood = (uint8_t)atoi(argv[2]); o.key = (uint8_t)atoi(argv[3]);
     o.tempo = (uint16_t)atoi(argv[4]); o.bars = (uint16_t)atoi(argv[5]);
@@ -28,6 +33,15 @@ int main(int argc, char **argv)
         if (*p == ',') p++;
     }
     o.name = argv[8];
+    if (argc == 11) gen_vary(&o, (uint32_t)strtoul(argv[7], 0, 10));
+    if (argc == 12) {
+        uint32_t k = 0;
+        for (p = argv[10]; *p && k < GEN_MAX_PARTS; ) {
+            o.art[k++] = (uint8_t)strtol(p, (char **)&p, 10);
+            if (*p == ',') p++;
+        }
+        o.prog = (uint8_t)atoi(argv[11]);
+    }
     o.work = work;
     o.work_len = GEN_WORK;
     if (getenv("GEN_HOST_WORK")) o.work_len = (uint32_t)atoi(getenv("GEN_HOST_WORK"));
@@ -40,6 +54,8 @@ int main(int argc, char **argv)
     f = fopen(argv[9], "wb");
     if (!f || fwrite(out, 1, (size_t)n, f) != (size_t)n) return 1;
     fclose(f);
-    printf("%d bytes, %u bars, %.2f ms\n", n, bars, (t1.tv_sec - t0.tv_sec) * 1e3 + (t1.tv_nsec - t0.tv_nsec) / 1e6);
+    printf("%d bytes, %u bars, %.2f ms, arts ", n, bars, (t1.tv_sec - t0.tv_sec) * 1e3 + (t1.tv_nsec - t0.tv_nsec) / 1e6);
+    for (n = 0; n < o.parts; n++) printf("%s%u", n ? "," : "", o.art[n]);
+    printf(" prog %u\n", o.prog);
     return 0;
 }

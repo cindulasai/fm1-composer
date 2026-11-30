@@ -289,6 +289,17 @@ def test_35_3_strict_timing_densest_piece_all_on_the_sampled_sounds(tmp_path):
     ref = float(re.search(r"rms (\d+)", host)[1])
     assert ref > 300 and 0.5 * ref < level < 2 * ref, (level, ref)
 
+@emu_only
+def test_70_6_the_real_firmware_save_then_play_composes_a_song_heard_on_usb(tmp_path, keys=None):
+    """US-70: on the CI-built firmware, not host mode: NEW SONG (SAVE) then PLAY, no knob touched, composes a song
+    (NEW SONG opens on a style, never EMPTY) that plays, heard on the USB audio, the PLAYER's chip amber (LOOP)"""
+    keys = keys or "1600:SAVE,1650:SAVE^,1900:PLAY,1950:PLAY^"
+    report, lcd, s = emu(tmp_path, 6000, keys=keys, wav=True)
+    assert rms(s, len(s) // 2 - 44100) > 300, "a composed song, heard"
+    px = lcd[(13 * 240 + 9) * 3:(13 * 240 + 9) * 3 + 3]
+    assert tuple(px) == (255 >> 3, 176 >> 2, 32 >> 3), ("the PLAYER, playing: an amber chip", tuple(px))
+
+
 def test_9_5_missing_emulator_or_firmware_is_a_visible_skip(tmp_path):
     sh = APP / "tests/emu_e2e.sh"
     r = subprocess.run(["sh", str(sh)], env={**os.environ, "FM1_LIVE": str(tmp_path / "none")}, capture_output=True, text=True)

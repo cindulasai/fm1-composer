@@ -46,10 +46,15 @@ def gen_host(tmp_path_factory):
 
 
 def make_c(gen_host, tmp, case, name, work=None):
-    """(the piece, gen_host's line), or (None, the error) when gen_song refuses"""
-    style, mood, key, tempo, bars, roles, seed = case
+    """(the piece, gen_host's line), or (None, the error) when gen_song refuses; (US-70) a case of 9 adds each part's
+    articulation (GEN_ART_*) and the progression, or of 8 ends "vary" (gen_vary's, as the FM-1 draws them)"""
+    style, mood, key, tempo, bars, roles, seed = case[:7]
     out = tmp / "c.f1p"
     args = [gen_host, style, mood, key, tempo, bars, ",".join(str(ROLES.index(x)) for x in roles), seed, name, out]
+    if len(case) == 8:
+        args.append("vary")
+    elif len(case) == 9:
+        args += [",".join(map(str, case[7])), case[8]]
     env = dict(os.environ, GEN_HOST_WORK=str(work)) if work else None
     r = subprocess.run([str(a) for a in args], capture_output=True, text=True, env=env)
     if r.returncode:
@@ -59,9 +64,10 @@ def make_c(gen_host, tmp, case, name, work=None):
 
 def make_rust(cli, tmp, case, name, bars=None):
     """(the piece, ""), or (None, studio-cli's error)"""
-    style, mood, key, tempo, b, roles, seed = case
+    style, mood, key, tempo, b, roles, seed = case[:7]
+    arts, prog = case[7:9] if len(case) == 9 else (None, 0)
     bj = tmp / "b.json"
-    bj.write_text(json.dumps(t2m_kb.brief(KB, style, mood, key, tempo, bars or b, roles)))
+    bj.write_text(json.dumps(t2m_kb.brief(KB, style, mood, key, tempo, bars or b, roles, arts, prog)))
     out = tmp / "r.f1p"
     r = subprocess.run([cli, "make", str(bj), "--seed", str(seed), "--name", name, "-o", str(out)], capture_output=True,
                        text=True)
@@ -83,9 +89,7 @@ def cut(b):
             p.sections = [s for s in p.sections if s.tick < p.len_ticks]
 
 
-@pytest.mark.parametrize("i", range(len(CASES)))
-def test_65_2_same_piece_as_text2midi(studio_cli, gen_host, tmp_path, i):  # noqa: F811
-    case = CASES[i]
+def same_as_rust(studio_cli, gen_host, tmp_path, case):  # noqa: F811
     name = f"{t2m_kb.STYLES[case[0]][1]} {case[6] % 10000}"
     c, said = make_c(gen_host, tmp_path, case, name)
     if c is None:                                                   # nothing to play (an FX part with no riser):
@@ -106,6 +110,45 @@ def test_65_2_same_piece_as_text2midi(studio_cli, gen_host, tmp_path, i):  # noq
             assert sa == sb, (case, k, a.role, len(sa), len(sb), sa[diff:diff + 3], sb[diff:diff + 3])
         assert (pc_.len_ticks, pc_.tempo_x10, pc_.sections, pc_.key) == (pr.len_ticks, pr.tempo_x10, pr.sections, pr.key)
         assert c == r
+
+
+@pytest.mark.parametrize("i", range(len(CASES)))
+def test_65_2_same_piece_as_text2midi(studio_cli, gen_host, tmp_path, i):  # noqa: F811
+    same_as_rust(studio_cli, gen_host, tmp_path, CASES[i])
+
+
+def varied(n, rng):
+    """(US-70) briefs with the fields gen_vary draws: each part's articulation, any of the knowledge base's
+    progressions (or the style's own)"""
+    nprog = len(KB["progressions"])
+    return [c + ([rng.randrange(3) for _ in c[5]], rng.randint(0, nprog)) for c in combos(n, rng)]
+
+
+VARIED = varied(200, random.Random(70))
+
+
+@pytest.mark.parametrize("i", range(len(VARIED)))
+def test_70_4_varied_briefs_same_piece_as_text2midi(studio_cli, gen_host, tmp_path, i):  # noqa: F811
+    same_as_rust(studio_cli, gen_host, tmp_path, VARIED[i])
+
+
+def test_70_4_gen_vary_draws_from_the_seed(gen_host, tmp_path):
+    """gen_vary: the same seed the same brief; over seeds every articulation and several progressions, each of the
+    mood's; what it draws gen_host reports, so a test can rebuild the brief"""
+    seen_arts, seen_prog = set(), {0: set(), 1: set()}
+    for seed in range(60):
+        case = (3, seed % 2, 9, 130, 8, ["drums", "bass", "chords", "lead"], seed * 7919, "vary")
+        c, said = make_c(gen_host, tmp_path, case, "V 1")
+        c2, said2 = make_c(gen_host, tmp_path, case, "V 1")
+        assert c is not None and c == c2 and said.split("ms")[1] == said2.split("ms")[1]
+        arts = [int(a) for a in said.split("arts ")[1].split()[0].split(",")]
+        prog = int(said.split("prog ")[1])
+        seen_arts |= set(arts)
+        seen_prog[seed % 2].add(prog)
+        if prog:
+            first = KB["progressions"][list(KB["progressions"])[prog - 1]]["roman"][0]
+            assert (first[0] == "i") == (seed % 2 == 1) or first.startswith("ii"), (prog, first)
+    assert seen_arts == {0, 1, 2} and all(len(p) >= 3 for p in seen_prog.values()), (seen_arts, seen_prog)
 
 
 # Busy briefs: with 32 KB of work a score this big is composed with fewer bars (the same piece as text2midi's at

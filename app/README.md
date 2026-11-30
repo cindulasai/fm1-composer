@@ -204,17 +204,24 @@ note sounding on from an earlier step dimmer, the cursor framed white. Under the
 (`STEP 5  E4 G4`), the channel's loop and swing; the knob bar: the part, the step's length and velocity, the loop. The steps are the piece's own notes from the section's start
 (no separate patterns): what STEPS changes, EDIT shows, and the other way round.
 
-**Composing on the FM-1.** NEW SONG can compose a whole song with no computer: turn KNOB4 to a style (POP, ROCK,
-HOUSE, TECHNO, TRAP, BOOMBAP, LOFI, FUNK, JAZZ, REGGAE, BOSSA, CINEMA; its tempo and mood come with it), set the key
-and mood (ALGORITHM), the parts and their roles (KNOB1, SELECT, PRESETS: up to 8), the tempo and the length (up to
-64 bars), and press PLAY. GLO (SURPRISE) picks the style, key, mood and tempo for you. The song opens in PLAYER,
-playing, named after its style and seed (`TECHNO 4821`); the footer says what was made (`TECHNO A MIN 130 BPM 8
-BARS`). It is not saved until you press SAVE (HOME asks first, as for any edit); press PLAY or GLO again on NEW SONG
-for another, or ENV (AGAIN, shown beside the position) in PLAYER: a new song from the same choices with a new seed, at
-once when this one is saved; unsaved, the first press asks (`UNSAVED: ENV AGAIN FOR A NEW SONG`), ENV again makes it,
-any other button keeps this one. The composer is text2midi's own, ported to C (`firmware/src/gen.c`, SPEC decision 93): for the same
-choices and seed it makes the same notes, byte for byte, as Studio does (`tools/tests/test_gen.py`). Limits: a song
-is at most 32 KB (a very busy one is made a few bars shorter), only major or minor, and no words to describe it.
+**Composing on the FM-1.** NEW SONG can compose a whole song with no computer: press SAVE in LIBRARY, then PLAY,
+and a song plays (NEW SONG opens on the style you used last, POP the first time). Turn SELECT to another style (POP,
+ROCK, HOUSE, TECHNO, TRAP, BOOMBAP, LOFI, FUNK, JAZZ, REGGAE, BOSSA, CINEMA; its tempo and mood come with it; EMPTY,
+last, makes a blank grid to fill by hand), ALGORITHM to
+the key and mood, KNOB3 to the length (the screen shows it in bars and minutes at the tempo, `16 BARS  0:34`, up to
+64 bars), KNOB2 the tempo, KNOB1 the number of parts (up to 8; KNOB4 picks one, PRESETS sets its role), and press
+PLAY. Each control's name is on the screen beside what it sets. GLO (SURPRISE) picks the style, key, mood and tempo
+for you. The song opens in PLAYER and plays in a loop until you stop it (the chip says `LOOP`), named after its style
+and its number (`TECHNO 17`); the footer says what was made (`TECHNO A MIN 130 BPM 16 BARS`), or `CUT TO 40 BARS: 32 KB
+IS FULL` when a very long, busy song had to be shorter. Every PLAY, GLO and ENV makes a song never made before: each
+takes a fresh seed (a count kept in flash, so not even after switching off and on), and the seed also varies the
+song within its style (how each part is phrased, legato or staccato, and its chord progression). It is not saved until
+you press SAVE (HOME asks first, as for any edit); press PLAY or GLO again on NEW SONG for another, or ENV (AGAIN,
+shown beside the position) in PLAYER: a new song from the same choices, at once when this one is saved; unsaved, the
+first press asks (`UNSAVED: ENV AGAIN FOR A NEW SONG`), ENV again makes it, any other button keeps this one. The
+composer is text2midi's own, ported to C (`firmware/src/gen.c`, SPEC decisions 93 and 97): for the same choices and seed
+it makes the same notes, byte for byte, as Studio does (`tools/tests/test_gen.py`). Limits: a song is at most 32 KB (a
+very busy one is made a few bars shorter, and says so), only major or minor, and no words to describe it.
 Tested in host mode and against Studio on a computer only; it has not yet run on a real FM-1.
 
 The player shows each channel's role (LEAD, BASS, DRUMS…), its sound and M / S, with the position as

@@ -8,7 +8,7 @@ from test_ui import at, push
 from test_link import host_bin  # noqa: F401  (a fixture)
 from test_gen import gen_host, make_c  # noqa: F401  (a fixture)
 from test_new_song import run, pulled
-from test_surprise import BTN as SB, ENC, title, loud
+from test_surprise import BTN as SB, ENC, title, loud, seeds
 from test_edit_ui import song
 
 sys.path.insert(0, str(APP / "tools"))
@@ -18,7 +18,7 @@ BTN = {**SB, "ENV": 4, "SEQ": 11}
 FOOT, HINT = UI.FOOT, UI.POS + 8
 ASK = "UNSAVED: ENV AGAIN FOR A NEW SONG"
 MADE = "TECHNO A MIN 130 BPM 8 BARS"
-TECHNO = [(0, f"btn {BTN['SAVE']}"), (100, f"enc {ENC['KNOB4']} 4"), (150, f"enc {ENC['ALGORITHM']} 18"),
+TECHNO = [(0, f"btn {BTN['SAVE']}"), (100, f"enc {ENC['STYLE']} 3"), (150, f"enc {ENC['ALGORITHM']} 18"),
           (200, f"btn {BTN['PLAY']}")]                                   # NEW SONG: TECHNO, A MIN, 4 parts: composed
 ROLES = ("drums", "bass", "chords", "lead")
 CASE = (3, 1, 9, 130, 8, list(ROLES))                                    # the knobs, as test_gen's cases
@@ -55,7 +55,7 @@ def test_67_1_saved_one_press_a_new_song_same_knobs_saved_one_kept_new_one_unsav
     assert len(got) == 1                                                            # the saved one, still there
     (full, raw), = got.items()
     assert full.startswith(a[0].rstrip("."))
-    c, _ = make_c(gen_host, tmp_path, (*CASE, int(full.split()[1])), full)
+    c, _ = make_c(gen_host, tmp_path, (*CASE, seeds(log)[int(full.split()[1])], "vary"), full)
     assert c == raw
 
 
@@ -144,6 +144,6 @@ def test_67_4_the_new_piece_is_gen_song_of_the_knobs_and_the_seed_in_its_name(tm
     assert len(got) == 2
     for full, raw in got.items():
         assert full.startswith("TECHNO ")
-        c, _ = make_c(gen_host, tmp_path, (*CASE, int(full.split()[1])), full)
+        c, _ = make_c(gen_host, tmp_path, (*CASE, seeds(log)[int(full.split()[1])], "vary"), full)
         assert c == raw, full                                                      # byte for byte
     assert len(set(got.values())) == 2

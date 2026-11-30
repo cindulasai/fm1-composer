@@ -1,8 +1,8 @@
-"""US-66: GENERATE / SURPRISE on the FM-1's NEW SONG screen (host mode). KNOB4 picks a STYLE (EMPTY, then the 12 of
+"""US-66: GENERATE / SURPRISE on the FM-1's NEW SONG screen (host mode). SELECT (US-70; KNOB4 before) picks a STYLE (EMPTY, then the 12 of
 gen.c), ALGORITHM the key and mood; PLAY composes the piece (text2midi's composer, US-65) and plays it in the PLAYER,
 not saved, named "<STYLE> <seed>"; GLO (SURPRISE) picks the style, key, mood and tempo too. SAVE keeps it; HOME asks
 first, as for any edit."""
-import subprocess, sys
+import re, subprocess, sys
 from conftest import APP, UI, screen, wav_frames
 from test_ui import at
 from test_link import host_bin  # noqa: F401  (a fixture)
@@ -15,9 +15,14 @@ import t2m_kb  # noqa: E402
 from fm1c.piece import decode, encode  # noqa: E402
 
 BTN = {**NB, "GLO": 7}
-ENC = {**NE, "ALGORITHM": 1, "KNOB4": 5}
+ENC = {**NE, "ALGORITHM": 1, "STYLE": 0, "KNOB4": 5}
 FOOT = UI.FOOT
 KB = t2m_kb.load()
+
+
+def seeds(log):
+    """(US-70) {n: seed}: the host log's GEN lines, one a piece composed (n, the number in its name)"""
+    return {int(n): int(s) for n, s in re.findall(r"^ *\d+ ms  GEN (\d+) (\d+)$", log, re.M)}
 
 
 def title(log, a, b):
@@ -33,13 +38,14 @@ def loud(name, a_ms, b_ms):
 
 def test_66_1_generate_plays_save_keeps_it_pull_gives_the_same_piece(tmp_path, host_bin, gen_host):  # noqa: F811
     flash = tmp_path / "f.bin"
-    steps = [(0, f"btn {BTN['SAVE']}"), (100, f"enc {ENC['KNOB4']} 4"), (150, f"enc {ENC['ALGORITHM']} 18"),
+    steps = [(0, f"btn {BTN['SAVE']}"), (100, f"enc {ENC['STYLE']} 3"), (150, f"enc {ENC['ALGORITHM']} 18"),
              (200, f"btn {BTN['PLAY']}"), (2500, f"btn {BTN['SAVE']}"), (2600, f"btn {BTN['PLAY']}"),
              (2800, f"btn {BTN['HOME']}")]
     log, t0 = run(tmp_path, "gen1", steps, 3000, flash=flash)
     set_up = at(log, t0 + 100, t0 + 199)
-    assert (205, "TECHNO") in set_up                                              # the STYLE knob's value
-    assert (UI.NS_COUNT, "4 PARTS  A MIN") in set_up and (UI.RIGHT, "130 BPM 8 BARS") in set_up   # TECHNO: its 130, minor
+    assert (UI.NS_STYLE, "TECHNO") in set_up                                       # SELECT's style
+    assert (UI.NS_COUNT, "A MINOR") in set_up and (UI.RIGHT, "130 BPM") in set_up   # TECHNO: its 130, minor
+    assert (UI.NS_LEN, "8 BARS  0:15") in set_up
     player = at(log, t0 + 200, t0 + 299)
     assert (FOOT, "TECHNO A MIN 130 BPM 8 BARS") in player                        # what was composed
     name = title(log, t0 + 200, t0 + 299)[0]
@@ -51,10 +57,10 @@ def test_66_1_generate_plays_save_keeps_it_pull_gives_the_same_piece(tmp_path, h
     assert len(got) == 1
     (full, raw), = got.items()
     assert full.startswith(name.rstrip(".")) and (UI.lib(0), "> " + full) in lib   # saved, newest first
-    seed = int(full.split()[1])
+    seed = seeds(log)[int(full.split()[1])]
     p = decode(raw)
     assert encode(p) == raw and len(p.channels) == 4 and all(c.notes for c in p.channels)
-    c, _ = make_c(gen_host, tmp_path, (3, 1, 9, 130, 8, ["drums", "bass", "chords", "lead"], seed), full)
+    c, _ = make_c(gen_host, tmp_path, (3, 1, 9, 130, 8, ["drums", "bass", "chords", "lead"], seed, "vary"), full)
     assert c == raw                                                               # the piece gen_song makes of the knobs
 
 
@@ -77,7 +83,7 @@ def test_66_3_nothing_lost_silently(tmp_path, host_bin):
     mine = song(name="mine")
     flash = tmp_path / "f.bin"
     steps = [(0, f"btn {BTN['SAVE']}"), (50, f"enc {ENC['KNOB1']} -9"), (60, f"enc {ENC['PRESETS']} 4"),
-             (100, f"enc {ENC['KNOB4']} 4"), (200, f"btn {BTN['PLAY']}"),           # TECHNO, FX alone: nothing to play
+             (100, f"enc {ENC['STYLE']} 3"), (200, f"btn {BTN['PLAY']}"),           # TECHNO, FX alone: nothing to play
              (300, f"enc {ENC['PRESETS']} -4"), (400, f"btn {BTN['PLAY']}"),        # DRUMS: composed
              (900, f"btn {BTN['HOME']}"), (1000, f"btn {BTN['PLAY']}"), (1100, f"btn {BTN['HOME']}")]
     log, t0 = run(tmp_path, "gen3", steps, 1300, pieces=[mine], flash=flash)
@@ -92,7 +98,7 @@ def test_66_3_library_full_the_piece_stays_unsaved(tmp_path, host_bin):
     big = [song([__import__("fm1c.piece", fromlist=["Note"]).Note(i * 24, 60 + i % 12, 10, 90) for i in range(5322)],
                 f"big{k}", bars=999) for k in range(9)] + [song(name="small")]   # (as US-38: full)
     flash = tmp_path / "f.bin"
-    steps = [(0, f"btn {BTN['SAVE']}"), (100, f"enc {ENC['KNOB4']} 1"), (200, f"btn {BTN['PLAY']}"),
+    steps = [(0, f"btn {BTN['SAVE']}"), (100, f"enc {ENC['STYLE']} 0"), (200, f"btn {BTN['PLAY']}"),
              (300, f"btn {BTN['PLAY']}"), (400, f"btn {BTN['SAVE']}"), (500, f"btn {BTN['HOME']}")]
     log, t0 = run(tmp_path, "gen4", steps, 700, pieces=big, flash=flash)
     assert (FOOT, "LIBRARY FULL") in at(log, t0 + 400, t0 + 499)

@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* render_piece IN.f1p OUT.wav [SECONDS]: play a piece through COMPOSER's player and synth (the firmware's own
- * code, on this computer) into a 44.1 kHz stereo WAV. Prints the peak, the RMS and the clipped share. */
+/* render_piece IN.f1p OUT.wav [SECONDS [loop]]: play a piece through COMPOSER's player and synth (the firmware's own
+ * code, on this computer) into a 44.1 kHz stereo WAV. Prints the peak, the RMS and the clipped share. US-70: "loop"
+ * plays it in a loop for the SECONDS, as the FM-1 plays a piece composed on it. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -38,7 +39,7 @@ int main(int argc, char **argv)
         synth_voice(ch, pl_v.ch[ch].mode, pl_v.ch[ch].glide);
         synth_level(ch, pl_v.ch[ch].vol, pl_v.ch[ch].pan);
     }
-    pl_loop = 0;
+    pl_loop = argc > 4 && !strcmp(argv[4], "loop");
     player_play();
     secs = argc > 3 ? (uint32_t)atoi(argv[3]) : (uint32_t)((uint64_t)pl_v.len_ticks * 600u / pl_v.tempo_x10 / 96u + 3u);
     frames = secs * 44100u / CTL * CTL;
