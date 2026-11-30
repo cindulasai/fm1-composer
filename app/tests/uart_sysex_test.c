@@ -118,8 +118,8 @@ static void test_33_1_frames_back_to_back_all_handed_over_in_order(void)
 static void test_33_1_a_5th_while_4_wait_is_dropped_and_counted(void)
 {
     static uint8_t out[UX_MAX];
-    const uint8_t *p;
-    uint32_t d0 = ux_drops, k, n;
+    const uint8_t *p = 0;
+    uint32_t d0 = ux_drops, k, n = 0;
     for (k = 0; k < UX_Q; k++) frame((uint8_t)(20 + k), 5u + k);
     CHECK(uart_sysex_get(&p, &n) && is_frame(p, n, 20, 5), "33.1: the oldest waits, looked at, not taken");
     frame(99, 7);                               /* a 5th while 4 wait (the app is reading the oldest) */
