@@ -15,7 +15,7 @@ for f in "$@"; do
         tests/*_test.c)
             [ -f "$f" ] || continue
             n=$(basename "$f" .c); mkdir -p build/unit
-            cc -O1 -g -Wall -Werror -Wno-unused-function $(sh tests/sanflags.sh) -Ifirmware/src -Ifirmware/hal -Iengines -o "build/unit/$n" "$f" -lm
+            cc -O1 -g -Wall -Werror -Wno-unused-function $(sh tests/sanflags.sh) -Ifirmware/src -Ifirmware/gen -Ifirmware/hal -Iengines -o "build/unit/$n" "$f" -lm
             "build/unit/$n" > "build/unit/$n.log" 2>&1 || { tail -n 20 "build/unit/$n.log"; exit 1; }
             ran=1 ;;
         tools/tests/*.py) [ -f "$f" ] && py="$py $f" ;;
