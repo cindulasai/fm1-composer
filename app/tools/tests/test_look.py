@@ -58,7 +58,7 @@ def test_55_1_every_screen_opens_with_its_header(tmp_path):
     log, shots = tour(tmp_path)
     want = {"1-library": ("LIBRARY", "COMPOSER", "3 PIECES"), "2-player-playing": ("PLAY", "funk classic suite", "108 BPM"),
             "3-fx": ("FX", "1 LEAD", "SAW LEAD"), "4-edit": ("EDIT", "1 LEAD", "BAR 1  1/16"), "5-steps": ("STEPS", "1 LEAD", "1-16"),
-            "2b-player-stopped": ("STOP", "funk classic suite", "108 BPM"), "7-newsong": ("NEW SONG", None, "120 BPM 8 BARS")}
+            "2b-player-stopped": ("STOP", "funk classic suite", "108 BPM"), "7-newsong": ("NEW SONG", None, "116 BPM")}
     for shot, (chip, title, right) in want.items():
         h = head(log, 0, shots[shot])
         assert h["chip"] == chip and h["right"] == right, (shot, h)
@@ -74,7 +74,7 @@ def test_55_2_the_knob_bar_names_what_each_knob_sets_and_follows_it(tmp_path):
             "4-edit": [("GRID", "1/16"), ("LENGTH", "1/16"), ("VEL", "100"), ("NOTE", "NEW")],
             "5-steps": [("PART 1", "LEAD"), ("LENGTH", "1"), ("VEL", "100"), ("LOOP", "OFF")],
             "6-keys": [("PART 1", "LEAD"), ("TEMPO", "108"), ("SCALE", "MAJ"), ("ROOT", "D")],
-            "7-newsong": [("PARTS", "4"), ("TEMPO", "120"), ("BARS", "8"), ("STYLE", "EMPTY")]}
+            "7-newsong": [("PARTS", "4"), ("TEMPO", "116"), ("LENGTH", "8"), ("PART", "1")]}
     for shot, k in want.items():
         assert knobs(log, *window(shots, shot)) == k, (shot, knobs(log, *window(shots, shot)))
     lines, t = push(100, piece("knobs", 4, 4, 1000))
@@ -132,7 +132,7 @@ def test_55_4_each_part_keeps_its_roles_colour_on_every_screen(tmp_path):
         assert not any(near(c, o, 4) for c in cells for o in others), (r, cells)
     im = ppm("tour", shots["7-newsong"])
     for i, r in enumerate(["drums", "bass", "chords", "lead"]):                               # NEW SONG
-        assert near(im.getpixel((11, 52 + i * 17 + 8)), ROLE_RGB[r]), (r, im.getpixel((11, 52 + i * 17 + 8)))
+        assert near(im.getpixel((11, 102 + i * 17 + 8)), ROLE_RGB[r]), (r, im.getpixel((11, 102 + i * 17 + 8)))
 
 
 def text_w(font, s):

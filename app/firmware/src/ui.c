@@ -39,8 +39,9 @@ enum { D_ALL = 1, D_LIST = 2, D_HEAD = 4, D_POS = 8, D_FOOT = 16, D_STRIPS = 32,
 #define PL_SECT_Y 58u
 #define FX_Y 30u
 #define FX_H 26u
-#define NS_Y 52u
+#define NS_Y 102u                               /* (US-70) NEW SONG's parts: two columns of four */
 #define NS_H 17u
+#define NS_W 116u
 #define ROLL_X 24u
 #define ROLL_Y 26u
 #define ROLL_W 13u                              /* a step */
@@ -202,39 +203,59 @@ static void ui_splash(const char *ver)
 }
 
 /* NEW SONG (US-38): the set-up of an empty piece; US-66: or of one composed here (style: 0 EMPTY, else gen.c's
- * style + 1; km: key * 2 + mood) */
+ * style + 1; km: key * 2 + mood). US-70: what plays first, large and bright, each with the control that sets it in
+ * small capitals at the right: the STYLE (SELECT), the key and mood (ALGORITHM), the length in bars and m:ss at this
+ * tempo with LOOP (a composed piece plays in a loop); then the parts, two columns of four (KNOB4 picks, PRESETS sets
+ * its role); EMPTY (the last style) says what it makes, `A BLANK GRID` */
 typedef struct { uint32_t n, sel, tempo_x10, bars, style, km; uint8_t role[PIECE_MAX_CH]; const char *status, *style_name; } ns_t;
 static const char *const NS_KEY[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
+static void ns_line(uint32_t y, const char *val, uint16_t c, const char *ctl)
+{
+    int32_t cw = ctl ? text_w(&UI_XS, ctl) : 0;
+    u_begin(0, y, 240, 22, C_BG);
+    u_text(10, 1, 220 - cw - 8, &UI_M, val, c, 0);
+    if (ctl) u_text(230 - cw, 5, cw, &UI_XS, ctl, C_SUB, 2);
+    u_end();
+}
 static void ui_newsong(uint32_t dirty, const ns_t *s)
 {
-    char b[40], t[8], br[8], nn[8];
-    uint32_t i;
+    char b[40], t[8], br[8], nn[8], pt[8];
+    uint32_t i, secs = (s->bars * 2400u + s->tempo_x10 / 2u) / s->tempo_x10;   /* (4/4: 4 beats a bar) */
     if (dirty & D_ALL) u_clear();
     if (dirty & (D_ALL | D_HEAD)) {
-        ui_fmt(b, sizeof b, "%u BPM %u BARS", s->tempo_x10 / 10u, s->bars);
+        ui_fmt(b, sizeof b, "%u BPM", s->tempo_x10 / 10u);
         u_head("NEW SONG", C_ACC, C_INK, "", b, 0);
     }
     if (dirty & (D_ALL | D_LIST | D_HEAD)) {
-        u_begin(0, 28, 240, 22, C_BG);
-        if (s->style) ui_fmt(b, sizeof b, "%u PART%s  %s %s", s->n, s->n == 1u ? "" : "S", NS_KEY[s->km / 2u % 12u], s->km & 1u ? "MIN" : "MAJ");
-        else ui_fmt(b, sizeof b, "%u CHANNEL%s", s->n, s->n == 1u ? "" : "S");
-        u_text(10, 2, 220, &UI_M, b, C_TXT, 0);
+        ns_line(28, s->style_name, C_ACC, "SELECT");
+        if (s->style) ui_fmt(b, sizeof b, "%s %s", NS_KEY[s->km / 2u % 12u], s->km & 1u ? "MINOR" : "MAJOR");
+        else ui_fmt(b, sizeof b, "A BLANK GRID");   /* (EMPTY says what it makes; PARTS on the knob bar) */
+        ns_line(50, b, C_TXT, s->style ? "ALGORITHM" : 0);
+        ui_fmt(b, sizeof b, "%u BAR%s  %u:%c%c", s->bars, s->bars == 1u ? "" : "S", secs / 60u, '0' + secs % 60u / 10u, '0' + secs % 10u);
+        u_begin(0, 72, 240, 24, C_BG);
+        u_text(10, 2, 160, &UI_M, b, C_TXT, 0);
+        if (s->style) u_pill(236 - text_w(&UI_S, "LOOP") - 14, 1, &UI_S, "LOOP", C_BG, C_ACC, C_ACC);
         u_end();
         for (i = 0; i < PIECE_MAX_CH; i++) {
-            u_begin(0, NS_Y + i * NS_H, 240, NS_H, C_BG);
+            uint32_t x = i / 4u * NS_W + 4u;
+            u_begin(x, NS_Y + i % 4u * NS_H, NS_W, NS_H, C_BG);
             if (i < s->n) {
-                if (i == s->sel) cv_rrect(4, 0, 232, (int32_t)NS_H - 1, 6, C_LIFT);
-                cv_rrect(10, 4, 4, 8, 2, role_c(s->role[i]));
+                if (i == s->sel) cv_rrect(0, 0, (int32_t)NS_W - 4, (int32_t)NS_H - 1, 6, C_LIFT);
+                cv_rrect(6, 4, 4, 8, 2, role_c(s->role[i]));
                 ui_fmt(b, sizeof b, "%u %s", i + 1u, ROLE_NAME[s->role[i]]);
-                u_text(20, 1, 200, &UI_S, b, i == s->sel ? C_ACC : C_TXT, 0);
+                u_text(16, 1, (int32_t)NS_W - 24, &UI_S, b, i == s->sel ? C_ACC : C_TXT, 0);
             }
             u_end();
         }
+        u_begin(0, 172, 240, 14, C_BG);
+        u_text(0, 0, 240, &UI_XS, "KNOB4: PART    PRESETS: ROLE", C_SUB, 1);
+        u_end();
         ui_fmt(nn, sizeof nn, "%u", s->n);
         ui_fmt(t, sizeof t, "%u", s->tempo_x10 / 10u);
         ui_fmt(br, sizeof br, "%u", s->bars);
+        ui_fmt(pt, sizeof pt, "%u", s->sel + 1u);
         {
-            const char *const lab[4] = {"PARTS", "TEMPO", "BARS", "STYLE"}, *const val[4] = {nn, t, br, s->style_name};
+            const char *const lab[4] = {"PARTS", "TEMPO", "LENGTH", "PART"}, *const val[4] = {nn, t, br, pt};
             u_knobs(lab, val);
         }
     }
@@ -411,6 +432,7 @@ typedef struct {
     const char *k3l, *k3v, *k4l, *k4v;          /* what KNOB 3 / 4 set now (the voice, or KEYS' scale and root) */
     const char *tag;                            /* (US-48) beside the name: "PLAY ONLY" (a streamed piece), or 0 */
     const char *hint;                           /* (US-67) right of the position: "ENV AGAIN" (a piece composed here), or 0 */
+    uint32_t loop;                              /* (US-70) a piece composed here, playing in a loop: the chip says LOOP */
 } ui_player_t;
 
 /* the sections as pills: from the one before the playing one, as many as fit: "N NAME"; LOOP first when it is on */
@@ -444,8 +466,13 @@ static void ui_player(uint32_t dirty, const ui_player_t *p)
         if (p->tempo_x10 % 10u) ui_fmt(b, sizeof b, "%u.%u BPM", p->tempo_x10 / 10u, p->tempo_x10 % 10u);
         else ui_fmt(b, sizeof b, "%u BPM", p->tempo_x10 / 10u);
         if (p->tag) { char tb[40]; ui_fmt(tb, sizeof tb, "%s  %s", p->tag, b); ui_fmt(b, sizeof b, "%s", tb); }
+        else if (p->hint || p->loop) {          /* (US-70) a composed piece's name the tempo would cut, whole
+                                                 * without it: the tempo goes (it is on the knob bar) */
+            int32_t w = text_w(&UI_M, p->name), room = 220 - 8 - (13 + text_w(&UI_XS, "STOP") + 14);
+            if (w > room - text_w(&UI_S, b) && w <= room) b[0] = 0;
+        }
         if (p->rec) u_head(p->rec == 1u ? "IN" : "REC", C_REC, C_TXT, p->name, b, p->playing ? 1 : 2);
-        else u_head(p->playing ? "PLAY" : "STOP", p->playing ? C_ACC : C_LIFT, p->playing ? C_INK : C_SUB, p->name, b,
+        else u_head(p->playing ? p->loop ? "LOOP" : "PLAY" : "STOP", p->playing ? C_ACC : C_LIFT, p->playing ? C_INK : C_SUB, p->name, b,
                     p->playing ? 1 : 2);
     }
     if (dirty & (D_ALL | D_POS | D_SECT)) {

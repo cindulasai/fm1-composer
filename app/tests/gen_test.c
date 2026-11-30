@@ -202,6 +202,46 @@ static void t65_time(void)
     printf("time: slowest 64-bar 8-part piece %.2f ms (this build)\n", worst);
 }
 
+/* US-70: gen_vary's fields: out of range refused; legato / staccato / another progression change the piece; the
+ * densest brief at full length, every articulation and progression, still at most 32 KB and valid */
+static void t70_vary(void)
+{
+    gen_opts_t o = opts(3, 1, 9, 130, 16, 4, BAND), v;
+    uint32_t k, a, h0;
+    int n;
+    n = gen_song(&o, 77, out, PIECE_MAX_BYTES);
+    CHECK(n > 0, "plain: %d", n);
+    h0 = fnv32(out, (uint32_t)n);
+    v = o; v.art[3] = GEN_NART;
+    CHECK(gen_song(&v, 77, out, PIECE_MAX_BYTES) == GEN_EARG, "an articulation out of range");
+    v = o; v.prog = (uint8_t)(gen_nprogs() + 1u);
+    CHECK(gen_song(&v, 77, out, PIECE_MAX_BYTES) == GEN_EARG, "a progression out of range");
+    for (a = GEN_ART_LEGATO; a < GEN_NART; a++) {
+        v = o; v.art[3] = (uint8_t)a;
+        n = gen_song(&v, 77, out, PIECE_MAX_BYTES);
+        CHECK(n > 0 && fnv32(out, (uint32_t)n) != h0, "articulation %u changes the lead", a);
+    }
+    for (k = 1; k <= gen_nprogs(); k++) {
+        v = o; v.prog = (uint8_t)k;
+        n = gen_song(&v, 77, out, PIECE_MAX_BYTES);
+        CHECK(n > 0 && piece_check(out, (uint32_t)n) == PE_OK, "progression %u: %d", k, n);
+    }
+    for (k = 0; k < 40; k++) {                  /* the densest: FUNK, 8 parts, 64 bars, drawn fields */
+        static const uint8_t DENSE[8] = {ROLE_DRUMS, ROLE_PERC, ROLE_ARP, ROLE_ARP, ROLE_CHORDS, ROLE_BASS, ROLE_LEAD, ROLE_COUNTER};
+        uint32_t bars = 0;
+        v = opts(7, k % 2u, k % 12u, 240, 64, 8, DENSE);
+        gen_vary(&v, k * 2654435761u);
+        n = gen_song_bars(&v, k, out, PIECE_MAX_BYTES, &bars);
+        CHECK(n > 0 && (uint32_t)n <= PIECE_MAX_BYTES && piece_check(out, (uint32_t)n) == PE_OK && bars >= 6u && bars <= 64u,
+              "dense %u: %d, %u bars", k, n, bars);
+    }
+    v = o;
+    gen_vary(&v, 12345);
+    o = v;
+    gen_vary(&v, 12345);
+    CHECK(!memcmp(&o, &v, sizeof o), "gen_vary: the same seed, the same fields");
+}
+
 int main(void)
 {
     setvbuf(stdout, 0, _IONBF, 0);
@@ -211,6 +251,7 @@ int main(void)
     t65_3_variety();
     t65_4_hostile();
     t65_time();
+    t70_vary();
     {
         gen_opts_t o = opts(0, 0, 0, 116, 16, 4, BAND);
         int n = gen_song(&o, 4821, out, PIECE_MAX_BYTES);

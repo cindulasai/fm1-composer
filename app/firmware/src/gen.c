@@ -3,7 +3,8 @@
  * by function, so that it makes the very notes compose() makes of the brief the knobs describe (tools/t2m_kb.py
  * brief()), then the piece Studio fits them into (t2m-midi's export, studio/src/fit.rs, f1p.rs). The comments name
  * the Rust each part follows. What the FM-1 cannot hold is narrowed, as SPEC decision 93 records:
- *  - the brief is the knobs' (12 styles, 2 moods, 12 keys, every part busy 0.5 and normal articulation, no motif);
+ *  - the brief is the knobs' (12 styles, 2 moods, 12 keys, every part busy 0.5, no motif); US-70: each part's
+ *    articulation and the progression (any of the knowledge base's) are the brief's too, drawn by gen_vary;
  *  - a piece is at most 32 KB (Studio's 292 KB): longer ones are cut at a bar, as fit.rs cuts them;
  *  - the score lives in 32 KB of work memory (5,461 notes): a bigger one is composed again with fewer bars.
  * Memory: the score in o->work (6 bytes a note, per part and section), the chord timeline and every scratch list
@@ -263,6 +264,7 @@ typedef struct { int32_t start, end; int16_t root, tone[6], voice[4]; uint8_t nt
 typedef struct {
     char id[16];                                /* "lead", "lead_2" .. */
     uint8_t role, inst, pattern, kit;           /* t2m role (piece.h ROLE_* 0..9), instrument, family */
+    uint8_t art;                                /* (US-70) GEN_ART_*: how much of a note sounds (expression.rs) */
     int32_t low, high;                          /* cents above the tonic (kits: MIDI x 100) */
 } trk_t;
 typedef struct { int32_t start, end; uint16_t bars; uint8_t form, transition, entered_by, active; } sec_t;
@@ -272,7 +274,7 @@ static struct {
     uint64_t seed;
     int32_t tonic_midi;
     uint16_t tempo;
-    uint8_t style, sys, groove, ntr, nsec, nspan;
+    uint8_t style, sys, groove, ntr, nsec, nspan, prog;
     trk_t tr[GEN_MAX_PARTS];
     sec_t sec[G_MAXSEC];
     uint8_t span0[G_MAXSEC + 1];                /* sec s has spans span0[s] .. span0[s+1]-1 */
@@ -409,6 +411,7 @@ static int resolve(const gen_opts_t *o, uint32_t bars)
     P.groove = st->groove;
     P.tempo = o->tempo;
     P.tonic_midi = 12 + o->key;
+    P.prog = o->prog ? (uint8_t)(o->prog - 1u) : st->prog[o->mood];
     P.ntr = o->parts;
     P.nsec = st->nform;
     for (i = 0; i < o->parts; i++) {           /* the brief's tracks (t2m_kb.brief), plan_track */
@@ -430,6 +433,7 @@ static int resolve(const gen_opts_t *o, uint32_t bars)
                 j = (uint32_t)-1;              /* (again from the first) */
             }
         t->role = (uint8_t)role;
+        t->art = o->art[i];
         t->inst = pal->inst;
         t->pattern = pal->pattern;
         t->kit = in->kit;
@@ -525,7 +529,7 @@ static void voice(const span_t *chord, const span_t *prev, int32_t low, int32_t 
 
 static int timeline(uint32_t mood)
 {
-    const t2m_prog_t *pg = &T2M_PROG[sty()->prog[mood]];
+    const t2m_prog_t *pg = &T2M_PROG[P.prog];
     int32_t low = (48 - P.tonic_midi) * 100, high = (76 - P.tonic_midi) * 100, len = (int32_t)(pg->bpc ? pg->bpc : 1) * G_BAR;
     uint32_t si, k;
     P.nspan = 0;
@@ -1178,7 +1182,8 @@ static void express(uint32_t ti, uint32_t si, nl_t *l)
             x = f_sub(f_mul(F_TWO, place_f), F_ONE) & ~F_SIGN;
             x = f_mul(f_mul(f_sub(f_sub(F_ONE, x), F_HALF), F_TWO), F_TWELVE);
             loud = f_add(loud, x);
-            n->dur = g_max(n->dur * 9 / 10, 1);                 /* normal articulation */
+            if (t->art == GEN_ART_NORMAL) n->dur = g_max(n->dur * 9 / 10, 1);   /* length_share: 9/10, legato */
+            else if (t->art == GEN_ART_STACCATO) n->dur = g_max(n->dur / 2, 1);  /* all of it, staccato half */
             moved = g_min(g_max(n->start + rng_between(&r, -reach, reach), s->start), end - 1);
             n->dur = g_max(n->dur - (moved - n->start), 1);
             n->start = moved;
@@ -1716,6 +1721,32 @@ const char *gen_style_name(uint32_t s) { return s < T2M_NSTYLE ? T2M_STYLE[s].na
 uint32_t gen_style_tempo(uint32_t s) { return s < T2M_NSTYLE ? T2M_STYLE[s].tdef : 120u; }
 uint32_t gen_style_mood(uint32_t s) { return s < T2M_NSTYLE ? T2M_STYLE[s].mood : GEN_MAJ; }
 uint32_t gen_style_sections(uint32_t s) { return s < T2M_NSTYLE ? T2M_STYLE[s].nform : 1u; }
+uint32_t gen_nprogs(void) { return sizeof T2M_PROG / sizeof T2M_PROG[0]; }
+
+/* (US-70) gen.h. A progression is the mood's when its first chord, the tonic's, is (ii-V-I: major); a part legato a quarter of
+ * the time, staccato a quarter, else normal. Its own little generator (murmur3's finaliser over seed and a counter),
+ * apart from text2midi's, which the brief then feeds */
+static uint32_t vary_mix(uint32_t h)
+{
+    h ^= h >> 16; h *= 0x85EBCA6Bu; h ^= h >> 13; h *= 0xC2B2AE35u; h ^= h >> 16;
+    return h;
+}
+void gen_vary(gen_opts_t *o, uint32_t seed)
+{
+    uint32_t i, k = 0, n = 0, pick[16], np = gen_nprogs();
+    if (!o || o->style >= T2M_NSTYLE || o->mood > GEN_MIN) return;
+    for (i = 0; i < np && n < 16u; i++) {
+        const t2m_chord_t *c = &T2M_CHORD[T2M_PROG[i].first];
+        uint32_t minor = c->degree == 0 && c->acc == 0 && c->n > 1u && c->iv[1] == 3;   /* (i .. : minor; I, ii-V-I: major) */
+        if (minor == o->mood) pick[n++] = i;
+    }
+    o->prog = 0;
+    if (n && vary_mix(seed ^ 0x5EEDu) % 2u) o->prog = (uint8_t)(pick[vary_mix(seed + ++k * 0x9E3779B9u) % n] + 1u);
+    for (i = 0; i < GEN_MAX_PARTS; i++) {
+        uint32_t r = vary_mix(seed + (++k + 16u) * 0x9E3779B9u) % 4u;
+        o->art[i] = (uint8_t)(r == 0u ? GEN_ART_LEGATO : r == 1u ? GEN_ART_STACCATO : GEN_ART_NORMAL);
+    }
+}
 
 static int gen_once(const gen_opts_t *o, uint32_t seed, uint8_t *buf, uint32_t cap, uint32_t bars, const char *name)
 {
@@ -1746,7 +1777,8 @@ int gen_song_bars(const gen_opts_t *o, uint32_t seed, uint8_t *buf, uint32_t cap
     if (o->style >= T2M_NSTYLE || o->mood > GEN_MIN || o->key > 11 || o->tempo < GEN_MIN_TEMPO || o->tempo > GEN_MAX_TEMPO
         || o->bars < 1 || o->bars > GEN_MAX_BARS || o->parts < 1 || o->parts > GEN_MAX_PARTS)
         return GEN_EARG;
-    for (i = 0; i < o->parts; i++) if (o->role[i] >= ROLE_COUNT) return GEN_EARG;
+    for (i = 0; i < o->parts; i++) if (o->role[i] >= ROLE_COUNT || o->art[i] >= GEN_NART) return GEN_EARG;
+    if (o->prog > sizeof T2M_PROG / sizeof T2M_PROG[0]) return GEN_EARG;
     if (cap < GEN_MIN_CAP || !o->work || o->work_len < GEN_WORK) return GEN_ESPACE;
     {
         const char *sn = T2M_STYLE[o->style].name;

@@ -110,7 +110,7 @@ def test_39_3_a_role_turned_back_to_the_first_is_lead(tmp_path):
     """NEW SONG (the channels' roles, turned with PRESETS): COUNTER turned back one is LEAD, the first role, not past
     the end of the list"""
     from test_new_song import ENC as NS_ENC, run as ns_run
-    steps = [(0, f"btn {BTN['SAVE']}"), (100, f"enc {NS_ENC['SELECT']} 3"),            # row 4: LEAD
+    steps = [(0, f"btn {BTN['SAVE']}"), (100, f"enc {NS_ENC['PART']} 3"),              # row 4: LEAD (KNOB4)
              (200, f"enc {NS_ENC['PRESETS']} 1"), (300, f"enc {NS_ENC['PRESETS']} -1")]   # COUNTER, then back
     log, t0 = ns_run(tmp_path, "nsrole", steps, 400)
     assert "> 4 COUNTER" in [t for _, t in at(log, t0 + 200, t0 + 299)]

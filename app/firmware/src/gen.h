@@ -16,6 +16,7 @@
 #define GEN_WORK 32768u                          /* the work area the score is kept in (xfer.c's xf_buf when idle) */
 
 enum { GEN_MAJ, GEN_MIN };
+enum { GEN_ART_NORMAL, GEN_ART_LEGATO, GEN_ART_STACCATO, GEN_NART };
 enum { GEN_EARG = -1, GEN_ESPACE = -2, GEN_EFULL = -3, GEN_EEMPTY = -4 };
 
 typedef struct {
@@ -26,6 +27,9 @@ typedef struct {
     uint16_t bars;                              /* 1 .. GEN_MAX_BARS (at least the style's sections: fewer play that many) */
     uint8_t parts;                              /* 1 .. GEN_MAX_PARTS */
     uint8_t role[GEN_MAX_PARTS];                /* piece.h ROLE_*, part by part */
+    uint8_t art[GEN_MAX_PARTS];                 /* (US-70) the brief's articulation, part by part: GEN_ART_* */
+    uint8_t prog;                               /* (US-70) the brief's progression: 0 the style's own (in the mood),
+                                                 * k: the knowledge base's k-th (gen_prog_name(k - 1)) */
     const char *name;                           /* the piece's name; 0 or "" = "<STYLE> <seed % 10000>" */
     uint8_t *work;                              /* GEN_WORK bytes of scratch, kept only while composing */
     uint32_t work_len;
@@ -41,5 +45,10 @@ const char *gen_style_name(uint32_t style);     /* "POP" .. "CINEMA"; 0 past the
 uint32_t gen_style_tempo(uint32_t style);       /* the style's own tempo (BPM) */
 uint32_t gen_style_mood(uint32_t style);        /* the style's own mood */
 uint32_t gen_style_sections(uint32_t style);    /* how many sections its form has (the fewest bars it plays) */
+uint32_t gen_nprogs(void);
+/* (US-70, decision 97) a brief's own variety, drawn from seed: each part's articulation and the progression (the
+ * style's own half the time, else another of the mood's). Same seed, same choices; a piece is still exactly what
+ * text2midi makes of the brief these choices give (test_gen.py) */
+void gen_vary(gen_opts_t *o, uint32_t seed);
 
 #endif

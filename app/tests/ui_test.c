@@ -195,8 +195,39 @@ static void test_68_details_and_made_here(void)
     }
 }
 
+/* (US-70) PLAYER's header: a composed piece's name is shown whole (the tempo leaves the header when it would cut it),
+ * a short one keeps the tempo beside it; the chip says LOOP while it plays in a loop */
+static void test_70_7_header_name_whole(void)
+{
+    static const char *const names[] = {"BOOMBAP 1234", "CINEMA 99999", "BOOMBAP 99999", "POP 3"};
+    static uint8_t role[PIECE_MAX_CH], snd[PIECE_MAX_CH];
+    piece_view_t v;
+    ui_player_t p;
+    uint32_t i;
+    for (i = 0; i < 4u; i++) {
+        memset(&v, 0, sizeof v);
+        memset(&p, 0, sizeof p);
+        p.v = &v;
+        p.name = names[i];
+        p.status = "";
+        p.role = role;
+        p.sound = snd;
+        p.sec = p.queued = PL_NONE;
+        p.tempo_x10 = 1160;
+        p.playing = p.loop = 1;
+        p.hint = "ENV AGAIN";
+        p.k3l = p.k3v = p.k4l = p.k4v = "";
+        ndrawn = 0;
+        ui_player(D_HEAD, &p);
+        CHECK(was_drawn(names[i]), "%s: whole in the header", names[i]);
+        CHECK(was_drawn("LOOP"), "%s: the chip says LOOP", names[i]);
+        if (i == 3u) CHECK(was_drawn("116 BPM"), "a short name keeps the tempo beside it");
+    }
+}
+
 int main(void)
 {
+    test_70_7_header_name_whole();
     char b[24];
     test_68_details_and_made_here();
     strip_and_roll_edges();

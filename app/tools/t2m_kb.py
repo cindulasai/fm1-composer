@@ -164,17 +164,21 @@ def track_ids(roles):
     return out
 
 
-def brief(kb, style_ix, mood, key, tempo, bars, roles):
-    """the brief for the knobs: roles are COMPOSER role names (ROLES), in channel order"""
+ARTS = ["normal", "legato", "staccato"]                      # (US-70) gen.h GEN_ART_*
+
+
+def brief(kb, style_ix, mood, key, tempo, bars, roles, arts=None, prog=0):
+    """the brief for the knobs: roles are COMPOSER role names (ROLES), in channel order; (US-70) arts: each part's
+    GEN_ART_* (else normal), prog: 0 the style's own progression, k the knowledge base's k-th (gen.h)"""
     sid = STYLES[style_ix][0]
     st = kb["styles"][sid]
     ids = track_ids(roles)
     tracks = []
-    for tid, r in zip(ids, roles):
+    for k, (tid, r) in enumerate(zip(ids, roles)):
         inst, pattern, register = instrument_for(kb, st, r)
         tracks.append({"id": tid, "role": T2M_ROLE.get(r, r), "instrument": inst, "register": register,
-                       "pattern": pattern, "busy": BUSY, "articulation": "normal"})
-    prog = progression_for(kb, st, MOODS[mood])
+                       "pattern": pattern, "busy": BUSY, "articulation": ARTS[arts[k]] if arts else "normal"})
+    prog = list(kb["progressions"])[prog - 1] if prog else progression_for(kb, st, MOODS[mood])
     form = []
     for f in st["form"]:
         want = f.get("roles", [])
