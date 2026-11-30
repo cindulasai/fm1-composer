@@ -354,14 +354,14 @@ def fx_all_up(t):
             if want != row:
                 emu_k.append(f"{at}:e{ENC_SELECT}:{want - row}")
                 host_k.append(f"{at} enc 0 {want - row}")
-                at += 8 * abs(want - row) + 40
+                at += 8 * abs(want - row) + 150
                 row = want
             emu_k.append(f"{at}:e{ENC_KNOB1}:127")
             host_k.append(f"{at} enc 2 127")         # (127: host mode takes a turn as a signed byte)
-            at += 8 * 127 + 40
+            at += 8 * 127 + 150   # (150 ms: at full load, every effect on 8 parts, the UI may take its turns >40 ms late)
         emu_k.append(f"{at}:e{ENC_SELECT}:{-row}")
         host_k.append(f"{at} enc 0 {-row}")
-        at += 8 * row + 40
+        at += 8 * row + 150
         emu_k.append(f"{at}:e{ENC_KNOB2}:1")
         host_k.append(f"{at} enc 3 1")
         row, at = 0, at + 50
