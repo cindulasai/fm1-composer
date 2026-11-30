@@ -136,6 +136,7 @@ python3 -m http.server -d site 8000 # then open http://127.0.0.1:8000/
 | | ARP | KEYS on / off: the 27 note keys play the selected channel's sound over the piece (instead of muting and launching), in the piece's key: text2midi's (from the brief, carried in the piece), else guessed from its notes. The white keys walk the scale, C4 = the root; the black keys are silent. The footer says it: `KEYS D DOR` |
 | | OCT- / OCT+ (KEYS on) | the keys an octave down / up, 3 at most |
 | | ENV (KEYS on) | auto-chords: off, TRIAD, 7TH, 9TH, SUS4, POWER (SLOOP's): a white key plays its degree's chord, up to 4 notes, voiced nearest the last one; the black keys, held before the white key, change it (SLOOP's CHORD+): F# minor / major third, G# + 7th, A# sus4, C# + 9th, D# inverted |
+| | ENV (KEYS off, a song composed here) | AGAIN: another song from the same NEW SONG choices, a new seed, opened playing (unsaved: asks first, ENV again makes it, any other button keeps this one; US-67) |
 | | KNOB3 / KNOB4 (KEYS off) | the selected channel's voice mode, AUTO / POLY / MONO / LEGATO (AUTO: what its sound brings, SLOOP's; MONO retriggers one voice, LEGATO glides between overlapping notes without retriggering; then UNISON, four detuned voices on one note; MONO, LEGATO and UNISON each come plain, LO and HI: which held note sounds, the last, the lowest or the highest) / its glide, 0 to 127 (0: none; a SLIDE still glides). The footer says it: `VOICE 2 AUTO LEGATO GLIDE 36` (AUTO and the mode the sound plays), `VOICE 1 MONO GLIDE 40`, `VOICE 3 UNI LO GLIDE 0`. SAVE keeps them with the piece |
 | | SEL held + KNOB3 / KNOB4 | **ENERGY** (−50 to +50: every note plays softer / harder) / **SWING** (0 to 100: every channel swings at least this much, on top of its own); shown at the bottom (`ENERGY +20`, `SWING 60`), heard at once. A performance setting: SAVE keeps the piece as it was, and opening another piece starts again from 0 |
 | | KNOB3 / KNOB4 (KEYS on) | the scale (SLOOP's 16: CHR MAJ MIN DOR MIX PEN MPEN HARM PHRY LYD LOC MEL BLUES WHOLE DIMHW DIMWH, then CHROMATIC: every key as it is) / the root |
@@ -205,7 +206,9 @@ and mood (ALGORITHM), the parts and their roles (KNOB1, SELECT, PRESETS: up to 8
 64 bars), and press PLAY. GLO (SURPRISE) picks the style, key, mood and tempo for you. The song opens in PLAYER,
 playing, named after its style and seed (`TECHNO 4821`); the footer says what was made (`TECHNO A MIN 130 BPM 8
 BARS`). It is not saved until you press SAVE (HOME asks first, as for any edit); press PLAY or GLO again on NEW SONG
-for another. The composer is text2midi's own, ported to C (`firmware/src/gen.c`, SPEC decision 93): for the same
+for another, or ENV (AGAIN, shown beside the position) in PLAYER: a new song from the same choices with a new seed, at
+once when this one is saved; unsaved, the first press asks (`UNSAVED: ENV AGAIN FOR A NEW SONG`), ENV again makes it,
+any other button keeps this one. The composer is text2midi's own, ported to C (`firmware/src/gen.c`, SPEC decision 93): for the same
 choices and seed it makes the same notes, byte for byte, as Studio does (`tools/tests/test_gen.py`). Limits: a song
 is at most 32 KB (a very busy one is made a few bars shorter), only major or minor, and no words to describe it.
 Tested in host mode and against Studio on a computer only; it has not yet run on a real FM-1.

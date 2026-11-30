@@ -75,6 +75,11 @@ static volatile uint8_t idle_ok;
 static uint32_t scr, cur, top, dirty = D_ALL;
 static uint32_t loaded_id = 0xFFFFFFFFu, sel, mute, solo, tempo_x10, save_pending;
 static uint32_t rm_ask;                         /* US-39: the channel + 1 a removal waits on (0: none) */
+/* US-67 (decision 94): gen_made, the piece in the PLAYER was composed here (ns_generate) and NEW SONG's knobs still
+ * describe it: ENV (AGAIN) composes another from them; ag_ask, AGAIN's unsaved question is up (ENV again composes,
+ * any other button keeps the piece) */
+static uint32_t gen_made, ag_ask;
+static void again(void);
 /* EDIT: the cursor's tick, grid (index into GRID), the keys' octave, the next new note, unsaved edits, HOME armed */
 static const uint16_t GRID[4] = {12, 24, 48, 96};
 static uint32_t ed_tick, ed_gi = 1, ed_len = 24, ed_vel = 100, edited, discard, preview;
@@ -400,6 +405,7 @@ static void lv_take(void)
     lv_unsaved = 1;                             /* saved when playback stops (save_all); replaced before: not saved */
     edit_forget();
     rm_ask = 0;                                 /* (a removal asked of the old piece: forgotten) */
+    gen_made = ag_ask = 0;                      /* (US-67: not composed here) */
     lk_keys_off();
     lk_open(&pl_v);
     if (sel >= pl_v.nch) sel = 0;
@@ -482,6 +488,7 @@ static void piece_opened(uint32_t id)
     edited = discard = 0;
     ed_tick = 0;
     rm_ask = 0;
+    gen_made = ag_ask = 0;                      /* (US-67: set again by ns_generate when it composed this one) */
     pf = id != 0xFFFFFFFFu ? pref_find(id) : 0;
     post(SC_ALL_OFF, 0, 0, 0);
     for (ch = 0; ch < PIECE_MAX_CH; ch++) {      /* (piece_view: unused channels are OTHER, default sound, volume 0) */
@@ -724,6 +731,7 @@ static void player_input(uint32_t pressed, uint32_t keys)
     uint32_t k;
     if (rm_ask && (pressed & 1u << BTN_PLAY)) { k = rm_ask - 1u; rm_ask = 0; chan_remove(k); return; }   /* yes (any
                                                  * other button: the main loop keeps it) */
+    if (gen_made && !lk.on && (pressed & 1u << BTN_ENV)) { again(); return; }   /* (US-67) AGAIN (KEYS: ENV is the chord) */
     if ((fm1_in.buttons & 1u << BTN_SEL) && (pressed & (1u << BTN_OCT_UP | 1u << BTN_OCT_DOWN))) {
         static char b[40];
         if (play_only()) return;
@@ -779,6 +787,7 @@ static void player_input(uint32_t pressed, uint32_t keys)
     if (pressed & 1u << BTN_ARP) {              /* KEYS */
         lk.on ^= 1u;
         if (!lk.on) lk_keys_off();
+        dirty |= D_POS;                         /* (US-67: ENV AGAIN shown only with KEYS off) */
         keys_status();
     }
     if (lk.on) {
@@ -1091,7 +1100,8 @@ static void steps_input(uint32_t pressed, uint32_t keys)
  * bars; PLAY makes the empty piece (saved to the library at once, as NEW n) and opens it in the PLAYER; HOME cancels.
  * US-66: KNOB4 a STYLE (EMPTY, then gen.c's 12) and ALGORITHM the key and mood: PLAY then composes the piece (gen.c,
  * text2midi's composer) and opens it in the PLAYER, playing, not saved (an edit: SAVE keeps it, as "STYLE seed");
- * GLO, SURPRISE, picks the style, key, mood and tempo too. Over a piece not saved: PLAY / GLO again to replace it */
+ * GLO, SURPRISE, picks the style, key, mood and tempo too. Over a piece not saved: PLAY / GLO again to replace it.
+ * US-67: in the PLAYER, ENV (AGAIN) composes another from the same knobs, a new seed (again()) */
 static const uint8_t NS_ROLES[PIECE_MAX_CH] = {ROLE_DRUMS, ROLE_BASS, ROLE_CHORDS, ROLE_LEAD, ROLE_PAD, ROLE_ARP,
                                                ROLE_COUNTER, ROLE_PERC};
 static ns_t ns;
@@ -1129,14 +1139,16 @@ static uint32_t ns_rand(void)
     gen_rs ^= gen_rs << 13; gen_rs ^= gen_rs >> 17; gen_rs ^= gen_rs << 5;
     return gen_rs;
 }
-/* compose the piece the knobs describe (surprise: their style, key, mood and tempo picked first) and play it */
-static void ns_generate(uint32_t surprise)
+/* compose the piece the knobs describe (how: NS_PLAY; NS_GLO, surprise: their style, key, mood and tempo picked first;
+ * NS_AGAIN, US-67: the PLAYER's ENV, which asked about an unsaved piece itself) and play it */
+enum { NS_PLAY, NS_GLO, NS_AGAIN };
+static void ns_generate(uint32_t how)
 {
     gen_opts_t o;
-    uint32_t seed, bars = 0, i;
+    uint32_t seed, bars = 0, i, surprise = how == NS_GLO;
     int n;
     if (xf_state != XS_IDLE) { set_status("BUSY: A PIECE IS ARRIVING"); return; }   /* (gen.c works in xf_buf) */
-    if ((edited || lv_unsaved) && !discard && !ns_ask) {
+    if (how != NS_AGAIN && (edited || lv_unsaved) && !discard && !ns_ask) {
         ns_ask = 1;
         set_status(surprise ? "UNSAVED: GLO AGAIN TO REPLACE" : "UNSAVED: PLAY AGAIN TO REPLACE");
         return;
@@ -1179,6 +1191,7 @@ static void ns_generate(uint32_t surprise)
     }
     piece_opened(0xFFFFFFFFu);
     edited = 1;                                 /* (not in the library: an edit, kept by SAVE, asked about by HOME) */
+    gen_made = 1;                               /* (US-67: ENV composes another) */
     discard = 0;
     lv_unsaved = 0;
     scr = 1;
@@ -1188,6 +1201,33 @@ static void ns_generate(uint32_t surprise)
     set_status(ns_msg);
     dirty = D_ALL;
 }
+/* (US-67, decision 94) PLAYER, a piece composed here: ENV composes another from the same knobs and a new seed, and
+ * opens it playing, as PLAY on NEW SONG. Not saved (an edit), the first press asks and does nothing else; ENV again
+ * composes, any other button keeps the piece (the main loop). SAVE pressed while it played: it is kept first. Refused
+ * as ns_generate refuses: a piece arriving (BUSY), nothing to play */
+static void again(void)
+{
+    if (xf_state != XS_IDLE) { ag_ask = 0; set_status("BUSY: A PIECE IS ARRIVING"); return; }
+    if (rc.mode) { rc_end(play_buf, ED_OK); ag_ask = 0; return; }   /* (a pass: this press ends it, as REC would) */
+    if (save_pending) {                         /* (SAVES WHEN STOPPED: stopped, saved, then the new one) */
+        player_stop();
+        while (player_playing()) platform_poll();
+        save_pending = 0;
+        save_all();
+        if (edited) {                           /* (not kept, and why said: nothing replaced, it plays on) */
+            ag_ask = 0;
+            player_play();
+            while (pl_want_run && !player_playing()) platform_poll();
+            return;
+        }
+    }
+    if ((edited || lv_unsaved) && !ag_ask) { ag_ask = 1; set_status("UNSAVED: ENV AGAIN FOR A NEW SONG"); return; }
+    ag_ask = 0;
+    ns_generate(NS_AGAIN);
+    while (gen_made && pl_want_run && !player_playing()) platform_poll();   /* (started before the main loop looks:
+                                                 * else it would see the old one's stop, not a new one playing) */
+}
+
 static void newsong_input(uint32_t pressed)
 {
     int32_t d;
@@ -1218,7 +1258,7 @@ static void newsong_input(uint32_t pressed)
         dirty |= D_LIST;
     }
     if (pressed & 1u << BTN_HOME) { scr = 0; dirty = D_ALL; status = ""; ns_ask = 0; return; }
-    if ((pressed & 1u << BTN_GLO) || ((pressed & 1u << BTN_PLAY) && ns.style)) { ns_generate(!(pressed & 1u << BTN_PLAY)); return; }
+    if ((pressed & 1u << BTN_GLO) || ((pressed & 1u << BTN_PLAY) && ns.style)) { ns_generate(pressed & 1u << BTN_PLAY ? NS_PLAY : NS_GLO); return; }
     if (pressed & 1u << BTN_PLAY) {
         uint32_t k, len;
         int32_t id;
@@ -1395,6 +1435,12 @@ static void app_main(void)
             rm_ask = 0;
             pressed = 0;
         }
+        if (scr == 1u && ag_ask && (pressed & ~(1u << BTN_ENV))) {   /* (US-67) AGAIN asked: any other button keeps the
+                                                 * piece, and does nothing else */
+            set_status("KEPT THIS SONG");
+            ag_ask = 0;
+            pressed = 0;
+        }
         rc_sync();
         if (scr == 0) {
             library_input(pressed, keys);
@@ -1417,6 +1463,7 @@ static void app_main(void)
                     player_stop();
                     while (player_playing()) platform_poll();
                     lk_midi_off();
+                    gen_made = ag_ask = 0;      /* (US-67: back in the PLAYER only through a piece opened or composed) */
                     scr = 0;
                     lib_msg = 0;
                     dirty = D_ALL;
@@ -1504,7 +1551,7 @@ static void app_main(void)
                 }
                 ui_player_t p = {title, status, pl_v.nch, sel, mute, solo, tempo_x10, player_pos(), role, snd,
                                  &pl_v, player_section(), player_queued(), sloop, rc.mode, player_playing(), k3l, k3, k4l, k4,
-                                 long_id != LONG_NONE ? "PLAY ONLY" : 0};
+                                 long_id != LONG_NONE ? "PLAY ONLY" : 0, gen_made && !lk.on ? "ENV AGAIN" : 0};
                 ui_player(dirty, &p);
             }
             idle_ok = 0;

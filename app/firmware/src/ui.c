@@ -303,6 +303,7 @@ typedef struct {
     uint32_t playing;
     const char *k3l, *k3v, *k4l, *k4v;          /* what KNOB 3 / 4 set now (the voice, or KEYS' scale and root) */
     const char *tag;                            /* (US-48) beside the name: "PLAY ONLY" (a streamed piece), or 0 */
+    const char *hint;                           /* (US-67) right of the position: "ENV AGAIN" (a piece composed here), or 0 */
 } ui_player_t;
 
 /* the sections as pills: from the one before the playing one, as many as fit: "N NAME"; LOOP first when it is on */
@@ -350,7 +351,11 @@ static void ui_player(uint32_t dirty, const ui_player_t *p)
         } else {
             ui_fmt(b, sizeof b, "%u:%u", p->pos / (4u * PIECE_PPQ) + 1u, p->pos / PIECE_PPQ % 4u + 1u);
         }
-        u_text(4, 0, 232, &UI_L, b, C_TXT, 1);
+        if (p->hint) {                          /* (US-67) a button's meaning: the position moves left to make room */
+            int32_t hw = text_w(&UI_S, p->hint);
+            u_text(4, 0, 232 - hw - 8, &UI_L, b, C_TXT, 0);
+            u_text(236 - hw, 8, hw, &UI_S, p->hint, C_SUB, 2);
+        } else u_text(4, 0, 232, &UI_L, b, C_TXT, 1);
         u_end();
     }
     if (p->v->nsect && (dirty & (D_ALL | D_SECT))) ui_sections(p, PL_SECT_Y);
