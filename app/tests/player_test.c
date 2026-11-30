@@ -22,6 +22,17 @@ static uint32_t steps;                          /* cursor steps taken (pl_jump, 
 #define PL_STEP() (steps++)
 static uint32_t nswitch, switch_frame, switch_steps;  /* live send: switches seen (PL_SWITCH), the last one's frame */
 #define PL_SWITCH() (nswitch++, switch_frame = now, switch_steps = steps)
+/* (US-69) MIDI out: a ring of mo_cap events that only the test empties (mo_q: in it now); full: dropped, counted */
+static uint32_t mo_ev[200000], mo_n, mo_cap = 1u << 30, mo_q, mo_drops;
+static int t_midi(uint32_t st, uint32_t d1, uint32_t d2)
+{
+    if (mo_q >= mo_cap) { mo_drops++; return 0; }
+    mo_q++;
+    if (mo_n < 200000u) mo_ev[mo_n++] = st | d1 << 8 | d2 << 16;
+    return 1;
+}
+#define PL_MIDI t_midi
+#define PL_MIDI_ROOM() (mo_cap - mo_q)
 #include "player.c"
 
 static int fails;
@@ -1262,8 +1273,71 @@ static void test_64_4_a_stream_whose_reader_fails_stops_cleanly(void)
     printf("64.4 a stream whose reader fails stops at once: every note let go, no read after, PLAY does nothing until a load\n");
 }
 
+/* (US-69) what a DAW holds after the events sent: notes on per MIDI channel (16 x 128); a channel's all-notes-off clears it */
+static uint32_t mo_held(uint32_t from, uint32_t to)
+{
+    static uint8_t on[16][128];
+    uint32_t i, n = 0, c, k;
+    memset(on, 0, sizeof on);
+    for (i = from; i < to; i++) {
+        uint32_t st = mo_ev[i] & 0xFFu, d1 = mo_ev[i] >> 8 & 0x7Fu, d2 = mo_ev[i] >> 16 & 0x7Fu;
+        if ((st & 0xF0u) == 0x90u && d2) on[st & 15u][d1] = 1;
+        else if ((st & 0xF0u) == 0x80u || (st & 0xF0u) == 0x90u) on[st & 15u][d1] = 0;
+        else if ((st & 0xF0u) == 0xB0u && d1 == 123u) memset(on[st & 15u], 0, 128);
+    }
+    for (c = 0; c < 16u; c++) for (k = 0; k < 128u; k++) n += on[c][k];
+    return n;
+}
+
+static void test_69_4_a_full_ring_drops_counted_and_every_note_still_ends(void)
+{
+    static tn_t ns[8][64];
+    const tn_t *nl[8];
+    uint32_t cnt[8], ch, i, k, used = 0, seen = 0;
+    for (ch = 0; ch < 8u; ch++) {               /* 8 parts, a 1/16 each, held 3 steps: notes overlap */
+        for (i = 0; i < 64u; i++) ns[ch][i] = (tn_t){i * 24u, 72u, (uint8_t)(40u + ch * 5u + i % 7u), (uint8_t)(60u + ch)};
+        nl[ch] = ns[ch];
+        cnt[ch] = 64;
+    }
+    reset();
+    k = build(3000, 4u * 384u, 8, nl, cnt);
+    pb[PIECE_HDR + 2u * PIECE_CHREC] = ROLE_DRUMS;   /* part 3 drums (the CRC covers the byte: made again) */
+    put32(pb + k - 4u, piece_crc32(pb, k - 4u));
+    CHECK(player_load(pb) == 0, "the piece loads");
+    mo_n = mo_q = mo_drops = 0; mo_cap = 1u << 30;
+    player_midi(1);
+    player_play();
+    play_frames(44100);                         /* a host reading all: every note, no drop */
+    for (i = 0; i < mo_n; i++) if ((mo_ev[i] & 0xF0u) == 0x90u) { used |= 1u << (mo_ev[i] & 15u); seen++; }
+    CHECK(used == ((0xFFu & ~4u) | 1u << 9) && !mo_drops, "parts 1-8 on channels 1-8, the drums part on 10: %X (%u drops)", used, mo_drops);
+    CHECK(seen > 100u && mo_ev[0] == 0xFAu, "start first, then notes: %X, %u", mo_ev[0], seen);
+    k = mo_n;
+    mo_cap = 64; mo_q = 0;                      /* a host that stops reading: the ring fills, the rest dropped */
+    play_frames(44100);
+    CHECK(mo_q == 64u && mo_drops > 100u, "full at 64, drops counted: %u", mo_drops);
+    player_mute(3, 1);                          /* a mute and a stop while it is full: their all-notes-off wait */
+    play_frames(CTL);
+    player_stop();
+    play_frames(CTL);
+    CHECK(mo_n == k + 64u, "nothing more while full (%u)", mo_n - k);
+    mo_q = 0;                                   /* the host reads again: the all-notes-off owed go out */
+    play_frames(CTL);
+    CHECK(mo_held(0, mo_n) == 0, "no note left on in the DAW: %u", mo_held(0, mo_n));
+    for (i = k + 64u, used = 0; i < mo_n; i++) if ((mo_ev[i] & 0xF0u) == 0xB0u) used |= 1u << (mo_ev[i] & 15u);
+    CHECK(used == ((0xFFu & ~4u) | 1u << 9), "an all-notes-off on every channel used: %X", used);
+    k = mo_n;
+    player_midi(0);
+    player_play();
+    play_frames(44100);
+    CHECK(mo_n == k, "MIDI out off: nothing sent (%u)", mo_n - k);
+    player_stop();
+    play_frames(CTL);
+    mo_cap = 1u << 30;
+}
+
 int main(void)
 {
+    test_69_4_a_full_ring_drops_counted_and_every_note_still_ends();
     test_64_4_a_stream_whose_reader_fails_stops_cleanly();
     test_48_1_streamed_plays_the_same_note_calls_as_from_ram();
     test_48_3_a_window_not_refilled_in_time_makes_notes_late_never_wrong();

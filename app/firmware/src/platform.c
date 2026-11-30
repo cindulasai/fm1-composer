@@ -303,10 +303,13 @@ static int midi_get(uint8_t *st, uint8_t *d1, uint8_t *d2)   /* 1 (USB) or 2 (TR
     *d2 = (uint8_t)(pk >> 24);
     return pk & 0xF0u ? 2 : 1;
 }
-static void midi_send(uint32_t st, uint32_t d1, uint32_t d2)   /* USB out, from the main loop only; F8 FA FB FC too */
+/* USB out, from one place only (COMPOSER: the audio ISR, player.c's MIDI out; the ring has one producer); F8 FA FB FC
+ * too. 1 sent, 0 the ring (MQ, 64 events) full: dropped, counted (midi_out_drops); never waits */
+static int midi_send(uint32_t st, uint32_t d1, uint32_t d2)
 {
-    midi_out_event((st >> 4) | st << 8 | (d1 & 0x7Fu) << 16 | (d2 & 0x7Fu) << 24);
+    return midi_out_event((st >> 4) | st << 8 | (d1 & 0x7Fu) << 16 | (d2 & 0x7Fu) << 24);
 }
+static uint32_t midi_out_drops(void) { return mo_drop; }
 
 /* ---- the timer: 10 kHz key scan, milliseconds, USB at 2 kHz. It outranks the audio ISR; nested in a
  * render it only scans, counts and feeds the USB audio stream (as sloopDX main.c) */

@@ -205,7 +205,38 @@ static int midi_get(uint8_t *st, uint8_t *d1, uint8_t *d2)
     mq_r++;
     return src;
 }
-static void midi_send(uint32_t st, uint32_t d1, uint32_t d2) { printf("%6u ms  MIDI out %02X %u %u\n", fm1_ms, st, d1, d2); }
+/* (US-69) USB MIDI out as the FM-1 has it (usb.c): a ring of 64 events the app fills (never waiting: full, the event is
+ * dropped and counted) and the USB side empties, here a 64-byte packet (16 events) each millisecond. Each event read
+ * is logged "MIDI out ST D1 D2 @F": F the frame its audio block began on (the WAV's). HOST_MIDI_STALL=1: a host that
+ * never reads (the ring fills, then drops), =A-B: none read from A ms to B ms; the drops at the end: "MIDI out drops N" */
+static uint32_t wav_n;
+static uint32_t host_mo[64][2], host_mo_w, host_mo_r, host_mo_drop;
+static int midi_send(uint32_t st, uint32_t d1, uint32_t d2)
+{
+    if (host_mo_w - host_mo_r >= 64u) { host_mo_drop++; return 0; }
+    host_mo[host_mo_w % 64u][0] = st | (d1 & 0x7Fu) << 8 | (d2 & 0x7Fu) << 16;
+    host_mo[host_mo_w % 64u][1] = wav_n;
+    host_mo_w++;
+    return 1;
+}
+static uint32_t midi_out_room(void) { return 64u - (host_mo_w - host_mo_r); }
+static uint32_t midi_out_drops(void) { return host_mo_drop; }
+static void host_mo_read(void)
+{
+    static unsigned a = 1, b;
+    static int once;
+    uint32_t k;
+    if (!once) {
+        const char *e = getenv("HOST_MIDI_STALL");
+        once = 1;
+        if (e && sscanf(e, "%u-%u", &a, &b) != 2) { a = 0; b = 0xFFFFFFFFu; }
+    }
+    if (fm1_ms >= a && fm1_ms < b) return;
+    for (k = 0; k < 16u && host_mo_r != host_mo_w; k++, host_mo_r++) {
+        uint32_t e = host_mo[host_mo_r % 64u][0];
+        printf("%6u ms  MIDI out %02X %u %u @%u\n", fm1_ms, e & 0xFFu, e >> 8 & 0x7Fu, e >> 16 & 0x7Fu, host_mo[host_mo_r % 64u][1]);
+    }
+}
 
 static void app_audio(int32_t *out, uint32_t n);
 static void app_main(void);
@@ -300,7 +331,6 @@ static void read_script(const char *path)
 
 static const char *host_out = "build/host/dinghy";
 static int16_t *wav;
-static uint32_t wav_n;
 
 static void write_ppm_as(const char *name)
 {
@@ -367,6 +397,7 @@ static void platform_poll(void)                 /* one call = one millisecond */
     static int32_t blk[2u * HALF_FRAMES];
     uint32_t jb;
     fm1_ms++;
+    host_mo_read();
     for (jb = 0; jb < 3u && host_jack_r != host_jack_w; jb++) ux_byte(host_jack[(host_jack_r++) % sizeof host_jack]);   /* 31250 baud */
 #if BOARD_SMK37
     fm1_in.frames++;                            /* (the SMK scans ~625 frames a second; enough for "settled") */
@@ -464,6 +495,7 @@ static void platform_poll(void)                 /* one call = one millisecond */
         write_ppm(SHOT[shot++]);
     if (fm1_ms >= end_ms) {
         host_flash_io(1);
+        printf("%6u ms  MIDI out drops %u\n", fm1_ms, host_mo_drop);
         write_wav();
         perf_report();
         exit(0);

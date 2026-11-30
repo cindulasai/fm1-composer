@@ -161,14 +161,23 @@ static volatile uint32_t so_w, so_r;
 #define MQ 64u
 static uint32_t midi_in_q[MQ], midi_out_q[MQ];
 static volatile uint32_t mi_w, mi_r, mo_w, mo_r;
-static void midi_out_event(uint32_t pkt)            /* from the audio ISR */
+static volatile uint32_t mo_drop;                   /* (US-69) MIDI out events a full ring dropped (the host not reading) */
+/* one producer: the audio ISR (COMPOSER's MIDI out of the playing piece, US-69). Never waits: the ring full, the
+ * event is dropped and counted (0); no host (not configured), dropped uncounted */
+static int midi_out_event(uint32_t pkt)
 {
-    if (usb.config && mo_w - mo_r < MQ) {
-        midi_out_q[mo_w % MQ] = pkt;
-        RING_PUBLISH();
-        mo_w++;
+    if (!usb.config)
+        return 1;
+    if (mo_w - mo_r >= MQ) {
+        mo_drop++;
+        return 0;
     }
+    midi_out_q[mo_w % MQ] = pkt;
+    RING_PUBLISH();
+    mo_w++;
+    return 1;
 }
+static uint32_t midi_out_room(void) { return usb.config ? MQ - (mo_w - mo_r) : MQ; }
 
 /* ------------------------------------------------------- descriptors --- */
 /* interfaces: 0 audio control, 1 MIDI streaming, 2 audio streaming (FELUCCA_UAC), then CDC's two.

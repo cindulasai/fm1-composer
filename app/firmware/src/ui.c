@@ -322,7 +322,8 @@ static void ui_lib_card(uint32_t cur, uint32_t n)
     u_end();
 }
 
-static void ui_library(uint32_t dirty, uint32_t cur, uint32_t *top, const char *msg)   /* msg: the footer (US-46), else the space free */
+static void ui_library(uint32_t dirty, uint32_t cur, uint32_t *top, const char *msg, uint32_t mo)   /* msg: the footer (US-46), else
+                                                 * the space free and REC's meaning, MIDI OUT (on) or MIDI OFF (mo: on) */
 {
     char b[40];
     uint32_t i, n = lib_count();
@@ -381,13 +382,16 @@ static void ui_library(uint32_t dirty, uint32_t cur, uint32_t *top, const char *
     }
     if (dirty & (D_ALL | D_LIST | D_FOOT)) {
         if (msg && msg[0]) u_foot(msg, C_TXT);
-        else {                                  /* (US-68) the space: a bar of the library (used lit), then KB free */
+        else {                                  /* (US-68) the space: a bar of the library (used lit), then KB free;
+                                                 * (US-69) at the right REC's meaning: MIDI OUT (on) / MIDI OFF */
             uint32_t fr = lib_free(), all = LIB_SECT * LIB_SECTOR, used = 40u - 40u * (fr < all ? fr : all) / all;
-            int32_t tw, x;
+            const char *ms = mo ? "MIDI OUT" : "MIDI OFF";
+            int32_t tw, x = 8, mw = text_w(&UI_S, ms), rw = text_w(&UI_XS, "REC");
             ui_fmt(b, sizeof b, "%u KB FREE", fr / 1024u);
             tw = text_w(&UI_S, b);
-            x = (240 - tw - 48) / 2;
             u_begin(0, UI_FOOT_Y, 240, 240u - UI_FOOT_Y, C_BG);
+            u_text(232 - mw - 5 - rw, 5, rw, &UI_XS, "REC", C_SUB, 0);   /* (the control, as the knob bar names one) */
+            u_text(232 - mw, 2, mw, &UI_S, ms, C_TXT, 0);   /* (what it is now: the knob bar's value size, bright) */
             cv_rrect(x, 8, 40, 4, 2, C_LIFT);
             if (used) cv_rrect(x, 8, (int32_t)used, 4, 2, C_SUB);
             u_text(x + 48, 2, tw, &UI_S, b, C_SUB, 0);

@@ -4,7 +4,8 @@
  * Built on Dinghy (zvenson) / Felucca (Leo Kuroshita, Hugelton Instruments) / SLOOP (isod89): platform.c, everything below it.
  * Sound engines: Felucca-Engines (MIT), app/engines. The chip's rules: docs/RULES.md.
  *
- * LIBRARY: SELECT turns, ALGORITHM a page of four (US-68), PLAY opens the piece, playing it; SAVE: NEW SONG (US-38), an empty piece of the channels,
+ * LIBRARY: SELECT turns, ALGORITHM a page of four (US-68), PLAY opens the piece, playing it; REC: MIDI OUT on / off (US-69:
+ * whatever plays also goes out as USB MIDI, player.c); SAVE: NEW SONG (US-38), an empty piece of the channels,
  * roles, tempo and bars set up there, saved at once as NEW n and opened in PLAYER.
  * PLAYER: PLAY starts / stops; KNOB1 (or SELECT) picks a channel, PRESETS its sound (a drum channel: the 35 kits),
  * KNOB2 the tempo, KNOB3 / KNOB4 its voice (US-30: AUTO = the sound's SLOOP mode + glide, POLY, MONO, LEGATO) / glide,
@@ -48,6 +49,8 @@ static volatile uint8_t midi_in_lost;           /* (SLOOP 2.8.3) a MIDI note mes
 #include "synth.c"
 static void lv_apply(void);
 #define PL_SWITCH() lv_apply()
+#define PL_MIDI midi_send                       /* (US-69) MIDI out of the playing piece: the USB ring (platform.c) */
+#define PL_MIDI_ROOM() midi_out_room()
 #include "player.c"
 #include "edit.c"
 #include "gen.c"                                /* US-65: the composer (text2midi's, in C) */
@@ -71,6 +74,7 @@ static void post(uint32_t op, uint32_t ch, uint32_t a, uint32_t b);
 _Static_assert(sizeof prefs <= SECTOR_MAX, "prefs fit a blob");
 _Static_assert(sizeof fxprefs <= SECTOR_MAX, "the effects fit a blob");
 _Static_assert(PREF_FX == FX_N && UI_FX == FX_N, "prefs keep and FX shows every effect");
+_Static_assert(sizeof devprefs <= SECTOR_MAX, "the FM-1's settings fit a blob");
 
 /* ---- state ---- */
 static uint8_t play_buf[PIECE_MAX_BYTES] POOL;  /* the piece being played, copied out of flash */
@@ -1357,6 +1361,12 @@ static void library_buttons(uint32_t pressed, uint32_t n)
     if ((pressed & 1u << BTN_ARP) && n) set_add(cur);
     if (pressed & 1u << BTN_GLO) { set_status(setl.n ? "SET CLEARED" : "SET IS EMPTY"); setl.n = 0; set_save(); }
     if (pressed & 1u << BTN_SEQ) set_start(0);
+    if (pressed & 1u << BTN_REC) {              /* (US-69) MIDI OUT on / off: kept at once (blob 3), heard from the next block */
+        devprefs.midi_out ^= 1u;
+        player_midi(devprefs.midi_out);
+        if (blob_save(3, &devprefs, sizeof devprefs)) set_status("SAVE FAILED");
+        dirty |= D_FOOT;
+    }
 }
 
 static void library_input(uint32_t pressed, uint32_t keys)
@@ -1406,6 +1416,9 @@ static void app_main(void)
     lib_mount();
     if (blob_load(0, &prefs, sizeof prefs) || prefs.magic != PREF_MAGIC) prefs_reset();
     if (blob_load(1, &fxprefs, sizeof fxprefs) || fxprefs.magic != FXP_MAGIC) fxprefs_reset();
+    if (blob_load(3, &devprefs, sizeof devprefs)) devprefs_reset();
+    devprefs_check();
+    player_midi(devprefs.midi_out);             /* (US-69) MIDI OUT as last set */
     set_load();
     ui_splash(APP_VER);
     for (;;) {
@@ -1529,7 +1542,7 @@ static void app_main(void)
         }
         if (dirty && !splash_on) {
             idle_ok = 1;
-            if (scr == 0) UI_TIMED("LIBRARY", ui_library(dirty, cur, &top, lib_msg));   /* (US-68: host mode times it) */
+            if (scr == 0) UI_TIMED("LIBRARY", ui_library(dirty, cur, &top, lib_msg, devprefs.midi_out));   /* (US-68: host mode times it) */
             else if (scr == 5u) { ns.status = status; ui_newsong(dirty, &ns); }
             else if (scr == 2) {
                 piece_note_t cn[16];

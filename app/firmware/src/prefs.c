@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* prefs.c: each piece's choices (a sound per channel, mutes, tempo) by piece id; 200 pieces' worth, one blob.
- * A piece saved when all 200 are taken replaces the one saved longest ago. */
+ * A piece saved when all 200 are taken replaces the one saved longest ago. The FM-1's own settings (US-69: MIDI OUT)
+ * in a blob of their own. */
 #define PREF_MAGIC 0x31464550u                  /* "PEF1" */
 #define NPREF 200u
 typedef struct { uint32_t id, stamp; uint16_t tempo_x10; uint8_t sound[PIECE_MAX_CH], mute, used; } pref_t;
@@ -86,3 +87,16 @@ static void fxpref_put(uint32_t id, const uint8_t (*v)[PREF_FX])
     __builtin_memcpy(p->v, v, sizeof p->v);
     fxprefs.magic = FXP_MAGIC;
 }
+
+/* (US-69) the FM-1's own settings, not a piece's, in blob 3: MIDI OUT (off unless turned on). A blob that does not
+ * read as these (none yet, another size, a value out of range) reads as the defaults */
+#define DEV_MAGIC 0x31564544u                   /* "DEV1" */
+static struct { uint32_t magic; uint8_t midi_out, spare[3]; } devprefs;
+
+static void devprefs_reset(void)
+{
+    __builtin_memset(&devprefs, 0, sizeof devprefs);
+    devprefs.magic = DEV_MAGIC;
+}
+
+static void devprefs_check(void) { if (devprefs.magic != DEV_MAGIC || devprefs.midi_out > 1u) devprefs_reset(); }

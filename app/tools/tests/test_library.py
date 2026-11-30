@@ -84,7 +84,7 @@ def bar_px(name, ms, kb_free):
     """the free-space bar's first and last pixels (used is lit) as the screen showed them at ms"""
     from PIL import Image
     im = Image.open(APP / f"build/host/{name}-{ms}.ppm").convert("RGB")
-    x = (240 - text_w("UI_S", f"{kb_free} KB FREE") - 48) // 2
+    x = 8                                                            # (US-69: left, REC's meaning at the right)
     return im.getpixel((x + 3, 232)), im.getpixel((x + 37, 232))
 
 

@@ -42,7 +42,15 @@
  * windows are idle, so the main loop fills them with the next piece's first events as it arms it: its bar 1 sounds
  * on time. While a streamed piece plays they are its own: they start again at the switch and the next piece's first
  * notes wait for the main loop's next pass (as after a jump: not late). A switch to a streamed piece starts a new
- * window generation, so a main-loop pass the interrupt cut into cannot publish the old piece's events as the new's. */
+ * window generation, so a main-loop pass the interrupt cut into cannot publish the old piece's events as the new's.
+ *
+ * MIDI out (US-69, decision 96): with player_midi(1) the interrupt also sends what it plays through PL_MIDI (the
+ * platform's USB MIDI out ring: it never waits; a full ring drops the event, counted there). Part N goes out on MIDI
+ * channel N (1..8), except the piece's first part with the drums role: channel 10. Only notes heard are sent (mutes,
+ * solos), at the velocity the synth gets (ENERGY applied); every note let go is a note off. A part muted (or soloed
+ * away), a stop, a piece's end, a live switch, MIDI OUT turned off: an all-notes-off (CC 123) on each channel that
+ * sent a note since its last one; one that does not fit the ring now is sent on a later block, as is one owed for a
+ * note off that did not fit (no note hangs). MIDI clock: start (FA), a clock (F8) every 4 ticks (24 a quarter), stop (FC). */
 #ifndef PL_NOTE_ON
 #define PL_NOTE_ON synth_on
 #define PL_NOTE_OFF synth_off
@@ -74,6 +82,12 @@
 #endif
 #ifndef PL_STEP
 #define PL_STEP()                               /* (tests count the cursor steps an interrupt takes) */
+#endif
+#ifndef PL_MIDI                                 /* (US-69) a MIDI out event: 1 sent, 0 dropped (the ring full); the room */
+static int pl_midi_none(uint32_t st, uint32_t d1, uint32_t d2) { (void)st; (void)d1; (void)d2; return 1; }
+static uint32_t pl_midi_room(void) { return 64u; }
+#define PL_MIDI pl_midi_none
+#define PL_MIDI_ROOM() pl_midi_room()
 #endif
 
 typedef struct { uint32_t off; uint8_t ch, pitch; } pl_off_t;
@@ -126,6 +140,11 @@ static volatile uint32_t pl_gen, pl_wg[PIECE_MAX_CH];
 static piece_rd_t volatile pl_nx_rd;
 static volatile uint32_t pl_nx_len;
 static volatile uint32_t pl_gone;               /* (US-64) the stream cannot be read (its piece deleted): no read until a load */
+/* (US-69) MIDI out: on (the main loop writes), as the interrupt last applied; each part's MIDI channel 0..15; the MIDI
+ * channels (bits) that sent a note since their last all-notes-off, those owed one; ticks to the next clock */
+static volatile uint32_t pl_mo;
+static uint32_t pl_mo_on, pl_mo_used, pl_mo_ano, pl_mo_clk;
+static uint8_t pl_moch[PIECE_MAX_CH];
 
 /* ---- SLOOP firmware/src/seq.c @ bac9c05, unchanged ---- */
 /* units an odd step starts late: the track's + the global SWING (MPC: 0 = 50 %, 100 = 75 %) */
@@ -140,10 +159,39 @@ static uint32_t pl_audible(uint32_t ch, uint32_t mute, uint32_t solo)
     return solo ? (solo >> ch & 1u) : !(mute >> ch & 1u);
 }
 
+/* (US-69) each part's MIDI channel: its number, but the first drums part 10 (O(channels): a load, a live switch) */
+static void pl_mo_map(void)
+{
+    uint32_t ch, drums = 0;
+    for (ch = 0; ch < PIECE_MAX_CH; ch++) {
+        pl_moch[ch] = (uint8_t)ch;
+        if (!drums && ch < pl_v.nch && pl_v.ch[ch].role == ROLE_DRUMS) { pl_moch[ch] = 9u; drums = 1; }
+    }
+}
+static void pl_mo_note(uint32_t ch, uint32_t pitch, uint32_t vel)   /* vel 0: a note off */
+{
+    uint32_t m = pl_moch[ch];
+    if (!pl_mo_on) return;
+    if (vel) { if (PL_MIDI(0x90u | m, pitch, vel)) pl_mo_used |= 1u << m; }
+    else if (!PL_MIDI(0x80u | m, pitch, 0u)) pl_mo_ano |= 1u << m;   /* (not sent: an all-notes-off later instead) */
+}
+/* the all-notes-off owed, on the channels that sent a note, as far as the ring has room (the rest: a later block) */
+static void pl_mo_flush(void)
+{
+    uint32_t m;
+    pl_mo_ano &= pl_mo_used;
+    for (m = 0; pl_mo_ano && m < 16u; m++)
+        if ((pl_mo_ano >> m & 1u) && PL_MIDI_ROOM() && PL_MIDI(0xB0u | m, 123u, 0u)) {
+            pl_mo_ano &= ~(1u << m);
+            pl_mo_used &= ~(1u << m);
+        }
+}
+static void pl_mo_all(void) { pl_mo_ano |= pl_mo_used; pl_mo_flush(); }   /* every channel that sent a note */
+
 static void pl_release_all(void)
 {
     uint32_t i;
-    for (i = 0; i < pl_noff; i++) PL_NOTE_OFF(pl_offs[i].ch, pl_offs[i].pitch);
+    for (i = 0; i < pl_noff; i++) { PL_NOTE_OFF(pl_offs[i].ch, pl_offs[i].pitch); pl_mo_note(pl_offs[i].ch, pl_offs[i].pitch, 0u); }
     pl_noff = 0;
     pl_nsw = 0;                                 /* (a swung note not yet started never starts) */
 }
@@ -359,6 +407,7 @@ static int pl_load(const uint8_t *piece, uint32_t len, piece_rd_t rd)
     pl_qdone = pl_q >> 8;                       /* (a launch for the last piece is forgotten) */
     pl_rewind(0);
     pl_snapshots();
+    pl_mo_map();
     pl_loaded = 1;
     return 0;
 }
@@ -448,6 +497,7 @@ static void player_stop(void) { pl_want_run = 0; }
 static void player_tempo(uint32_t x10) { pl_tempo = x10 < 300u ? 300u : x10 > 3000u ? 3000u : x10; }
 static void player_mute(uint32_t ch, int on) { if (ch < PIECE_MAX_CH) pl_mute = on ? pl_mute | 1u << ch : pl_mute & ~(1u << ch); }
 static void player_solo(uint32_t ch, int on) { if (ch < PIECE_MAX_CH) pl_solo = on ? pl_solo | 1u << ch : pl_solo & ~(1u << ch); }
+static void player_midi(int on) { pl_mo = on != 0; }                   /* (US-69) MIDI out of what plays, from the next block */
 static uint32_t player_pos(void) { return pl_pos; }
 static int player_playing(void) { return pl_state != 0; }
 /* sections: queue section s (the last launch wins; stopped: it plays from its start at PLAY); loop the playing one */
@@ -490,6 +540,7 @@ static void pl_on(uint32_t ch, uint32_t pitch, uint32_t vel, uint32_t end, uint3
     if (pl_noff < PL_MAXOFF) {
         PL_NOTE_ON(ch, pitch, pl_vel(vel));
         PL_TRACE(ch, pitch, pl_vel(vel));
+        pl_mo_note(ch, pitch, pl_vel(vel));
         if (slide) PL_SLIDE(ch);
         pl_offs[pl_noff].off = end + (slide ? PL_SLIDE_T : 0u);   /* (already past, for a swung note: the next tick) */
         pl_offs[pl_noff].ch = (uint8_t)ch;
@@ -531,6 +582,7 @@ static void pl_events(void)
     for (i = 0; i < pl_noff;) {
         if (pl_offs[i].off <= pl_tick) {
             PL_NOTE_OFF(pl_offs[i].ch, pl_offs[i].pitch);
+            pl_mo_note(pl_offs[i].ch, pl_offs[i].pitch, 0u);
             pl_offs[i] = pl_offs[--pl_noff];
         } else {
             i++;
@@ -598,6 +650,7 @@ static void pl_swap(void)
 {
     uint32_t acc = pl_acc, ch, was = pl_rd != 0;
     pl_release_all();
+    pl_mo_all();                                /* (US-69) the old piece's channels, before the new one's first notes */
     pl_piece = pl_nx;
     pl_nx = 0;
     pl_rd = 0;
@@ -619,6 +672,7 @@ static void pl_swap(void)
     pl_sloop = 0;
     pl_qdone = pl_q >> 8;
     pl_rewind(0);
+    pl_mo_map();
     pl_acc = acc;                               /* (the part of a tick already counted: no drift at the switch) */
     PL_SWITCH();
     pl_swaps++;
@@ -627,17 +681,24 @@ static void pl_swap(void)
 /* the audio interrupt, once a block of nframes (32) */
 static void player_tick(uint32_t nframes)
 {
-    uint32_t ch, mute = pl_mute, solo = pl_solo, want = pl_want_run;
+    uint32_t ch, mute = pl_mute, solo = pl_solo, want = pl_want_run, mo = pl_mo;
     if (!pl_loaded || pl_hold) return;
+    if (mo != pl_mo_on) {                       /* (US-69) MIDI out turned on, or off (what it sent: let go) */
+        if (!mo) pl_mo_all();
+        else if (pl_running && PL_MIDI(0xFAu, 0u, 0u)) { pl_mo_clk = 0; PL_MIDI(0xF8u, 0u, 0u); }   /* (on while playing) */
+        pl_mo_on = mo;
+    }
+    pl_mo_flush();                              /* (all-notes-off a full ring held back) */
     if (mute != pl_mute_on || solo != pl_solo_on) {         /* channels that fall silent let go of their notes */
         for (ch = 0; ch < PIECE_MAX_CH; ch++)
             if (pl_audible(ch, pl_mute_on, pl_solo_on) && !pl_audible(ch, mute, solo)) {
                 uint32_t i;
                 PL_CH_OFF(ch);
                 for (i = 0; i < pl_noff;) {
-                    if (pl_offs[i].ch == ch) pl_offs[i] = pl_offs[--pl_noff];
+                    if (pl_offs[i].ch == ch) { pl_mo_note(ch, pl_offs[i].pitch, 0u); pl_offs[i] = pl_offs[--pl_noff]; }
                     else i++;
                 }
+                if (pl_mo_on) pl_mo_ano |= 1u << pl_moch[ch];   /* (US-69) and an all-notes-off on its channel */
                 for (i = 0; i < pl_nsw;) {
                     if (pl_swq[i].ch == ch) pl_swq[i] = pl_swq[--pl_nsw];
                     else i++;
@@ -651,6 +712,7 @@ static void player_tick(uint32_t nframes)
             pl_qdone = pl_q >> 8;
             pl_release_all();
             PL_HUSH();
+            if (pl_mo_on) { PL_MIDI(0xFCu, 0u, 0u); pl_mo_all(); }   /* (US-69) stop, every channel let go */
             pl_rewind(0);
             pl_running = 0;
             pl_state = 0;
@@ -660,6 +722,8 @@ static void player_tick(uint32_t nframes)
     if (!pl_running) {
         pl_running = 1;
         pl_state = 1;
+        pl_mo_clk = 0;
+        if (pl_mo_on && PL_MIDI(0xFAu, 0u, 0u)) PL_MIDI(0xF8u, 0u, 0u);   /* (US-69) start, the first clock with the first notes */
         if (player_queued() != PL_NONE) { pl_qdone = pl_q >> 8; pl_jump(pl_q & 255u, 0); }   /* launched while stopped */
         else if (pl_start) pl_seek(pl_start);
         pl_pos = pl_tick;
@@ -669,6 +733,7 @@ static void player_tick(uint32_t nframes)
     while (pl_acc > PL_TICK_UNITS) {            /* a tick due exactly at the next block's start waits for it */
         pl_acc -= PL_TICK_UNITS;
         pl_tick++;
+        if (pl_mo_on && ++pl_mo_clk >= PIECE_PPQ / 24u) { pl_mo_clk = 0; PL_MIDI(0xF8u, 0u, 0u); }   /* (US-69) 24 a quarter */
         if (pl_nx && (pl_tick % PL_BAR == 0u || pl_tick >= pl_v.len_ticks)) { pl_swap(); pl_events(); continue; }
         /* (unless a launch or a section loop jumped) the end: loop (keeping the part of a tick already counted), or stop */
         if (!(pl_v.nsect && pl_section_edge()) && pl_tick >= pl_v.len_ticks) {
@@ -678,6 +743,7 @@ static void player_tick(uint32_t nframes)
             pl_acc = acc;
             if (!pl_loop) {
                 PL_HUSH();
+                if (pl_mo_on) { PL_MIDI(0xFCu, 0u, 0u); pl_mo_all(); }
                 pl_want_run = 0;
                 pl_running = 0;
                 pl_state = 0;
