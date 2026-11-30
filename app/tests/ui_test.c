@@ -197,7 +197,7 @@ static void test_68_details_and_made_here(void)
 
 /* (US-70) PLAYER's header: a composed piece's name is shown whole (the tempo leaves the header when it would cut it),
  * a short one keeps the tempo beside it; the chip says LOOP while it plays in a loop */
-static void test_70_header_name_whole(void)
+static void test_70_7_header_name_whole(void)
 {
     static const char *const names[] = {"BOOMBAP 1234", "CINEMA 99999", "BOOMBAP 99999", "POP 3"};
     static uint8_t role[PIECE_MAX_CH], snd[PIECE_MAX_CH];
@@ -227,7 +227,7 @@ static void test_70_header_name_whole(void)
 
 int main(void)
 {
-    test_70_header_name_whole();
+    test_70_7_header_name_whole();
     char b[24];
     test_68_details_and_made_here();
     strip_and_roll_edges();
