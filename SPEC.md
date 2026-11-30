@@ -252,4 +252,4 @@ ui (`app/firmware/src/composer.c`, `ui.c`) — app_main/app_audio; screens LIBRA
 - v19 — SURPRISE on the FM-1: songs composed on the device (US-65–US-66) — verified (self: Adversary paused, decision 86)
 - v20 — another song in one press: AGAIN in PLAYER (US-67) — verified (self: Adversary paused, decision 86)
 - v21 — LIBRARY at a glance: browse and pick songs on the FM-1 (US-68) — verified (self: Adversary paused, decision 86)
-- v22 — MIDI out of the playing piece: a DAW or another synth plays or records along (US-69)
+- v22 — MIDI out of the playing piece: a DAW or another synth plays or records along (US-69) — verified (self: Adversary paused, decision 86)
