@@ -53,6 +53,19 @@ def wait_lcd(f, ref, secs=20):
     return False
 
 
+def hold(page, key=" ", ms=250):
+    """a key on fm1-emu's page held as a finger holds it, for `ms` of the emulator's own time: COMPOSER reads held
+    buttons on its ticks, so a fixed wall-clock hold can end before a busy emulator has run them. Its clock is the
+    status line's, drawn once a second, so held until that clock passes the one read at the press by a second more"""
+    f = emu(page)
+    t0 = f.evaluate("() => window.composerCable.emulatedMs()")
+    page.keyboard.down(key)
+    try:
+        f.wait_for_function("t => window.composerCable.emulatedMs() >= t", arg=t0 + 1000 + ms, timeout=60000)
+    finally:
+        page.keyboard.up(key)
+
+
 def start(page, f=None):
     f = f or emu(page)
     f.click("#start")
@@ -121,9 +134,7 @@ def test_17_2_send_lands_in_library_read_back_then_plays(studio, tmp_path):
     piece = bytes(t2m(page).evaluate("() => Array.from(window.studioDesk.fitted().f1p)"))
     assert wait_lcd(f, host_ref(tmp_path, "s17one", [piece]))
     f.click("#big")                                                  # the keyboard goes to fm1-emu's page now
-    page.keyboard.down(" ")                                          # its keyboard: Space = PLAY, held as a finger
-    time.sleep(0.25)                                                 # does (COMPOSER reads held buttons)
-    page.keyboard.up(" ")
+    hold(page)                                                       # its keyboard: Space = PLAY, held as a finger does
     f.wait_for_function("() => window.__fm1Peak && window.__fm1Peak() > 0.01", timeout=15000)
 
 
@@ -326,15 +337,15 @@ def test_29_2_an_emulated_clock_that_never_moves_waits_30_s_in_all_then_ends(stu
 
 
 def test_29_2_a_press_mid_send_does_nothing_and_the_bar_hides_after(studio):
-    """1.5 s into a Send (Studio's 500 ms timer has run since): another press starts no second transfer; once done,
-    the progress bar is hidden"""
+    """mid Send (its transfer begun on the FM-1's jack): another press starts no second transfer; once done, the
+    progress bar is hidden"""
     page, _, _ = studio()
     open_example(page)
     start(page)
     emu(page).evaluate("""() => { const c = window.composerCable, send = c.send.bind(c); window.__puts = 0;
         c.send = (b) => { if (b[0] === 0xf0 && b[4] === 3) window.__puts++; return send(b); }; }""")
     page.click("#send")
-    page.wait_for_timeout(1500)
+    emu(page).wait_for_function("() => window.__puts === 1", timeout=30000)   # (a condition, not a fixed 1.5 s)
     assert not page.is_hidden("#send-progress"), "still sending"
     assert page.is_disabled("#send"), "Send is disabled while it sends"
     page.click("#send", force=True)

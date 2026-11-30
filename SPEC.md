@@ -204,7 +204,7 @@ ui (`app/firmware/src/composer.c`, `ui.c`) — app_main/app_audio; screens LIBRA
   - B6 soundcraft (https://getartcraft.com/apps/soundcraft): researched (local note research/soundcraft.md) — MIT OR Apache-2.0 (GPL-compatible), Rust + egui + WebAssembly DAW, no AI, no mobile; reuse its DSP (EQ/effects/mixer) with notices, borrow its track-strip/timeline ideas in HTML; do not rebuild what can be reused
   - B7 Seamless push to the FM-1 emulator: everything made in Studio stays fully tweakable on the FM-1 (adding / removing channels on the device: v12, decision 60; the rest open)
   - B8 Beautify COMPOSER's home screen (LIBRARY) on the FM-1: a better way to browse and pick songs
-  - B9 Performance + reliability first (user, 2026-11-24): faster than today everywhere (Studio, Send, emulator), no flaky paths
+  - B9 Performance + reliability first (user, 2026-11-24): faster than today everywhere (Studio, Send, emulator), no flaky paths (US-57: flaky tests fixed)
 - Choir (decision 57): a CC0 choir sample set, or SLOOP's VOICE engine as an 'aah' pad; more sample sets (vibes, bass) in the flash v11 leaves
 - Energy + swing macros, setlists chaining pieces, takes switched live (decision 50; after v12 per decision 60)
 - Longer songs: play saved pieces straight from flash (XIP) so one piece can use most of the 292 KB library (~45,000 notes), and pack notes tighter (~3–4 bytes, ~8–10k notes per 32 KB); the 32 KB / ~5,000-note cap is COMPOSER's RAM budget (decision 11), not the FM-1's

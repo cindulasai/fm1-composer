@@ -47,15 +47,16 @@
 | US-44 | Regenerate a bar range of one part, keeping the rest | 14 | done-self | 0 |
 | US-45 | ENERGY and SWING macros while a piece plays | 1 | done | 0 |
 | US-46 | Setlists: pieces played back to back | 1 | done | 0 |
-| US-50 | Newer FM-1 units (UC25HQ80 flash) proven supported | 11 | done-self | 0 |
-| US-51 | Prompt muse: suggestions as you type, Surprise me, no language model | 12 | done-self | 0 |
-| US-53 | The notes panel as a DAW: controls in the lanes, a divider, sticky transport | 12 | done-self | 0 |
-| US-52 | Delete a piece from LIBRARY on the FM-1 | 15 | done | 0 |
 | US-47 | Receive and keep a piece longer than 32 KB | 16 | done-self | 0 |
 | US-48 | Play a long piece, streamed from flash | 16 | done-self | 0 |
 | US-49 | fm1c and Studio send long songs whole | 16 | done-self | 0 |
+| US-50 | Newer FM-1 units (UC25HQ80 flash) proven supported | 11 | done-self | 0 |
+| US-51 | Prompt muse: suggestions as you type, Surprise me, no language model | 12 | done-self | 0 |
+| US-52 | Delete a piece from LIBRARY on the FM-1 | 15 | done | 0 |
+| US-53 | The notes panel as a DAW: controls in the lanes, a divider, sticky transport | 12 | done-self | 0 |
 | US-55 | A clean, friendly look on every FM-1 screen | 17 | done-self | 0 |
 | US-56 | A piece made while Play is running opens | 12 | done-self | 0 |
+| US-57 | Timing-sensitive tests made deterministic | 12 | done-self | 0 |
 | US-58 | A set plays a long piece as its next song | 16 | done-self | 0 |
 | US-59 | Studio on a phone: touch-friendly, one column | 12 | done-self | 0 |
 | US-60 | UNISON and note priority per part | 18 | done-self | 0 |
