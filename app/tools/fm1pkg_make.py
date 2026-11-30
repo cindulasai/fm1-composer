@@ -177,6 +177,15 @@ def flash_image(app, key):
     return bytes(f)
 
 
+PRODUCT_MAX = 20     # .fwsc: the identity is one marker byte after each of the first 20 0x2F-byte blocks
+
+
+def check_product(product):
+    """refuse an identity the package cannot hold: more than PRODUCT_MAX characters, or one encoding to 0x7D (unused)"""
+    if len(product) > PRODUCT_MAX or any((ord(c) + i + 1) & 0xFF == 0x7D for i, c in enumerate(product)):
+        raise SystemExit(f"product {product!r}: at most {PRODUCT_MAX} characters, none encoding to the unused marker")
+
+
 def ufw(flash, ota, product):
     files = [(0, "flash.bin", flash), (100, "ota.bin", ota)]
     off, ents, data = 0x400, [], bytearray()
@@ -205,9 +214,7 @@ def ufw(flash, ota, product):
     logical[0x40:0x40 + len(lst)] = lst
     for e, o, d in ents:
         logical[o:o + len(d)] = d
-    # .fwsc: one marker byte after each of the first 20 0x2F-byte blocks (the identity)
-    if len(product) > 20 or any((ord(c) + i + 1) & 0xFF == 0x7D for i, c in enumerate(product)):
-        raise SystemExit(f"product {product!r}: at most 20 characters, none encoding to the unused marker")
+    check_product(product)
     raw = bytearray()
     for i in range(20):
         ch = product[i] if i < len(product) else None

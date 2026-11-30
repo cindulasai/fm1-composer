@@ -3,13 +3,20 @@
 # Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments
 """Build Dinghy (on Felucca / SLOOP's platform): the app, the update loader and an installable .fwsc package.
 
-  tools/build.py [--release X.Y[-suffix]] [--board fm1|smk37] [--model pro|elite|mke]
+  tools/build.py [--release X.Y[-suffix]] [--identity FM-1_NNN] [--board fm1|smk37] [--model pro|elite|mke]
+  tools/build.py [--release X.Y] --print-identity      the identity only (no toolchain needed)
+  tools/build.py --tag-version vX.Y                   a release tag's version (CI's release job), or a clear error
+
+The package identity comes from ONE place, app/IDENTITY (its one line: the base, e.g. FM-1_95), or --identity BASE.
+A release X.Y appends two digits, X then Y (base FM-1_90100, --release 0.3: FM-1_9010003); a dev build appends 00
+(so --release 0.0 is refused). Refused: a base that is not FM-1_ and digits, an identity longer than the package
+holds (fm1pkg_make.PRODUCT_MAX, 20 characters), or one of all zeros (FM-1_000 is the USB rescue's).
 
 Outputs in build/: dinghy.bin (app), loader/ota.bin (update loader),
 dinghy.fwsc (package). See README.md for the toolchain and the SDK.
 
 --board smk37 (or BOARD=smk37) builds for the M-Vave SMK-37 (docs/SMK37.md): -DBOARD_SMK37=1 for the app and the
-loader, identity SMK-37 Pro_990 (release X.Y: SMK-37 Pro_99Y), the SMK flash layout (fm1pkg_make.py, app slot
+loader, identity SMK-37 Pro_ + the base's digits (+ 00, or XY), the SMK flash layout (fm1pkg_make.py, app slot
 0x97400), the package build/dinghy-smk37.fwsc. --model elite / mke (or MODEL=) with smk37: the same build under the
 SMK-37 Elite's or the MKE-P37's model name (identity, loader and update record; -DSMK_MODEL), so M-Vave's updater
 still takes that unit's factory package: dinghy-smk37-elite.fwsc, -mke.fwsc. The default stays the FM-1.
@@ -56,14 +63,63 @@ SDK_SHA256 = {
 }
 
 BOARD = "fm1"                       # fm1 (default) or smk37: BOARD env or --board
-BOARD_PREFIX = {"fm1": "FM-1_95", "smk37": "SMK-37 Pro_95"}   # identity: prefix + minor (0: a dev build)
+IDENTITY_FILE = SRC / "IDENTITY"    # the identity's base, one line: the ONE place to change it (RELEASE.md)
+DEV_DIGITS = "00"                   # a dev build: base + 00; a release X.Y: base + X + Y
 BOARD_DEFS = {"fm1": [], "smk37": ["-DBOARD_SMK37=1"]}
 MODELS = {"pro": "SMK-37 Pro", "elite": "SMK-37 Elite", "mke": "MKE-P37"}   # smk37: one keyboard, three names
 DATA_FAMILY = "COMPOSR"              # the SMK store's owner tag (store.h): 1..7 of A-Z 0-9. Your fork: your own
 SCREEN_NAME = "COMPOSER"              # the update loader's screen (FM-1, ldr_screen.c): the name and its colour (RGB565)
 SCREEN_COLOUR = 0xFD20              # amber, #FFA500
-PRODUCT = "FM-1_950"                # COMPOSER: 95N
+PRODUCT = None                      # the package identity: identity(), from IDENTITY_FILE
 VERSION = None                      # APP_VER for release builds
+
+
+def identity_base(path=IDENTITY_FILE):
+    """the identity's base: the one line of app/IDENTITY that is not empty or a # comment"""
+    try:
+        lines = [ln.strip() for ln in path.read_text().splitlines() if ln.strip() and not ln.strip().startswith("#")]
+    except OSError as e:
+        raise SystemExit(f"{path}: {e.strerror}; it holds the package identity's base (e.g. FM-1_95)")
+    if len(lines) != 1:
+        raise SystemExit(f"{path}: needs exactly one line, the package identity's base (e.g. FM-1_95), found {len(lines)}")
+    return lines[0]
+
+
+def parse_release(text):
+    """--release X.Y[.Z][-suffix], one digit each -> (the identity's two digits "XY", the version string)"""
+    m = re.fullmatch(r"(\d)\.(\d)(\.\d)?(-[A-Za-z0-9]+)?", text or "")
+    if not m:
+        raise SystemExit(f"--release {text}: use X.Y, X.Y.Z or X.Y-suffix, one digit each")
+    if m[1] + m[2] == DEV_DIGITS:
+        raise SystemExit(f"--release {text}: 0.0 is the dev build's identity ({DEV_DIGITS}); release 0.1 or later")
+    return m[1] + m[2], m[1] + "." + m[2] + (m[3] or "")
+
+
+def tag_version(tag):
+    """a release tag vX.Y / vX.Y.Z / vX.Y-suffix -> the --release version; anything else refused before building"""
+    m = re.fullmatch(r"v(\d\.\d(?:\.\d)?(?:-[A-Za-z0-9]+)?)", tag or "")
+    if not m:
+        raise SystemExit(f"tag {tag!r}: a release tag is vX.Y, vX.Y.Z or vX.Y-suffix, one digit each (e.g. v0.1)")
+    parse_release(m[1])
+    return m[1]
+
+
+def identity(base, release=None, board="fm1", model="pro"):
+    """the package identity: base + "00" (dev) or + XY (--release X.Y); the SMK-37 builds put their model name before
+    the base's digits. Refuses a malformed base, too long for the package, or all zeros (the USB rescue's FM-1_000)"""
+    m = re.fullmatch(r"FM-1_(\d+)", base or "")
+    if not m:
+        raise SystemExit(f"identity base {base!r}: FM-1_ then digits only (e.g. FM-1_90100); "
+                         f"set it in app/IDENTITY or with --identity")
+    digits = m[1] + (DEV_DIGITS if release is None else parse_release(release)[0])
+    ident = ("FM-1" if board == "fm1" else MODELS[model]) + "_" + digits
+    if set(digits) == {"0"}:
+        raise SystemExit(f"identity {ident}: all zeros is the USB rescue's (FM-1_000); choose another base")
+    if len(ident) > fm1pkg_make.PRODUCT_MAX:
+        raise SystemExit(f"identity {ident}: {len(ident)} characters, the package holds at most "
+                         f"{fm1pkg_make.PRODUCT_MAX} (fm1pkg_make.PRODUCT_MAX); shorten the base")
+    fm1pkg_make.check_product(ident)
+    return ident
 
 
 def toolchain():
@@ -301,15 +357,21 @@ def mmio_check():
 def main():
     global PRODUCT, VERSION, BOARD, APP_SLOT
     ap = argparse.ArgumentParser()
-    ap.add_argument("--release", metavar="X.Y", help="release build: identity FM-1_95Y, version string X.Y")
-    ap.add_argument("--board", choices=sorted(BOARD_PREFIX), default=None,
+    ap.add_argument("--release", metavar="X.Y", help="release build: identity base + XY, version string X.Y")
+    ap.add_argument("--identity", metavar="BASE", help="the identity's base (default: the line in app/IDENTITY)")
+    ap.add_argument("--print-identity", action="store_true", help="print the identity and stop (no toolchain)")
+    ap.add_argument("--tag-version", metavar="TAG", help="print a release tag's version (vX.Y -> X.Y) and stop")
+    ap.add_argument("--board", choices=sorted(BOARD_DEFS), default=None,
                     help="target board: fm1 (default) or smk37 (default: $BOARD, else fm1)")
     ap.add_argument("--model", choices=sorted(MODELS), default=None,
                     help="smk37: the model name, pro (default), elite or mke (default: $MODEL, else pro)")
     ap.add_argument("--sdk", type=Path, help="JieLi AC79 SDK checkout (default: $AC79_SDK)")
     a = ap.parse_args()
+    if a.tag_version is not None:
+        print(tag_version(a.tag_version))
+        return 0
     BOARD = (a.board or os.environ.get("BOARD") or "fm1").lower().replace("-", "")
-    if BOARD not in BOARD_PREFIX:
+    if BOARD not in BOARD_DEFS:
         raise SystemExit(f"BOARD={BOARD}: use fm1 or smk37")
     model = (a.model or os.environ.get("MODEL") or "pro").lower()
     if model not in MODELS or (model != "pro" and BOARD != "smk37"):
@@ -319,16 +381,14 @@ def main():
     suffix = "" if BOARD == "fm1" else "-" + BOARD
     if model != "pro":              # another model name: identity, loader and update record (fm1_cc.h SMK_MODEL)
         BOARD_DEFS[BOARD] = [*BOARD_DEFS[BOARD], f'-DSMK_MODEL="{MODELS[model]}"']
-        BOARD_PREFIX[BOARD] = BOARD_PREFIX[BOARD].replace(MODELS["pro"], MODELS[model])
         suffix += "-" + model
-    PRODUCT = BOARD_PREFIX[BOARD] + "0"
+    PRODUCT = identity(a.identity if a.identity is not None else identity_base(), a.release, BOARD, model)
+    if a.print_identity:
+        print(PRODUCT)
+        return 0
     name = f"composer{suffix}.fwsc"
     if a.release:                   # one digit each: the identity has room for two (X.Y; a .Z only in the text)
-        m = re.fullmatch(r"(\d)\.(\d)(\.\d)?(-[A-Za-z0-9]+)?", a.release)
-        if not m:
-            raise SystemExit(f"--release {a.release}: use X.Y, X.Y.Z or X.Y-suffix, one digit each")
-        PRODUCT = BOARD_PREFIX[BOARD] + m[2]
-        VERSION = m[1] + "." + m[2] + (m[3] or "")
+        VERSION = parse_release(a.release)[1]
         name = f"composer-{a.release}{suffix}.fwsc"
     fm1pkg_make.SDK = a.sdk
     for rel, sha in SDK_SHA256.items():          # fail early without the SDK

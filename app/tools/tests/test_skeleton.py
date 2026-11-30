@@ -20,8 +20,8 @@ def test_1_3_identity_is_our_own():
     src = (APP / "firmware/src/composer.c").read_text()
     assert '#define APP_NAME "COMPOSER"' in src
     build = (APP / "tools/build.py").read_text()
-    assert re.search(r'^PRODUCT = "FM-1_95\d"', build, re.M)
-    assert '"fm1": "FM-1_95"' in build
+    assert 'IDENTITY_FILE = SRC / "IDENTITY"' in build             # US-62: the identity's one place
+    assert re.search(r"^FM-1_\d+$", (APP / "IDENTITY").read_text(), re.M)
     store = (APP / "firmware/src/store.h").read_text()
     m = re.search(r"#define STORE_MAGIC (0x[0-9A-F]+)u", store)
     assert m and m.group(1) != "0x59474E44"

@@ -60,6 +60,7 @@
 | US-59 | Studio on a phone: touch-friendly, one column | 12 | done-self | 0 |
 | US-60 | UNISON and note priority per part | 18 | done-self | 0 |
 | US-61 | Ready for a first install on a real FM-1 | 18 | done-self | 0 |
+| US-62 | Release tooling: one identity setting, a tagged GitHub release | 18 | todo | 0 |
 
 ## Impediments
 - US-14, US-15: done-self: v3 Adversary FAILs were on criteria replaced by v4 (US-16, US-17, done); their remaining criteria (14.4 key file, 14.5 server, 15.5 emulator pin) were not re-reviewed fresh

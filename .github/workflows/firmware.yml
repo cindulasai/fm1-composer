@@ -1,10 +1,13 @@
 # Build COMPOSER's .fwsc with JieLi's toolchain (Linux x86-64 only) and run the gate. The package is an artifact;
-# a local run downloads it (gh run download) to test it in fm1-emu. No release. COMPOSER Studio goes to GitHub Pages
-# only from main, after a green gate, and only once the repo is public (decision 42; private: the pages job is skipped).
+# a local run downloads it (gh run download) to test it in fm1-emu. COMPOSER Studio goes to GitHub Pages only from
+# main, after a green gate, and only once the repo is public (decision 42; private: the pages job is skipped).
+# A GitHub release only from a pushed tag vX.Y (US-62): the release job, after the same build and gate, checks the
+# tag, builds with --release X.Y and publishes composer.fwsc with its SHA-256. Ordinary pushes never release.
 name: firmware
 on:
   push:
     branches: [main]
+    tags: ['v*']
   workflow_dispatch:
 concurrency:
   group: firmware-${{ github.ref }}
@@ -82,3 +85,59 @@ jobs:
     steps:
       - id: deploy
         uses: actions/deploy-pages@v4
+  release:
+    needs: build
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the tag (vX.Y, vX.Y.Z or vX.Y-suffix, one digit each) before building
+        id: tag
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          VERSION=$(python3 app/tools/build.py --tag-version "$TAG")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Python packages
+        run: python3 -m pip install -r app/tools/requirements.txt
+      - name: JieLi toolchain
+        run: sh app/tools/get_toolchain.sh
+      - name: JieLi AC79 SDK (three files of it go into the package)
+        run: |
+          for i in 1 2 3; do
+            git clone --depth 1 --branch AC79NN_SDK_V1.2.1_2023-12-13 \
+                https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK.git ~/fw-AC79_AIoT_SDK && break
+            rm -rf ~/fw-AC79_AIoT_SDK; sleep 20
+          done
+          test -d ~/fw-AC79_AIoT_SDK
+      - name: Build the release package
+        run: sh app/build.sh --release "${{ steps.tag.outputs.version }}"
+      - name: Publish the GitHub release (composer.fwsc, its SHA-256, the licence and the source at the tag)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ steps.tag.outputs.version }}
+          REPO: ${{ github.repository }}
+        run: |
+          mkdir dist
+          cp "app/build/composer-$VERSION.fwsc" dist/composer.fwsc
+          ID=$(python3 app/tools/build.py --release "$VERSION" --print-identity)
+          SHA=$(cd dist && sha256sum composer.fwsc | tee composer.fwsc.sha256 | cut -d' ' -f1)
+          {
+            echo "COMPOSER $VERSION for the M-VAVE FM-1: \`composer.fwsc\`, identity \`$ID\`."
+            echo
+            echo "SHA-256 of composer.fwsc: \`$SHA\`"
+            echo
+            echo "Install: app/README.md, \"Installing on a real FM-1\". At your own risk; test the OCT- rescue first."
+            echo
+            echo "Licence: GPL-3.0-only, who made what: https://github.com/$REPO/blob/$TAG/LICENSING.md"
+            echo "Source at this release: https://github.com/$REPO/tree/$TAG"
+          } > notes.md
+          PRE=""; case "$VERSION" in 0.*|*-*) PRE="--prerelease";; esac
+          gh release create "$TAG" dist/composer.fwsc dist/composer.fwsc.sha256 --repo "$REPO" --verify-tag \
+              --title "COMPOSER $VERSION" --notes-file notes.md $PRE

@@ -302,8 +302,15 @@ Felucca's / SLOOP's installer, needs the `mido` and `python-rtmidi` from Quick s
 (Web MIDI) for [The Firmware Hub](https://thefirmwarehub.com).
 
 **The package.** CI builds `composer.fwsc` on every push to main (GitHub Actions, artifact `composer-fwsc`):
-`gh run download -n composer-fwsc -D build`. It answers the updater as `FM-1_950` and calls itself version 0.0, a
-development build. There is no GitHub release and no Hub listing yet, so the Hub cannot install COMPOSER for you.
+`gh run download -n composer-fwsc -D build`. It answers the updater as `FM-1_9500` (the base in `app/IDENTITY`
+plus `00`) and calls itself version 0.0, a development build. A tag `vX.Y` makes a GitHub release with
+`composer.fwsc` (identity: the base plus `XY`), but none has been made and there is no Hub listing yet, so the Hub
+cannot install COMPOSER for you.
+
+**The identity (for the release).** It lives in one place: the last line of `app/IDENTITY` (today `FM-1_95`).
+Before a release, check the full identity (that base plus the two version digits) with The Firmware Hub's "Is my
+identity free?", change only that line, and confirm with `python3 tools/build.py --release X.Y --print-identity`.
+Then push a tag `vX.Y` on a green commit: CI builds that release and publishes it (RELEASE.md).
 
 **Before you install.** Save your work from the firmware you are on, with that firmware's own backup. COMPOSER keeps
 its library in flash 0x97000-0xDFFFF, where Felucca, SLOOP and the firmwares built on them keep their projects:
@@ -317,7 +324,7 @@ COMPOSER does not read their data (it starts with an empty LIBRARY), and its fir
 ```
 
 The installer asks the running firmware to start the package's update loader, feeds the loader the package, then
-waits for the restart and checks that `FM-1_950` answers. If the install is cut off, the FM-1 stays in update mode:
+waits for the restart and checks that the package's identity (`FM-1_9500`) answers. If the install is cut off, the FM-1 stays in update mode:
 run the same command again and it finishes.
 
 **First checks, in this order.**
@@ -351,7 +358,7 @@ none tried with COMPOSER on hardware):
 - If the running COMPOSER is not found by them: the OCT- rescue, then install from the rescue (the Hub: "Stuck
   FM-1: hold OCT- while switching it on, then install again").
 
-COMPOSER answers the updater's identity query while running (`FM-1_950`, tested in fm1-emu) and starts an update
+COMPOSER answers the updater's identity query while running (`FM-1_9500`, tested in fm1-emu) and starts an update
 with the same code as Felucca's (`ota.c`); the update itself has never been run.
 
 ## Credits and licence
