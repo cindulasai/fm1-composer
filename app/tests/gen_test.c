@@ -10,7 +10,11 @@
 #include <string.h>
 #include <time.h>
 #include "gen.c"
-#pragma STDC FP_CONTRACT OFF                 /* (the reference: Rust never fuses a multiply and an add) */
+#if defined(__clang__)                       /* (the reference: Rust never fuses a multiply and an add) */
+#pragma STDC FP_CONTRACT OFF
+#elif defined(__GNUC__)
+#pragma GCC optimize ("fp-contract=off")
+#endif
 
 static int fails;
 #define CHECK(c, ...) do { if (!(c)) { printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); fails++; } } while (0)

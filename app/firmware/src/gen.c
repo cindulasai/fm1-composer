@@ -53,7 +53,7 @@ static f64_t f_round_pack(uint32_t s, int32_t e, uint64_t g)
 {
     uint32_t bits = (uint32_t)(g & 0x3FF);
     g = (g + 0x200) >> 10;
-    g &= ~(uint64_t)(bits == 0x200);
+    if (bits == 0x200) g &= ~(uint64_t)1;            /* a tie rounds to even */
     if (!g) e = 0;
     return f_pack(s, e, g);
 }
