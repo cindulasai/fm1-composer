@@ -991,9 +991,11 @@ static uint8_t fl48[130000];                    /* "flash": the piece as the lib
 static uint8_t head48[PIECE_HEAD_MAX];          /* what RAM holds of it: its head */
 static uint32_t fl48_n, rd_calls, rd_irq;
 static int in_irq;
+static uint32_t fail48, fail48_at, fail48_n;    /* (US-64) fail48: every read fails from now on (the frame of the first, how many) */
 static int rd48(uint32_t off, uint8_t *dst, uint32_t n)
 {
     rd_calls++;
+    if (fail48) { if (!fail48_n++) fail48_at = now; return -1; }
     if (in_irq) rd_irq++;                       /* (a flash read from the interrupt: the test fails) */
     if (off > fl48_n || n > fl48_n - off) return -1;
     memcpy(dst, fl48 + off, n);
@@ -1203,8 +1205,66 @@ static void test_58_3_a_streamed_next_piece_switches_at_the_bar_as_opened_direct
     printf("58.3 a streamed next piece switches at the bar line, the same note calls as opened directly; no flash read in the interrupt\n");
 }
 
+/* ---- US-64: the stream's reader starts failing (its piece deleted while it plays) ---- */
+static void test_64_4_a_stream_whose_reader_fails_stops_cleanly(void)
+{
+    uint32_t per[8], step[8], chord[8], ch, i, n, held, ons = 0, after = 0, bal[8][128], unbal = 0, r0, n0;
+    for (ch = 0; ch < 8; ch++) { per[ch] = 2550; step[ch] = 6; chord[ch] = 1; }
+    n = build48(8, per, step, chord, 3000);     /* 120 KB; every note 14 ticks long: notes sound across the failure */
+    for (ch = 0; ch < 8; ch++)
+        for (i = 0; i < 2550u; i++) put16(fl48 + pc_u32(fl48 + PIECE_HDR + ch * PIECE_CHREC + 12u) + i * 6u + 2u, 14);
+    put32(fl48 + n - 4u, piece_crc32(fl48, n - 4u));
+    reset();
+    fail48 = fail48_n = 0;
+    CHECK(load48(), "loads streamed");
+    pl_loop = 0;
+    player_play();
+    run48(frame_of(1000, 3000), 1, 0, 0);
+    held = pl_noff;
+    CHECK(player_playing() && held > 0, "playing, %u notes sounding", held);
+    fail48 = 1;                                 /* the piece deleted: every read from here on fails */
+    r0 = rd_calls;
+    run48(frame_of(2000, 3000), 1, 0, 0);
+    memset(bal, 0, sizeof bal);
+    for (i = 0; i < nrec; i++) {
+        if (rec[i].on) { ons++; bal[rec[i].ch][rec[i].pitch]++; if (rec[i].frame >= fail48_at) after++; }
+        else if (bal[rec[i].ch][rec[i].pitch]) bal[rec[i].ch][rec[i].pitch]--;
+    }
+    for (ch = 0; ch < 8; ch++) for (i = 0; i < 128u; i++) unbal += bal[ch][i];
+    CHECK(fail48_n == 1u && rd_calls - r0 == 1u, "one read failed, none after it: %u failed, %u reads", fail48_n, rd_calls - r0);
+    CHECK(!player_playing() && player_gone() && pl_noff == 0 && nhush > 0, "stopped: playing %u, gone %u, %u held, hush %u",
+          player_playing(), player_gone(), pl_noff, nhush);
+    CHECK(after == 0 && ons > 0 && unbal == 0, "no note after the failed read (%u), every note let go (%u still on of %u)", after, unbal, ons);
+    for (ch = 0; ch < 8; ch++) CHECK(synth_count(ch) == 0 || !trk[ch].v[0].gate, "channel %u: no voice held", ch);
+    n0 = nrec;
+    player_play();                              /* PLAY again: nothing (no read, no note) until a piece is loaded */
+    player_play_from(100);
+    run48(frame_of(500, 3000), 1, 0, 0);
+    CHECK(nrec == n0 && !player_playing() && rd_calls - r0 == 1u, "PLAY again does nothing: %u calls, %u reads", nrec - n0, rd_calls - r0);
+    CHECK(rd_irq == 0, "no flash read from the interrupt");
+    fail48 = 0;                                 /* a piece loaded again plays (RAM or streamed) */
+    reset();
+    CHECK(load48() && !player_gone(), "loads again");
+    pl_loop = 0;
+    player_play();
+    run48(frame_of(200, 3000), 1, 0, 0);
+    CHECK(player_playing() && nrec > 0, "and plays (%u calls)", nrec);
+    reset();                                    /* (a RAM piece: no reader, nothing to cut) */
+    for (ch = 0; ch < 8; ch++) { per[ch] = 620; step[ch] = 6; chord[ch] = 1; }
+    n = build48(8, per, step, chord, 3000);
+    memcpy(pb, fl48, n);
+    CHECK(piece_check(pb, n) == PE_OK && player_load(pb) == 0 && !player_gone(), "a RAM piece loads");
+    player_play();
+    run48(frame_of(200, 3000), 0, 0, 0);
+    CHECK(player_playing() && nrec > 0, "and plays as before (%u calls)", nrec);
+    player_stop();
+    run48(CTL, 0, 0, 0);
+    printf("64.4 a stream whose reader fails stops at once: every note let go, no read after, PLAY does nothing until a load\n");
+}
+
 int main(void)
 {
+    test_64_4_a_stream_whose_reader_fails_stops_cleanly();
     test_48_1_streamed_plays_the_same_note_calls_as_from_ram();
     test_48_3_a_window_not_refilled_in_time_makes_notes_late_never_wrong();
     test_34_1_live_switch_at_the_next_bar_no_hanging_note_no_gap();

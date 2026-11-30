@@ -34,6 +34,8 @@
  * notes wait and sound when it comes, late, never wrong; each counts (player_late(): STREAM LATE). After a jump (a
  * section, a loop length's wrap, the piece's start) the main loop fetches the new place on its next pass: those first
  * notes wait too, not counted (decision 87). Editing a streamed piece is the caller's to refuse (play only).
+ * A read that fails (US-64, decision 92: the piece deleted while it plays, or flash failing) stops it, every note let
+ * go (player_cut()); nothing reads it again and PLAY does nothing until a piece is loaded (player_gone()).
  *
  * A streamed next piece (US-58, decision 88): player_next_stream() arms one as player_next() does, its head in RAM.
  * The switch is the same bar-line switch, made in the interrupt with no flash read. While a RAM piece plays the
@@ -123,6 +125,7 @@ static volatile uint32_t pl_late;               /* the interrupt writes: notes t
 static volatile uint32_t pl_gen, pl_wg[PIECE_MAX_CH];
 static piece_rd_t volatile pl_nx_rd;
 static volatile uint32_t pl_nx_len;
+static volatile uint32_t pl_gone;               /* (US-64) the stream cannot be read (its piece deleted): no read until a load */
 
 /* ---- SLOOP firmware/src/seq.c @ bac9c05, unchanged ---- */
 /* units an odd step starts late: the track's + the global SWING (MPC: 0 = 50 %, 100 = 75 %) */
@@ -170,13 +173,23 @@ static uint32_t pl_get(uint32_t ch, piece_cur_t *cur, piece_note_t *n)
     return 0;
 }
 
-/* (main loop) as pl_get, a streamed piece read from flash itself (a read that fails: the end) */
+/* (US-64, main loop) the streamed piece cannot be read any more (deleted, or a read failed): it stops at once (the
+ * interrupt's next block lets every note go before any other sounds) and nothing reads it again until a load */
+static void player_cut(void)
+{
+    pl_want_run = 0;
+    PL_BARRIER();
+    pl_gone = 1;
+}
+static int player_gone(void) { return pl_gone != 0; }
+
+/* (main loop) as pl_get, a streamed piece read from flash itself (a read that fails: the end, and it stops) */
 static int pl_mget(uint32_t ch, piece_cur_t *cur, piece_note_t *n)
 {
     if (!pl_rd) return piece_next(cur, n);
-    while (cur->left) {
+    while (cur->left && !pl_gone) {
         const uint8_t *e = piece_win(&pl_mw, 0, pl_wat[ch] + (pl_v.ch[ch].nev - cur->left) * PIECE_EV, PIECE_EV, pl_len);
-        if (!e) return 0;
+        if (!e) { player_cut(); return 0; }
         cur->left--;
         cur->tick += pc_u16(e);
         if (e[4] == PIECE_REST) continue;
@@ -194,12 +207,13 @@ static void pl_first(uint32_t ch)
 }
 
 /* (main loop, every pass) each channel's window filled from the half its next event is in, the other half ahead.
- * Slots the interrupt may read are never written: [lo, hi) shrinks before, grows after */
+ * Slots the interrupt may read are never written: [lo, hi) shrinks before, grows after. A read that fails (US-64:
+ * the piece deleted, or flash failing): it stops (player_cut), never a guess at what the window should hold */
 static void player_stream(void)
 {
     piece_rd_t rd = pl_rd;
     uint32_t ch, g = pl_gen;
-    if (!rd) return;
+    if (!rd || pl_gone) return;
     for (ch = 0; ch < pl_v.nch; ch++) {
         uint32_t nev = pl_v.ch[ch].nev, at = nev - pl_cur[ch].left, b = nev - pl_bcur[ch].left, lo, hi, i, k;
         if (pl_lp[ch] && b <= at && at - b < PL_WEV) at = b;   /* (a loop length within a half: it stays in, wraps never wait) */
@@ -218,7 +232,7 @@ static void player_stream(void)
         for (i = pl_whi[ch]; i < hi; i += k) {
             uint32_t s = i % PL_WN;
             k = hi - i < PL_WN - s ? hi - i : PL_WN - s;
-            if (rd(pl_wat[ch] + i * PIECE_EV, pl_win[ch] + s * PIECE_EV, k * PIECE_EV)) break;   /* (tried again next pass) */
+            if (rd(pl_wat[ch] + i * PIECE_EV, pl_win[ch] + s * PIECE_EV, k * PIECE_EV)) { player_cut(); return; }
             PL_BARRIER();
             pl_whi[ch] = i + k;
         }
@@ -319,6 +333,7 @@ static int pl_load(const uint8_t *piece, uint32_t len, piece_rd_t rd)
     if (pl_state || pl_want_run) return -1;
     pl_piece = piece;
     pl_rd = 0;
+    pl_gone = 0;
     piece_view(piece, &pl_v);
     pl_late = 0;
     if (rd) {
@@ -352,9 +367,9 @@ static int player_load(const uint8_t *piece) { return pl_load(piece, 0, 0); }
  * the rest (from the main loop only) */
 static int player_load_stream(const uint8_t *head, uint32_t len, piece_rd_t rd) { return pl_load(head, len, rd); }
 
-static void player_play(void) { if (pl_loaded) { pl_start = 0; pl_want_run = 1; } }
+static void player_play(void) { if (pl_loaded && !pl_gone) { pl_start = 0; pl_want_run = 1; } }   /* (US-64: cut, never) */
 /* play from a tick (inside the piece; else from the start); notes begun before it stay silent */
-static void player_play_from(uint32_t tick) { if (pl_loaded) { pl_start = tick < pl_v.len_ticks ? tick : 0u; pl_want_run = 1; } }
+static void player_play_from(uint32_t tick) { if (pl_loaded && !pl_gone) { pl_start = tick < pl_v.len_ticks ? tick : 0u; pl_want_run = 1; } }
 /* the piece's bytes changed (edit.c; stopped only): read them again, keeping tempo, mutes and solos */
 static void player_refresh(void) { if (pl_loaded && !pl_rd && !pl_state && !pl_want_run) { piece_view(pl_piece, &pl_v); pl_rewind(0); pl_snapshots(); } }
 /* the main loop changes the bytes even while playing (steps.c): player_hold(), the change, player_edited(). Held,
@@ -392,7 +407,7 @@ static void player_next(const uint8_t *piece, uint32_t tempo_x10, uint32_t mute,
 }
 /* (US-58) as player_next, a checked piece longer than RAM holds (as player_load_stream: its head stays put at head
  * until the switch has been taken, player_moved(); rd reads the rest, from the main loop only). A RAM piece playing:
- * the windows take its first events now (the main loop; a read that fails is tried again after the switch) */
+ * the windows take its first events now (the main loop; a read that fails is made again after the switch, failing then: it stops) */
 static void player_next_stream(const uint8_t *head, uint32_t len, piece_rd_t rd, uint32_t tempo_x10, uint32_t mute, uint32_t solo)
 {
     piece_view_t v;

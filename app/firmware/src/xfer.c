@@ -26,12 +26,16 @@
  * (US-47) A piece longer than the staging buffer (up to the library's free space) never sits in RAM: BEGIN keeps its
  * run of sectors (LIBRARY FULL at once if none), each DATA is written straight to flash, END checks the piece by reading
  * it back in windows (piece_check_at) and writes the entry's header. Only while stopped (a sector's erase silences the
- * audio). Any refusal of a DATA or END, an ABORT, a timeout or a new BEGIN erases what was written. */
+ * audio). Any refusal of a DATA or END, an ABORT, a timeout or a new BEGIN erases what was written.
+ * (US-64) A DEL: XF_DELETING(id) first lets the app stop a long piece that streams from that entry (decision 92). */
 #ifndef XFER_SEND
 #define XFER_SEND(p, n) ota_wire_send(p, n)
 #endif
 #ifndef XF_PUT_BEGINS
 #define XF_PUT_BEGINS()                         /* (a new put is about to fill the staging buffer) */
+#endif
+#ifndef XF_DELETING
+#define XF_DELETING(id)                         /* (US-64: an entry is about to be deleted) */
 #endif
 #ifndef XF_POOL
 #define XF_POOL __attribute__((section(".pool")))
@@ -250,7 +254,8 @@ static int xfer_frame(const uint8_t *f, uint32_t n, uint32_t now_ms, int playing
         xf_commit(cmd);
         break;
     case 0x06: {
-        int rc = len == 4u ? lib_del(xf_rd32(d)) : LIB_NONE;
+        int rc = LIB_NONE;
+        if (len == 4u) { XF_DELETING(xf_rd32(d)); rc = lib_del(xf_rd32(d)); }
         if (rc == LIB_OK) { xf_changed = 1; xf_reply(0x46, d, 4); }
         else xf_nak(cmd, rc == LIB_EIO ? XF_EIO : XF_ENONE);
         break;

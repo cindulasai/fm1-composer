@@ -63,6 +63,7 @@
 | US-61 | Ready for a first install on a real FM-1 | 18 | done-self | 0 |
 | US-62 | Release tooling: one identity setting, a tagged GitHub release | 18 | done-self | 0 |
 | US-63 | A long piece fits whenever the free space adds up | 16 | done-self | 0 |
+| US-64 | Deleting a long piece while it plays | 16 | done-self | 0 |
 | US-65 | text2midi's composer, in C, inside the FM-1 | 19 | done-self | 0 |
 | US-66 | GENERATE / SURPRISE on NEW SONG | 19 | done-self | 0 |
 
