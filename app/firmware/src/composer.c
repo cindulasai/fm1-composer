@@ -54,6 +54,8 @@ static void lib_tidy_say(void);
 #include "lib.c"
 static void lv_put_begins(void);
 #define XF_PUT_BEGINS() lv_put_begins()
+static void long_deleting(uint32_t id);
+#define XF_DELETING(id) long_deleting(id)
 #include "xfer.c"
 #include "ui.c"
 static void post(uint32_t op, uint32_t ch, uint32_t a, uint32_t b);
@@ -149,6 +151,7 @@ static int long_read(uint32_t k, uint32_t off, uint8_t *dst, uint32_t n)
 static int long_rd0(uint32_t off, uint8_t *dst, uint32_t n) { return long_read(0, off, dst, n); }
 static int long_rd1(uint32_t off, uint8_t *dst, uint32_t n) { return long_read(1, off, dst, n); }
 static const piece_rd_t long_rd[2] = {long_rd0, long_rd1};
+#define GONE_SAY "DELETED: OPEN ANOTHER"     /* (US-64) PLAY on a long piece deleted under it: nothing plays */
 static int play_only(void)                      /* 1: the piece is streamed, the edit refused (nothing changed) */
 {
     if (long_id == LONG_NONE) return 0;
@@ -624,7 +627,7 @@ static void play_save(uint32_t pressed)         /* PLAY, SAVE: as in PLAYER */
 {
     if (pressed & 1u << BTN_PLAY) {
         if (player_playing()) { player_stop(); set_status("STOPPED"); }
-        else { player_play(); set_status("PLAYING"); }
+        else { player_play(); set_status(player_gone() ? GONE_SAY : "PLAYING"); }
     }
     if (pressed & 1u << BTN_SAVE) {
         if (player_playing()) { save_pending = 1; set_status("SAVES WHEN STOPPED"); }
@@ -730,7 +733,7 @@ static void player_input(uint32_t pressed, uint32_t keys)
     if ((d = fm1_enc_take(ENC_ALGORITHM))) { rc.quant = (uint32_t)clamp((int32_t)rc.quant + d, 0, 4); rc_label(); }
     if (pressed & 1u << BTN_PLAY) {
         if (player_playing()) { player_stop(); set_status("STOPPED"); }
-        else { player_play(); set_status("PLAYING"); }
+        else { player_play(); set_status(player_gone() ? GONE_SAY : "PLAYING"); }
     }
     if (pressed & 1u << BTN_SAVE) {
         if (player_playing()) { save_pending = 1; set_status("SAVES WHEN STOPPED"); }
@@ -924,7 +927,7 @@ static void edit_input(uint32_t pressed, uint32_t keys)
     int32_t d;
     if (pressed & 1u << BTN_PLAY) {
         if (playing) { player_stop(); set_status("STOPPED"); }
-        else { player_play_from(ed_tick - ed_tick % (4u * PIECE_PPQ)); set_status("PLAYING FROM THIS BAR"); }
+        else { player_play_from(ed_tick - ed_tick % (4u * PIECE_PPQ)); set_status(player_gone() ? GONE_SAY : "PLAYING FROM THIS BAR"); }
     }
     if (pressed & 1u << BTN_SAVE) {
         if (playing) { save_pending = 1; set_status("SAVES WHEN STOPPED"); }
@@ -1134,6 +1137,42 @@ static void newsong_input(uint32_t pressed)
     }
 }
 
+/* (US-64, decision 92) library entry id is about to be deleted (fm1c delete, LIBRARY): a long piece streamed from it
+ * lets go first. Playing: it stops at once, every note let go, nothing read of it again (player_cut), and the footer
+ * says STOPPED: <name> DELETED once the stop is seen (cut_msg); loaded but stopped: PLAY does nothing until a piece
+ * opens. A set's long next piece armed from it: withdrawn, so the set passes it over as US-58 does. A piece in RAM
+ * (32 KB or less) is untouched: it plays on, as before */
+static const char *cut_msg;
+static void long_deleting(uint32_t id)
+{
+    static char msg[48];
+    int i = lib_find(id);
+    const lib_entry_t *e = i < 0 ? 0 : lib_entry((uint32_t)i);
+    char nm[PIECE_NAME + 1];
+    uint32_t k;
+    if (!e || e->len <= sizeof play_buf) return;
+    lv_take();                                  /* (a switch to it already made: it is the playing piece now) */
+    if (long_nx_len && long_ids[long_at ^ 1u] == id) {
+        player_next(0, 0, 0, 0);
+        long_nx_len = 0;
+        set_take = SET_NONE;
+    }
+    if (long_id != id) return;
+    for (k = 0; k < PIECE_NAME && e->name[k]; k++) nm[k] = e->name[k] >= 32 && e->name[k] <= 126 ? e->name[k] : '?';
+    nm[k] = 0;
+    if (player_playing()) {
+        ui_fmt(msg, sizeof msg, "STOPPED: %s DELETED", nm);
+        while (k > 1u && text_w(&UI_S, msg) > 232) {   /* (cut by width, as LIBRARY's question) */
+            nm[--k] = 0;
+            ui_fmt(msg, sizeof msg, "STOPPED: %s.. DELETED", nm);
+        }
+        cut_msg = msg;
+        set_status(msg);
+    }
+    player_cut();
+    loaded_id = 0xFFFFFFFFu;
+}
+
 /* (US-52) LIBRARY: FX asks to delete the selected piece, FX again deletes it (lib_del: atomic, as fm1c delete); the
  * set and the loaded piece let go of it, the selection stays in range */
 static uint32_t del_ask = SET_NONE;             /* the library id the question is about (SET_NONE: none) */
@@ -1159,6 +1198,7 @@ static void library_delete(uint32_t n)
         return;
     }
     del_ask = SET_NONE;
+    long_deleting(id);                          /* (US-64) a long piece streamed from it lets go first */
     if (lib_del(id) != LIB_OK) { set_status("DELETE FAILED"); return; }
     if (loaded_id == id) loaded_id = 0xFFFFFFFFu;
     set_prune();
@@ -1299,6 +1339,7 @@ static void app_main(void)
             if (save_pending || lv_unsaved) { save_pending = 0; save_all(); }
             else if (scr) set_status("STOPPED");
         }
+        if (cut_msg && !playing) { set_status(cut_msg); cut_msg = 0; }   /* (US-64) why it stopped, over STOPPED */
         was_playing = playing;
         xfer_poll(fm1_ms, (int)playing);        /* (after the stop's own save: a piece staged meanwhile ends up newest) */
         if (xf_changed) {

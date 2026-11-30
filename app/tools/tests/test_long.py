@@ -4,7 +4,8 @@ then LIBRARY in host mode on the same flash. (The frame-by-frame and power-cut c
 US-48: it plays, streamed from flash (play only): every note, sections, mutes / solos / tempo / macros; edits refused;
 a live send or a set's next piece takes over from it. (Frame for frame and STREAM LATE: tests/player_test.c.)
 US-49: fm1c convert and Studio's fit make such a piece whole (no 32 KB cut), and fm1c push checks the FM-1's free space.
-US-63: a long piece fits whenever the free space adds up: the FM-1 tidies its library first (TIDYING LIBRARY)."""
+US-63: a long piece fits whenever the free space adds up: the FM-1 tidies its library first (TIDYING LIBRARY).
+US-64: deleting a long piece while it plays stops it first (STOPPED: <name> DELETED), then deletes it (decision 92)."""
 import re
 import struct, sys, zlib
 from midifix import make_midi
@@ -481,3 +482,80 @@ def test_63_4_precheck_names_both_sizes_and_sends_nothing(tmp_path, monkeypatch,
     assert rc == 1 and 3 not in sent and "196 KB free, but in gaps too small to gather" in out.err, (sent, out)
     rc, sent, out = run(1, 49 * 4096, 32768)                          # an FM-1 before US-63 (room: up to 32 KB): sent
     assert 3 in sent, (sent, out)
+
+
+# ---- US-64: deleting a long piece while it plays (decision 92) ----
+def delete_frame(pid):
+    from fm1c import link
+    return f"sysex {link.frame(6, struct.pack('<I', pid)).hex()}"
+
+
+def after(on, t):
+    """note-ons later than the audio block after t ms (host mode stamps whole ms)"""
+    return [o for o in on if o[0] > t + 1]
+
+
+def test_64_1_fm1c_delete_of_the_playing_long_piece_stops_it_then_deletes_it(tmp_path, host_bin):
+    flash = tmp_path / "f.bin"
+    log, t0 = played(tmp_path, "del64a", dense(), [(2000, delete_frame(0)), (2600, f"btn {BTN['PLAY']}"),
+                                                   (3000, f"btn {BTN['HOME']}")], 3500, flash)
+    on = ons(log)
+    assert [o for o in on if t0 + 1500 <= o[0] <= t0 + 2000], "it was playing"
+    assert not after(on, t0 + 2000), after(on, t0 + 2000)[:5]                    # nothing after the stop; PLAY: nothing
+    fs = foot(log, t0 + 2000, t0 + 2599)
+    assert fs and fs[-1] == "STOPPED: dense DELETED", fs
+    assert foot(log, t0 + 2600, t0 + 2999)[-1] == "DELETED: OPEN ANOTHER", foot(log, t0 + 2600)   # PLAY: says why not
+    assert lib_rows(log, t0 + 3000) == [], lib_rows(log, t0 + 3000)               # LIBRARY: gone
+    assert "0 pieces, 292 KB free" in fm1c("list", "--port", f"exec:{host_bin} {flash}").stdout
+
+
+def test_64_1_a_sets_long_next_piece_deleted_once_armed_is_passed_over(tmp_path):
+    from test_setlist import tune
+    log, t0 = set_run(tmp_path, "del64b", [tune("low", 2), dense("longgone", 700), tune("mid")], 7.5,
+                      extra=[(3000, delete_frame(1))])                            # low's bar 2: longgone armed
+    fs = foot(log, t0)
+    assert "SET 1/3 low" in fs and "SET 3/3 mid" in fs and fs[-1] == "SET DONE", fs
+    assert [p for ms, c, p, v in ons(log)] == [57] * 8 + [69] * 4, "low, then mid: nothing of the deleted one"
+
+
+def test_64_2_library_delete_of_the_long_piece_just_playing(tmp_path):
+    from test_setlist import tune
+    lines, t = push(100, tune("low"))
+    more, t = push(t, dense())
+    t0 = t + 50                                                                   # LIBRARY: dense (picked), low
+    steps = [(0, "PLAY"), (1500, "HOME"), (1800, "FX"), (2100, "FX"), (2400, "PLAY")]
+    btn = {**BTN, "FX": 2}
+    lines += more + [f"{t0 + ms} btn {btn[w]}" for ms, w in steps]
+    log, _ = run_host(script(tmp_path, "del64c", lines, t0 + 3500), TRACE)
+    on = ons(log)
+    assert [o for o in on if o[3] == 90 and t0 + 1000 <= o[0] <= t0 + 1500], "dense was playing"
+    assert not [o for o in after(on, t0 + 1500) if o[0] < t0 + 2400], "HOME stopped it: nothing until PLAY"
+    assert {(p, v) for ms, c, p, v in after(on, t0 + 2400)} == {(57, 100)}, "then low only: nothing of dense"
+    fs = foot(log, t0 + 1500, t0 + 2399)
+    assert "DELETE dense? FX = YES" in fs and fs[-1] == "DELETED dense", fs
+    assert lib_rows(log, t0 + 2100, t0 + 2399) == [(True, "low")], lib_rows(log, t0 + 2100, t0 + 2399)
+
+
+def test_64_3_delete_then_a_new_long_push_reusing_its_sectors_never_plays_as_the_old(tmp_path, host_bin):
+    flash = tmp_path / "f.bin"
+    chans = [Channel(r, [Note(i * STEP, 40 + (i + k) % 30, 3, 66) for i in range(3700)]) for k, r in enumerate(ROLES)]
+    fresh = encode(Piece("fresh", 3000, 3700 * STEP + 384, chans), LONG_MAX)       # velocity 66: any note of it shows
+    assert len(fresh) > 43 * 4096                                                 # (more than the 43 sectors dense left)
+    lines, t = push(2100, fresh)
+    steps = [(2000, delete_frame(0))] + [(int(l.split()[0]), " ".join(l.split()[1:])) for l in lines] + \
+            [(t + 100, f"btn {BTN['PLAY']}"), (t + 600, f"btn {BTN['HOME']}")]
+    log, t0 = played(tmp_path, "del64d", dense(), steps, t + 1200, flash)
+    on = ons(log)
+    assert not after(on, t0 + 2000) and not [o for o in on if o[3] == 66], after(on, t0 + 2000)[:5]
+    assert "STOPPED: dense DELETED" in foot(log, t0 + 2000), foot(log, t0 + 2000)
+    assert lib_rows(log, t0 + t + 600) == [(True, "fresh")], lib_rows(log, t0 + t + 600)
+    b, heads, i = flash.read_bytes(), {}, 0
+    while (i := b.find(b"LIB1", i)) >= 0:                                         # {name: (first sector, end, dead)}
+        ln, dead = struct.unpack_from("<I", b, i + 16)[0], struct.unpack_from("<I", b, i + 48)[0]
+        heads[b[i + 24:i + 48].rstrip(b"\0").decode()] = (i // 4096, (i + 64 + ln + 4095) // 4096, dead != 0xFFFFFFFF)
+        i += 4
+    assert heads["dense"][2] and not heads["fresh"][2], heads                     # the old one dead, the new one live
+    assert heads["fresh"][0] < heads["dense"][1], heads                           # in sectors that were the old one's
+    port = f"exec:{host_bin} {flash}"
+    out = tmp_path / "back.f1p"
+    assert fm1c("pull", ids(port)[0], "-o", out, "--port", port).returncode == 0 and out.read_bytes() == fresh

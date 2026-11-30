@@ -256,6 +256,10 @@ removing a channel say `TOO LONG TO EDIT: PLAY ONLY` and change nothing. A live 
 in a setlist it plays in its turn like any other piece, before or after a short one or another long one: it takes over
 at the last bar line of the piece before (after another long piece its first notes may come a moment late, well under
 a tick on the device). A long piece in the set that can no longer be read is `SKIPPED name`. If the stream ever falls behind, a note sounds late (never a wrong one) and the footer says `STREAM LATE <n>`.
+Deleting a long piece while it plays (`fm1c delete`) stops it first, every note let go, then deletes it: the footer
+says `STOPPED: name DELETED`, and PLAY then says `DELETED: OPEN ANOTHER` until you open a piece in LIBRARY (LIBRARY's
+own delete happens stopped: HOME stops the music). A long piece a set is about to play next, deleted, is passed over.
+A piece of 32 KB or less plays from RAM and keeps playing when deleted, as before.
 
 ## Limits, measured
 
