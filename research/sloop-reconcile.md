@@ -92,7 +92,7 @@ Status: **cp** copied · **cp+** copied+changed · **AI** rebuilt for AI pieces 
 | 4 | SAMPLE, GRAIN (SLICE not built in SLOOP) | BL | sampled instruments + GRAIN | SPEC.md:123,125 |
 | 5 | preset extras XP (LFO, glide, transpose), preset sends, pattern hint | NT | decision 35: not played | SPEC.md:111; `C/sloop_glue.c:20-21` |
 | 6 | 32 user presets, sound pages (ENV/LFO/EDIT knobs) | DIFF | presets only, chosen per channel and saved per piece (F8); no parameter editing | SPEC.md:28 |
-| 7 | voice modes MONO/LEGATO/UNISON, glide, PRIO, ALLOC | GAP | always POLY | `C/sloop_glue.c:37` |
+| 7 | voice modes MONO/LEGATO/UNISON, glide, PRIO, ALLOC | cp | (updated 2026-11-29; this row said "always POLY", stale) MONO / LEGATO + glide shipped in v9 (US-30, F29); UNISON + PRIO LAST/LOW/HIGH in v18 (US-60, F48, SPEC decision 89); ALLOC not | `C/synth.c` voice_apply, mono_play; `C/piece.h` VM_* |
 | 8 | voice budget | DIFF | 16 voices over 8 channels; steal: released → same channel's oldest → oldest. SLOOP: 8 over 3 parts; steal: released → extra unison → held non-lowest (bass kept) | C-SYN; E-VOI |
 | 9 | DIST, track FILTER, chorus/delay/reverb sends, limiter, DC | cp+ | F18; FILTER low-pass only; song FX fixed at defaults | `C/fx.c:4-11` |
 | 10 | INSERT (8 types), SLICER | GAP | none | `S/fx.c:622-698` |
@@ -210,7 +210,7 @@ Ranked by value for AI-composed pieces against cost (S ≤ 1 day, M a few days, 
 | 1 | MIDI IN routed per channel to all 8 channels (a DAW plays COMPOSER as an 8-part expander), with note-off memory and lost-message release | high: an AI piece can be played or reharmonised from a DAW, part by part | S | E-MRT; E-MIN 3547-3559 |
 | 2 | Auto-chord voice leading (VLEAD) + CHORD+ modifiers + SUS4/9TH/POWER | high: live chords sit near the piece's own voicings instead of jumping root-position | S (copy, §3.2) | E-CH 323-393 |
 | 3 | Recording "as heard": REC_LAT latency compensation, nearest-step rule, count-in + click | high for US-26: without it, notes land late in the piece | S | `S/seq.c:476-495`, `:3288-3327` |
-| 4 | MONO / LEGATO voices + glide + SLIDE | high: text2midi's bass and lead parts are monophonic; SLOOP's presets with glide extras play wrong today | M | `S/voice.c:264-294,392-455`; `C/sloop_glue.c:37` |
+| 4 | ~~MONO / LEGATO voices + glide + SLIDE~~ done: v9 US-30 (MONO / LEGATO / glide / SLIDE), v18 US-60 (UNISON, note priority) | high: text2midi's bass and lead parts are monophonic; SLOOP's presets with glide extras play wrong today | M | `S/voice.c:264-294,392-455`; `C/synth.c` |
 | 5 | Part tools: transpose, shift, ×2 / ½ a channel | med-high: re-key or vary an AI part on the device without the Mac | S-M (edit.c batch) | SLOOP.md:315-323 |
 | 6 | Per-track DIV incl. 8T / 16T and slow 1/2–2 bars (F25 fixes 1/16) | med: triplet and swing styles in AI pieces fit no 1/16 grid | M | E-PAR `N_SDIV`; E-CORE |
 | 7 | Master DUCK (kick sidechain) / DUST / DJ filter | med: genre feel for house/lo-fi pieces | S-M (copy duck_block etc.) | `S/fx.c:336-338` |

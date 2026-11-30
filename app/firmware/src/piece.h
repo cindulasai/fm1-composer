@@ -4,8 +4,10 @@
  *   0  "F1P1"   4  version (1; 2 = with sections)   5  nch 1..8   6  flags (0)   8  tempo x10 (300..3000)   10  ppq (96)
  *   12 length in ticks (1..PIECE_MAX_TICKS)   16 name[24] printable ASCII, NUL padded, not empty
  *   40 total length (whole file, CRC included)   44 voice modes u32 (US-30): channel i's in bits 4i..4i+3, 0 POLY,
- *      1 AUTO (the sound's SLOOP mode + glide), 2 MONO, 3 LEGATO; another value reads as POLY. (Before US-30 they
- *      were reserved, 0: such a piece plays every channel POLY, as it did.)
+ *      1 AUTO (the sound's SLOOP mode + glide), 2 MONO, 3 LEGATO; (US-60) 4 UNISON, then with note priority LOW / HIGH
+ *      (LAST is the plain one): 5 MONO LO, 6 MONO HI, 7 LEGATO LO, 8 LEGATO HI, 9 UNISON LO, 10 UNISON HI; another
+ *      value reads as POLY. (Before US-30 they were reserved, 0: such a piece plays every channel POLY, as it did;
+ *      before US-60 4..10 read POLY too, but no writer wrote them.)
  *   48 channels, 16 B each: role, sound (255 = the role's default), volume 0..127, pan 0..127, source MIDI
  *      channel 0..15, loop length in 1/16 steps (0: none, else 1..64; US-25 polymeter), swing 0..100 (US-25),
  *      glide 0..127 (US-30), event count u32, event offset u32. (Before US-25 loop and swing were reserved, before
@@ -45,7 +47,11 @@ typedef char piece_sname_t[PIECE_SNAME + 1];   /* a section's name and its end: 
 #define PIECE_VOICES 44u                        /* the voice modes, a nibble a channel */
 #define PIECE_CH_MODE 255u                      /* (edit.c: a channel's mode nibble, as if a record byte) */
 #define PIECE_SLIDE 128u                        /* a note's velocity bit: SLIDE */
-enum { VM_POLY, VM_AUTO, VM_MONO, VM_LEGATO, VM_N };
+enum { VM_POLY, VM_AUTO, VM_MONO, VM_LEGATO, VM_UNISON, VM_MONO_LO, VM_MONO_HI, VM_LEGATO_LO, VM_LEGATO_HI,
+       VM_UNISON_LO, VM_UNISON_HI, VM_N };
+/* (US-60) a mode's voice (VM_POLY .. VM_UNISON) and its note priority (SLOOP's P_PRIO: 0 LAST, 1 LOW, 2 HIGH) */
+static inline uint32_t vm_voice(uint32_t m) { return m < VM_MONO_LO ? m : m < VM_N ? VM_MONO + (m - VM_MONO_LO) / 2u : VM_POLY; }
+static inline uint32_t vm_prio(uint32_t m) { return m >= VM_MONO_LO && m < VM_N ? 1u + (m - VM_MONO_LO) % 2u : 0u; }
 
 enum { PE_OK, PE_SHORT, PE_MAGIC, PE_VERSION, PE_CRC, PE_NCH, PE_HEADER, PE_TABLE, PE_EVENT, PE_SIZE, PE_SECT };
 enum { ROLE_LEAD, ROLE_COUNTER, ROLE_CHORDS, ROLE_PAD, ROLE_BASS, ROLE_DRUMS, ROLE_PERC, ROLE_ARP, ROLE_DRONE,
@@ -94,7 +100,7 @@ static const uint8_t *piece_win(piece_win_t *w, const uint8_t *b, uint32_t off, 
     return w->w;
 }
 
-/* channel ch's voice mode (VM_*): a value past VM_LEGATO reads as POLY */
+/* channel ch's voice mode (VM_*): a value past VM_UNISON_HI reads as POLY */
 static uint32_t piece_mode(const uint8_t *b, uint32_t ch)
 {
     uint32_t m = pc_u32(b + PIECE_VOICES) >> (4u * ch) & 15u;

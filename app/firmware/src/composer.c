@@ -171,7 +171,8 @@ static uint32_t sound_turn(uint32_t ch, int32_t d)
     return (uint32_t)s;
 }
 
-static const char *const VM_NAME[VM_N] = {"POLY", "AUTO", "MONO", "LEGATO"};
+static const char *const VM_NAME[VM_N] = {"POLY", "AUTO", "MONO", "LEGATO", "UNISON", "MONO LO", "MONO HI", "LEG LO",
+                                          "LEG HI", "UNI LO", "UNI HI"};   /* (US-60: LO / HI the note priority) */
 static const uint8_t *ch_rec(uint32_t ch) { return play_buf + PIECE_HDR + ch * PIECE_CHREC; }
 
 /* channel ch's voice as its sound plays it: SLOOP's mode (V_POLY / V_MONO / V_LEGATO) and glide (synth.c voice_apply) */
@@ -179,7 +180,8 @@ static void voice_of(uint32_t ch, int16_t *m, int16_t *g)
 {
     int16_t gm;
     uint32_t vm = piece_mode(play_buf, ch);
-    *m = vm == VM_MONO ? V_MONO : vm == VM_LEGATO ? V_LEGATO : V_POLY;
+    vm = vm_voice(vm);                          /* (US-60: the voice, whatever its note priority) */
+    *m = vm == VM_MONO ? V_MONO : vm == VM_LEGATO ? V_LEGATO : vm == VM_UNISON ? V_UNISON : V_POLY;
     *g = (int16_t)ch_rec(ch)[PIECE_CH_GLIDE];
     if (vm == VM_AUTO) sloop_voice(sounds[snd[ch]].e, sounds[snd[ch]].pr, m, g, &gm);
     if (sounds[snd[ch]].e->oneshot) *m = V_POLY, *g = 0;
@@ -202,12 +204,13 @@ static void voice_status(uint32_t ch)
     set_status(b);
 }
 
-/* KNOB3 (dm) / KNOB4 (dg) in PLAYER: the selected channel's voice mode AUTO, POLY, MONO, LEGATO (turning, it stops at
- * the ends), its glide 0..127; a glide turned in AUTO overrides it with the mode the sound plays. An edit of the piece:
+/* KNOB3 (dm) / KNOB4 (dg) in PLAYER: the selected channel's voice mode AUTO, POLY, MONO, LEGATO, (US-60) UNISON, each
+ * of the last three LAST then LO then HI (its note priority) (turning, it stops at the ends), its glide 0..127; a glide turned in AUTO overrides it with the mode the sound plays. An edit of the piece:
  * SAVE keeps it */
 static void voice_turn(int32_t dm, int32_t dg)
 {
-    static const uint8_t ORDER[VM_N] = {VM_AUTO, VM_POLY, VM_MONO, VM_LEGATO};
+    static const uint8_t ORDER[VM_N] = {VM_AUTO, VM_POLY, VM_MONO, VM_MONO_LO, VM_MONO_HI, VM_LEGATO, VM_LEGATO_LO,
+                                        VM_LEGATO_HI, VM_UNISON, VM_UNISON_LO, VM_UNISON_HI};
     uint32_t vm = piece_mode(play_buf, sel), i, g = ch_rec(sel)[PIECE_CH_GLIDE];
     int r = ED_OK;
     if (play_only()) return;

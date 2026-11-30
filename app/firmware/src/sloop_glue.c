@@ -34,7 +34,7 @@ static void *eng_arena_of(const track_t *t, uint32_t eng);
 
 /* ------------------------------------------------- what eng_fm6.c needs --- */
 #define ENGI_FM6 9u                             /* SLOOP core.h: FM6's engine index (an arena owner id here) */
-enum { V_POLY, V_MONO, V_LEGATO, V_UNISON };    /* SLOOP core.h, P_VOICE (US-30: POLY, MONO, LEGATO; no UNISON) */
+enum { V_POLY, V_MONO, V_LEGATO, V_UNISON };    /* SLOOP core.h, P_VOICE (US-30: POLY, MONO, LEGATO; US-60: UNISON) */
 #ifndef RING_PUBLISH                            /* (platform.c's on the device; host tests: none needed, the patch is set
                                                  * in the audio interrupt itself, synth_sound) */
 #define RING_PUBLISH()

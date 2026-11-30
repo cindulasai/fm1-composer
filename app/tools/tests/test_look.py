@@ -79,12 +79,12 @@ def test_55_2_the_knob_bar_names_what_each_knob_sets_and_follows_it(tmp_path):
         assert knobs(log, *window(shots, shot)) == k, (shot, knobs(log, *window(shots, shot)))
     lines, t = push(100, piece("knobs", 4, 4, 1000))
     lines += [f"{t + 100} btn {BTN['PLAY']}", f"{t + 300} btn {BTN['PLAY']}",                 # opened, then stopped
-              f"{t + 500} enc {ENC['KNOB2']} 2", f"{t + 700} enc {ENC['KNOB1']} 1", f"{t + 900} enc {ENC['KNOB3']} 2",
+              f"{t + 500} enc {ENC['KNOB2']} 2", f"{t + 700} enc {ENC['KNOB1']} 1", f"{t + 900} enc {ENC['KNOB3']} 4",
               f"{t + 1100} btndown {BTN['SEL']}", f"{t + 1300} enc {ENC['KNOB3']} 5", f"{t + 1500} btnup {BTN['SEL']}"]
     log = run(tmp_path, "knobs", lines, t + 1700)
     assert knobs(log, t + 500, t + 699)[1] == ("TEMPO", "102")
     assert knobs(log, t + 700, t + 899)[0] == ("PART 2", "CHORDS")
-    assert knobs(log, t + 900, t + 1099)[2] == ("VOICE", "LEGATO")                            # POLY, two on: LEGATO
+    assert knobs(log, t + 900, t + 1099)[2] == ("VOICE", "LEGATO")                            # POLY, four on: LEGATO (US-60: past MONO LO / HI)
     assert knobs(log, t + 1100, t + 1299)[2:] == [("ENERGY", "0"), ("SWING", "0")]            # SEL held: the macros
     assert knobs(log, t + 1300, t + 1499)[2] == ("ENERGY", "+5")
     assert knobs(log, t + 1500, t + 1700)[2] == ("VOICE", "LEGATO")                           # let go: the voice again

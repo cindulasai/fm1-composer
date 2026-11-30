@@ -3,7 +3,10 @@
  * most VOICE_BUDGET voices sound at once across all channels (the chip's audio budget), the rest are stolen:
  * first a released voice anywhere, then the oldest voice of the same channel, then the oldest anywhere. A stolen
  * voice fades out over a few blocks (no click). A channel plays POLY, MONO or LEGATO with glide (US-30: SLOOP's voice code;
- * synth_voice: the piece's mode, AUTO = the sound's SLOOP mode + glide); POLY is v8's allocation as it was.
+ * synth_voice: the piece's mode, AUTO = the sound's SLOOP mode + glide); POLY is v8's allocation as it was. (US-60)
+ * UNISON stacks UNI_VOICES detuned voices on one note (SLOOP's DETUNE 40); MONO / LEGATO / UNISON pick the held note
+ * LAST, LOW or HIGH (SLOOP's PRIO). UNISON's extra voices only take room that is free, released or another UNISON's
+ * extra (SLOOP's soft rule): they never cut a held note, and the budget is never passed.
  * Live notes (US-24: the keys in KEYS mode, MIDI IN; synth_live_on / _off)
  * take at most LIVE_VOICES voices; while one sounds the piece keeps to VOICE_BUDGET - LIVE_VOICES and never takes a live
  * voice, nor ends one (synth_off, synth_ch_off: the piece's notes only). Sounds: every preset of the six Felucca engines plus the drum
@@ -28,8 +31,8 @@
 #define pitch_frac mrnd                         /* (US-30) SLOOP's glide fraction (voice_t: Felucca's layout kept; mrnd is unused) */
 enum { P_ATK, P_REL, P_FTYPE, P_E0, P_E1, P_E2, P_E3, P_E4, P_E5, P_E6, P_E7, P_VOICE, P_ROOT,
        P_GLIDE, P_GLMODE, P_PRIO, P_DETUNE, P_COUNT };   /* (P_VOICE, P_ROOT: SLOOP's, 0: POLY, C; PHYS SYMP's ROOT chord
-                                                 * reads it. US-30: P_VOICE (V_POLY..), P_GLIDE, P_GLMODE as SLOOP's; P_PRIO
-                                                 * LAST, P_DETUNE unused: no UNISON) */
+                                                 * reads it. US-30: P_VOICE (V_POLY..), P_GLIDE, P_GLMODE as SLOOP's; US-60:
+                                                 * P_PRIO 0 LAST / 1 LOW / 2 HIGH, P_DETUNE UNISON's spread) */
 typedef struct track {
     int16_t p[P_COUNT];
     voice_t v[NVOICE];
@@ -141,10 +144,14 @@ typedef struct {
     uint32_t sound;
     int32_t gl, gr;                             /* Q15 gains: volume x pan */
     uint8_t vol, pan, cap;
+    uint8_t uni;                                /* (US-60) UNISON's voices: UNI_VOICES or the engine's fewer */
 } chan_t;
+#define UNI_VOICES 4u                           /* (US-60, SPEC decision 89) four parts in UNISON fill the 16 voices */
+#define UNI_DETUNE 40                           /* SLOOP params.c P_DETUNE's default: about +-12 cents at the ends */
 static chan_t chs[NPART];
 static uint8_t ch_role[NPART];                  /* each channel's role (piece.h ROLE_*): its sound when the pool is full */
 static uint8_t ch_vm[NPART], ch_vg[NPART];      /* (US-30) each channel's voice mode (VM_*) and glide, as the piece asks */
+static uint8_t ch_prio[NPART];                  /* (US-60) the piece's mode as asked (VM_*: its note priority) */
 static int32_t vlast[NPART][NVOICE];            /* each voice's amplitude at the end of its last block (Q15) */
 static int32_t chlast[NPART], dk[NPART];        /* (US-35) each channel's last sample (before its effects) and its
                                                  * declick: what a cut voice last gave, fading out over ~1.5 ms (a sound
@@ -167,14 +174,23 @@ static void voice_apply(uint32_t ch)
     int16_t m = V_POLY, g = (int16_t)ch_vg[ch], gm = 0;
     c->cap = c->pr->mono ? 1u : (c->e->poly && c->e->poly < NVOICE) ? c->e->poly : (uint8_t)NVOICE;
     if (c->e == &ENG_PHYS && c->cap > phys_poly(t)) c->cap = (uint8_t)phys_poly(t);   /* (SYMP: two voices, SLOOP voice.c) */
-    if (ch_vm[ch] == VM_AUTO) sloop_voice(c->e, c->pr, &m, &g, &gm);
+    if (ch_vm[ch] == VM_AUTO) sloop_voice(c->e, c->pr, &m, &g, &gm);   /* (a preset's UNISON: POLY, as before US-60) */
     else if (ch_vm[ch] == VM_MONO) m = V_MONO;
     else if (ch_vm[ch] == VM_LEGATO) m = V_LEGATO;
+    else if (ch_vm[ch] == VM_UNISON) m = V_UNISON;
     if (c->e->oneshot) m = V_POLY, g = 0;
-    if (m != V_POLY) c->cap = 1u;
+    c->uni = 1u;
+    if (m == V_UNISON) {                        /* (the engine's cap, not the preset's MONO: a SAW LEAD stacks too) */
+        uint32_t n = c->e->poly && c->e->poly < NVOICE ? c->e->poly : NVOICE;
+        if (c->e == &ENG_PHYS && n > phys_poly(t)) n = phys_poly(t);
+        c->uni = (uint8_t)(n < UNI_VOICES ? n : UNI_VOICES);
+    }
+    if (m != V_POLY) c->cap = 1u;               /* (live notes: voice 0 alone, as MONO's) */
     t->p[P_VOICE] = m;
     t->p[P_GLIDE] = g;
     t->p[P_GLMODE] = gm;
+    t->p[P_PRIO] = (int16_t)vm_prio(ch_prio[ch]);
+    t->p[P_DETUNE] = m == V_UNISON ? UNI_DETUNE : 0;
 }
 
 static void synth_sound(uint32_t ch, uint32_t id)
@@ -204,7 +220,8 @@ static void synth_sound(uint32_t ch, uint32_t id)
 static void synth_voice(uint32_t ch, uint32_t mode, uint32_t glide)
 {
     if (ch >= NPART) return;
-    ch_vm[ch] = (uint8_t)(mode < VM_N ? mode : VM_POLY);
+    ch_vm[ch] = (uint8_t)vm_voice(mode);         /* (US-60: the voice; its priority below; past VM_N: POLY, LAST) */
+    ch_prio[ch] = (uint8_t)(mode < VM_N ? mode : VM_POLY);
     ch_vg[ch] = (uint8_t)(glide > PIECE_MAX_GLIDE ? PIECE_MAX_GLIDE : glide);
     voice_apply(ch);
 }
@@ -239,7 +256,7 @@ static void synth_init(void)
     for (ch = 0; ch < NPART; ch++) {
         chlast[ch] = dk[ch] = 0;
         ch_role[ch] = ROLE_OTHER;
-        ch_vm[ch] = VM_POLY;
+        ch_vm[ch] = ch_prio[ch] = VM_POLY;
         ch_vg[ch] = 0;
         synth_sound(ch, sound_default(ROLE_OTHER));
         synth_level(ch, 100, 64);
@@ -284,23 +301,28 @@ static uint32_t synth_count(uint32_t ch)        /* sounding voices of one channe
     return n;
 }
 
-/* the voice to give up when over budget: a released one anywhere (oldest), else the oldest of channel `pref`,
- * else the oldest anywhere; never a live one; 0 when nothing (else) sounds */
-static voice_t *steal_pick(uint32_t pref)
+/* (US-60) voice k of channel ch is an extra UNISON voice (SLOOP voice_victim's second choice) */
+static int uni_extra(uint32_t ch, uint32_t k) { return trk[ch].p[P_VOICE] == V_UNISON && k >= 1u && k < chs[ch].uni; }
+
+/* the voice to give up when over budget: a released one anywhere (oldest), (US-60) else the oldest extra UNISON voice
+ * of a channel other than `skip`, else the oldest of channel `pref`, else the oldest anywhere; never a live one; 0 when
+ * nothing (else) sounds. soft: the first two only (UNISON's extra voices never cut a held note) */
+static voice_t *steal_pick_x(uint32_t pref, uint32_t skip, int soft)
 {
     voice_t *best = 0;
     uint32_t ch, k, pass;
-    for (pass = 0; pass < 3u && !best; pass++)
+    for (pass = 0; pass < (soft ? 2u : 4u) && !best; pass++)
         for (ch = 0; ch < NPART; ch++) {
-            if (pass == 1u && ch != pref) continue;
+            if ((pass == 2u && ch != pref) || (pass == 1u && ch == skip)) continue;
             for (k = 0; k < NVOICE; k++) {
                 voice_t *v = &trk[ch].v[VCHK(k)];
-                if (!sounding(v) || (pass == 0u && v->stage != 3u) || live_v(ch, k)) continue;
+                if (!sounding(v) || (pass == 0u && v->stage != 3u) || (pass == 1u && !uni_extra(ch, k)) || live_v(ch, k)) continue;
                 if (!best || v->age < best->age) best = v;
             }
         }
     return best;
 }
+static voice_t *steal_pick(uint32_t pref) { return steal_pick_x(pref, NPART, 0); }
 
 /* ---- SLOOP firmware/src/voice.c @ bac9c05 lines 255-281, unchanged (US-30) ---- */
 /* glide, in 1/4096 semitone a control tick (pitch_cur . pitch_frac): RATE = GLIDE is the time an octave
@@ -359,7 +381,6 @@ static void voice_start(track_t *t, voice_t *v, uint32_t note, uint32_t vel, int
     v->age = ++vage;
     v->pitch16 = (int32_t)note * 16;
     glide_set(t, v, glide);                     /* (glide 0: pitch_cur = pitch16, as before US-30) */
-    v->fine = 0;
     if (!live) v->env = 0;
     e->note_on(t, v);
     if (live && !e->oneshot && !e->sampled) {   /* a retrigger keeps the phases, the engine's keep slots (a sampled
@@ -371,20 +392,31 @@ static void voice_start(track_t *t, voice_t *v, uint32_t note, uint32_t vel, int
 }
 
 /* (US-30) what SLOOP's mono_play needs: room for a voice that does not sound yet (COMPOSER's budget: synth_on's
- * steal), always given for MONO's one voice; no UNISON (SPEC decision 48), so one voice and no spread */
-static void voice_room_make(uint32_t ch)
+ * steal), always given for MONO's one voice (and UNISON's first); (US-60) soft, for UNISON's extra voices: only room
+ * free, released or another channel's UNISON extra; 0 = none, the voice is left out */
+static int voice_room_x(uint32_t ch, int soft)
 {
     uint32_t live = synth_live();               /* (while a live note sounds, 4 of the 16 are kept for them) */
     while (synth_active() >= VOICE_BUDGET || (live && synth_active() - live >= VOICE_BUDGET - LIVE_VOICES)) {
-        voice_t *s = steal_pick(ch);
-        if (!s) break;
+        voice_t *s = steal_pick_x(ch, soft ? ch : NPART, soft);
+        if (!s) return 0;
         s->stage = 4u;                          /* fade out (env_tick), off the budget */
         s->gate = 0;
     }
+    return 1;
 }
-static int voice_room(track_t *t, int soft) { (void)soft; voice_room_make((uint32_t)(t - trk)); return 1; }
-#define trk_nvoice(t) 1u
-#define unison_spread(t, v, r) ((void)0)
+static void voice_room_make(uint32_t ch) { (void)voice_room_x(ch, 0); }
+static int voice_room(track_t *t, int soft) { return soft ? voice_room_x((uint32_t)(t - trk), 1) : (voice_room_make((uint32_t)(t - trk)), 1); }
+#define trk_nvoice(t) ((uint32_t)chs[(t) - trk].uni)   /* (US-60) UNISON's voices */
+/* (US-60) a UNISON voice's start phases moved by r (Q32 of a turn), as SLOOP's unison_spread: DIGITAL and FM6 by their
+ * own (copied with them), the other engines' oscillators together; SAMPLE not (its start stays) */
+static void unison_spread(track_t *t, voice_t *v, uint32_t r)
+{
+    const engine_t *e = chs[t - trk].e;
+    if (e == &ENG_DIGITAL) digital_spread(t, v, r);
+    else if (e == &ENG_FM6) fm6_spread(t, v, r);
+    else if (!e->sampled) { v->ph[0] += r; v->ph[1] += r; v->ph[2] += r; }
+}
 #define pend side                               /* (SLOOP's pending note-on of a sample voice: never; side is unused) */
 #define VP_ON 1u
 #define VP_UNI 8u
@@ -584,6 +616,7 @@ static void synth_on(uint32_t ch, uint32_t note, uint32_t vel)
     t->mono_note = 0;
     t->slide_next = 0;
     vlive[ch] &= (uint8_t)~(1u << (v - t->v));
+    v->fine = 0;                                /* (US-60: a voice UNISON detuned plays in tune again; mono_play sets its own) */
     voice_start(t, v, note, vel, t->p[P_GLIDE] != 0);
 }
 
@@ -597,7 +630,9 @@ static void synth_off(uint32_t ch, uint32_t note)   /* a note of the piece ends 
     for (k = 0; k < NVOICE; k++) {              /* (SLOOP: and POLY voices, also ones left from another mode) */
         voice_t *v = &t->v[VCHK(k)];
         if (v->active && v->gate && v->note == note && !(vlive[ch] >> k & 1u) &&
-            (t->p[P_VOICE] == V_POLY || k >= 1u || t->mono_note != note)) { v->gate = 0; v->stage = 3u; }
+            (t->p[P_VOICE] == V_POLY || k >= (t->p[P_VOICE] == V_UNISON ? trk_nvoice(t) : 1u) || t->mono_note != note)) {
+            v->gate = 0; v->stage = 3u;
+        }
     }
 }
 
@@ -656,6 +691,7 @@ static void synth_live_on(uint32_t ch, uint32_t note, uint32_t vel)
         }
     if (v == &t->v[0]) t->nmono = t->mono_note = 0;   /* (US-30: MONO's voice is the key's now, the piece's note gone) */
     vlive[ch] |= (uint8_t)(1u << (v - t->v));
+    v->fine = 0;
     voice_start(t, v, note, vel, 0);
 }
 
@@ -759,11 +795,9 @@ static void synth_render(int32_t *out, uint32_t n)
             base = pitch_inc((uint32_t)clamp(v->pitch_cur, 0, 2047));
             m.inc = base;
             m.pitch16 = v->pitch_cur;
-            m.fine = 0;
-            if (v->pitch_frac) {                /* the glide's fraction (SLOOP voice.c lines 869-872) */
-                m.fine = (v->pitch_frac & 255) * 3792 >> 16;
-                m.inc += (uint32_t)((int32_t)(m.inc >> 12) * m.fine);
-            }
+            m.fine = v->fine;                   /* (US-60) UNISON's detune (0 otherwise) */
+            if (v->pitch_frac) m.fine += (v->pitch_frac & 255) * 3792 >> 16;   /* the glide's fraction (SLOOP voice.c 869-872) */
+            if (m.fine) m.inc += (uint32_t)((int32_t)(m.inc >> 12) * m.fine);
             m.amp0 = vlast[ch][k];
             m.amp1 = a;
             m.envq15 = v->env >> 9;
