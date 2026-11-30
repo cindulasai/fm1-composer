@@ -55,14 +55,15 @@ class UI:
     ACC, TXT, SUB, DIM, REC, PLAY = (rgb565(255, 176, 32), rgb565(242, 242, 238), rgb565(150, 156, 168),
                                      rgb565(86, 92, 104), rgb565(255, 72, 72), rgb565(90, 170, 255))
     INK = rgb565(28, 20, 4)                    # text on an amber chip / pill (the playing section)
-    LIB_ROWS = 5
+    LIB_ROWS = 4                               # (US-68: four rows, then the picked piece's card)
+    CARD_VAL, CARD_LAB, CARD_POS, CARD_TAG = 130, 149, 164, 166   # LIBRARY's card: figures, their names, N/M + size, hint
     EMPTY = 74                                 # LIBRARY EMPTY
     NS_COUNT = 30                              # NEW SONG: "4 CHANNELS"
     ST_INFO, ST_LOOP = 141, 167                # STEPS: the cursor's step, the loop and swing (PLAY n at the right)
 
     @staticmethod
     def lib(i):                                # LIBRARY row i (from the top shown): the name at x 18, its size at x 180
-        return 34 + 31 * i
+        return 30 + 24 * i
 
     @staticmethod
     def strip(ch, sections=False):             # PLAYER channel ch: role at x 28, sound at x 96, M / S at x 219
@@ -128,6 +129,32 @@ def lib_rows(log, t0=0, t1=1 << 30):
                 rows = {}
             rows[y] = (c == UI.ACC, txt)
     return [rows[k] for k in sorted(rows)]
+
+
+def lib_card(log, t0=0, t1=1 << 30):
+    """(US-68) LIBRARY's card for the picked piece as last drawn in [t0, t1]: {"PARTS": "6", "BARS": .., "BPM": ..,
+    "LENGTH": "0:36", "pos": "2/3", "kb": "3 KB", "hint": "ALGORITHM PAGE", "unreadable": bool, "tags": ["LONG"] (the
+    pill beside the picked row's name: LONG / MADE HERE)}; {} when none drawn"""
+    card, draws = {}, {}
+    rows = {UI.lib(i) for i in range(UI.LIB_ROWS)}
+    for ms, y, x, c, txt in screen_raw(log):
+        if t0 <= ms <= t1 and (y in (UI.CARD_VAL, UI.CARD_LAB, UI.CARD_POS, UI.CARD_TAG, UI.CARD_VAL + 8) or y in rows
+                               or y - 3 in rows):
+            draws.setdefault(ms, []).append((y, x, c, txt))
+    for ms in sorted(draws):
+        got = draws[ms]
+        if not any(y == UI.CARD_POS for y, x, c, t in got):
+            continue                                                    # (the card is drawn whole, with N/M)
+        vals = sorted((x, t) for y, x, c, t in got if y == UI.CARD_VAL)
+        labs = sorted((x, t) for y, x, c, t in got if y == UI.CARD_LAB)
+        card = dict(zip([t for _, t in labs], [t for _, t in vals]))
+        pos = sorted((x, t) for y, x, c, t in got if y == UI.CARD_POS)
+        card["pos"], card["kb"] = pos[0][1], pos[1][1] if len(pos) > 1 else ""
+        card["hint"] = " ".join(t for x, t in sorted((x, t) for y, x, c, t in got if y == UI.CARD_TAG))
+        card["unreadable"] = any(t == "DETAILS UNREADABLE" for y, x, c, t in got)
+        on = [y for y, x, c, t in got if x == 18 and y in rows and c == UI.ACC]
+        card["tags"] = [t for y, x, c, t in got if on and y == on[0] + 3 and x > 100]
+    return card
 
 
 def wav_frames(path):

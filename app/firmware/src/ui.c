@@ -5,7 +5,9 @@
  *   the knob bar: what KNOB 1..4 set here and their values (LIBRARY: what its buttons do);
  *   the status line at the foot.
  * Each piece is drawn into the canvas (gfx.c), text anti-aliased (ui_font.h, from Inter), then blitted at once.
- *   LIBRARY  the pieces, newest first, five cards and a scroll bar; SELECT moves, PLAY opens one, playing it
+ *   LIBRARY  the pieces, newest first, four cards (each name, LONG / MADE HERE beside it) and a scroll bar; under them the
+ *            picked one at a glance (US-68): its parts, bars, BPM and length, where it is in the list, its size; SELECT
+ *            moves, ALGORITHM a page, PLAY opens one, playing it; the free space as a bar and in KB at the foot
  *   PLAYER   the piece: bar:beat (in a section: its name and the bar:beat in it), its sections as pills (playing amber,
  *            queued outlined), then a row per channel (role colour, role, sound, M / S)
  *   FX       one channel's six effects, each a row with a bar
@@ -28,9 +30,11 @@ enum { D_ALL = 1, D_LIST = 2, D_HEAD = 4, D_POS = 8, D_FOOT = 16, D_STRIPS = 32,
 #define UI_HEAD_H 26u
 #define UI_KB_Y 188u                            /* the knob bar */
 #define UI_FOOT_Y 222u                          /* the status line */
-#define LIB_ROWS 5u
-#define LIB_Y 30u
-#define LIB_H 31u
+#define LIB_ROWS 4u                             /* (also ALGORITHM's page) */
+#define LIB_Y 28u
+#define LIB_H 24u
+#define LIB_INFO_Y 124u                         /* (US-68) the picked piece's card: from the rows to the knob bar */
+#define LIB_INFO_H 62u
 #define PL_POS_Y 28u
 #define PL_SECT_Y 58u
 #define FX_Y 30u
@@ -237,6 +241,87 @@ static void ui_newsong(uint32_t dirty, const ns_t *s)
     if (dirty & (D_ALL | D_FOOT)) u_foot(s->status, C_SUB);
 }
 
+/* (US-68) the picked piece at a glance, from the 48-byte header of its piece in flash (one lib_pread, no CRC: the
+ * library checked it at mount): ok 0 when that header does not read as a piece (then the card says so) */
+typedef struct { uint32_t ok, nch, bars, tempo_x10, secs; } ui_info_t;
+static void ui_lib_info(uint32_t i, ui_info_t *d)
+{
+    uint8_t h[PIECE_HDR];
+    uint32_t t, len;
+    d->ok = 0;
+    if (lib_pread(i, 0, h, PIECE_HDR) != 0) return;
+    t = pc_u16(h + 8);
+    len = pc_u32(h + 12);
+    if (h[0] != 'F' || h[1] != '1' || h[2] != 'P' || h[3] != '1' || h[5] < 1u || h[5] > PIECE_MAX_CH || t < 300u ||
+        t > 3000u || pc_u16(h + 10) != PIECE_PPQ || len < 1u || len > PIECE_MAX_TICKS)
+        return;
+    d->nch = h[5];
+    d->tempo_x10 = t;
+    d->bars = (len + 4u * PIECE_PPQ - 1u) / (4u * PIECE_PPQ);
+    d->secs = (len * 25u + 2u * t) / (4u * t);  /* ticks / 96 beats at t / 10 a minute, to the nearest second */
+    d->ok = 1;
+}
+
+/* (US-68) composed on the FM-1: named as NEW SONG names what it composes (decision 93: "STYLE seed", the seed 0..9999
+ * without leading zeros) and short enough to have been composed here (a long piece never is) */
+static int ui_made_here(const lib_entry_t *e)
+{
+    uint32_t s, k, d;
+    const char *sn;
+    if (e->len > PIECE_MAX_BYTES) return 0;
+    for (s = 0; (sn = gen_style_name(s)) != 0; s++) {
+        for (k = 0; sn[k] && e->name[k] == sn[k]; k++) {}
+        if (sn[k] || e->name[k] != ' ') continue;
+        for (d = 0, k++; e->name[k] >= '0' && e->name[k] <= '9'; k++) d++;
+        if (!e->name[k] && d >= 1u && d <= 4u && (d == 1u || e->name[k - d] != '0')) return 1;
+    }
+    return 0;
+}
+
+/* (US-68) a piece's tag beside its name: LONG (over 32 KB: streamed, play only), MADE HERE, or none (0) */
+static const char *ui_lib_tag(const lib_entry_t *e) { return e->len > PIECE_MAX_BYTES ? "LONG" : ui_made_here(e) ? "MADE HERE" : 0; }
+
+/* (US-68) the card under the list: four figures (value over its name), then where it is, its size, ALGORITHM's page */
+static void ui_lib_card(uint32_t cur, uint32_t n)
+{
+    char b[24], v[4][12];
+    static const char *const LAB[4] = {"PARTS", "BARS", "BPM", "LENGTH"};
+    const lib_entry_t *e = lib_entry(cur);
+    ui_info_t d;
+    uint32_t k;
+    int32_t x;
+    u_begin(0, LIB_INFO_Y, 240, LIB_INFO_H, C_BG);
+    if (e) {
+        cv_rrect(6, 2, 224, (int32_t)LIB_INFO_H - 4, 10, C_CARD);
+        ui_lib_info(cur, &d);
+        if (d.ok) {
+            ui_fmt(v[0], sizeof v[0], "%u", d.nch);
+            ui_fmt(v[1], sizeof v[1], "%u", d.bars);
+            if (d.tempo_x10 % 10u) ui_fmt(v[2], sizeof v[2], "%u.%u", d.tempo_x10 / 10u, d.tempo_x10 % 10u);
+            else ui_fmt(v[2], sizeof v[2], "%u", d.tempo_x10 / 10u);
+            ui_fmt(v[3], sizeof v[3], "%u:%c%c", d.secs / 60u, '0' + (int)(d.secs % 60u / 10u), '0' + (int)(d.secs % 10u));
+            for (k = 0; k < 4u; k++) {
+                if (k) cv_rect(6 + (int32_t)k * 56, 10, 1, 26, C_LIFT);
+                u_text(8 + (int32_t)k * 56, 6, 52, &UI_M, v[k], C_TXT, 1);
+                u_text(8 + (int32_t)k * 56, 25, 52, &UI_XS, LAB[k], C_DIM2, 1);
+            }
+        } else {
+            u_text(14, 14, 212, &UI_S, "DETAILS UNREADABLE", C_SUB, 1);
+        }
+        ui_fmt(b, sizeof b, "%u/%u", cur + 1u, n);
+        u_text(16, 40, 44, &UI_S, b, C_TXT, 0);
+        x = 16 + text_w(&UI_S, b) + 10;
+        ui_fmt(b, sizeof b, "%u KB", (e->len + 1023u) / 1024u);
+        u_text(x, 40, 60, &UI_S, b, C_SUB, 0);
+        if (n > 1u) {                           /* (ALGORITHM's meaning, as the knob bar names the buttons') */
+            int32_t pw = text_w(&UI_XS, "PAGE"), aw = text_w(&UI_XS, "ALGORITHM");
+            u_text(222 - pw, 42, pw, &UI_XS, "PAGE", C_SUB, 2);
+            u_text(222 - pw - 4 - aw, 42, aw, &UI_XS, "ALGORITHM", C_DIM2, 2);
+        }
+    }
+    u_end();
+}
+
 static void ui_library(uint32_t dirty, uint32_t cur, uint32_t *top, const char *msg)   /* msg: the footer (US-46), else the space free */
 {
     char b[40];
@@ -249,8 +334,9 @@ static void ui_library(uint32_t dirty, uint32_t cur, uint32_t *top, const char *
     if (dirty & (D_ALL | D_LIST)) {
         if (cur < *top) *top = cur;
         if (cur >= *top + LIB_ROWS) *top = cur - LIB_ROWS + 1u;
+        if (*top + LIB_ROWS > n) *top = n > LIB_ROWS ? n - LIB_ROWS : 0u;   /* (no empty rows while there are more) */
         if (!n) {
-            lcd_fill(0, LIB_Y, 240, LIB_ROWS * LIB_H, C_BG);
+            lcd_fill(0, LIB_Y, 240, LIB_INFO_Y + LIB_INFO_H - LIB_Y, C_BG);
             u_begin(0, 64, 240, 76, C_BG);
             cv_rrect(20, 0, 200, 76, 12, C_CARD);
             u_text(20, 10, 200, &UI_M, "LIBRARY EMPTY", C_TXT, 1);
@@ -258,18 +344,23 @@ static void ui_library(uint32_t dirty, uint32_t cur, uint32_t *top, const char *
             u_text(20, 52, 200, &UI_S, "or SAVE: NEW SONG", C_SUB, 1);
             u_end();
         } else {
-            uint32_t th = LIB_ROWS * LIB_H - 4u, t0 = th * *top / n, t1 = th * (*top + LIB_ROWS < n ? *top + LIB_ROWS : n) / n;
+            uint32_t th = LIB_ROWS * LIB_H - 2u, t0 = th * *top / n, t1 = th * (*top + LIB_ROWS < n ? *top + LIB_ROWS : n) / n;
             for (i = 0; i < LIB_ROWS; i++) {
                 const lib_entry_t *e = lib_entry(*top + i);
                 uint32_t y0 = i * LIB_H;
                 u_begin(0, LIB_Y + y0, 240, LIB_H, C_BG);
                 if (e) {
                     int on = *top + i == cur;
-                    cv_rrect(6, 0, 224, (int32_t)LIB_H - 3, 8, on ? C_LIFT : C_CARD);
-                    if (on) cv_rrect(10, 7, 3, 14, 1, C_ACC);
-                    u_text(18, 4, 160, &UI_M, e->name[0] ? e->name : "untitled", on ? C_ACC : C_TXT, 0);
-                    ui_fmt(b, sizeof b, "%u KB", (e->len + 1023u) / 1024u);
-                    u_text(180, 6, 42, &UI_S, b, C_SUB, 2);
+                    cv_rrect(6, 0, 224, (int32_t)LIB_H - 2, 7, on ? C_LIFT : C_CARD);
+                    const char *tag = ui_lib_tag(e);
+                    int32_t nx = 224;            /* (the name's box ends where the tag begins) */
+                    if (on) cv_rrect(10, 6, 3, 10, 1, C_ACC);
+                    if (tag) {
+                        nx = 224 - text_w(&UI_XS, tag) - 14;
+                        u_pill(nx, 3, &UI_XS, tag, on ? C_LIFT : C_CARD, C_SUB, C_SUB);
+                        nx -= 4;
+                    }
+                    u_text(18, 2, nx - 18, &UI_M, e->name[0] ? e->name : "untitled", on ? C_ACC : C_TXT, 0);
                 }
                 if (n > LIB_ROWS) {             /* the scroll bar: where these rows are in the library */
                     uint32_t r;
@@ -280,6 +371,7 @@ static void ui_library(uint32_t dirty, uint32_t cur, uint32_t *top, const char *
                 }
                 u_end();
             }
+            ui_lib_card(cur, n);
         }
         {
             const char *const lab[4] = {"SELECT", "PLAY", "SAVE", n ? "FX" : ""},
@@ -288,8 +380,19 @@ static void ui_library(uint32_t dirty, uint32_t cur, uint32_t *top, const char *
         }
     }
     if (dirty & (D_ALL | D_LIST | D_FOOT)) {
-        ui_fmt(b, sizeof b, "%u KB FREE", lib_free() / 1024u);
-        u_foot(msg && msg[0] ? msg : b, msg && msg[0] ? C_TXT : C_SUB);
+        if (msg && msg[0]) u_foot(msg, C_TXT);
+        else {                                  /* (US-68) the space: a bar of the library (used lit), then KB free */
+            uint32_t fr = lib_free(), all = LIB_SECT * LIB_SECTOR, used = 40u - 40u * (fr < all ? fr : all) / all;
+            int32_t tw, x;
+            ui_fmt(b, sizeof b, "%u KB FREE", fr / 1024u);
+            tw = text_w(&UI_S, b);
+            x = (240 - tw - 48) / 2;
+            u_begin(0, UI_FOOT_Y, 240, 240u - UI_FOOT_Y, C_BG);
+            cv_rrect(x, 8, 40, 4, 2, C_LIFT);
+            if (used) cv_rrect(x, 8, (int32_t)used, 4, 2, C_SUB);
+            u_text(x + 48, 2, tw, &UI_S, b, C_SUB, 0);
+            u_end();
+        }
     }
 }
 

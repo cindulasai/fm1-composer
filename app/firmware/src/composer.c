@@ -4,7 +4,7 @@
  * Built on Dinghy (zvenson) / Felucca (Leo Kuroshita, Hugelton Instruments) / SLOOP (isod89): platform.c, everything below it.
  * Sound engines: Felucca-Engines (MIT), app/engines. The chip's rules: docs/RULES.md.
  *
- * LIBRARY: SELECT turns, PLAY opens the piece, playing it; SAVE: NEW SONG (US-38), an empty piece of the channels,
+ * LIBRARY: SELECT turns, ALGORITHM a page of four (US-68), PLAY opens the piece, playing it; SAVE: NEW SONG (US-38), an empty piece of the channels,
  * roles, tempo and bars set up there, saved at once as NEW n and opened in PLAYER.
  * PLAYER: PLAY starts / stops; KNOB1 (or SELECT) picks a channel, PRESETS its sound (a drum channel: the 35 kits),
  * KNOB2 the tempo, KNOB3 / KNOB4 its voice (US-30: AUTO = the sound's SLOOP mode + glide, POLY, MONO, LEGATO) / glide,
@@ -31,6 +31,9 @@ static volatile uint8_t midi_in_lost;           /* (SLOOP 2.8.3) a MIDI note mes
 #define LCD_IDLE app_idle
 #define APP_SYSEX app_sysex
 #include "platform.c"
+#ifndef UI_TIMED
+#define UI_TIMED(what, draw) draw                /* (host mode: HOST_UI_TIME=1 logs how long a draw took) */
+#endif
 
 #ifdef DINGHY_HOST
 #define POOL
@@ -1358,11 +1361,11 @@ static void library_buttons(uint32_t pressed, uint32_t n)
 
 static void library_input(uint32_t pressed, uint32_t keys)
 {
-    int32_t d = fm1_enc_take(ENC_SELECT), other = fm1_enc_take(ENC_ALGORITHM) | fm1_enc_take(ENC_KNOB1) | fm1_enc_take(ENC_KNOB2) |
+    int32_t d = fm1_enc_take(ENC_SELECT), pg = fm1_enc_take(ENC_ALGORITHM), other = fm1_enc_take(ENC_KNOB1) | fm1_enc_take(ENC_KNOB2) |
                                                   fm1_enc_take(ENC_KNOB3) | fm1_enc_take(ENC_KNOB4) | fm1_enc_take(ENC_PRESETS);
                                                 /* (every encoder read here: a turn cancels a delete, and none waits for PLAYER) */
     uint32_t n = lib_count(), said = status_n;
-    if (del_ask != SET_NONE && ((pressed & ~(1u << BTN_FX)) || d || other || keys)) {   /* (US-52) a delete asked:
+    if (del_ask != SET_NONE && ((pressed & ~(1u << BTN_FX)) || d || pg || other || keys)) {   /* (US-52) a delete asked:
                                                  * anything but FX cancels it, and does nothing else */
         del_ask = SET_NONE;
         lib_msg = 0;
@@ -1375,6 +1378,16 @@ static void library_input(uint32_t pressed, uint32_t keys)
         lib_msg = 0;
         int32_t c = (int32_t)cur + d;
         cur = (uint32_t)(c < 0 ? 0 : c >= (int32_t)n ? (int32_t)n - 1 : c);
+        dirty |= D_LIST;
+    }
+    if (pg && n) {                              /* (US-68) ALGORITHM: a page (the rows shown) a detent, clamped at the
+                                                 * first and the last; the rows move with it, the pick keeping its row */
+        int32_t c = (int32_t)cur + pg * (int32_t)LIB_ROWS, t, tmax = n > LIB_ROWS ? (int32_t)(n - LIB_ROWS) : 0;
+        lib_msg = 0;
+        c = c < 0 ? 0 : c >= (int32_t)n ? (int32_t)n - 1 : c;
+        t = (int32_t)top + (c - (int32_t)cur);
+        top = (uint32_t)(t < 0 ? 0 : t > tmax ? tmax : t);
+        cur = (uint32_t)c;
         dirty |= D_LIST;
     }
     if (pressed & 1u << BTN_SAVE) { newsong_open(); return; }   /* NEW SONG (US-38) */
@@ -1516,7 +1529,7 @@ static void app_main(void)
         }
         if (dirty && !splash_on) {
             idle_ok = 1;
-            if (scr == 0) ui_library(dirty, cur, &top, lib_msg);
+            if (scr == 0) UI_TIMED("LIBRARY", ui_library(dirty, cur, &top, lib_msg));   /* (US-68: host mode times it) */
             else if (scr == 5u) { ns.status = status; ui_newsong(dirty, &ns); }
             else if (scr == 2) {
                 piece_note_t cn[16];

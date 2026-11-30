@@ -32,6 +32,23 @@ static const uint8_t FX_MAX[6] = {127, 127, 127, 127, 10, 127};   /* (fx.c's: th
 static uint32_t lib_count(void) { return 0; }
 static const lib_entry_t *lib_entry(uint32_t i) { (void)i; return 0; }
 static uint32_t lib_free(void) { return 0; }
+#define LIB_SECT 73u
+#define LIB_SECTOR 4096u
+static uint8_t pread_hdr[PIECE_HDR];            /* (US-68) what the stub library's piece header holds; pread_rc its answer */
+static int pread_rc;
+static int lib_pread(uint32_t i, uint32_t off, uint8_t *dst, uint32_t n)
+{
+    (void)i;
+    if (pread_rc) return pread_rc;
+    if (off + n > sizeof pread_hdr) return -3;
+    memcpy(dst, pread_hdr + off, n);
+    return 0;
+}
+static const char *gen_style_name(uint32_t s)
+{
+    static const char *const N[] = {"POP", "ROCK", "HOUSE", "TECHNO", "TRAP", "BOOMBAP", "LOFI", "FUNK", "JAZZ", "REGGAE", "BOSSA", "CINEMA"};
+    return s < 12u ? N[s] : 0;
+}
 static const char *sound_name(uint32_t id) { (void)id; return ""; }
 #define PL_NONE 255u
 #include "edit.c"
@@ -132,9 +149,56 @@ static void steps_cursor_leaves_no_trail(void)
     CHECK(fb[ST_Y * 240u + x - ST_W] == C_TXT, "step 15's right edge is the cursor's now");
 }
 
+/* US-68: the card's figures from a piece header (rounded to the second; a header that is not a piece reads as none), and
+ * MADE HERE only for NEW SONG's own names ("STYLE seed") on a piece short enough to be composed here */
+static void test_68_details_and_made_here(void)
+{
+    ui_info_t d;
+    lib_entry_t e;
+    static const struct { const char *name; uint32_t len; int made; } M[] = {
+        {"TECHNO 4821", 4000, 1}, {"POP 0", 100, 1}, {"CINEMA 9999", 32768, 1}, {"TECHNO 4821", 32769, 0},
+        {"TECHNO 04821", 100, 0}, {"TECHNO 48210", 100, 0}, {"TECHNO 01", 100, 0}, {"TECHNO", 100, 0}, {"TECHNO ", 100, 0},
+        {"TECHNO 48a", 100, 0}, {"techno 4821", 100, 0}, {"TECHNOX 1", 100, 0}, {"funk classic suite", 100, 0}, {"", 100, 0}};
+    uint32_t k;
+    memset(pread_hdr, 0, sizeof pread_hdr);
+    memcpy(pread_hdr, "F1P1", 4); pread_hdr[4] = 1; pread_hdr[5] = 6;
+    pread_hdr[8] = 1080u & 255u; pread_hdr[9] = 1080u >> 8; pread_hdr[10] = 96;       /* 108 BPM */
+    pread_hdr[12] = (16u * 384u) & 255u; pread_hdr[13] = (16u * 384u) >> 8;           /* 16 bars: 35.6 s */
+    pread_rc = 0;
+    ui_lib_info(0, &d);
+    CHECK(d.ok && d.nch == 6 && d.bars == 16 && d.tempo_x10 == 1080 && d.secs == 36, "6 parts 16 bars 108 BPM 0:36: %u %u %u %u %u", d.ok, d.nch, d.bars, d.tempo_x10, d.secs);
+    pread_hdr[12] = 1; pread_hdr[13] = 0;       /* one tick: one bar, 0 s */
+    ui_lib_info(0, &d);
+    CHECK(d.ok && d.bars == 1 && d.secs == 0, "one tick: %u bar %u s", d.bars, d.secs);
+    pread_hdr[12] = 0x80; pread_hdr[13] = 0xDA; pread_hdr[14] = 0x05;                 /* 999 bars (383616 ticks) at 30 BPM */
+    pread_hdr[8] = 44; pread_hdr[9] = 1;
+    ui_lib_info(0, &d);
+    CHECK(d.ok && d.bars == 999 && d.secs == 7992, "the longest piece: %u bars %u s", d.bars, d.secs);
+    pread_hdr[5] = 9;
+    ui_lib_info(0, &d);
+    CHECK(!d.ok, "9 channels: not a piece");
+    pread_hdr[5] = 1; pread_hdr[0] = 'X';
+    ui_lib_info(0, &d);
+    CHECK(!d.ok, "no magic: not a piece");
+    pread_hdr[0] = 'F'; pread_hdr[8] = 0; pread_hdr[9] = 0;
+    ui_lib_info(0, &d);
+    CHECK(!d.ok, "tempo 0: not a piece (no division by it)");
+    pread_hdr[8] = 44; pread_hdr[9] = 1; pread_rc = -3;
+    ui_lib_info(0, &d);
+    CHECK(!d.ok, "a header that does not read: none");
+    pread_rc = 0;
+    for (k = 0; k < sizeof M / sizeof M[0]; k++) {
+        memset(&e, 0, sizeof e);
+        strncpy(e.name, M[k].name, 24);
+        e.len = M[k].len;
+        CHECK(ui_made_here(&e) == M[k].made, "made here \"%s\" %u B: %d", M[k].name, M[k].len, M[k].made);
+    }
+}
+
 int main(void)
 {
     char b[24];
+    test_68_details_and_made_here();
     strip_and_roll_edges();
     steps_cursor_leaves_no_trail();
     memset(b, '#', sizeof b);

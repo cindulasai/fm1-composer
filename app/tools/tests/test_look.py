@@ -142,7 +142,7 @@ def text_w(font, s):
 
 
 def test_55_5_long_names_are_cut_to_their_boxes_and_a_scroll_bar_shows_where_you_are(tmp_path):
-    long = "a very long piece name xx"[:24]
+    long = "A VERY LONG PIECE NAME XX"[:24]                                                  # (US-68: wider than 206 px)
     lines, t = [], 100
     for i in range(6):
         l, t = push(t, piece(f"p{i}", 2, 2, 1000))
@@ -153,12 +153,12 @@ def test_55_5_long_names_are_cut_to_their_boxes_and_a_scroll_bar_shows_where_you
     lines += [f"{t + 200} shot", f"{t + 400} btn {BTN['PLAY']}", f"{t + 1400} shot"]
     log = run(tmp_path, "long", lines, t + 1500)
     rows = lib_rows(log, 0, t + 200)
-    assert len(rows) == 5 and rows[0] == (True, long[:len(rows[0][1]) - 2] + "..") and rows[0][1].endswith(".."), rows
-    assert text_w("UI_M", rows[0][1]) <= 160
-    im = ppm("long", t + 200)                                                                 # 7 pieces, 5 shown: the bar
-    bar = [im.getpixel((234, y)) for y in range(30, 30 + 5 * 31 - 4)]
+    assert len(rows) == 4 and rows[0] == (True, long[:len(rows[0][1]) - 2] + "..") and rows[0][1].endswith(".."), rows
+    assert text_w("UI_M", rows[0][1]) <= 206 < text_w("UI_M", long)                         # (US-68: no size on the row)
+    im = ppm("long", t + 200)                                                                 # 7 pieces, 4 shown: the bar
+    bar = [im.getpixel((234, y)) for y in range(28, 28 + 4 * 24 - 2)]                         # (US-68: four rows)
     lit = [near(p, (150, 156, 168)) for p in bar]
-    assert lit[0] and not lit[-1] and 0.6 < sum(lit) / len(lit) < 0.8, sum(lit) / len(lit)   # the top 5 of 7
+    assert lit[0] and not lit[-1] and 0.5 < sum(lit) / len(lit) < 0.65, sum(lit) / len(lit)  # the top 4 of 7
     h = head(log, t + 401, t + 1400)
     assert h["title"].endswith("..") and h["right"] == "123.4 BPM", h
     title_end = 13 + text_w("UI_XS", "PLAY") + 14 + 7 + text_w("UI_M", h["title"])

@@ -32,6 +32,16 @@
 #define HALF_FRAMES 256u
 
 static volatile uint32_t fm1_ms;
+/* (US-68) HOST_UI_TIME=1: how long a screen's draw takes on this computer, "UI <what> <us> us" (composer.c UI_TIMED) */
+#include <time.h>
+static uint64_t host_ns(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (uint64_t)t.tv_sec * 1000000000u + (uint64_t)t.tv_nsec; }
+static void host_ui_time(const char *what, uint64_t t0)
+{
+    static int on = -1;
+    if (on < 0) on = getenv("HOST_UI_TIME") != 0;
+    if (on) printf("%6u ms  UI %s %u us\n", fm1_ms, what, (uint32_t)((host_ns() - t0) / 1000u));
+}
+#define UI_TIMED(what, draw) do { uint64_t ui_t0_ = host_ns(); draw; host_ui_time(what, ui_t0_); } while (0)
 #if BOARD_SMK37
 /* the SMK-37 (hal/smk_input.h's API): keys with velocity, pads as events, 4 faders, 2 wheels, the outer keys, the
  * pad LEDs; 8 encoders (K1 = MASTER) */

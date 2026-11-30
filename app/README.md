@@ -115,7 +115,8 @@ python3 -m http.server -d site 8000 # then open http://127.0.0.1:8000/
 
 | Screen | Control | Does |
 | --- | --- | --- |
-| LIBRARY | SELECT | moves through the pieces, newest first |
+| LIBRARY | SELECT | moves through the pieces, newest first, one at a time |
+| | ALGORITHM | moves a page (four pieces) at a time, stopping at the first and the last |
 | | PLAY | opens the piece and plays it |
 | | SAVE | NEW SONG: a set-up screen for an empty piece. KNOB1 the channels (1 to 8, default 4: DRUMS, BASS, CHORDS, LEAD), SELECT picks one, PRESETS its role (its sound: the role's own, changed in PLAYER as in any piece), KNOB2 the tempo (40 to 240 BPM, default 120), KNOB3 the length (1 to 64 bars, default 8). PLAY makes it, saved at once as `NEW 1` (`NEW 2`… when the name is taken), and opens it in PLAYER: fill it with STEPS, REC or EDIT. HOME cancels: nothing is made. A full library says `LIBRARY FULL` and makes nothing. KNOB4 is the STYLE: EMPTY (the above), or one of 12 styles to compose a song on the FM-1 (below): ALGORITHM then picks the key and mood (C MAJ … B MIN), PLAY composes it and GLO (SURPRISE) picks the style, key, mood and tempo too |
 | | ARP | adds the selected piece to the **setlist** (up to 16; the same piece may come more than once): `SET 3: name` |
@@ -187,7 +188,10 @@ Every screen has the same shape: a header (the screen's name in a chip, amber `P
 red `IN` / `REC` while recording, then what is open and a figure on the right), the screen itself in rounded cards, a
 knob bar naming what KNOB 1 to 4 set there with their values (in LIBRARY, what its buttons do), and a status line at
 the foot. The picked row is lifted and its name amber; each part keeps its role's colour (LEAD orange, BASS blue,
-DRUMS red, PAD cyan…) on every screen. The text is Inter (SIL Open Font License, `tools/fonts/`), anti-aliased.
+DRUMS red, PAD cyan…) on every screen. LIBRARY shows four pieces, `LONG` (streamed from flash, play only) or
+`MADE HERE` (composed on the FM-1) beside a name, and under them a card for the picked one: its parts, bars, BPM and
+length, where it is in the list (`3/12`) and its size, without opening it; the foot shows the free space as a bar and
+in KB. The text is Inter (SIL Open Font License, `tools/fonts/`), anti-aliased.
 `python3 tools/screens.py` renders every screen in host mode to `build/screens/` for a look (`readme.png` there is
 the picture above).
 

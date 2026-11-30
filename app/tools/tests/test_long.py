@@ -9,7 +9,7 @@ US-64: deleting a long piece while it plays stops it first (STOPPED: <name> DELE
 import re
 import struct, sys, zlib
 from midifix import make_midi
-from conftest import APP, UI, lib_rows, run_host, screen_raw
+from conftest import APP, UI, lib_card, lib_rows, run_host, screen_raw
 from test_cli import fm1c
 from test_engine import engine_fit, fm1c_fit, studio_cli  # noqa: F401  (studio_cli: the fixture)
 from test_link import host_bin, port  # noqa: F401  (the fixtures)
@@ -54,8 +54,8 @@ def test_47_2_library_lists_it_120k_and_it_opens(tmp_path, port):
     assert fm1c("push", f, "--port", port).returncode == 0
     log, _ = run_host(script(tmp_path, "long1", ["1600 btn 12"], 2400), env={"HOST_FLASH": str(flash)})
     assert lib_rows(log)[0] == (True, "long"), lib_rows(log)
-    sizes = [t for ms, y, x, c, t in screen_raw(log) if y == UI.lib(0) + 2 and x >= 180]
-    assert "120 KB" in sizes, sizes
+    card = lib_card(log, 0, 1599)                                                   # (US-68: its size on the card,
+    assert card["kb"] == "120 KB" and card["tags"] == ["LONG"], card                # LONG beside its name)
     foot = [t for ms, y, x, c, t in screen_raw(log) if ms >= 1600 and y == UI.FOOT]
     assert foot and foot[-1] == "PLAYING", foot                                   # (US-48: it plays, streamed)
 

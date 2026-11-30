@@ -1,7 +1,7 @@
 """US-8: COMPOSER's screens through host mode: pieces pushed over SysEx (the real transfer path), buttons, encoders
 and keys from a script; asserted on the screen text the firmware draws and the sound it makes."""
 import struct, sys
-from conftest import APP, UI, run_host, screen, screen_full, wav_frames
+from conftest import APP, UI, lib_card, run_host, screen, screen_full, wav_frames
 
 sys.path.insert(0, str(APP / "tools"))
 from fm1c import link  # noqa: E402
@@ -142,10 +142,10 @@ def test_8_1_long_library_scrolls_with_the_cursor(tmp_path):
     (log, _), t = library_with(tmp_path, names, [(50, f"enc {ENC['SELECT']} 9")], 600)
     s = screen_full(log)
     rows = [(y, txt) for ms, y, x, c, txt in s if ms >= t + 50 and x == 18]
-    assert (UI.lib(4), "> p01") in rows and (UI.lib(0), "  p05") in rows, rows   # scrolled: p01 the last of five
+    assert (UI.lib(3), "> p01") in rows and (UI.lib(0), "  p04") in rows, rows   # scrolled: p01 the last of four (US-68)
     amber = [txt for ms, y, x, c, txt in s if ms >= t + 50 and x == 18 and c == AMBER]
     assert amber == ["> p01"], amber                                    # only the cursor row is lit
-    assert all(y < UI.lib(5) for ms, y, x, c, txt in s if x == 18 and y >= UI.lib(0)), "five rows, clear of the knob bar"
+    assert all(y < UI.lib(4) for ms, y, x, c, txt in s if x == 18 and y >= UI.lib(0)), "four rows, clear of the card"
 
 
 def test_8_2_fewer_channels_draw_fewer_strips(tmp_path):
@@ -187,7 +187,8 @@ def test_8_1_cursor_stops_at_the_last_piece_and_sizes_show(tmp_path):
     (log, _), t = library_with(tmp_path, ["alpha", "beta", "gamma"], [(50, f"enc {ENC['SELECT']} 3")], 400)   # (to one past the end)
     assert (UI.lib(2), "> alpha") in at(log, t + 50)
     size = f"{(len(piece('alpha')) + 1023) // 1024} KB"
-    assert [txt for ms, y, x, c, txt in screen_full(log) if ms >= t + 50 and y == UI.lib(2) + 2 and x == 180] == [size]
+    card = lib_card(log, t + 50)                                        # (US-68: the picked piece's size on its card)
+    assert card["kb"] == size and card["pos"] == "3/3", card
 
 
 def test_8_2_select_tempo_and_sound_turns_exactly(tmp_path):
