@@ -48,6 +48,9 @@ static void lv_apply(void);
 #include "player.c"
 #include "edit.c"
 #include "steps.c"
+static void lib_tidy_say(void);
+#define LIB_HOLD() player_playing()             /* (US-63) no tidying while music plays */
+#define LIB_TIDYING() lib_tidy_say()
 #include "lib.c"
 static void lv_put_begins(void);
 #define XF_PUT_BEGINS() lv_put_begins()
@@ -102,6 +105,11 @@ static void app_audio(int32_t *out, uint32_t n)
 #define SPLASH_MS 1200u
 static uint32_t splash_on = 1;                /* the start screen is up: the first screen waits (US-55) */
 static int app_sysex(const uint8_t *p, uint32_t n) { splash_on = 0; return xfer_frame(p, n, fm1_ms, player_playing()); }
+static void lib_tidy_say(void)                  /* (US-63) LIBRARY's footer while entries move; redrawn after */
+{
+    if (scr == 0 && !splash_on) u_foot("TIDYING LIBRARY", C_TXT);
+    dirty |= D_FOOT;
+}
 
 /* MIDI IN: notes on the piece's channels (live.c), as long as the synth's queue has room for what one may post (so a
  * call from a redraw never waits); a lost note message (the main loop only): every MIDI note ends */

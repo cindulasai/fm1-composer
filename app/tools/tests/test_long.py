@@ -3,7 +3,8 @@ kept as one LIBRARY entry: fm1c push / list / pull against COMPOSER's own transf
 then LIBRARY in host mode on the same flash. (The frame-by-frame and power-cut cases: tests/xfer_test.c, lib_test.c.)
 US-48: it plays, streamed from flash (play only): every note, sections, mutes / solos / tempo / macros; edits refused;
 a live send or a set's next piece takes over from it. (Frame for frame and STREAM LATE: tests/player_test.c.)
-US-49: fm1c convert and Studio's fit make such a piece whole (no 32 KB cut), and fm1c push checks the FM-1's free space."""
+US-49: fm1c convert and Studio's fit make such a piece whole (no 32 KB cut), and fm1c push checks the FM-1's free space.
+US-63: a long piece fits whenever the free space adds up: the FM-1 tidies its library first (TIDYING LIBRARY)."""
 import re
 import struct, sys, zlib
 from midifix import make_midi
@@ -368,3 +369,115 @@ def test_49_2_over_999_bars_is_refused_as_before(tmp_path, port):
     r = fm1c("push", f, "--port", port)
     assert r.returncode == 2 and "bad header" in r.stderr and "Traceback" not in r.stderr, r.stderr
     assert "0 pieces, 292 KB free" in fm1c("list", "--port", port).stdout
+
+
+# ---- US-63: a long piece fits whenever the free space adds up ----
+def fragment(port):
+    """24 small pieces (1 sector each) with a 2-sector one after each, those deleted: 49 sectors free (196 KB), no run
+    longer than 2: {id: bytes} of the small ones"""
+    from fm1c import link
+    p = link.ExecPort(port[len("exec:"):])
+    lk, small = link.Link(p, timeout=5), {}
+    try:
+        for i in range(24):
+            data = long_piece(f"s{i}", 10 + i)
+            assert len(data) <= 4096 - 64 and 4096 - 64 < len(long_piece(f"m{i}", 120)) <= 2 * 4096 - 64
+            how, pid = lk.put(data)
+            small[pid] = data
+            how, mid = lk.put(long_piece(f"m{i}", 120))
+            lk.delete(mid)
+        info = lk.info()
+        assert info["free"] == 49 * 4096 and info["room"] == 49 * 4096 - 64 and info["version"] == 2, info
+    finally:
+        p.close()
+    return small
+
+
+def all_back(port, small):
+    from fm1c import link
+    p = link.ExecPort(port[len("exec:"):])
+    try:
+        lk = link.Link(p, timeout=5)
+        return all(lk.get(pid, len(d)) == d for pid, d in small.items()) and len(lk.list()) >= len(small)
+    finally:
+        p.close()
+
+
+def test_63_3_fragmented_then_a_long_push_tidies_and_is_stored(tmp_path, port):
+    small = fragment(port)
+    data = long_piece()                                               # 30 sectors: only after tidying
+    f = tmp_path / "long.f1p"
+    f.write_bytes(data)
+    r = fm1c("push", f, "--port", port)
+    assert r.returncode == 0 and "pushed 1, verified 1" in r.stdout, r.stdout + r.stderr
+    lines = fm1c("list", "--port", port).stdout.splitlines()
+    assert lines[0].split()[1] == "long" and lines[-1].startswith("25 pieces, ") and f"{19 * 4} KB free" in lines[-1], lines
+    assert [l.split()[1] for l in lines[1:25]] == [f"s{i}" for i in reversed(range(24))], "LIBRARY's order kept"
+    out = tmp_path / "back.f1p"
+    assert fm1c("pull", ids(port)[0], "-o", out, "--port", port).returncode == 0 and out.read_bytes() == data
+    assert all_back(port, small), "every small piece byte for byte, its id kept"
+    log, _ = run_host(script(tmp_path, "tidy63a", [], 1600), env={"HOST_FLASH": str(tmp_path / "flash.bin")})
+    assert lib_rows(log)[0] == (True, "long"), lib_rows(log)                  # LIBRARY shows it
+
+
+def test_63_3_library_says_tidying_while_it_moves_pieces(tmp_path, port):
+    small = fragment(port)
+    lines, t = push(1500, long_piece())
+    log, _ = run_host(script(tmp_path, "tidy63b", lines, t + 600), env={"HOST_FLASH": str(tmp_path / "flash.bin")})
+    fs = foot(log, 1500)
+    assert "TIDYING LIBRARY" in fs and fs[-1] == f"{19 * 4} KB FREE", fs        # then the free space again
+    assert lib_rows(log, 1500)[0] == (True, "long"), lib_rows(log, 1500)
+    assert all_back(port, small) and "25 pieces, " in fm1c("list", "--port", port).stdout
+
+
+def test_63_3_while_playing_a_push_that_needs_tidying_is_refused_nothing_changed(tmp_path, port, monkeypatch):
+    fragment(port)
+    flash = tmp_path / "flash.bin"
+    before = flash.read_bytes()
+    f = tmp_path / "long.f1p"
+    f.write_bytes(long_piece())
+    monkeypatch.setenv("XFER_PLAYING", "1")
+    r = fm1c("push", f, "--port", port)
+    assert r.returncode == 1 and "stop playback first" in r.stderr, r.stdout + r.stderr
+    assert flash.read_bytes() == before, "nothing moved, nothing written"
+
+
+def test_63_3_gaps_too_small_to_gather_are_refused_before_sending_and_say_why(tmp_path, port):
+    from fm1c import link
+    p = link.ExecPort(port[len("exec:"):])
+    try:                                                              # 2-sector pieces, 1-sector gaps between
+        lk = link.Link(p, timeout=5)
+        for i in range(24):
+            lk.put(long_piece(f"m{i}", 120))
+            lk.delete(lk.put(long_piece(f"s{i}", 10))[1])
+        info = lk.info()
+    finally:
+        p.close()
+    assert info["free"] == 25 * 4096 and info["room"] == 2 * 4096 - 64, info      # (the last gap and the free sector)
+    f = tmp_path / "long.f1p"
+    f.write_bytes(long_piece("long", 900))                            # 43 KB: under the 100 KB free, over the room
+    r = fm1c("push", f, "--port", port)
+    assert r.returncode == 1 and "pushed 0, verified 0, refused 1" in r.stdout, r.stdout + r.stderr
+    assert "long: not sent" in r.stderr and "100 KB free, but in gaps too small to gather" in r.stderr \
+        and "biggest piece it takes is 7.9 KB" in r.stderr, r.stderr
+    assert "24 pieces, 100 KB free" in fm1c("list", "--port", port).stdout
+
+
+def test_63_4_precheck_names_both_sizes_and_sends_nothing(tmp_path, monkeypatch, capsys):
+    from fm1c import cli, link
+    from test_link import Fake
+    f = tmp_path / "long.f1p"
+    f.write_bytes(long_piece())                                       # 122,580 bytes: 30 sectors
+    def run(ver, free, room):
+        info = link.frame(0x41, bytes([ver, 0]) + struct.pack("<II", free, room) + bytes([0]))
+        fake = Fake(lambda c, k: info if c == 1 else None)
+        fake.close = lambda: None
+        monkeypatch.setattr(cli.linkmod, "open_port", lambda name: fake)
+        rc = cli.main(["push", str(f), "--port", "x", "--timeout", "0.05"])
+        return rc, fake.sent, capsys.readouterr()
+    rc, sent, out = run(2, 29 * 4096, 29 * 4096 - 64)                 # over the free space: as before (US-49)
+    assert rc == 1 and 3 not in sent and "122580 bytes (119.7 KB) is more than the 116 KB free" in out.err, (sent, out)
+    rc, sent, out = run(2, 49 * 4096, 20 * 4096 - 64)                 # under it, over what can be gathered
+    assert rc == 1 and 3 not in sent and "196 KB free, but in gaps too small to gather" in out.err, (sent, out)
+    rc, sent, out = run(1, 49 * 4096, 32768)                          # an FM-1 before US-63 (room: up to 32 KB): sent
+    assert 3 in sent, (sent, out)

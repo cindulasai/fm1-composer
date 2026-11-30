@@ -49,6 +49,10 @@ static int sim_write(uint32_t off, const void *p, uint32_t n)
 #define LIB_READ(off, p, n) sim_read(off, p, n)
 #define LIB_ERASE(off) sim_erase(off)
 #define LIB_WRITE(off, p, n) sim_write(off, p, n)
+static int hold;                                /* (US-63) LIB_HOLD: music plays */
+static uint32_t tidied;                         /* (US-63) LIB_TIDYING calls */
+#define LIB_HOLD() hold
+#define LIB_TIDYING() (tidied++)
 #include "lib.c"
 
 static int fails;
@@ -64,7 +68,7 @@ static void test_6_1_put_remount_newest_first(void)
     int32_t a, b, c;
     erase_all();
     lib_mount();
-    CHECK(lib_count() == 0 && lib_free() == REGION && lib_room() == LIB_MAX, "empty: %u %u", lib_count(), lib_free());
+    CHECK(lib_count() == 0 && lib_free() == REGION && lib_room() == LIB_LONG_MAX, "empty: %u %u", lib_count(), lib_free());
     fill(1, 1000); a = lib_put("first", buf, 1000);
     fill(2, 32768); b = lib_put("second", buf, 32768);
     fill(3, 4032); c = lib_put("third", buf, 4032);         /* exactly one sector */
@@ -287,7 +291,7 @@ static void test_52_4_power_cut_mid_delete(void)
 /* ---- 47.3: a power cut while a long piece is written straight to flash (lib_w*): at any erase or write, the
  * library mounts clean after it: no entry for it, the others intact, the free space as before it began, and the next
  * long piece goes in whole ---- */
-static uint8_t lbuf[60000], lgot[60000];
+static uint8_t lbuf[LIB_LONG_MAX], lgot[LIB_LONG_MAX];
 static void lfill(uint32_t seed, uint32_t n) { uint32_t i, x = seed * 2654435761u + 7u; for (i = 0; i < n; i++) { x = x * 1664525u + 1013904223u; lbuf[i] = (uint8_t)(x >> 24); } }
 static int32_t long_put(const char *name, uint32_t n)   /* the long path, as xfer.c drives it: 256 B a frame */
 {
@@ -406,6 +410,135 @@ static void test_61_3_library_stays_in_0x97000_to_0xDFFFF(void)
     CHECK(hi_touch == 0xE0000u, "the highest end: %llx (the updater's staging starts at 0xE0000)", (unsigned long long)hi_touch);
 }
 
+/* ---- US-63: a long piece fits whenever the free space adds up: entries move down into the gaps first ---- */
+static uint8_t snap[REGION];
+static uint32_t frag_n;                          /* the pieces fragment() left: */
+static int32_t frag_id[LIB_SECT];
+static uint32_t frag_len[LIB_SECT], frag_seed[LIB_SECT];
+
+/* 24 pairs: a 1-sector piece, then a 2-sector one; the 2-sector ones deleted: 24 one-sector pieces, 48 sectors free in
+ * gaps of 2 (and 1 at the end): no run longer than 2 */
+static void fragment(void)
+{
+    uint32_t i;
+    int32_t big[24];
+    erase_all(); lib_w_on = 0; hold = 0; lib_mount();
+    frag_n = 0;
+    for (i = 0; i < 24u; i++) {
+        frag_seed[frag_n] = 300u + i; frag_len[frag_n] = 500u + 100u * i;
+        fill(frag_seed[frag_n], frag_len[frag_n]);
+        frag_id[frag_n] = lib_put(i % 2u ? "odd" : "even", buf, frag_len[frag_n]);
+        frag_n++;
+        fill(900u + i, 6000); big[i] = lib_put("big", buf, 6000);
+    }
+    for (i = 0; i < 24u; i++) lib_del((uint32_t)big[i]);
+}
+
+static int frag_intact(void)                    /* every piece fragment() left, once, whole, its id and name */
+{
+    uint32_t i, k, seen;
+    for (i = 0; i < frag_n; i++) {
+        int x = lib_find((uint32_t)frag_id[i]);
+        for (k = 0, seen = 0; k < lib_count(); k++) seen += lib_entry(k)->id == (uint32_t)frag_id[i];
+        fill(frag_seed[i], frag_len[i]);
+        if (x < 0 || seen != 1u || strcmp(lib_entry((uint32_t)x)->name, i % 2u ? "odd" : "even") ||
+            lib_read((uint32_t)x, got, sizeof got) != (int)frag_len[i] || memcmp(got, buf, frag_len[i])) return 0;
+    }
+    return 1;
+}
+
+static void test_63_1_fragmented_library_long_put_after_tidying(void)
+{
+    uint32_t n = 47u * 4096u - LIB_HDR, i, order[LIB_SECT];
+    int32_t id;
+    fragment();
+    CHECK(frag_n == 24u && lib_count() == 24u && lib_free() == 49u * 4096u && frag_intact(), "set up: %u free", lib_free());
+    for (i = 0; i < 24u; i++) order[i] = lib_entry(i)->id;
+    CHECK(lib_fit(47) < 0 && lib_room() == 49u * 4096u - LIB_HDR, "no run of 47, but room after tidying: %u", lib_room());
+    lfill(63, n);
+    memcpy(snap, fl, REGION);                   /* music plays: no tidying, nothing changed */
+    hold = 1; tidied = 0;
+    CHECK(lib_wbegin(n) == LIB_FULL && !lib_w_on && tidied == 0 && !memcmp(snap, fl, REGION), "while playing: refused, nothing changed");
+    fill(1, 20000);
+    CHECK(lib_put("p", buf, 20000) == LIB_FULL && !memcmp(snap, fl, REGION), "a put that needs tidying too");
+    hold = 0;
+    id = long_put("long", n);
+    CHECK(id >= 0 && tidied == 1u, "stored after tidying: %d (%u)", id, tidied);
+    CHECK(lib_count() == 25u && long_intact((uint32_t)lib_find((uint32_t)id), n) && !strcmp(lib_entry(0)->name, "long"), "it reads back whole");
+    CHECK(frag_intact(), "every other piece: whole, once, its id and name");
+    for (i = 0; i < 24u; i++) CHECK(lib_entry(i + 1u)->id == order[i], "LIBRARY's order kept: %u", i);
+    lib_mount();
+    CHECK(lib_count() == 25u && frag_intact() && long_intact((uint32_t)lib_find((uint32_t)id), n), "after a remount");
+    CHECK(lib_free() == 2u * 4096u && lib_room() == 2u * 4096u - LIB_HDR, "free %u room %u", lib_free(), lib_room());
+    /* room is the truth: room bytes fit, one more does not and changes nothing */
+    fragment();
+    n = lib_room();
+    memcpy(snap, fl, REGION);
+    lfill(64, n + 1u);
+    CHECK(long_put("over", n + 1u) == LIB_FULL && !memcmp(snap, fl, REGION) && frag_intact(), "room + 1: full, nothing changed");
+    CHECK(long_put("exact", n) >= 0 && frag_intact() && lib_free() == 0 && lib_room() == 0, "room exactly: stored");
+    /* the limit: 2-sector pieces with 1-sector gaps cannot move (a move never overlaps itself): room says so (the gap
+     * at the end and the free last sector: 2) */
+    erase_all(); lib_mount();
+    {
+        int32_t one[24];
+        for (i = 0; i < 24u; i++) { fill(i, 5000); CHECK(lib_put("two", buf, 5000) >= 0, "two %u", i); fill(i, 100); one[i] = lib_put("one", buf, 100); }
+        for (i = 0; i < 24u; i++) lib_del((uint32_t)one[i]);
+    }
+    CHECK(lib_free() == 25u * 4096u && lib_room() == 2u * 4096u - LIB_HDR, "gaps of 1: room the last two sectors: %u", lib_room());
+    memcpy(snap, fl, REGION);
+    lfill(65, 40000); tidied = 0;
+    CHECK(long_put("no", 40000) == LIB_FULL && tidied == 0 && !memcmp(snap, fl, REGION), "cannot gather: full, nothing changed");
+    CHECK(outside == 0, "nothing outside the library touched");
+}
+
+/* a power cut at every erase and write of the tidying a long put needs (and then at every 5th of its own writes):
+ * after a reboot each piece there before is there once, whole; no twin comes back after a delete; the next long put
+ * goes in */
+static void test_63_2_power_cut_at_every_erase_and_write_while_tidying(void)
+{
+    uint32_t n = 40u * 4096u - LIB_HDR, total, tidy, at, bad = 0, runs = 0, twins = 0, had;
+    int32_t id;
+    fragment();
+    lfill(66, n);
+    cut_at = 0xFFFFFFFFu; ops = 0;              /* (counted: every erase and write it takes) */
+    tidied = 0;
+    CHECK(lib_wbegin(n) == LIB_OK && tidied == 1u, "it tidies");
+    tidy = ops;                                 /* (lib_wbegin: the tidying, every move) */
+    lib_wabort();
+    fragment();
+    cut_at = 0xFFFFFFFFu; ops = 0;
+    CHECK(long_put("long", n) >= 0, "no cut: stored");
+    total = ops;
+    CHECK(tidy > 60u && total > tidy + 600u, "ops %u, tidying %u", total, tidy);
+    for (at = 1; at <= total; at += at <= tidy + 2u ? 1u : 5u) {
+        runs++;
+        fragment();
+        rnd_state = at * 2654435761u + 9u;
+        cut_at = at; ops = 0;
+        id = long_put("long", n);
+        if (!cut_hit) { bad++; printf("63.2 cut %u: not hit (%d)\n", at, id); continue; }
+        powered = 1; cut_hit = 0; cut_at = 0; lib_w_on = 0;   /* reboot */
+        lib_mount();
+        twins += lib_ndup > 0u;                 /* (cut between a copy's header and the old one's dead word) */
+        had = lib_count() == 25u;               /* (the long piece's header written: committed) */
+        if (!frag_intact() || lib_count() != 24u + had || (had && !long_intact(0, n))) {
+            bad++; if (bad < 5) printf("63.2 cut %u of %u: the library differs (%u entries)\n", at, total, lib_count());
+            continue;
+        }
+        if (!had && ((id = long_put("again", n)) < 0 || !long_intact((uint32_t)lib_find((uint32_t)id), n) || !frag_intact())) {
+            bad++; if (bad < 5) printf("63.2 cut %u: the next long put %d\n", at, id);
+            continue;
+        }
+        while (lib_count()) if (lib_del(lib_entry(0)->id) != LIB_OK) break;
+        lib_mount();
+        if (lib_count()) { bad++; if (bad < 5) printf("63.2 cut %u: %u came back after deleting all\n", at, lib_count()); }
+    }
+    CHECK(bad == 0 && runs > tidy && twins > 0u, "%u bad of %u cuts (%u in the tidying, %u left twins)", bad, runs, tidy, twins);
+    printf("63.2: %u cuts (at each of the tidying's %u erases / writes), %u left a twin\n", runs, tidy, twins);
+    CHECK(outside == 0, "nothing outside the library touched");
+}
+
 int main(void)
 {
     test_6_1_put_remount_newest_first();
@@ -418,6 +551,8 @@ int main(void)
     test_47_1_long_entries_and_their_run();
     test_47_3_power_cut_mid_long_put();
     test_61_3_library_stays_in_0x97000_to_0xDFFFF();
+    test_63_1_fragmented_library_long_put_after_tidying();
+    test_63_2_power_cut_at_every_erase_and_write_while_tidying();
     printf("%s\n", fails ? "FAILED" : "ok");
     return fails ? 1 : 0;
 }

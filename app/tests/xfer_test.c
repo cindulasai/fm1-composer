@@ -120,7 +120,7 @@ static void test_7_1_put_32k_then_get(void)
     }
     CHECK(off == n && !memcmp(back, pc, n), "get returns identical bytes");
     send(0x01, 0, 0);
-    CHECK(rcmd == 0x41 && rp[0] == 1 && rp[1] == 1 && xf_rd32(rp + 2) == lib_free() && xf_rd32(rp + 6) == lib_room() && rp[10] == 0, "info");
+    CHECK(rcmd == 0x41 && rp[0] == 2 && rp[1] == 1 && xf_rd32(rp + 2) == lib_free() && xf_rd32(rp + 6) == lib_room() && rp[10] == 0, "info");
     { uint8_t i0 = 0; send(0x02, &i0, 1); }
     CHECK(rcmd == 0x42 && rp[0] == 0 && xf_rd32(rp + 1) == id && xf_rd32(rp + 5) == n && !memcmp(rp + 9, "piece 1", 8), "list");
     send32(0x06, id);

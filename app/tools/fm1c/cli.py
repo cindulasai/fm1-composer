@@ -287,11 +287,20 @@ def cmd_push(a) -> int:
     try:
         for path, data, name in pieces:
             try:
-                free = lk.info()["free"]            # (US-49) a run of whole sectors, a 64-byte header first
+                info = lk.info()
+                free = info["free"]                 # (US-49) a run of whole sectors, a 64-byte header first
                 if -(-(len(data) + 64) // 4096) * 4096 > free:
                     refused += 1
                     print(f"{name}: not sent — {len(data)} bytes ({len(data) / 1024:.1f} KB) is more than the "
                           f"{free // 1024} KB free on the FM-1 (fm1c list; delete a piece to make room)", file=sys.stderr)
+                    continue
+                # (US-63) INFO 2: room is the biggest piece the FM-1 takes, tidying its library included; it is less
+                # than the free space only when the gaps cannot be gathered (pieces cannot move into smaller gaps)
+                if info["version"] >= 2 and len(data) > info["room"]:
+                    refused += 1
+                    print(f"{name}: not sent — {len(data)} bytes ({len(data) / 1024:.1f} KB) does not fit in one "
+                          f"place: the FM-1 has {free // 1024} KB free, but in gaps too small to gather, the biggest "
+                          f"piece it takes is {info['room'] / 1024:.1f} KB (delete a piece to make room)", file=sys.stderr)
                     continue
                 how, pid = lk.put(data)
                 if how == "staged":

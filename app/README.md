@@ -245,7 +245,11 @@ A piece over 32 KB (up to the library's free space) goes straight into the FM-1'
 there and kept as one LIBRARY entry (its size shown, e.g. `120 KB`); `fm1c pull` reads it back byte for byte. Push it
 while stopped (`stop playback first`); one longer than the free space `fm1c list` shows is not sent (`fm1c push`
 names both sizes; the FM-1 itself says `library full`) and nothing is kept, nor is anything kept of a transfer cut
-short. `fm1c convert` / `compose` and Studio's Send make such a piece whole: a 10-minute, 8-part arrangement is one
+short. When the free space adds up but lies in gaps between pieces, the FM-1 tidies its library first (LIBRARY's
+footer says `TIDYING LIBRARY`): pieces move down into the gaps, keeping their ids, names and order, until one run
+is long enough. It never tidies while music plays. A piece only moves into a gap it fills whole, so free space in
+gaps smaller than every piece above them (say, 1-sector gaps between 2-sector pieces) cannot be gathered: then
+`fm1c push` says so before sending (`does not fit in one place … the biggest piece it takes is …`). `fm1c convert` / `compose` and Studio's Send make such a piece whole: a 10-minute, 8-part arrangement is one
 .f1p over 32 KB, no notes cut. Such a piece plays streamed from flash: PLAYER shows `PLAY ONLY` beside its name, and
 sections, mutes, solos, tempo and the macros work as for any piece, but EDIT, STEPS, REC, voice / glide and adding or
 removing a channel say `TOO LONG TO EDIT: PLAY ONLY` and change nothing. A live send takes over from it as usual, and
@@ -260,7 +264,9 @@ a tick on the device). A long piece in the set that can no longer be read is `SK
   past that is cut, and fm1c reports it.
 - The library: 292 KB of the FM-1's flash, every piece whole-sector (4 KB) aligned. A power cut during a
   push or a save never leaves a broken piece: you have the library as it was before, or with the new piece.
-  This is tested at every single flash write in the emulator.
+  This is tested at every single flash write in the emulator, and so is tidying (each piece there once, whole,
+  whatever erase or write the cut lands on). The biggest piece it takes is its free space unless that space is
+  in gaps it cannot gather (above); `fm1c push` checks both first.
 - 16 voices are shared by the 8 channels, and a new note takes the oldest released voice first. The densest
   piece the format allows plays without an audio dropout in fm1-emu's on-chip timing mode (`FM1_STRICT`).
   That is a measurement in the emulator, not yet on hardware.

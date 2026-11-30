@@ -6,6 +6,7 @@
  *
  *   cmd  request              reply
  *   01   INFO                 41  ver, count, free u32, room u32, flags (1 playing, 2 staged)
+ *                                 (US-63: ver 2: room is the biggest piece it takes, tidying included, long ones too)
  *   02   LIST index           42  index, id u32, len u32, name[24]
  *   03   BEGIN len u32        43  len u32
  *   04   DATA off u32, bytes  44  off + n u32           (in order, up to 256 bytes a frame)
@@ -177,7 +178,7 @@ static int xfer_frame(const uint8_t *f, uint32_t n, uint32_t now_ms, int playing
     len = (uint32_t)dn - 4u;
     switch (cmd) {
     case 0x01: {
-        r[0] = 1;
+        r[0] = 2;
         r[1] = (uint8_t)lib_count();
         xf_wr32(r + 2, lib_free());
         xf_wr32(r + 6, lib_room());
