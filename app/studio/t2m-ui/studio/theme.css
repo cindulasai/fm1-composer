@@ -142,7 +142,7 @@ div.mixer[role="group"] > .loop { display: flex; align-items: center; gap: 4px; 
 .studio-step button:hover { border-color: var(--accent); }
 .studio-step button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .studio-regen output:empty { display: none; }
-@media (max-width: 720px) { #app .app > main > header { margin: -12px -12px 0; padding: 12px 12px 8px; } }
+@media (max-width: 720px) { #app .app > main > header { margin: -12px -12px 0; padding: 12px 12px 8px; position: static; } }  /* phone: it scrolls away (decision 90) */
 /* US-59: touch (a phone, or any coarse pointer): every control at least 40 px to touch; sliders 40 tall around their
    track; the ruler a 40 px strip (tap a bar, drag across bars); the strips in their own row (layout.js), never squeezed
    into a lane header */

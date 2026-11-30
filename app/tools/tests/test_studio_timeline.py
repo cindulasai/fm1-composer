@@ -126,3 +126,17 @@ def test_43_1_the_ruler_numbers_bar_1_and_every_step_after_it(studio):
     shown = [i for i, t in enumerate(labels) if t]
     step = shown[1] - shown[0] if len(shown) > 1 else 1
     assert all(labels[i] == str(i + 1) for i in shown) and shown == list(range(0, len(labels), step)), labels
+
+
+def test_43_1_a_width_change_resizes_the_ruler_in_place_its_bars_are_kept(studio):
+    page, _, _ = studio()
+    look(page, "light")
+    f = open_piece(page)
+    ruler(f).locator("button").first.wait_for()
+    f.evaluate("() => { window.__bar6 = document.querySelector('.studio-ruler button[aria-label=\"Play from bar 6\"]'); }")
+    w0 = f.evaluate("() => window.__bar6.getBoundingClientRect().width")
+    page.set_viewport_size({"width": 1100, "height": 720})       # the arrangement narrows
+    f.wait_for_function(f"() => window.__bar6.getBoundingClientRect().width < {w0} - 0.2", timeout=10000)
+    assert f.evaluate("() => window.__bar6.isConnected"), "the same bar button, resized: a test or a finger holding it keeps it"
+    box, canvas = ruler(f).bounding_box(), f.locator("canvas[aria-label^=Arrangement]").bounding_box()
+    assert abs(box["width"] - canvas["width"]) < 2
