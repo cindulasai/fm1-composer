@@ -56,7 +56,7 @@
 | US-53 | The notes panel as a DAW: controls in the lanes, a divider, sticky transport | 12 | done-self | 0 |
 | US-55 | A clean, friendly look on every FM-1 screen | 17 | done-self | 0 |
 | US-56 | A piece made while Play is running opens | 12 | done-self | 0 |
-| US-57 | Timing-sensitive tests made deterministic | 12 | todo | 0 |
+| US-57 | Timing-sensitive tests made deterministic | 12 | proven | 0 |
 | US-58 | A set plays a long piece as its next song | 16 | done-self | 0 |
 | US-59 | Studio on a phone: touch-friendly, one column | 12 | done-self | 0 |
 
