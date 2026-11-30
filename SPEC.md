@@ -66,6 +66,7 @@ S8. `./fm1c studio` opens COMPOSER Studio: left, text2midi's own window; I type 
 | F45 | Prompt muse in Studio's prompt box: grey suggestions as you type (Tab adds, → one word, Esc hides), typos corrected, three idea buttons, Surprise me (never a recent style/key/tempo); a phrase library + grammar, no language model | v12 | shipped |
 | F46 | Studio's notes panel as a DAW: each part's mute / solo / fader / FX in its lane header, the whole arrangement in view, a draggable divider between the two windows, title and transport stay on top, an empty panel shows three ways in | v12 | shipped |
 | F48 | UNISON (four detuned voices on one note) and note priority LAST / LOW / HIGH (MONO, LEGATO, UNISON) per part, set on the FM-1 and saved in the piece | v18 | shipped |
+| F49 | Release readiness: tested rescue path, install / restore guide, release checklist | v18 | shipped |
 
 ## Design
 piece (`app/firmware/src/piece.h`, `app/tools/fm1c/piece.py`) — interface: `piece_check(buf,len)->err`, `piece_view(buf)->{name,tempo_x10,len_ticks,nch,ch[i]{role,sound,vol,pan,nev}}`, `piece_events(view,ch)->iter{tick,dur,pitch,vel}`; py `encode(Piece)->bytes`, `decode(bytes)->Piece` — hides: binary layout (LE, 96 PPQ, delta ticks), CRC32, version checks.
@@ -216,7 +217,7 @@ ui (`app/firmware/src/composer.c`, `ui.c`) — app_main/app_audio; screens LIBRA
 - Own 4-op FM engine (FM sounds on an FM synth)
 - Custom FM-1-shaped generator if fit reductions are frequent
 - Song chaining / playlist; MIDI out of the sequence; clock sync
-- SMK-37 build; Firmware Hub listing; real-device test pass (owner)
+- SMK-37 build; Firmware Hub listing; real-device test pass (owner) — US-61 readiness
 
 ## Versions
 - v1 — Phase 1: library player + fm1c (US-1–US-9)

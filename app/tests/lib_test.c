@@ -14,6 +14,8 @@ static uint32_t ops, cut_at, outside, erases;   /* cut_at 0 = never */
 static int powered = 1, cut_hit;
 static uint32_t rnd_state = 1;
 static uint32_t rnd(void) { rnd_state = rnd_state * 1103515245u + 12345u; return rnd_state >> 8; }
+static uint64_t lo_touch = ~0ull, hi_touch;     /* (US-61) the lowest offset and the highest end any erase / write asked for */
+static void touch(uint32_t off, uint32_t n) { if (off < lo_touch) lo_touch = off; if ((uint64_t)off + n > hi_touch) hi_touch = (uint64_t)off + n; }
 
 static int in_region(uint32_t off, uint32_t n) { return off >= LIB_AT && n <= REGION && off - LIB_AT <= REGION - n; }
 static int sim_read(uint32_t off, void *p, uint32_t n)
@@ -25,6 +27,7 @@ static int sim_read(uint32_t off, void *p, uint32_t n)
 static int sim_cut(void) { return cut_at && ++ops == cut_at; }
 static int sim_erase(uint32_t off)
 {
+    touch(off, 4096);
     if (!powered) return -1;
     if (!in_region(off, 4096) || (off & 4095u)) { outside++; return -1; }
     if (sim_cut()) { memset(fl + (off - LIB_AT), 0xFF, rnd() % 4096u); powered = 0; cut_hit = 1; return -1; }
@@ -36,6 +39,7 @@ static int sim_write(uint32_t off, const void *p, uint32_t n)
 {
     const uint8_t *s = p;
     uint32_t i, m = n;
+    touch(off, n);
     if (!powered) return -1;
     if (!in_region(off, n)) { outside++; return -1; }
     if (sim_cut()) { m = n ? rnd() % n : 0; powered = 0; cut_hit = 1; }
@@ -371,6 +375,37 @@ static void test_47_1_long_entries_and_their_run(void)
     CHECK(lib_count() == 1 && lib_free() == REGION - 4096u, "abort: nothing kept, the free space as before");
 }
 
+/* ---- 61.3: the library never erases or writes below 0x97000 or at / past 0xE0000 (the updater's staging, ota.c; the
+ * flash driver's own guard allows that area for the updater, so only the library's bounds keep it out). Driven to both
+ * ends: one long piece over the whole library on dirty flash (every sector erased), deleted, then 73 one-sector pieces
+ * (every sector erased again), then hostile calls. Every erase / write asked for is recorded, refused or not. ---- */
+static void test_61_3_library_stays_in_0x97000_to_0xDFFFF(void)
+{
+    uint32_t off, i;
+    int32_t id;
+    CHECK(LIB_AT == 0x97000u && LIB_AT + LIB_SECT * 4096u == 0xE0000u && FL_OTA_LO == 0xE0000u,
+          "the map: library 0x97000-0xDFFFF, the updater's staging at 0xE0000");
+    erase_all(); memset(fl, 0x00, sizeof fl);    /* all dirty */
+    lib_w_on = 0; lib_mount();
+    outside = 0; lo_touch = ~0ull; hi_touch = 0;
+    lfill(61, 60000);
+    CHECK(lib_wbegin(LIB_LONG_MAX) == LIB_OK && lib_w_first == 0 && lib_w_span == LIB_SECT, "one piece, the whole library");
+    for (off = 0; off < LIB_LONG_MAX; off += 256u)
+        if (lib_wdata(off, lbuf + off % 59904u, LIB_LONG_MAX - off < 256u ? LIB_LONG_MAX - off : 256u) != LIB_OK) break;
+    CHECK(off >= LIB_LONG_MAX, "written to its last byte: %u", off);
+    CHECK(lib_wdata(LIB_LONG_MAX, lbuf, 1) == LIB_BAD && lib_wdata(0xFFFFFF00u, lbuf, 256) == LIB_BAD, "past its end: refused");
+    id = lib_wend("whole");
+    CHECK(id >= 0 && lib_count() == 1 && lib_free() == 0, "committed: %d", id);
+    CHECK(lib_del((uint32_t)id) == LIB_OK, "deleted");
+    for (i = 0; i < LIB_SECT; i++) { fill(i, 4032); CHECK(lib_put("s", buf, 4032) >= 0, "sector-sized piece %u", i); }
+    fill(1, 1);
+    CHECK(lib_put("x", buf, 1) == LIB_FULL && lib_wbegin(1) == LIB_FULL && lib_wbegin(LIB_LONG_MAX + 1u) == LIB_BAD,
+          "full: nothing more, nothing past the end");
+    CHECK(outside == 0, "no erase / write outside the library asked for");
+    CHECK(lo_touch == 0x97000u, "the lowest touched: %llx", (unsigned long long)lo_touch);
+    CHECK(hi_touch == 0xE0000u, "the highest end: %llx (the updater's staging starts at 0xE0000)", (unsigned long long)hi_touch);
+}
+
 int main(void)
 {
     test_6_1_put_remount_newest_first();
@@ -382,6 +417,7 @@ int main(void)
     test_52_4_power_cut_mid_delete();
     test_47_1_long_entries_and_their_run();
     test_47_3_power_cut_mid_long_put();
+    test_61_3_library_stays_in_0x97000_to_0xDFFFF();
     printf("%s\n", fails ? "FAILED" : "ok");
     return fails ? 1 : 0;
 }

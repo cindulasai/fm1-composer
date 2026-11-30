@@ -290,6 +290,70 @@ The gate runs, in order:
   emulated USB, USB audio, a power cut at every flash write, and on-chip timing. Without the emulator or a
   `build/composer.fwsc`, this step prints one `emu e2e: SKIP` line saying which is missing.
 
+## Installing on a real FM-1
+
+> **Status: COMPOSER has never run on a real FM-1.** Everything below is tested in fm1-emu only, and the
+> install itself (the update loader writing the flash) cannot be tested there at all. Install it at your own risk;
+> there is no warranty. The release checklist, what is proven and what is still open: [`../RELEASE.md`](../RELEASE.md).
+
+**What you need.** An FM-1, charged. A USB *data* cable, plugged straight into the computer (no hub). Quit your DAW,
+M-UPGRADE and any browser tab that uses MIDI. For COMPOSER: this repository's Python tools (`tools/fm1_install.py`,
+Felucca's / SLOOP's installer, needs the `mido` and `python-rtmidi` from Quick start). For going back: Chrome or Edge
+(Web MIDI) for [The Firmware Hub](https://thefirmwarehub.com).
+
+**The package.** CI builds `composer.fwsc` on every push to main (GitHub Actions, artifact `composer-fwsc`):
+`gh run download -n composer-fwsc -D build`. It answers the updater as `FM-1_950` and calls itself version 0.0, a
+development build. There is no GitHub release and no Hub listing yet, so the Hub cannot install COMPOSER for you.
+
+**Before you install.** Save your work from the firmware you are on, with that firmware's own backup. COMPOSER keeps
+its library in flash 0x97000-0xDFFFF, where Felucca, SLOOP and the firmwares built on them keep their projects:
+COMPOSER does not read their data (it starts with an empty LIBRARY), and its first save writes over it.
+
+**Install** (from this `app` folder, the FM-1 on and connected):
+
+```sh
+../.venv/bin/python tools/fm1_install.py --info               # who is answering: e.g. FM-1_015 (M-VAVE's V15)
+../.venv/bin/python tools/fm1_install.py build/composer.fwsc  # about a minute; never unplug while it writes
+```
+
+The installer asks the running firmware to start the package's update loader, feeds the loader the package, then
+waits for the restart and checks that `FM-1_950` answers. If the install is cut off, the FM-1 stays in update mode:
+run the same command again and it finishes.
+
+**First checks, in this order.**
+1. *The rescue, before anything else:* switch off, hold **OCT-** alone and switch on. The screen says
+   `COMPOSER USB RESCUE`, `CONNECT USB`, `OPEN THE INSTALLER`, `AUDIO OFF`, and `fm1_install.py --info` shows
+   `FM-1_000`. Switch off and on (no keys) to leave it. If this does not work, do not keep COMPOSER on the FM-1:
+   go back to stock (below) while it still starts.
+2. The start screen, then LIBRARY; push a piece (`./fm1c push song.f1p`), PLAY it, and hear it.
+3. Switch off and on: the piece is still in LIBRARY.
+
+**If COMPOSER does not start.**
+- Hold **OCT-** alone while you switch on: the USB rescue above. Audio, settings and your library are never
+  touched there; it only waits for an installer (COMPOSER again, or any other firmware).
+- On its own: if COMPOSER resets twice in a row within 30 s of starting, the third start is the USB rescue; if the
+  rescue itself resets, the FM-1 goes to the chip's ROM download mode (it shows up on the computer as
+  `WL82 UBOOT1.00`). Both are tested in host unit tests (`tests/bootguard_test.c`) and the OCT- rescue in fm1-emu
+  (`test_61_2`), not on hardware. The rescue is part of COMPOSER, not a second copy of the firmware: it needs
+  COMPOSER's start-up code to be intact.
+- If no installer finds the FM-1: follow The Firmware Hub's [FM-1 rescue guide](https://thefirmwarehub.com/tools/rescue/)
+  (ROM download mode, M-Flasher / Unbricker, the FM-1 Transporter). The Hub says the chip's ROM bootloader cannot be
+  overwritten by any firmware. COMPOSER has no OCT- + OCT+ download-mode shortcut (Felucca and SLOOP have one); the
+  Hub's "Send the FM-1 to its bootloader" SysEx works while COMPOSER runs (`usb.c`), untested on hardware.
+
+**Going back to stock, or to another firmware.** First keep your pieces: `./fm1c pull ID -o piece.f1p` for each
+(`./fm1c list`). Then any of these, as for the other community firmwares (from the Hub's pages and SLOOP's README;
+none tried with COMPOSER on hardware):
+- The Firmware Hub in Chrome or Edge: **Connect FM-1**, then **Back to official V15** (M-VAVE's file, checked byte
+  for byte) or **Install** on any listed firmware.
+- M-VAVE's M-UPGRADE with M-VAVE's official `FM-1.fwsc`.
+- `tools/fm1_install.py OTHER.fwsc` with another firmware's package.
+- If the running COMPOSER is not found by them: the OCT- rescue, then install from the rescue (the Hub: "Stuck
+  FM-1: hold OCT- while switching it on, then install again").
+
+COMPOSER answers the updater's identity query while running (`FM-1_950`, tested in fm1-emu) and starts an update
+with the same code as Felucca's (`ota.c`); the update itself has never been run.
+
 ## Credits and licence
 
 GPL-3.0-only, see `../LICENSING.md`. COMPOSER is built on these:

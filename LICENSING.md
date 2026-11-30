@@ -1,5 +1,7 @@
 # Licensing
 
+Paths below are under `app/` unless they say otherwise.
+
 Dinghy is free software under the GNU General Public License, version 3 only (`GPL-3.0-only`, full text in
 `LICENSE`). You may use, study, change and share it. If you give someone a firmware built from it, give them its
 complete source under the same licence too.
@@ -24,15 +26,16 @@ complete source under the same licence too.
 | SLOOP's SAMPLE engine `engines/eng_sample.c`, its generator `tools/gen_samples.py` and `tools/sampleio.py` (COMPOSER v11; SLOOP's user sample slots cut) | GPL-3.0-only, Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments, as [SLOOP](https://github.com/isod89/sloop-fm1) ships them | `firmware/SLOOP-PROVENANCE.md` |
 | The PIANO, STRINGS and HORNS samples: `assets/samples-cc0/` (SLOOP's CC0 sets PIANO, STRGS, HORNS, byte for byte), IMA ADPCM in `engines/felucca_samples.h`: the grand piano from VCSL, the violin + viola sections and trumpet + trombone from VSCO-2 CE (Versilian Studios, Sam Gossner) | CC0 1.0 (public domain) | `assets/samples-cc0/ATTRIBUTION.txt` (every file and its source); none of the Hügelton Sample Pack (all rights reserved) is in this tree |
 | SoundCraft's DSP crate (EQ, compressor, reverb, pan law: Studio's mixer), copied unchanged into `app/studio/engine/crates/soundcraft-dsp/` | MIT OR Apache-2.0 | `app/studio/engine/crates/soundcraft-dsp/LICENSE-MIT`, `LICENSE-APACHE`, `PROVENANCE.md` |
-| SLOOP's SAMPLE engine `engines/eng_sample.c`, its generator `tools/gen_samples.py` and `tools/sampleio.py` (COMPOSER v11; SLOOP's user sample slots cut) | GPL-3.0-only, Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments, as [SLOOP](https://github.com/isod89/sloop-fm1) ships them | `firmware/SLOOP-PROVENANCE.md` |
-| The PIANO, STRINGS and HORNS samples: `assets/samples-cc0/` (SLOOP's CC0 sets PIANO, STRGS, HORNS, byte for byte), IMA ADPCM in `engines/felucca_samples.h`: the grand piano from VCSL, the violin + viola sections and trumpet + trombone from VSCO-2 CE (Versilian Studios, Sam Gossner) | CC0 1.0 (public domain) | `assets/samples-cc0/ATTRIBUTION.txt` (every file and its source); none of the Hügelton Sample Pack (all rights reserved) is in this tree |
 | Terminus font 8x16 (ter-u16n), rendered into `firmware/gen/felucca_font.h` | SIL OFL 1.1 | `assets/fonts/Terminus-LICENSE.txt` |
+| Inter (The Inter Project Authors), rendered into `firmware/gen/ui_font.h` (COMPOSER's screens) by `tools/gen_ui_font.py` from `tools/fonts/InterVariable.ttf` | SIL OFL 1.1 | `tools/fonts/OFL.txt` |
+| msfa, the 6-operator FM core of Dexed, ported to C in `engines/fm6_core.c` (SLOOP's FM6 engine) | Apache-2.0 | `engines/LICENSE-Apache-2.0-msfa.txt`, the file's own header |
+| fm1-emu (Joakim Eriksson): not in this tree or the firmware; used for testing and downloaded into `studio/web/emu/` for Studio's page | MIT | `studio/web/emu/LICENSE` (comes with the download) |
 | JieLi AC79 SDK: `uboot.boot`, `cfg_tool.bin`, `eq_cfg_hw.bin` are read from your SDK checkout at build time and placed in the package; no SDK files are in this tree | Apache-2.0 | <https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK> |
 
 ## The logo
 
-`assets/logo.svg` / `logo.png` carry the designburg signet: Copyright (C) designburg, all rights reserved, not under
-the GPL. It marks Dinghy itself; a fork uses its own logo.
+Dinghy's designburg signet (all rights reserved, not under the GPL) is not in this tree and not in COMPOSER's
+firmware; COMPOSER draws its own mark.
 
 ## Trademarks
 
