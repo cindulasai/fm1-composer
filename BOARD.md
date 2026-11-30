@@ -68,6 +68,7 @@
 | US-66 | GENERATE / SURPRISE on NEW SONG | 19 | done-self | 0 |
 | US-67 | Another song in one press | 20 | done-self | 0 |
 | US-68 | LIBRARY: browse and pick songs at a glance | 21 | done-self | 0 |
+| US-69 | MIDI out of the playing piece | 22 | todo | 0 |
 
 ## Impediments
 - US-14, US-15: done-self: v3 Adversary FAILs were on criteria replaced by v4 (US-16, US-17, done); their remaining criteria (14.4 key file, 14.5 server, 15.5 emulator pin) were not re-reviewed fresh
