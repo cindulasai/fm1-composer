@@ -241,4 +241,4 @@ ui (`app/firmware/src/composer.c`, `ui.c`) — app_main/app_audio; screens LIBRA
 - v16 — longer songs: pieces up to the library's free space, received into and streamed from flash, sent whole by fm1c / Studio (US-47–US-49; decision 71) — verified (self: Adversary paused, decision 86)
 - v17 — the COMPOSER firmware's look: clean, friendly, every control's meaning on screen (US-55) — verified (self: Adversary paused, decision 86)
 - v18 — UNISON and note priority per part (US-60) — verified (self: Adversary paused, decision 86)
-- v19 — SURPRISE on the FM-1: songs composed on the device (US-65–US-66)
+- v19 — SURPRISE on the FM-1: songs composed on the device (US-65–US-66) — verified (self: Adversary paused, decision 86)
