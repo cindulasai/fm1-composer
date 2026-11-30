@@ -47,6 +47,7 @@ static void lv_apply(void);
 #define PL_SWITCH() lv_apply()
 #include "player.c"
 #include "edit.c"
+#include "gen.c"                                /* US-65: the composer (text2midi's, in C) */
 #include "steps.c"
 static void lib_tidy_say(void);
 #define LIB_HOLD() player_playing()             /* (US-63) no tidying while music plays */
@@ -442,11 +443,10 @@ static void lv_poll(uint32_t playing)
 }
 
 /* open library entry i: copy it to RAM (or its head: streamed), check it, load the player, apply the saved choices */
+static void piece_opened(uint32_t id);
 static int open_piece(uint32_t i)
 {
     const lib_entry_t *e = lib_entry(i);
-    const pref_t *pf;
-    uint32_t ch;
     int n;
     if (!e) return -1;
     if (mac_e || mac_s) { mac_e = 0; mac_s = 0; player_macros(0, 0); }   /* (US-45) a new piece: no macros */
@@ -461,8 +461,17 @@ static int open_piece(uint32_t i)
         set_status("CANNOT READ THIS PIECE");
         return -1;
     }
+    piece_opened(e->id);
+    return 0;
+}
+
+/* a piece just loaded into the player (from the library: id, its saved choices applied; else 0xFFFFFFFF, none) */
+static void piece_opened(uint32_t id)
+{
+    const pref_t *pf;
+    uint32_t ch;
     late_seen = 0;
-    loaded_id = e->id;
+    loaded_id = id;
     lk_keys_off();
     lk_midi_off();
     lk_open(&pl_v);
@@ -470,7 +479,7 @@ static int open_piece(uint32_t i)
     edited = discard = 0;
     ed_tick = 0;
     rm_ask = 0;
-    pf = pref_find(e->id);
+    pf = id != 0xFFFFFFFFu ? pref_find(id) : 0;
     post(SC_ALL_OFF, 0, 0, 0);
     for (ch = 0; ch < PIECE_MAX_CH; ch++) {      /* (piece_view: unused channels are OTHER, default sound, volume 0) */
         uint32_t s = pf ? pf->sound[ch] : pl_v.ch[ch].sound;
@@ -481,7 +490,7 @@ static int open_piece(uint32_t i)
         post(SC_LEVEL, ch, pl_v.ch[ch].vol, pl_v.ch[ch].pan);
     }
     {
-        const fxpref_t *fp = fxpref_find(e->id);
+        const fxpref_t *fp = id != 0xFFFFFFFFu ? fxpref_find(id) : 0;
         uint32_t k;
         for (ch = 0; ch < PIECE_MAX_CH; ch++) {
             if (fp) for (k = 0; k < FX_N; k++) fxv[ch][k] = (uint8_t)fx_clamp(k, fp->v[ch][k]);
@@ -498,7 +507,6 @@ static int open_piece(uint32_t i)
     set_tempo(tempo_x10);
     for (ch = 0; ch < PIECE_NAME + 1u; ch++) title[ch] = pl_v.name[ch];
     sel = 0;
-    return 0;
 }
 
 /* LIBRARY: ARP adds the selected piece, GLO clears the set */
@@ -1077,19 +1085,30 @@ static void steps_input(uint32_t pressed, uint32_t keys)
 }
 
 /* NEW SONG (US-38, scr 5): KNOB1 the channels (1..8), SELECT picks one, PRESETS its role, KNOB2 the tempo, KNOB3 the
- * bars; PLAY makes the empty piece (saved to the library at once, as NEW n) and opens it in the PLAYER; HOME cancels */
+ * bars; PLAY makes the empty piece (saved to the library at once, as NEW n) and opens it in the PLAYER; HOME cancels.
+ * US-66: KNOB4 a STYLE (EMPTY, then gen.c's 12) and ALGORITHM the key and mood: PLAY then composes the piece (gen.c,
+ * text2midi's composer) and opens it in the PLAYER, playing, not saved (an edit: SAVE keeps it, as "STYLE seed");
+ * GLO, SURPRISE, picks the style, key, mood and tempo too. Over a piece not saved: PLAY / GLO again to replace it */
 static const uint8_t NS_ROLES[PIECE_MAX_CH] = {ROLE_DRUMS, ROLE_BASS, ROLE_CHORDS, ROLE_LEAD, ROLE_PAD, ROLE_ARP,
                                                ROLE_COUNTER, ROLE_PERC};
 static ns_t ns;
 static char ns_name[PIECE_NAME + 1];
+static char ns_msg[40];
+static uint32_t ns_ask, gen_rs = 0x2F6B3A91u;
+static void ns_style_name(void) { ns.style_name = ns.style ? gen_style_name(ns.style - 1u) : "EMPTY"; }
+static void ns_hint(void) { set_status(ns.style ? "PLAY COMPOSES  GLO SURPRISE" : "PLAY MAKES IT  HOME CANCELS"); }
 static void newsong_open(void)
 {
     uint32_t i;
-    ns.n = 4u; ns.sel = 0; ns.tempo_x10 = 1200u; ns.bars = 8u;
-    for (i = 0; i < PIECE_MAX_CH; i++) ns.role[i] = NS_ROLES[i];
+    if (!ns.style) {                            /* (US-66: a style's set-up is kept, to compose again from it) */
+        ns.n = 4u; ns.sel = 0; ns.tempo_x10 = 1200u; ns.bars = 8u;
+        for (i = 0; i < PIECE_MAX_CH; i++) ns.role[i] = NS_ROLES[i];
+    }
+    ns_style_name();
+    ns_ask = 0;
     scr = 5u;
     dirty = D_ALL;
-    set_status("PLAY MAKES IT  HOME CANCELS");
+    ns_hint();
 }
 static int ns_taken(const char *nm)            /* a library piece of this name? */
 {
@@ -1100,6 +1119,71 @@ static int ns_taken(const char *nm)            /* a library piece of this name? 
         if (e && e->name[k] == nm[k]) return 1;
     }
     return 0;
+}
+static uint32_t ns_rand(void)
+{
+    gen_rs ^= fm1_ms * 2654435761u;
+    gen_rs ^= gen_rs << 13; gen_rs ^= gen_rs >> 17; gen_rs ^= gen_rs << 5;
+    return gen_rs;
+}
+/* compose the piece the knobs describe (surprise: their style, key, mood and tempo picked first) and play it */
+static void ns_generate(uint32_t surprise)
+{
+    gen_opts_t o;
+    uint32_t seed, bars = 0, i;
+    int n;
+    if (xf_state != XS_IDLE) { set_status("BUSY: A PIECE IS ARRIVING"); return; }   /* (gen.c works in xf_buf) */
+    if ((edited || lv_unsaved) && !discard && !ns_ask) {
+        ns_ask = 1;
+        set_status(surprise ? "UNSAVED: GLO AGAIN TO REPLACE" : "UNSAVED: PLAY AGAIN TO REPLACE");
+        return;
+    }
+    ns_ask = 0;
+    if (surprise) {
+        uint32_t st = ns_rand() % gen_nstyles(), t = gen_style_tempo(st);
+        ns.style = st + 1u;
+        ns.km = ns_rand() % 12u * 2u + (ns_rand() % 4u ? gen_style_mood(st) : 1u - gen_style_mood(st));
+        ns.tempo_x10 = (uint32_t)clampi((int32_t)t + (int32_t)(ns_rand() % 21u) - 10, 40, 240) * 10u;
+        ns_style_name();
+    }
+    seed = ns_rand() % 10000u;
+    __builtin_memset(&o, 0, sizeof o);
+    o.style = (uint8_t)(ns.style - 1u);
+    o.mood = (uint8_t)(ns.km & 1u);
+    o.key = (uint8_t)(ns.km / 2u);
+    o.tempo = (uint16_t)(ns.tempo_x10 / 10u);
+    o.bars = (uint16_t)ns.bars;
+    o.parts = (uint8_t)ns.n;
+    for (i = 0; i < ns.n; i++) o.role[i] = ns.role[i];
+    o.work = xf_buf;
+    o.work_len = sizeof xf_buf;
+    if (mac_e || mac_s) { mac_e = 0; mac_s = 0; player_macros(0, 0); }
+    player_stop();
+    while (player_playing()) platform_poll();
+    if (set_take != SET_NONE || set_on) { set_take = SET_NONE; set_on = 0; pl_loop = 1; }
+    long_nx_len = 0;
+    if (pl_nx) player_next(0, 0, 0, 0);
+    long_id = long_ids[long_at] = LONG_NONE;
+    n = gen_song_bars(&o, seed, play_buf, sizeof play_buf, &bars);
+    if (n < 0 || piece_check(play_buf, (uint32_t)n) || player_load(play_buf)) {
+        edit_blank(play_buf, ns.n, ns.role, ns.tempo_x10, ns.bars * PIECE_PPQ * 4u, "NEW");   /* (play_buf was its
+                                                 * scratch: an empty piece in the player; the library is untouched) */
+        player_load(play_buf);
+        piece_opened(0xFFFFFFFFu);
+        lv_unsaved = 0;
+        set_status(n == GEN_EEMPTY ? "NOTHING TO PLAY: ADD A PART" : "COULD NOT COMPOSE IT");
+        return;
+    }
+    piece_opened(0xFFFFFFFFu);
+    edited = 1;                                 /* (not in the library: an edit, kept by SAVE, asked about by HOME) */
+    discard = 0;
+    lv_unsaved = 0;
+    scr = 1;
+    player_play();
+    ui_fmt(ns_msg, sizeof ns_msg, "%s %s %s %u BPM %u BARS", gen_style_name(o.style), NS_KEY[o.key], o.mood ? "MIN" : "MAJ",
+           (uint32_t)o.tempo, bars);
+    set_status(ns_msg);
+    dirty = D_ALL;
 }
 static void newsong_input(uint32_t pressed)
 {
@@ -1117,7 +1201,21 @@ static void newsong_input(uint32_t pressed)
     }
     if ((d = fm1_enc_take(ENC_KNOB2)) != 0) { ns.tempo_x10 = (uint32_t)clampi((int32_t)ns.tempo_x10 + d * 10, 400, 2400); dirty |= D_HEAD; }
     if ((d = fm1_enc_take(ENC_KNOB3)) != 0) { ns.bars = (uint32_t)clampi((int32_t)ns.bars + d, 1, 64); dirty |= D_HEAD; }
-    if (pressed & 1u << BTN_HOME) { scr = 0; dirty = D_ALL; status = ""; return; }
+    if ((d = fm1_enc_take(ENC_KNOB4)) != 0) {  /* STYLE: its own tempo and mood come with it */
+        uint32_t st = (uint32_t)clampi((int32_t)ns.style + d, 0, (int32_t)gen_nstyles());
+        if (st != ns.style && st) { ns.tempo_x10 = gen_style_tempo(st - 1u) * 10u; ns.km = (ns.km & ~1u) | gen_style_mood(st - 1u); }
+        ns.style = st;
+        ns_style_name();
+        ns_hint();
+        dirty |= D_HEAD | D_LIST;
+    }
+    if ((d = fm1_enc_take(ENC_ALGORITHM)) != 0) {   /* the key and mood: C MAJ, C MIN, C# MAJ .. B MIN */
+        int32_t k = ((int32_t)ns.km + d) % 24;
+        ns.km = (uint32_t)(k < 0 ? k + 24 : k);
+        dirty |= D_LIST;
+    }
+    if (pressed & 1u << BTN_HOME) { scr = 0; dirty = D_ALL; status = ""; ns_ask = 0; return; }
+    if ((pressed & 1u << BTN_GLO) || ((pressed & 1u << BTN_PLAY) && ns.style)) { ns_generate(!(pressed & 1u << BTN_PLAY)); return; }
     if (pressed & 1u << BTN_PLAY) {
         uint32_t k, len;
         int32_t id;

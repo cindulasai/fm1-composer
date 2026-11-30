@@ -197,8 +197,10 @@ static void ui_splash(const char *ver)
     u_end();
 }
 
-/* NEW SONG (US-38): the set-up of an empty piece */
-typedef struct { uint32_t n, sel, tempo_x10, bars; uint8_t role[PIECE_MAX_CH]; const char *status; } ns_t;
+/* NEW SONG (US-38): the set-up of an empty piece; US-66: or of one composed here (style: 0 EMPTY, else gen.c's
+ * style + 1; km: key * 2 + mood) */
+typedef struct { uint32_t n, sel, tempo_x10, bars, style, km; uint8_t role[PIECE_MAX_CH]; const char *status, *style_name; } ns_t;
+static const char *const NS_KEY[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
 static void ui_newsong(uint32_t dirty, const ns_t *s)
 {
     char b[40], t[8], br[8], nn[8];
@@ -210,7 +212,8 @@ static void ui_newsong(uint32_t dirty, const ns_t *s)
     }
     if (dirty & (D_ALL | D_LIST | D_HEAD)) {
         u_begin(0, 28, 240, 22, C_BG);
-        ui_fmt(b, sizeof b, "%u CHANNEL%s", s->n, s->n == 1u ? "" : "S");
+        if (s->style) ui_fmt(b, sizeof b, "%u PART%s  %s %s", s->n, s->n == 1u ? "" : "S", NS_KEY[s->km / 2u % 12u], s->km & 1u ? "MIN" : "MAJ");
+        else ui_fmt(b, sizeof b, "%u CHANNEL%s", s->n, s->n == 1u ? "" : "S");
         u_text(10, 2, 220, &UI_M, b, C_TXT, 0);
         u_end();
         for (i = 0; i < PIECE_MAX_CH; i++) {
@@ -227,7 +230,7 @@ static void ui_newsong(uint32_t dirty, const ns_t *s)
         ui_fmt(t, sizeof t, "%u", s->tempo_x10 / 10u);
         ui_fmt(br, sizeof br, "%u", s->bars);
         {
-            const char *const lab[4] = {"PARTS", "TEMPO", "BARS", ""}, *const val[4] = {nn, t, br, ""};
+            const char *const lab[4] = {"PARTS", "TEMPO", "BARS", "STYLE"}, *const val[4] = {nn, t, br, s->style_name};
             u_knobs(lab, val);
         }
     }

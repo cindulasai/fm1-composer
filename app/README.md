@@ -117,7 +117,7 @@ python3 -m http.server -d site 8000 # then open http://127.0.0.1:8000/
 | --- | --- | --- |
 | LIBRARY | SELECT | moves through the pieces, newest first |
 | | PLAY | opens the piece and plays it |
-| | SAVE | NEW SONG: a set-up screen for an empty piece. KNOB1 the channels (1 to 8, default 4: DRUMS, BASS, CHORDS, LEAD), SELECT picks one, PRESETS its role (its sound: the role's own, changed in PLAYER as in any piece), KNOB2 the tempo (40 to 240 BPM, default 120), KNOB3 the length (1 to 64 bars, default 8). PLAY makes it, saved at once as `NEW 1` (`NEW 2`… when the name is taken), and opens it in PLAYER: fill it with STEPS, REC or EDIT. HOME cancels: nothing is made. A full library says `LIBRARY FULL` and makes nothing |
+| | SAVE | NEW SONG: a set-up screen for an empty piece. KNOB1 the channels (1 to 8, default 4: DRUMS, BASS, CHORDS, LEAD), SELECT picks one, PRESETS its role (its sound: the role's own, changed in PLAYER as in any piece), KNOB2 the tempo (40 to 240 BPM, default 120), KNOB3 the length (1 to 64 bars, default 8). PLAY makes it, saved at once as `NEW 1` (`NEW 2`… when the name is taken), and opens it in PLAYER: fill it with STEPS, REC or EDIT. HOME cancels: nothing is made. A full library says `LIBRARY FULL` and makes nothing. KNOB4 is the STYLE: EMPTY (the above), or one of 12 styles to compose a song on the FM-1 (below): ALGORITHM then picks the key and mood (C MAJ … B MIN), PLAY composes it and GLO (SURPRISE) picks the style, key, mood and tempo too |
 | | ARP | adds the selected piece to the **setlist** (up to 16; the same piece may come more than once): `SET 3: name` |
 | | SEQ | plays the setlist: each piece takes over at the end of the one before, with no gap (`SET 2/3 name`); the last plays once, then `SET DONE`. STOP, HOME or a piece pushed meanwhile ends it; SEQ again starts from the top. Kept across power-off; a piece deleted from the library leaves the set |
 | | GLO | clears the setlist (`SET CLEARED`) |
@@ -198,6 +198,17 @@ STEPS shows the 8 channels across 16 steps (one page of four): a note starting i
 note sounding on from an earlier step dimmer, the cursor framed white. Under the grid: the cursor's step and its notes
 (`STEP 5  E4 G4`), the channel's loop and swing; the knob bar: the part, the step's length and velocity, the loop. The steps are the piece's own notes from the section's start
 (no separate patterns): what STEPS changes, EDIT shows, and the other way round.
+
+**Composing on the FM-1.** NEW SONG can compose a whole song with no computer: turn KNOB4 to a style (POP, ROCK,
+HOUSE, TECHNO, TRAP, BOOMBAP, LOFI, FUNK, JAZZ, REGGAE, BOSSA, CINEMA; its tempo and mood come with it), set the key
+and mood (ALGORITHM), the parts and their roles (KNOB1, SELECT, PRESETS: up to 8), the tempo and the length (up to
+64 bars), and press PLAY. GLO (SURPRISE) picks the style, key, mood and tempo for you. The song opens in PLAYER,
+playing, named after its style and seed (`TECHNO 4821`); the footer says what was made (`TECHNO A MIN 130 BPM 8
+BARS`). It is not saved until you press SAVE (HOME asks first, as for any edit); press PLAY or GLO again on NEW SONG
+for another. The composer is text2midi's own, ported to C (`firmware/src/gen.c`, SPEC decision 93): for the same
+choices and seed it makes the same notes, byte for byte, as Studio does (`tools/tests/test_gen.py`). Limits: a song
+is at most 32 KB (a very busy one is made a few bars shorter), only major or minor, and no words to describe it.
+Tested in host mode and against Studio on a computer only; it has not yet run on a real FM-1.
 
 The player shows each channel's role (LEAD, BASS, DRUMS…), its sound and M / S, with the position as
 bar:beat. There are 138 sounds: 40 from six Felucca engines plus COMPOSER's own drum kits, then SLOOP's (copied

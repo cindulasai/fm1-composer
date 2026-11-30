@@ -287,7 +287,7 @@ enum { BF_ROOT_HOLD, BF_ROOT_EIGHTHS, BF_KICK_LOCK, BF_WALKING, BF_OCTAVE_BOUNCE
 enum { CF_SUSTAIN, CF_STABS, CF_STRUM, CF_COMPING, CF_BROKEN, CF_DRONE };
 enum { AS_UP, AS_DOWN, AS_UPDOWN, AS_RANDOM };
 
-static const char *const ROLE_NAME[ROLE_COUNT] = {"lead", "counter", "chords", "pad", "bass", "drums", "percussion",
+static const char *const g_ROLE_NAME[ROLE_COUNT] = {"lead", "counter", "chords", "pad", "bass", "drums", "percussion",
                                                   "arp", "drone", "fx", "other"};
 
 static const t2m_style_t *sty(void) { return &T2M_STYLE[P.style]; }
@@ -419,10 +419,10 @@ static int resolve(const gen_opts_t *o, uint32_t bars)
         static const int8_t REG[10][2] = {{60, 88}, {55, 79}, {48, 76}, {48, 76}, {28, 52}, {0, 127}, {0, 127},
                                           {60, 96}, {36, 60}, {60, 96}};
         int32_t lo = REG[role][0] + pal->shift, hi = REG[role][1] + pal->shift;
-        g_cpy(t->id, ROLE_NAME[r]);
+        g_cpy(t->id, g_ROLE_NAME[r]);
         for (j = 0; j < i; j++)                 /* unique_ids: a repeat gets _2, _3 .. */
             if (g_eq(P.tr[j].id, t->id)) {
-                char *p = t->id + g_len(ROLE_NAME[r]);
+                char *p = t->id + g_len(g_ROLE_NAME[r]);
                 p[0] = '_';
                 if (n >= 10) { p[1] = (char)('0' + n / 10); p[2] = (char)('0' + n % 10); p[3] = 0; }
                 else { p[1] = (char)('0' + n); p[2] = 0; }
@@ -1146,7 +1146,7 @@ static void arp(uint32_t ti, uint32_t si, nl_t *out)
 }
 
 /* --------------------------------------------------------------------------------------------- parts/fx.rs */
-static void fx(uint32_t ti, uint32_t si, nl_t *out)
+static void g_fx(uint32_t ti, uint32_t si, nl_t *out)
 {
     const trk_t *t = &P.tr[ti];
     const sec_t *s = &P.sec[si];
@@ -1259,7 +1259,7 @@ static int write_cell(uint32_t ti, uint32_t si, nl_t *l, uint8_t *scratch_end)
         break;
     }
     case ROLE_ARP: arp(ti, si, l); break;
-    case ROLE_FX: fx(ti, si, l); break;
+    case ROLE_FX: g_fx(ti, si, l); break;
     }
     return l->err ? GEN_EFULL : 0;
 }
@@ -1471,12 +1471,12 @@ static uint32_t role_of(const trk_t *t, uint32_t src)
     char name[48];
     uint32_t i, r;
     if (src == 9) return ROLE_DRUMS;
-    for (r = 0; r < ROLE_COUNT; r++) if (g_eq(t->id, ROLE_NAME[r])) return r;
+    for (r = 0; r < ROLE_COUNT; r++) if (g_eq(t->id, g_ROLE_NAME[r])) return r;
     g_cpy(name, t->id);
     g_cat(name, " \xE2\x80\x93 ");
     g_cat(name, T2M_INST[t->inst].id);
     for (i = 0; i < 15; i++)
-        if (g_has(name, KW[i][0])) for (r = 0; r < ROLE_COUNT; r++) if (g_eq(KW[i][1], ROLE_NAME[r])) return r;
+        if (g_has(name, KW[i][0])) for (r = 0; r < ROLE_COUNT; r++) if (g_eq(KW[i][1], g_ROLE_NAME[r])) return r;
     return T2M_INST[t->inst].role;
 }
 static int32_t tick96(int32_t t) { return (t * 96 + 480) / 960; }

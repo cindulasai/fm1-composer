@@ -74,7 +74,7 @@ def test_55_2_the_knob_bar_names_what_each_knob_sets_and_follows_it(tmp_path):
             "4-edit": [("GRID", "1/16"), ("LENGTH", "1/16"), ("VEL", "100"), ("NOTE", "NEW")],
             "5-steps": [("PART 1", "LEAD"), ("LENGTH", "1"), ("VEL", "100"), ("LOOP", "OFF")],
             "6-keys": [("PART 1", "LEAD"), ("TEMPO", "108"), ("SCALE", "MAJ"), ("ROOT", "D")],
-            "7-newsong": [("PARTS", "4"), ("TEMPO", "120"), ("BARS", "8"), ("", "")]}
+            "7-newsong": [("PARTS", "4"), ("TEMPO", "120"), ("BARS", "8"), ("STYLE", "EMPTY")]}
     for shot, k in want.items():
         assert knobs(log, *window(shots, shot)) == k, (shot, knobs(log, *window(shots, shot)))
     lines, t = push(100, piece("knobs", 4, 4, 1000))
