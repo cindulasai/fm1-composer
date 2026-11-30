@@ -195,12 +195,13 @@ export function complete(text, salt = '') {
     else if (w) { head = w.word.slice(m[1].length); }
   }
   const done = base + head, a = analyse(done);
-  const adds = [0, 1, 2, 3].map((i) => {
+  const uniq = [];                     // four different ideas: a duplicate is drawn again (bounded), so 51.3's three buttons always come
+  for (let i = 0; uniq.length < 4 && i < 32; i++) {
     const p = plan(a, rng(`${salt}|${text}|${i}`));
     const c = nextChunks(a, p)[0];
-    return fit(text.slice(0, text.length - replace), head + join(done, c));
-  });
-  const uniq = [...new Set(adds.filter(Boolean))];
+    const add = fit(text.slice(0, text.length - replace), head + join(done, c));
+    if (add && !uniq.includes(add)) uniq.push(add);
+  }
   return { replace, head, add: uniq[0] ?? '', alts: uniq.slice(1, 4) };
 }
 

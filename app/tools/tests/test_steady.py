@@ -68,3 +68,18 @@ def test_57_2_no_fixed_delay_synchronizes_the_steady_tests():
     assert fixed_waits("__import__('time').sleep(3)\n") == [(1, "sleep")]
     assert fixed_waits("f.wait_for_function('() => ok()', timeout=300)\n") == [(1, "wait_for_function(timeout=300)")]
     assert fixed_waits("while time.time() < end:\n    if done():\n        break\n    time.sleep(0.1)\n") == []
+
+
+def test_57_1_three_ideas_whatever_the_pages_salt():
+    """51.3's three idea buttons come for every salt, not most: duplicates among the drawn ideas are drawn again"""
+    import shutil, subprocess
+    node = shutil.which("node")
+    assert node, "node (it builds text2midi's window) is needed"
+    muse = (Path(__file__).resolve().parents[2] / "studio/t2m-ui/studio/muse.js").as_uri()
+    js = ("const m = await import(process.argv[1]); let bad = [];"
+          "for (const t of ['rainy night', 'lofi', 'sad jazz with a clarinet', 'x']) for (let i = 0; i < 2000; i++) {"
+          "  const s = m.complete(t, `s${i}|0`); if (s.alts.length !== 3 || new Set([s.add, ...s.alts]).size !== 4) bad.push([t, i, s]); }"
+          "console.log(JSON.stringify(bad.slice(0, 3)), bad.length);")
+    out = subprocess.run([node, "--input-type=module", "-e", js, muse], capture_output=True, text=True, timeout=120)
+    assert out.returncode == 0, out.stderr[-800:]
+    assert out.stdout.strip().endswith(" 0"), out.stdout[-800:]
