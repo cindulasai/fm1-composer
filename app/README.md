@@ -248,13 +248,15 @@ names both sizes; the FM-1 itself says `library full`) and nothing is kept, nor 
 short. `fm1c convert` / `compose` and Studio's Send make such a piece whole: a 10-minute, 8-part arrangement is one
 .f1p over 32 KB, no notes cut. Such a piece plays streamed from flash: PLAYER shows `PLAY ONLY` beside its name, and
 sections, mutes, solos, tempo and the macros work as for any piece, but EDIT, STEPS, REC, voice / glide and adding or
-removing a channel say `TOO LONG TO EDIT: PLAY ONLY` and change nothing. A live send takes over from it as usual. If
-the stream ever falls behind, a note sounds late (never a wrong one) and the footer says `STREAM LATE <n>`.
+removing a channel say `TOO LONG TO EDIT: PLAY ONLY` and change nothing. A live send takes over from it as usual, and
+in a setlist it plays in its turn like any other piece, before or after a short one or another long one: it takes over
+at the last bar line of the piece before (after another long piece its first notes may come a moment late, well under
+a tick on the device). A long piece in the set that can no longer be read is `SKIPPED name`. If the stream ever falls behind, a note sounds late (never a wrong one) and the footer says `STREAM LATE <n>`.
 
 ## Limits, measured
 
 - A piece: up to 8 channels, 999 bars, 96 ticks per quarter; to edit, 32 KB (about 5,000 notes). Longer pieces,
-  up to the whole library (291 KB), go to the library (`fm1c push`, up to its free space), not yet played; only MIDI
+  up to the whole library (291 KB), go to the library (`fm1c push`, up to its free space) and play streamed; only MIDI
   past that is cut, and fm1c reports it.
 - The library: 292 KB of the FM-1's flash, every piece whole-sector (4 KB) aligned. A power cut during a
   push or a save never leaves a broken piece: you have the library as it was before, or with the new piece.

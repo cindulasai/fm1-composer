@@ -50,8 +50,8 @@ def studio(browser, studio_url):
     """open(key, script, query) -> (page, calls); script: what the fake AI does for each request, in order"""
     ctxs = []
 
-    def open_(key="test-key", script=(), query="", routes=None, init=None):
-        ctx = browser.new_context(accept_downloads=True)
+    def open_(key="test-key", script=(), query="", routes=None, init=None, context=None):
+        ctx = browser.new_context(accept_downloads=True, **(context or {}))     # context: e.g. a phone's (US-59)
         ctxs.append(ctx)
         if init:
             ctx.add_init_script(init)

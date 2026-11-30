@@ -118,32 +118,78 @@ $('#send').addEventListener('click', async () => {
   }
 });
 
-// the divider between the two windows (US-53): drag, arrow keys, double-click resets; remembered in this browser
+// the divider between the two windows (US-53): drag, arrow keys, double-click resets; remembered in this browser.
+// On a phone (US-59) the windows are one column and the same divider sets text2midi's height instead (% of the screen).
 {
-  const split = document.getElementById('split'), KEY = 'composer-studio.split';
+  const split = document.getElementById('split'), KEY = 'composer-studio.split', KEY_H = 'composer-studio.split-h';
+  const phone = matchMedia('(max-width: 720px), (max-height: 500px) and (max-width: 900px)');   // (style.css's)
+  const main = document.querySelector('main');
   // by default text2midi's side gets room for its list and a whole arrangement (896 px: 232 list + 600 lanes + padding and a scrollbar), within 62–72 %
-  const def = () => Math.max(62, Math.min(72, Math.ceil((896 / Math.max(1, document.querySelector('main').clientWidth)) * 100)));
-  let saved = NaN;
+  const def = () => Math.max(62, Math.min(72, Math.ceil((896 / Math.max(1, main.clientWidth)) * 100)));
+  const DEF_H = 86, LO_H = 40, HI_H = 95;
+  let saved = NaN, savedH = NaN;
   const set = (p, keep = true) => {
     p = Math.max(35, Math.min(80, Math.round(p)));
-    document.querySelector('main').style.setProperty('--split', `${p}%`);
-    split.setAttribute('aria-valuenow', String(p));
+    main.style.setProperty('--split', `${p}%`);
+    if (!phone.matches) split.setAttribute('aria-valuenow', String(p));
     if (keep) { saved = p; try { localStorage.setItem(KEY, String(p)); } catch { /* private window: not remembered */ } }
   };
-  try { saved = parseFloat(localStorage.getItem(KEY)); } catch { /* none */ }
+  const setH = (p, keep = true) => {
+    p = Math.max(LO_H, Math.min(HI_H, Math.round(p)));
+    main.style.setProperty('--split-h', String(p));
+    if (phone.matches) split.setAttribute('aria-valuenow', String(p));
+    if (keep) { savedH = p; try { localStorage.setItem(KEY_H, String(p)); } catch { /* not remembered */ } }
+  };
+  const mode = () => {                         // the divider's own words for the layout it is in
+    const ph = phone.matches;
+    split.setAttribute('aria-orientation', ph ? 'horizontal' : 'vertical');
+    split.setAttribute('aria-label', ph ? 'Resize the text2midi window' : 'Resize the two windows');
+    split.setAttribute('aria-valuemin', String(ph ? LO_H : 35));
+    split.setAttribute('aria-valuemax', String(ph ? HI_H : 80));
+    split.setAttribute('aria-valuenow', ph ? String(Math.round(parseFloat(main.style.getPropertyValue('--split-h')) || DEF_H))
+                                          : String(parseInt(main.style.getPropertyValue('--split'), 10) || def()));
+  };
+  try { saved = parseFloat(localStorage.getItem(KEY)); savedH = parseFloat(localStorage.getItem(KEY_H)); } catch { /* none */ }
   set(Number.isFinite(saved) ? saved : def(), false);
+  setH(Number.isFinite(savedH) ? savedH : DEF_H, false);
+  mode();
+  phone.addEventListener('change', mode);
   addEventListener('resize', () => { if (!Number.isFinite(saved)) set(def(), false); });
-  const at = (e) => { const r = document.querySelector('main').getBoundingClientRect(); return ((e.clientX - r.left) / r.width) * 100; };
-  split.addEventListener('pointerdown', (e) => { split.setPointerCapture(e.pointerId); document.body.classList.add('splitting'); e.preventDefault(); });
-  split.addEventListener('pointermove', (e) => { if (split.hasPointerCapture(e.pointerId)) set(at(e)); });
-  const end = (e) => { if (split.hasPointerCapture?.(e.pointerId)) split.releasePointerCapture(e.pointerId); document.body.classList.remove('splitting'); };
+  const at = (e) => { const r = main.getBoundingClientRect(); return ((e.clientX - r.left) / r.width) * 100; };
+  let grab = null;                             // phone: where the drag began (finger y, height)
+  split.addEventListener('pointerdown', (e) => {
+    split.setPointerCapture(e.pointerId); document.body.classList.add('splitting'); e.preventDefault();
+    grab = { y: e.clientY, h: parseFloat(main.style.getPropertyValue('--split-h')) || DEF_H };
+  });
+  split.addEventListener('pointermove', (e) => {
+    if (!split.hasPointerCapture(e.pointerId)) return;
+    if (phone.matches) { if (grab) setH(grab.h + ((e.clientY - grab.y) / Math.max(1, innerHeight)) * 100); } else set(at(e));
+  });
+  const end = (e) => { if (split.hasPointerCapture?.(e.pointerId)) split.releasePointerCapture(e.pointerId); document.body.classList.remove('splitting'); grab = null; };
   split.addEventListener('pointerup', end);
   split.addEventListener('pointercancel', end);
-  split.addEventListener('dblclick', () => { set(def(), false); saved = NaN; try { localStorage.removeItem(KEY); } catch { /* none */ } });
+  split.addEventListener('dblclick', () => {
+    if (phone.matches) { setH(DEF_H, false); savedH = NaN; try { localStorage.removeItem(KEY_H); } catch { /* none */ } return; }
+    set(def(), false); saved = NaN; try { localStorage.removeItem(KEY); } catch { /* none */ }
+  });
   split.addEventListener('keydown', (e) => {
     const now = +split.getAttribute('aria-valuenow'), step = e.shiftKey ? 10 : 2;
+    if (phone.matches) {
+      const next = { ArrowUp: now - step, ArrowDown: now + step, Home: LO_H, End: HI_H }[e.key];
+      if (next !== undefined) { setH(next); e.preventDefault(); }
+      return;
+    }
     const next = { ArrowLeft: now - step, ArrowRight: now + step, Home: 35, End: 80 }[e.key];
     if (next !== undefined) { set(next); e.preventDefault(); }
   });
 }
 
+// the FM-1 on a phone (US-59): below the piece, folded and unfolded by its heading (folded, it keeps running)
+{
+  const btn = document.getElementById('fm1-toggle'), fm1 = document.getElementById('fm1');
+  btn.addEventListener('click', () => {
+    const open = btn.getAttribute('aria-expanded') !== 'true';
+    btn.setAttribute('aria-expanded', String(open));
+    fm1.classList.toggle('folded', !open);
+  });
+}

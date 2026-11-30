@@ -33,7 +33,14 @@
  * half ahead; the interrupt reads only the windows. An event not there yet (the main loop held up): the channel's
  * notes wait and sound when it comes, late, never wrong; each counts (player_late(): STREAM LATE). After a jump (a
  * section, a loop length's wrap, the piece's start) the main loop fetches the new place on its next pass: those first
- * notes wait too, not counted (decision 87). Editing a streamed piece is the caller's to refuse (play only). */
+ * notes wait too, not counted (decision 87). Editing a streamed piece is the caller's to refuse (play only).
+ *
+ * A streamed next piece (US-58, decision 88): player_next_stream() arms one as player_next() does, its head in RAM.
+ * The switch is the same bar-line switch, made in the interrupt with no flash read. While a RAM piece plays the
+ * windows are idle, so the main loop fills them with the next piece's first events as it arms it: its bar 1 sounds
+ * on time. While a streamed piece plays they are its own: they start again at the switch and the next piece's first
+ * notes wait for the main loop's next pass (as after a jump: not late). A switch to a streamed piece starts a new
+ * window generation, so a main-loop pass the interrupt cut into cannot publish the old piece's events as the new's. */
 #ifndef PL_NOTE_ON
 #define PL_NOTE_ON synth_on
 #define PL_NOTE_OFF synth_off
@@ -111,6 +118,11 @@ static piece_rd_t volatile pl_rd;
 static piece_win_t pl_mw;                       /* (main loop) the snapshots' reads straight from flash */
 static uint8_t pl_jmp[PIECE_MAX_CH];
 static volatile uint32_t pl_late;               /* the interrupt writes: notes that waited for their window */
+/* (US-58) the windows' generation (the interrupt writes: a switch to a streamed piece), each window's (the main loop
+ * writes: the interrupt reads a window only of the current one); the armed piece's reader (0: all in RAM), length */
+static volatile uint32_t pl_gen, pl_wg[PIECE_MAX_CH];
+static piece_rd_t volatile pl_nx_rd;
+static volatile uint32_t pl_nx_len;
 
 /* ---- SLOOP firmware/src/seq.c @ bac9c05, unchanged ---- */
 /* units an odd step starts late: the track's + the global SWING (MPC: 0 = 50 %, 100 = 75 %) */
@@ -147,7 +159,7 @@ static uint32_t pl_get(uint32_t ch, piece_cur_t *cur, piece_note_t *n)
     while (cur->left) {
         uint32_t i = pl_v.ch[ch].nev - cur->left;
         const uint8_t *e;
-        if (i < pl_wlo[ch] || i >= pl_whi[ch]) return 2u;
+        if (pl_wg[ch] != pl_gen || i < pl_wlo[ch] || i >= pl_whi[ch]) return 2u;
         e = pl_win[ch] + i % PL_WN * PIECE_EV;
         cur->left--;
         cur->tick += pc_u16(e);
@@ -186,16 +198,17 @@ static void pl_first(uint32_t ch)
 static void player_stream(void)
 {
     piece_rd_t rd = pl_rd;
-    uint32_t ch;
+    uint32_t ch, g = pl_gen;
     if (!rd) return;
     for (ch = 0; ch < pl_v.nch; ch++) {
         uint32_t nev = pl_v.ch[ch].nev, at = nev - pl_cur[ch].left, b = nev - pl_bcur[ch].left, lo, hi, i, k;
         if (pl_lp[ch] && b <= at && at - b < PL_WEV) at = b;   /* (a loop length within a half: it stays in, wraps never wait) */
         lo = at / PL_WEV * PL_WEV;
         hi = lo + PL_WN < nev ? lo + PL_WN : nev;
-        if (lo < pl_wlo[ch] || lo > pl_whi[ch]) {   /* (it jumped: the window starts again there) */
+        if (pl_wg[ch] != g || lo < pl_wlo[ch] || lo > pl_whi[ch]) {   /* (it jumped, or a new piece: it starts again there) */
             pl_whi[ch] = 0;
             PL_BARRIER();
+            pl_wg[ch] = g;
             pl_wlo[ch] = lo;
             pl_whi[ch] = lo;
         } else {
@@ -289,6 +302,16 @@ static void pl_jump(uint32_t s, uint32_t keep)
     }
 }
 
+/* (streamed) where each channel's events lie in the piece; pl_v shows no events in RAM */
+static void pl_heads(const uint8_t *head)
+{
+    uint32_t ch;
+    for (ch = 0; ch < pl_v.nch; ch++) {
+        pl_wat[ch] = pc_u32(head + PIECE_HDR + ch * PIECE_CHREC + 12u);
+        pl_v.ch[ch].ev = 0;                     /* (in flash: piece_cursor shows RAM readers no notes) */
+    }
+}
+
 /* load a checked piece (stopped only): 0, or -1 while playing. rd: streamed (piece is its head, len its length) */
 static int pl_load(const uint8_t *piece, uint32_t len, piece_rd_t rd)
 {
@@ -299,13 +322,13 @@ static int pl_load(const uint8_t *piece, uint32_t len, piece_rd_t rd)
     piece_view(piece, &pl_v);
     pl_late = 0;
     if (rd) {
-        for (ch = 0; ch < pl_v.nch; ch++) {
-            pl_wat[ch] = pc_u32(piece + PIECE_HDR + ch * PIECE_CHREC + 12u);
-            pl_v.ch[ch].ev = 0;                 /* (in flash: piece_cursor shows RAM readers no notes) */
+        pl_heads(piece);
+        for (ch = 0; ch < PIECE_MAX_CH; ch++) {  /* (all: none keeps what an armed piece once put there) */
             pl_cur[ch].left = pl_v.ch[ch].nev;  /* (the windows from the first event) */
             pl_whi[ch] = 0;
             pl_wlo[ch] = 0;
             pl_jmp[ch] = 0;
+            pl_wg[ch] = pl_gen;
         }
         pl_len = len;
         pl_mw.rd = rd;
@@ -350,20 +373,60 @@ static void player_edited(void)
     PL_BARRIER();
     pl_hold = 0;
 }
-/* live send: arm a checked piece (0: none) to take over at the next bar line, with this tempo and these mutes / solos */
-static void player_next(const uint8_t *piece, uint32_t tempo_x10, uint32_t mute, uint32_t solo)
+static void pl_arm(const uint8_t *piece, uint32_t len, piece_rd_t rd, uint32_t tempo_x10, uint32_t mute, uint32_t solo)
 {
     pl_nx = 0;
     PL_BARRIER();
     pl_nx_tempo = tempo_x10 < 300u ? 300u : tempo_x10 > 3000u ? 3000u : tempo_x10;
     pl_nx_mute = mute;
     pl_nx_solo = solo;
+    pl_nx_rd = rd;
+    pl_nx_len = len;
     PL_BARRIER();
     pl_nx = piece;
 }
+/* live send: arm a checked piece (0: none) to take over at the next bar line, with this tempo and these mutes / solos */
+static void player_next(const uint8_t *piece, uint32_t tempo_x10, uint32_t mute, uint32_t solo)
+{
+    pl_arm(piece, 0, 0, tempo_x10, mute, solo);
+}
+/* (US-58) as player_next, a checked piece longer than RAM holds (as player_load_stream: its head stays put at head
+ * until the switch has been taken, player_moved(); rd reads the rest, from the main loop only). A RAM piece playing:
+ * the windows take its first events now (the main loop; a read that fails is tried again after the switch) */
+static void player_next_stream(const uint8_t *head, uint32_t len, piece_rd_t rd, uint32_t tempo_x10, uint32_t mute, uint32_t solo)
+{
+    piece_view_t v;
+    uint32_t ch, g = pl_gen + 1u;               /* (the generation the switch starts) */
+    pl_nx = 0;
+    PL_BARRIER();
+    if (!pl_rd) {
+        piece_view(head, &v);
+        for (ch = 0; ch < v.nch; ch++) {
+            uint32_t n = v.ch[ch].nev < PL_WN ? v.ch[ch].nev : PL_WN;
+            pl_whi[ch] = 0;
+            PL_BARRIER();
+            pl_wg[ch] = g;
+            pl_wlo[ch] = 0;
+            if (!rd(pc_u32(head + PIECE_HDR + ch * PIECE_CHREC + 12u), pl_win[ch], n * PIECE_EV)) pl_whi[ch] = n;
+        }
+    }
+    pl_arm(head, len, rd, tempo_x10, mute, solo);
+}
 static uint32_t player_swaps(void) { return pl_swaps; }        /* live switches made so far */
 /* (held: player_hold() first) the playing piece's bytes now live at p, copied unchanged: read from there on */
-static void player_moved(const uint8_t *p) { pl_piece = p; player_edited(); }
+static void player_moved(const uint8_t *p)
+{
+    uint32_t ch;
+    pl_piece = p;
+    if (!pl_rd) { player_edited(); return; }
+    piece_view(p, &pl_v);                       /* (US-58) a streamed piece switched to: its head at p now */
+    for (ch = 0; ch < pl_v.nch; ch++) pl_v.ch[ch].ev = 0;
+    pl_mw.rd = pl_rd;
+    pl_mw.at = pl_mw.n = 0;
+    PL_BARRIER();
+    pl_hold = 0;
+    pl_snapshots();                             /* (from flash, not held: bar 1 needs none, a section edge comes later) */
+}
 /* the tick channel ch is playing of its own (with a loop length, it runs behind the piece's) */
 static uint32_t player_local(uint32_t ch) { return ch < PIECE_MAX_CH ? pl_pos - (uint32_t)pl_off[ch] : 0u; }
 static void player_stop(void) { pl_want_run = 0; }
@@ -518,12 +581,23 @@ static uint32_t pl_section_edge(void)
 /* (the interrupt, at a bar line) the armed piece takes over from its bar 1: what sounds lets go, launches forgotten */
 static void pl_swap(void)
 {
-    uint32_t acc = pl_acc;
+    uint32_t acc = pl_acc, ch, was = pl_rd != 0;
     pl_release_all();
     pl_piece = pl_nx;
     pl_nx = 0;
-    pl_rd = 0;                                  /* (a live-sent piece is all in RAM) */
+    pl_rd = 0;
     piece_view(pl_piece, &pl_v);
+    pl_late = 0;
+    if (pl_nx_rd) {                             /* (US-58) streamed: the windows of the generation it starts */
+        pl_gen++;
+        pl_heads(pl_piece);
+        for (ch = 0; ch < PIECE_MAX_CH; ch++) {
+            pl_jmp[ch] = 0;
+            if (was) pl_whi[ch] = 0;            /* (the playing piece's: none shows; the main loop fills them) */
+        }
+        pl_len = pl_nx_len;
+        pl_rd = pl_nx_rd;
+    }
     pl_tempo = pl_nx_tempo;
     pl_mute = pl_mute_on = pl_nx_mute;
     pl_solo = pl_solo_on = pl_nx_solo;

@@ -183,6 +183,8 @@ ui (`app/firmware/src/composer.c`, `ui.c`) — app_main/app_audio; screens LIBRA
 | 85 | Faster closes (user, 2026-11-29: "skip mutants and unnecessary stuff to make it faster"): a story close runs only its own tests; the whole suite once per merge to main; no fresh-clone step; no Adversary rechecks | user | no |
 | 86 | Adversary paused (user, 2026-11-29: "stop adversary for now"): versions close on the machine gate alone, their stories `done-self`, not `done` | user | no |
 | 82 | Mutation testing off for the rest of the build (user, 2026-11-29: "skip that mutant part completely and focus on completing all open items"): closes run the gate with PROVE_MUTANTS=0; the gate and the fresh-context Adversary remain | user | no |
+| 88 | US-58 a set's long next piece: armed streamed (player_next_stream: its head in xf_buf, the rest through a second flash reader) and switched in the interrupt at the same bar line as any set piece, with no flash read there. After a RAM piece the windows are idle, so the main loop fills them with the next piece's first events as it arms it: the switch is seamless, the same note calls as opening it. After a long piece the windows are still that piece's: they start again at the switch (a new window generation, so a main-loop pass the interrupt cut into cannot publish the old piece's events as the new one's) and its first notes wait for the main loop's next pass, as after a jump (decision 87, not STREAM LATE). Its section snapshots are taken from flash right after the switch, not held (bar 1 needs none). A second window set to prefill a long-after-long switch was rejected: 4 KB more, past decision 71's pool | council | yes |
+| 90 | Studio on a phone (≤ 720 px): the notes panel's title bar scrolls away with the piece instead of staying pinned; with 40 px targets it is ~160 px, a quarter of a small screen; the laptop keeps it pinned (53.3) | council | no |
 
 ## Claims
 "better than SLOOP" → goal, not yet a claim: README states measured facts only (channels, engines, sounds, effects vs SLOOP 2.8.5's published numbers). README: "inspired by SLOOP".
@@ -194,7 +196,7 @@ ui (`app/firmware/src/composer.c`, `ui.c`) — app_main/app_audio; screens LIBRA
   - B2 Left side becomes a light DAW: per-channel volume faders, mute/solo, pan; per-channel graphic EQ; per-channel effects; a master volume beside Play
   - B3 Transport: play from anywhere (click the timeline / piano roll to seek), loop a region, position display
   - B4 Edit the AI result: change notes/parts on top of the generation; regenerate one portion (a bar range) of one layer/channel only, keeping the rest
-  - B5 Mobile: the same Studio experience on a phone browser (touch-friendly composing, responsive layout); no separate native app needed unless research says otherwise
+  - B5 Mobile: the same Studio experience on a phone browser (touch-friendly composing, responsive layout); no separate native app needed unless research says otherwise (US-59)
   - B6 soundcraft (https://getartcraft.com/apps/soundcraft): researched (local note research/soundcraft.md) — MIT OR Apache-2.0 (GPL-compatible), Rust + egui + WebAssembly DAW, no AI, no mobile; reuse its DSP (EQ/effects/mixer) with notices, borrow its track-strip/timeline ideas in HTML; do not rebuild what can be reused
   - B7 Seamless push to the FM-1 emulator: everything made in Studio stays fully tweakable on the FM-1 (adding / removing channels on the device: v12, decision 60; the rest open)
   - B8 Beautify COMPOSER's home screen (LIBRARY) on the FM-1: a better way to browse and pick songs

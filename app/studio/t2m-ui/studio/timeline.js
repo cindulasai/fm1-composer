@@ -67,20 +67,23 @@ function build(canvas) {
   readout.setAttribute('aria-live', 'off');
   readout.textContent = 'Bar 1 · beat 1';
   ruler.append(readout);
-  const span = width - HEADER, n = bars.length - 1, step = Math.ceil(n / Math.max(1, Math.floor(span / 22)));
+  const n = bars.length - 1;
   for (let i = 0; i < n; i++) {
     const b = document.createElement('button');
     b.type = 'button';
-    b.style.width = `${((bars[i + 1] - bars[i]) / end()) * span}px`;
-    b.textContent = i % step === 0 ? String(i + 1) : '';
     b.setAttribute('aria-label', `Play from bar ${i + 1}`);
     if (starts.has(bars[i])) b.classList.add('sect');
-    b.addEventListener('pointerdown', (e) => { drag = { from: i, to: i }; e.preventDefault(); });
+    b.addEventListener('pointerdown', (e) => {
+      drag = { from: i, to: i, was: region };
+      e.preventDefault();
+      if (b.hasPointerCapture(e.pointerId)) b.releasePointerCapture(e.pointerId);   // a finger: the bars it crosses get pointerenter (US-59)
+    });
     b.addEventListener('pointerenter', () => { if (drag) { drag.to = i; region = [Math.min(drag.from, i), Math.max(drag.from, i)]; paint(); } });
     b.addEventListener('click', (e) => { if (e.detail === 0) playFrom(i); });   // keyboard: Enter / Space
     b.addEventListener('dblclick', clearRegion);
     ruler.append(b);
   }
+  size(width);
   if (region) region = region[0] < n ? [region[0], Math.min(region[1], n - 1)] : null;   // a new length: clipped
   paint();
   const host = canvas.closest('.host');
@@ -94,12 +97,25 @@ function build(canvas) {
   follow();
 }
 
+function size(width) {                    // the bars' widths and labels for the arrangement's width: in place, the buttons kept
+  ruler.style.width = `${width}px`;
+  const bs = ruler.querySelectorAll('button'), span = width - HEADER, n = bs.length;
+  const step = Math.ceil(n / Math.max(1, Math.floor(span / 22)));
+  bs.forEach((b, i) => {
+    b.style.width = `${((bars[i + 1] - bars[i]) / end()) * span}px`;
+    b.textContent = i % step === 0 ? String(i + 1) : '';
+  });
+}
+
+let width = -1;
 function sync() {
   const canvas = document.querySelector(CANVAS);
   if (!canvas) { wrap?.remove(); ruler = null; wrap = null; return; }
   const view = call('view');
-  const k = `${view?.title}|${view?.end}|${Math.round(canvas.getBoundingClientRect().width)}|${(view?.sections || []).length}`;
-  if (k !== key || !ruler?.isConnected) { key = k; build(canvas); }
+  const k = `${view?.title}|${view?.end}|${(view?.sections || []).length}`;
+  const w = Math.round(canvas.getBoundingClientRect().width);
+  if (k !== key || !ruler?.isConnected) { key = k; width = w; build(canvas); }
+  else if (w !== width) { width = w; size(canvas.getBoundingClientRect().width); }   // only narrower / wider: the same bars (US-57)
 }
 
 function tick() {
@@ -120,9 +136,10 @@ export function attach(d) {
     if (from === to) { region = region && region[0] === region[1] ? null : region; playFrom(from); }   // no width: a click
     else setRegion(from, to);
   });
+  document.addEventListener('pointercancel', () => { if (drag) { region = drag.was; drag = null; paint(); } });   // (the browser took the touch: nothing set)
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') clearRegion(); });
   new MutationObserver(() => sync()).observe(document.body, { childList: true, subtree: true });
-  window.addEventListener('resize', () => { key = ''; sync(); });
+  window.addEventListener('resize', () => sync());
   setInterval(tick, 100);
   sync();
 }

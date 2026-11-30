@@ -4,6 +4,7 @@
 // panel scrolls, and an empty panel says how to start. Too narrow for the lanes (the arrangement scrolls sideways):
 // the strips go back to their own row.
 const RIBBON = 26, LANE = 64, HEADER = 168;                  // text2midi's layout.ts
+const TOUCH = matchMedia('(max-width: 720px), (pointer: coarse)');   // (theme.css's: 40 px targets do not fit a lane header)
 let queued = false;
 
 function place() {
@@ -13,7 +14,7 @@ function place() {
   if (!main || !row || !canvas) return;
   const host = canvas.closest('.host');
   const strips = [...row.querySelectorAll(':scope > .strip')];
-  const fits = host.scrollWidth <= host.clientWidth + 1 && canvas.clientHeight >= RIBBON + strips.length * LANE;
+  const fits = !TOUCH.matches && host.scrollWidth <= host.clientWidth + 1 && canvas.clientHeight >= RIBBON + strips.length * LANE;
   row.classList.toggle('studio-lanes', fits);
   if (!fits) { strips.forEach((s) => { s.style.top = s.style.left = ''; }); return; }
   const m = main.getBoundingClientRect(), c = canvas.getBoundingClientRect();
@@ -59,6 +60,16 @@ export function attach() {
   new MutationObserver(go).observe(document.body, { childList: true, subtree: true });
   new ResizeObserver(later).observe(document.documentElement);
   addEventListener('resize', later);
+  TOUCH.addEventListener('change', later);
+  // US-59: an on-screen keyboard covers the bottom of a phone's screen: the prompt box (and Studio's page around this
+  // window) scroll so the box stays in view while it is typed in
+  const keep = () => {
+    const t = document.activeElement;
+    if (t?.matches?.('textarea[aria-label="Describe the music"]')) t.scrollIntoView({ block: 'center', inline: 'nearest' });
+  };
+  document.addEventListener('focusin', (e) => { if (e.target.matches?.('textarea[aria-label="Describe the music"]')) setTimeout(keep, 300); });
+  (window.visualViewport ?? window).addEventListener('resize', keep);
+  try { window.parent?.visualViewport?.addEventListener('resize', keep); } catch { /* another origin: its own */ }
   window.studioLayout = { place, lanes: () => !!document.querySelector('.mixer.studio-lanes') };
   go();
 }

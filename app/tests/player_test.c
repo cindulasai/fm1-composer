@@ -995,12 +995,94 @@ static void test_48_3_a_window_not_refilled_in_time_makes_notes_late_never_wrong
     printf("48.3 a window not refilled in time (main loop held 50 ms): its notes wait, late not wrong, STREAM LATE counted\n");
 }
 
+/* ---- US-58: a streamed piece armed as the next (a set's next song) ---- */
+static uint8_t head58[PIECE_HEAD_MAX];          /* the armed piece's head: put while the other plays */
+/* the note calls from rec[from] on, each against a's from its first note-on: the same calls in order, each from a
+ * block before to slack after a's plus the switch frame (the switch is within a block of the bar line's exact time);
+ * how many were compared */
+static uint32_t same58(const rec_t *a, uint32_t na, uint32_t from, uint32_t at, uint32_t slack, uint32_t *bad)
+{
+    uint32_t i, k = 0;
+    *bad = 0;
+    while (from < nrec && !(rec[from].on && rec[from].frame >= at)) from++;   /* (the old piece's let-go first) */
+    for (i = from; i < nrec && k < na; i++, k++) {
+        const rec_t *r = &rec[i], *x = &a[k];
+        if (r->on != x->on || r->ch != x->ch || r->pitch != x->pitch || r->frame + CTL < x->frame + at || r->frame > x->frame + at + slack) {
+            if (!*bad) *bad = k + 1u;
+        }
+    }
+    return k;
+}
+
+static void test_58_3_a_streamed_next_piece_switches_at_the_bar_as_opened_directly(void)
+{
+    static rec_t a[50000];
+    uint32_t per[8], step[8], chord[8], ch, na, k, bad, sw;
+    for (ch = 0; ch < 8; ch++) { per[ch] = 620; step[ch] = 6; chord[ch] = 1; }
+    build48(8, per, step, chord, 3000);         /* 30 KB, 3716 ticks: streamed */
+    reset();                                    /* opened directly: the note calls to match */
+    CHECK(load48(), "streamed load");
+    pl_loop = 0;
+    player_play();
+    run48(frame_of(4000, 3000), 1, 0, 0);
+    memcpy(a, rec, nrec * sizeof rec[0]);
+    na = nrec;
+
+    reset();                                    /* a RAM piece, the streamed one armed: at A's bar line, on time */
+    lv_pieces();
+    rd_calls = rd_irq = 0;
+    CHECK(player_load(lv_a) == 0, "load A");
+    player_play();
+    run48(frame_of(100, 1200), 1, 0, 0);
+    memcpy(head58, fl48, sizeof head58);
+    player_next_stream(head58, fl48_n, rd48, 3000, 0, 0);
+    run48(frame_of(384, 1200) - frame_of(100, 1200) + frame_of(4000, 3000), 1, 0, 0);
+    CHECK(nswitch == 1 && switch_frame <= frame_of(384, 1200) && switch_frame + CTL > frame_of(384, 1200),
+          "one switch, at A's bar line: %u at frame %u (exact %u)", nswitch, switch_frame, frame_of(384, 1200));
+    k = same58(a, na, 0, switch_frame, CTL, &bad);
+    CHECK(k == na && !bad, "RAM -> streamed: the same %u note calls as opened directly, each on time (%u; first off %u)", na, k, bad);
+    CHECK(rd_irq == 0 && player_late() == 0, "no flash read from the interrupt (%u), none late (%u)", rd_irq, player_late());
+    CHECK(pl_piece == head58 && pl_rd == rd48, "it plays streamed");
+
+    reset();                                    /* a streamed piece, the same armed after it: at its bar line */
+    rd_calls = rd_irq = 0;
+    CHECK(load48(), "load");
+    pl_loop = 0;
+    player_play();
+    run48(frame_of(3000, 3000), 1, 0, 0);
+    memcpy(head58, fl48, sizeof head58);
+    player_next_stream(head58, fl48_n, rd48, 3000, 0, 0);
+    sw = nrec;
+    run48(frame_of(72 + 4000, 3000), 1, 0, 0);
+    CHECK(nswitch == 1 && switch_frame <= frame_of(3072, 3000) && switch_frame + CTL > frame_of(3072, 3000),
+          "one switch, at the bar line: %u at frame %u (exact %u)", nswitch, switch_frame, frame_of(3072, 3000));
+    k = same58(a, na, sw, switch_frame, 3u * CTL, &bad);   /* (bar 1's first notes wait for the main loop's pass) */
+    CHECK(k == na && !bad, "streamed -> streamed: the same %u note calls, at most a pass late (%u; first off %u)", na, k, bad);
+    CHECK(rd_irq == 0 && player_late() == 0, "no flash read from the interrupt (%u), a jump's wait not late (%u)", rd_irq, player_late());
+
+    reset();                                    /* streamed -> RAM -> streamed: none of the old windows is played */
+    CHECK(load48(), "load");
+    player_play();
+    run48(frame_of(3000, 3000), 1, 0, 0);
+    player_next(lv_b, 900, 0, 0);
+    run48(frame_of(800, 3000), 1, 0, 0);
+    CHECK(nswitch == 1 && pl_rd == 0, "B from RAM");
+    nrec = 0;
+    memcpy(head58, fl48, sizeof head58);
+    player_next_stream(head58, fl48_n, rd48, 3000, 0, 0);
+    run48(frame_of(2 * 384, 900) + frame_of(4000, 3000), 1, 0, 0);
+    k = same58(a, na, 0, switch_frame, CTL, &bad);
+    CHECK(nswitch == 2 && k == na && !bad, "back to streamed: the same note calls, on time (%u switches, %u, first off %u)", nswitch, k, bad);
+    printf("58.3 a streamed next piece switches at the bar line, the same note calls as opened directly; no flash read in the interrupt\n");
+}
+
 int main(void)
 {
     test_48_1_streamed_plays_the_same_note_calls_as_from_ram();
     test_48_3_a_window_not_refilled_in_time_makes_notes_late_never_wrong();
     test_34_1_live_switch_at_the_next_bar_no_hanging_note_no_gap();
     test_34_4_newer_wins_bar_line_moved_bytes_dropped_channels();
+    test_58_3_a_streamed_next_piece_switches_at_the_bar_as_opened_directly();
     test_30_1_a_v8_piece_renders_bit_identical();
     test_30_2_mono_retriggers_legato_glides();
     test_30_3_the_sound_brings_its_voice_an_override_wins();
