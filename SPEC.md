@@ -246,4 +246,4 @@ ui (`app/firmware/src/composer.c`, `ui.c`) — app_main/app_audio; screens LIBRA
 - v17 — the COMPOSER firmware's look: clean, friendly, every control's meaning on screen (US-55) — verified (self: Adversary paused, decision 86)
 - v18 — UNISON and note priority per part (US-60) — verified (self: Adversary paused, decision 86)
 - v19 — SURPRISE on the FM-1: songs composed on the device (US-65–US-66) — verified (self: Adversary paused, decision 86)
-- v20 — another song in one press: AGAIN in PLAYER (US-67)
+- v20 — another song in one press: AGAIN in PLAYER (US-67) — verified (self: Adversary paused, decision 86)
