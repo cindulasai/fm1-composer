@@ -56,7 +56,7 @@ def test_76_7_seq_sets_loop_or_song_loop_first_kept_through_a_power_cycle(tmp_pa
     assert "SONG" in chips(log, t0 + 400)                                          # composed: a SONG
     log, t0 = run(tmp_path, "song7b", [(0, f"btn {BTN['SAVE']}")], 100, flash=flash)   # power off, on
     assert form(log, t0)[-1] == "SONG"                                             # kept with the style
-    steps = [(0, f"btn {BTN['SAVE']}"), (100, f"enc {ENC['STYLE']} 99"), (200, f"btn {BTN['SEQ']}")]
+    steps = [(0, f"btn {BTN['SAVE']}"), (100, f"enc {ENC['STYLE']} -1"), (200, f"btn {BTN['SEQ']}")]   # (US-81: left of POP)
     log, t0 = run(tmp_path, "song7c", steps, 300)                                  # EMPTY: no form, SEQ nothing
     assert not form(log, t0 + 100) and not foot(log, t0 + 200)
 

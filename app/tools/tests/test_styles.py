@@ -82,3 +82,52 @@ def test_79_10_each_new_style_composed_on_the_fm1_is_gen_hosts_from_its_palette_
         assert cs[got["lead"]][0] != cs[got["chords"]][0], (name, cs[got["lead"]], cs[got["chords"]])
         if name != "AMBIENT":                                                     # (AMBIENT's 8 bars open quiet)
             assert loud(f"sty3_{name}", t0 + 600, t0 + 2400) > 1000, name
+
+
+# ---- US-81 (decision 108): SELECT's STYLE list is a ring: one left of POP is EMPTY, one right of EMPTY is POP ----
+RING = ["POP", "ROCK", "HOUSE", "TECHNO", "TRAP", "BOOMBAP", "LOFI", "FUNK", "JAZZ", "REGGAE", "BOSSA", "CINEMA"] + NEW + ["EMPTY"]
+
+
+def style_in(log, a, b):
+    """the last STYLE the NEW SONG screen drew from a to b (ms after t0)"""
+    got = [t for y, t in at(log, a, b) if y == UI.NS_STYLE]
+    return got[-1] if got else None
+
+
+def test_81_1_style_wraps_both_ways_left_of_pop_is_empty_right_of_empty_is_pop(tmp_path):
+    steps = [(0, f"btn {BTN['SAVE']}"), (100, f"enc {ENC['STYLE']} -1"), (200, f"enc {ENC['STYLE']} -1"),
+             (300, f"enc {ENC['STYLE']} -1"), (400, f"enc {ENC['STYLE']} 2"), (500, f"enc {ENC['STYLE']} 1"),
+             (600, f"enc {ENC['STYLE']} 1")]
+    log, t0 = run(tmp_path, "wrap1", steps, 700)
+    want = ["POP", "EMPTY", "CHIP", "SYNTHWV", "EMPTY", "POP", "ROCK"]
+    got = [style_in(log, t0 + 100 * k, t0 + 99 + 100 * k) for k in range(len(want))]
+    assert got == want
+    assert (UI.NS_COUNT, "A BLANK GRID") in at(log, t0 + 100, t0 + 199)          # EMPTY, reached by the wrap, is EMPTY
+
+
+def test_81_2_hostile_forty_odd_turns_both_ways_and_huge_ones_land_on_the_ring(tmp_path):
+    """19 single detents left from POP (all the way round), 19 right, then +40, -40, +99, -99, -5: each lands where
+    the ring says (never stuck at an end, never off it)"""
+    turns = [-1] * 19 + [1] * 19 + [40, -40, 99, -99, -5]
+    steps = [(0, f"btn {BTN['SAVE']}")] + [(80 * (k + 1), f"enc {ENC['STYLE']} {d}") for k, d in enumerate(turns)]
+    log, t0 = run(tmp_path, "wrap2", steps, 80 * (len(turns) + 1) + 100)
+    at_ = 0
+    for k, d in enumerate(turns):
+        at_ = (at_ + d) % len(RING)
+        assert style_in(log, t0 + 80 * (k + 1), t0 + 80 * (k + 2) - 1) == RING[at_], (k, d)
+    assert at_ == RING.index("RNB")
+
+
+def test_81_3_a_style_reached_by_wrapping_is_kept_as_the_last_empty_never_is(tmp_path):
+    """CHIP reached left from POP and composed: after a power cycle NEW SONG opens on CHIP; turned on round past
+    EMPTY to POP and cancelled: CHIP still (only a composed style is kept)"""
+    flash = tmp_path / "f.bin"
+    log, t0 = run(tmp_path, "wrap3", [(0, f"btn {BTN['SAVE']}"), (100, f"enc {ENC['STYLE']} -2"), (200, f"btn {BTN['PLAY']}")],
+                  600, flash=flash)
+    assert style_in(log, t0 + 100, t0 + 199) == "CHIP"
+    assert [t for y, t in at(log, t0 + 200, t0 + 299) if y == UI.FOOT][0].startswith("CHIP ")
+    log, t0 = run(tmp_path, "wrap3b", [(0, f"btn {BTN['SAVE']}"), (100, f"enc {ENC['STYLE']} 1"), (200, f"enc {ENC['STYLE']} 1"),
+                                       (300, f"btn {BTN['HOME']}")], 400, flash=flash)   # (power off, on)
+    assert [style_in(log, t0 + 100 * k, t0 + 99 + 100 * k) for k in range(3)] == ["CHIP", "EMPTY", "POP"]
+    log, t0 = run(tmp_path, "wrap3c", [(0, f"btn {BTN['SAVE']}")], 100, flash=flash)
+    assert style_in(log, t0, t0 + 99) == "CHIP"

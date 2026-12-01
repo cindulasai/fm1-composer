@@ -50,7 +50,7 @@ def empty(name, tempo_x10, bars, roles):
 
 def test_38_1_set_up_screen_then_an_empty_piece_of_those_channels(tmp_path, host_bin):
     flash = tmp_path / "f.bin"
-    steps = [(0, f"btn {BTN['SAVE']}"), (50, f"enc {ENC['SELECT']} 99"), (100, f"enc {ENC['KNOB1']} 2"), (200, f"enc {ENC['PART']} 3"),
+    steps = [(0, f"btn {BTN['SAVE']}"), (50, f"enc {ENC['SELECT']} -1"), (100, f"enc {ENC['KNOB1']} 2"), (200, f"enc {ENC['PART']} 3"),
              (300, f"enc {ENC['PRESETS']} -1"), (400, f"enc {ENC['PART']} -1"), (500, f"enc {ENC['PRESETS']} 1"),
              (600, f"enc {ENC['KNOB2']} -2"), (700, f"enc {ENC['KNOB3']} -4"), (800, f"btn {BTN['PLAY']}")]
     log, t0 = run(tmp_path, "ns1", steps, 1000, flash=flash)
@@ -72,7 +72,7 @@ def test_38_1_set_up_screen_then_an_empty_piece_of_those_channels(tmp_path, host
 
 def test_38_2_filled_with_steps_saved_newest_first_one_format(tmp_path, host_bin):
     flash = tmp_path / "f.bin"
-    steps = [(0, f"btn {BTN['SAVE']}"), (50, f"enc {ENC['SELECT']} 99"), (100, f"btn {BTN['PLAY']}"), (300, f"btn {BTN['LFO']}"),
+    steps = [(0, f"btn {BTN['SAVE']}"), (50, f"enc {ENC['SELECT']} -1"), (100, f"btn {BTN['PLAY']}"), (300, f"btn {BTN['LFO']}"),
              (400, "keys 128"), (460, "keys 0"), (600, f"btn {BTN['LFO']}"), (700, f"btn {BTN['SAVE']}"),
              (800, f"btn {BTN['HOME']}")]
     log, t0 = run(tmp_path, "ns2", steps, 1000, pieces=[song(name="older")], flash=flash)
@@ -88,9 +88,9 @@ def test_38_2_filled_with_steps_saved_newest_first_one_format(tmp_path, host_bin
 def test_38_3_one_and_eight_channels_clashing_names_and_cancel(tmp_path, host_bin):
     flash = tmp_path / "f.bin"
     steps = [(0, f"btn {BTN['SAVE']}"), (100, f"btn {BTN['HOME']}"),                          # cancel: nothing made
-             (200, f"btn {BTN['SAVE']}"), (250, f"enc {ENC['SELECT']} 99"), (300, f"enc {ENC['KNOB1']} -9"), (350, f"enc {ENC['PART']} 5"),
+             (200, f"btn {BTN['SAVE']}"), (250, f"enc {ENC['SELECT']} -1"), (300, f"enc {ENC['KNOB1']} -9"), (350, f"enc {ENC['PART']} 5"),
              (400, f"btn {BTN['PLAY']}"), (600, f"btn {BTN['HOME']}"),
-             (700, f"btn {BTN['SAVE']}"), (750, f"enc {ENC['SELECT']} 99"), (800, f"enc {ENC['KNOB1']} 9"), (850, f"enc {ENC['PART']} 9"),
+             (700, f"btn {BTN['SAVE']}"), (750, f"enc {ENC['SELECT']} -1"), (800, f"enc {ENC['KNOB1']} 9"), (850, f"enc {ENC['PART']} 9"),
              (900, f"btn {BTN['PLAY']}")]
     log, t0 = run(tmp_path, "ns3", steps, 1100, pieces=[song(name="NEW 1")], flash=flash)
     assert (UI.RIGHT, "1 PIECE") in at(log, t0 + 100, t0 + 199)                     # HOME: back, the library as it was
@@ -107,7 +107,7 @@ def test_38_3_library_full_makes_nothing(tmp_path, host_bin):
     big = [song([Note(i * 24, 60 + i % 12, 10, 90) for i in range(5322)], f"big{k}", bars=999) for k in range(9)]
     small = song(name="small")
     flash = tmp_path / "f.bin"
-    steps = [(0, f"btn {BTN['SAVE']}"), (50, f"enc {ENC['SELECT']} 99"), (100, f"btn {BTN['PLAY']}"), (200, f"btn {BTN['HOME']}")]
+    steps = [(0, f"btn {BTN['SAVE']}"), (50, f"enc {ENC['SELECT']} -1"), (100, f"btn {BTN['PLAY']}"), (200, f"btn {BTN['HOME']}")]
     log, t0 = run(tmp_path, "nsfull", steps, 300, pieces=[*big, small], flash=flash)
     assert (FOOT, "LIBRARY FULL") in at(log, t0 + 100, t0 + 199)
     assert not any(txt.startswith("NEW ") for _, txt in at(log, t0 + 100, t0 + 199)) and (UI.RIGHT, "10 PIECES") in at(log, t0 + 200)
@@ -118,7 +118,7 @@ def test_38_3_library_full_makes_nothing(tmp_path, host_bin):
 
 
 def test_38_3_an_empty_piece_plays_silent_and_loops_its_length(tmp_path):
-    steps = [(0, f"btn {BTN['SAVE']}"), (50, f"enc {ENC['SELECT']} 99"), (100, f"enc {ENC['KNOB2']} 127"), (200, f"enc {ENC['KNOB3']} -9"),
+    steps = [(0, f"btn {BTN['SAVE']}"), (50, f"enc {ENC['SELECT']} -1"), (100, f"enc {ENC['KNOB2']} 127"), (200, f"enc {ENC['KNOB3']} -9"),
              (300, f"btn {BTN['PLAY']}"), (400, f"btn {BTN['PLAY']}")]
     log, t0 = run(tmp_path, "nsplay", steps, 3000)
     w = wav_frames(APP / "build/host/nsplay.wav")                                # an empty piece played: silence

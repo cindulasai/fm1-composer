@@ -161,12 +161,37 @@ fn test_78_7_any_sound_id_and_any_note_never_panics_or_goes_non_finite() {
     for id in 0..=255u8 {
         if let Some(k) = set_of_sound(id) { assert!(k < KINDS.len() && KINDS[k].set < SETS.len(), "{id}"); }
     }
-    assert_eq!(set_of_sound(187), None);
+    assert_eq!(set_of_sound(192), None);                                  // (US-81: 187 .. 191 the singers, sampled)
     assert_eq!(set_of_sound(255), None);
     for k in 0..KINDS.len() {
         for hz in [8.0f32, 27.5, 4186.0, 12_543.0, 0.0, -5.0] {                // MIDI 0 .. 127 and nonsense: clamped
             let out = render(k, hz);
             assert!(out.iter().all(|x| x.is_finite() && x.abs() <= 4.0), "{} at {hz} Hz", SOUNDS[k]);
+        }
+    }
+}
+
+#[test]
+fn test_81_4_each_singer_previews_the_set_nearest_its_vowel_never_silent() {
+    // decision 108: "ah" voices STRINGS (set 1), "oo / oh" voices FLUTE (set 4); the leads held, SCAT EN short, the rest pads
+    let sung = [(187u8, "SINGER EN", 1usize, "lead"), (188, "SCAT EN", 4, "short"), (189, "UTA JA", 4, "lead"),
+                (190, "WORD CHOIR", 1, "pad"), (191, "OOH AH", 4, "pad")];
+    for (id, name, set, how) in sung {
+        assert_eq!(crate::sounds::NAMES[usize::from(id)], name);
+        let k = set_of_sound(id).unwrap_or_else(|| panic!("{name} ({id}) falls back to the preview"));
+        assert_eq!((SOUNDS[k], KINDS[k].set, KINDS[k].shift), (name, set, 0.0), "{name}");
+        assert_eq!(SETS[set].name, ["PIANO", "STRGS", "HORNS", "VIBES", "FLUTE"][set], "{name}: the firmware's set {set}");
+        match how {
+            "pad" => assert!(KINDS[k].attack >= 0.3 && KINDS[k].decay == 0.0, "{name}: a pad"),
+            "lead" => assert!(KINDS[k].attack > 0.0 && KINDS[k].attack < 0.1 && KINDS[k].decay == 0.0, "{name}: a sung lead"),
+            _ => assert!(KINDS[k].decay > 0.0 && KINDS[k].release < 0.2, "{name}: short syllables"),
+        }
+        let held = render_long(k, 4, 1.6);                                  // a 2 s note: still sounding at 1.2 s
+        assert!(rms(&held, 1.2, 1.3) > 0.005, "{name}: silent while held");
+        for hz in [110.0f32, 220.0, 440.0, 880.0] {                           // a singer's range and past it
+            let out = render(k, hz);
+            assert!(out.iter().all(|x| x.is_finite() && x.abs() <= 4.0), "{name} at {hz} Hz: finite");
+            assert!(rms(&out, 0.1, 0.4) > 0.005, "{name} at {hz} Hz: silent");
         }
     }
 }

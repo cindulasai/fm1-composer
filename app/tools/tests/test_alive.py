@@ -134,7 +134,7 @@ def test_70_6_fresh_flash_save_then_play_composes_and_plays_no_knob_touched(tmp_
     assert foot(log, t0 + 100, t0 + 199)[0].startswith("POP ") and loud("alive6", t0 + 200, t0 + 2100) > 1000
     steps = [(0, f"btn {BTN['SAVE']}"), (100, f"enc {ENC['STYLE']} 3"), (200, f"btn {BTN['PLAY']}"),   # TECHNO
              (400, f"btn {BTN['HOME']}"), (500, f"btn {BTN['HOME']}"), (600, f"btn {BTN['SAVE']}"),
-             (700, f"enc {ENC['STYLE']} 99")]
+             (700, f"enc {ENC['STYLE']} -4")]   # (US-81: TECHNO, back past POP)
     log, t0 = run(tmp_path, "alive6b", steps, 800, flash=flash)                 # (power off, on)
     assert (UI.NS_STYLE, "POP") in at(log, t0, t0 + 99)                            # the last composed: POP
     assert (UI.NS_STYLE, "TECHNO") in at(log, t0 + 600, t0 + 699)                  # TECHNO composed: NEW SONG on it

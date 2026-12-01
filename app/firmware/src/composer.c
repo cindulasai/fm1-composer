@@ -1631,10 +1631,11 @@ static void newsong_input(uint32_t pressed)
         ns.bars = (uint32_t)clampi((int32_t)ns.bars + d, (int32_t)ns_min_bars(), (int32_t)GEN_MAX_BARS);
         dirty |= D_HEAD;
     }
-    if ((d = fm1_enc_take(ENC_SELECT)) != 0) { /* STYLE: its own tempo and mood come with it; (US-70) the 12, then
-                                                 * EMPTY last, so a blank grid is only ever picked on purpose */
+    if ((d = fm1_enc_take(ENC_SELECT)) != 0) { /* STYLE: its own tempo and mood come with it; (US-70) the styles, then
+                                                 * EMPTY last; (US-81) it wraps both ways: left of POP is EMPTY */
         uint32_t nst = gen_nstyles(), at = ns.style ? ns.style - 1u : nst;
-        uint32_t st = (uint32_t)clampi((int32_t)at + d, 0, (int32_t)nst);
+        int32_t w = ((int32_t)at + d) % (int32_t)(nst + 1u);
+        uint32_t st = (uint32_t)(w < 0 ? w + (int32_t)(nst + 1u) : w);
         st = st == nst ? 0u : st + 1u;
         if (st != ns.style && st) { ns.tempo_x10 = gen_style_tempo(st - 1u) * 10u; ns.km = (ns.km & ~1u) | gen_style_mood(st - 1u); }
         ns.style = st;

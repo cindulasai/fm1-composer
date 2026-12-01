@@ -164,7 +164,7 @@ def test_36_3_parts_not_sampled_and_a_build_without_tables_use_the_preview(tmp_p
     lead = next(t for t in v["tracks"] if t["id"] == "lead")
     assert lead["name"] == "PIANO" and lead["sampled"] is None              # the FM-1's sound, played as the preview
     assert v["note"] == ("This build has no sample tables: the FM-1's sampled sounds (PIANO, STRINGS, HORNS, VIBES, FLUTE, "
-                         "GRAIN pads) play Studio's preview sound.")
+                         "GRAIN pads, singers) play Studio's preview sound.")
     r = run(old, "samples-dump", 0, 4)
     assert (r.returncode, r.stderr.splitlines()) == (2, ["studio: no zone 0 (there are 0)", USAGE]), r
     assert not os.environ.get("FM1_SAMPLES_H")
@@ -196,3 +196,19 @@ def test_78_5_78_6_78_7_vibes_flute_and_the_grain_pads_play_sampled_never_silent
     for name in ("5_vibes_and_flute_play_their_own_fm1_sets", "6_every_grain_pad_plays_its_source_set_never_silent",
                  "7_any_sound_id_and_any_note_never_panics_or_goes_non_finite"):
         assert f"samples::tests::test_78_{name} ... ok" in out, name
+
+
+def test_81_4_each_singer_previews_in_studio_never_silent():
+    """US-81 (decision 108): studio/src/samples_tests.rs (cargo test): SINGER EN .. OOH AH (187-191) each play the
+    FM-1 set nearest their vowel (STRINGS for "ah", FLUTE for "oo / oh") under a lead / short / pad envelope; never
+    the fallback, never silent, finite at any note"""
+    import os
+    env = {**os.environ, "PATH": f"{os.path.expanduser('~/.cargo/bin')}:{os.environ['PATH']}"}
+    r = subprocess.run(["cargo", "test", "--release", "-p", "studio", "--manifest-path",
+                        str(APP / "studio" / "engine" / "Cargo.toml"), "--lib", "samples::tests::test_", "--", "--test-threads=4"],
+                       capture_output=True, text=True, env=env, timeout=900)
+    out = r.stdout + r.stderr
+    assert r.returncode == 0, out[-3000:]
+    assert "samples::tests::test_81_4_each_singer_previews_the_set_nearest_its_vowel_never_silent ... ok" in out
+    assert "samples::tests::test_78_7_any_sound_id_and_any_note_never_panics_or_goes_non_finite ... ok" in out
+    assert "samples::tests::test_36_1_the_played_pitch_is_the_notes ... ok" in out      # the singers too, at the note's pitch

@@ -63,9 +63,13 @@ pub fn decode(zi: usize, count: usize, looping: bool) -> Option<Vec<i32>> {
 
 /// The FM-1 sounds Studio plays from the sets (sounds.rs NAMES): a part fitted to one of these plays sampled. US-78:
 /// VIBES and FLUTE are sets 3 and 4 as on the FM-1; the ten GRAIN pads (SWEET 2, eng_grain.c, not ported: ~480 lines)
-/// play their own source set (sweet.c SW_GRAIN's SRC) at their PTCH, under a pad envelope (SPEC decision 105).
-pub const SOUNDS: [&str; 15] = ["PIANO", "STRINGS", "HORNS", "VIBES", "FLUTE",
-    "CLOUD PAD", "FROZEN", "SHIMMER", "PIANO HAZE", "VIBE HAZE", "FLUTE DUST", "STR CLOUD", "HORN CLOUD", "BELL BLOOM", "LOW FLUTES"];
+/// play their own source set (sweet.c SW_GRAIN's SRC) at their PTCH, under a pad envelope (SPEC decision 105). US-81:
+/// the five singers (eng_sing.c's formant voices, not ported) play the nearest set to their vowel (decision 108): the
+/// "ah" voices STRINGS (SINGER EN a lead, WORD CHOIR a choir pad), the "oo / oh" ones FLUTE (UTA JA a lead, SCAT EN short
+/// syllables, OOH AH a pad).
+pub const SOUNDS: [&str; 20] = ["PIANO", "STRINGS", "HORNS", "VIBES", "FLUTE",
+    "CLOUD PAD", "FROZEN", "SHIMMER", "PIANO HAZE", "VIBE HAZE", "FLUTE DUST", "STR CLOUD", "HORN CLOUD", "BELL BLOOM", "LOW FLUTES",
+    "SINGER EN", "SCAT EN", "UTA JA", "WORD CHOIR", "OOH AH"];
 
 /// How Studio plays each of SOUNDS (its own envelope, not the firmware's): the set, attack seconds, decay per second
 /// while held (0 = none), release seconds, transpose in semitones.
@@ -73,11 +77,14 @@ pub const SOUNDS: [&str; 15] = ["PIANO", "STRINGS", "HORNS", "VIBES", "FLUTE",
 pub struct Kind { pub set: usize, pub attack: f32, pub decay: f32, pub release: f32, pub shift: f32 }
 const fn k(set: usize, attack: f32, decay: f32, release: f32, shift: f32) -> Kind { Kind { set, attack, decay, release, shift } }
 const PAD: (f32, f32, f32) = (0.35, 0.0, 0.6);                // the GRAIN pads: a slow swell, held, a long tail
-pub const KINDS: [Kind; 15] = [k(0, 0.0, 0.55, 0.25, 0.0), k(1, 0.0, 0.0, 0.30, 0.0), k(2, 0.0, 0.0, 0.18, 0.0),
+const SUNG: (f32, f32, f32) = (0.06, 0.0, 0.30);              // a sung lead: a soft onset, held, a short tail
+pub const KINDS: [Kind; 20] = [k(0, 0.0, 0.55, 0.25, 0.0), k(1, 0.0, 0.0, 0.30, 0.0), k(2, 0.0, 0.0, 0.18, 0.0),
     k(3, 0.0, 0.5, 0.45, 0.0), k(4, 0.0, 0.0, 0.20, 0.0),
     k(4, PAD.0, PAD.1, PAD.2, 0.0), k(0, PAD.0, PAD.1, PAD.2, 0.0), k(0, PAD.0, PAD.1, PAD.2, 12.0), k(0, PAD.0, PAD.1, PAD.2, 0.0),
     k(3, PAD.0, PAD.1, PAD.2, 0.0), k(4, PAD.0, PAD.1, PAD.2, 0.0), k(1, PAD.0, PAD.1, PAD.2, 0.0), k(2, PAD.0, PAD.1, PAD.2, 0.0),
-    k(3, PAD.0, PAD.1, PAD.2, 12.0), k(4, PAD.0, PAD.1, PAD.2, -12.0)];
+    k(3, PAD.0, PAD.1, PAD.2, 12.0), k(4, PAD.0, PAD.1, PAD.2, -12.0),
+    k(1, SUNG.0, SUNG.1, SUNG.2, 0.0), k(4, 0.01, 1.2, 0.12, 0.0), k(4, SUNG.0, SUNG.1, SUNG.2, 0.0),
+    k(1, PAD.0, PAD.1, PAD.2, 0.0), k(4, PAD.0, PAD.1, PAD.2, 0.0)];
 
 /// The SOUNDS index a sound id plays, if it is a sampled sound (and its set's tables are there).
 pub fn set_of_sound(sound: u8) -> Option<usize> {
