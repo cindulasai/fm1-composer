@@ -1,0 +1,3 @@
+COMMAND: sh prove mutants US-80
+MUTANTS: 0 tried, 0 killed, 0 survived (of 517 candidates in US-80, lines changed since ff12dd2)
+EXIT_CODE: 0

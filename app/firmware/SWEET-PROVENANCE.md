@@ -88,3 +88,32 @@ horn drone, not sweet); Skiff's GLITCH, QUARK CLOUD, SCATTER (noise and glitches
 | SLOOP | [isod89/sloop-fm1](https://github.com/isod89/sloop-fm1) @ `bac9c05` | firmware/src/eng_grain.c:449 | HORN CLOUD | HORN CLOUD | GRAIN | SRC 3 -> 2 (HORNS) |
 | original | fm1-composer | firmware/src/sweet.c | - | BELL BLOOM | GRAIN | original (fm1-composer): the vibraphone's strike an octave up, short dense grains near the mallet |
 | original | fm1-composer | firmware/src/sweet.c | - | LOW FLUTES | GRAIN | original (fm1-composer): flutes an octave down, long soft grains over the breath, the top rolled off |
+
+## The singing voices
+
+US-80 (SPEC decision 107): 5 sounds at ids 187-191 (`firmware/src/sweet.c` SWEET3[], VOICES), on a singing engine
+ported from [JIANT](https://github.com/juanjiant-bit/JIANT) @ `99faf54` (GPL-3.0-only, Copyright (C) 2026 Juan Ignacio
+Antonucci (Juan Jiant), with Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments):
+`engines/eng_sing.c` is JIANT's `firmware/src/sing.c` (the phonemes, the Spanish / Japanese / English readers, the
+articulation: `sy_enter`, `sy_adv`, `sy_next`, `sy_tick`, `sing_block`) and the WORDS part of its
+`firmware/src/eng_formant.c` (`formant_word_render`, `formant_amp`), with COMPOSER's changes marked "COMPOSER:" (the
+lyric is the sound's, not a typed text or JIANT's lyric generator; the English dictionary a plain table of the words
+sung; the singer's state in the channel's engine pool block; POS, THEME, LOOP and the S-curve glide not ported).
+`tools/gen_sing_words.py` keeps JIANT's `tools/gen_lyrics.py` phoneme list and `en_phones` unchanged. The English
+words: 27 lines of the CMU Pronouncing Dictionary as JIANT's `tools/lyrics/en_dict.txt` has them
+(`assets/sing/en_words.txt`, BSD-2-Clause, `assets/sing/CMUdict-LICENSE.txt`). COMPOSER's VOICE engine (SLOOP's
+`eng_formant.c`) is not touched: every older sound renders bit for bit as before (sweet_test 80.2). JIANT is credited
+for the licence, as LICENSING.md does; not a contributor to this repository.
+
+A row keeps JIANT's EDIT 1-8, ADSR, ENV -> FILTER and MONO; EDIT 2 (JIANT's THEME, which only its lyric generator
+reads) is WORDS here, the lyric of `assets/sing/lyrics.txt` (with its language: what JIANT's `WORDS(LANG, LYRIC)` gave);
+dropped as in SWEET: the sends, the pattern hint, the tag bits. Left out: CANTOR ES, CANTORA ES (Spanish solo voices:
+WORD CHOIR sings Spanish), ROBOT EN (near the VOICE ROBOT), WHISPER JA (near WHISPER) — SOUND_MAX leaves 5 ids.
+
+| source | repo @ commit | file:line | original name | our name | engine | what changed |
+| --- | --- | --- | --- | --- | --- | --- |
+| JIANT | [juanjiant-bit/JIANT](https://github.com/juanjiant-bit/JIANT) @ `99faf54` | firmware/src/eng_formant.c:439 | SINGER EN | SINGER EN | VOICE (eng_sing.c) | WORDS(EN, W3: the dice's words) -> LOVE ("oh my love you shine like the stars in the night …"); THEME 64 -> WORDS 0 |
+| JIANT | [juanjiant-bit/JIANT](https://github.com/juanjiant-bit/JIANT) @ `99faf54` | firmware/src/eng_formant.c:442 | SCAT EN | SCAT EN | VOICE (eng_sing.c) | WORDS(EN, S1: scat drawn from JIANT's SCAT_EN) -> SCAT, a fixed phrase of those syllables ("doo bee doo dah bop …"); THEME 64 -> WORDS 1 |
+| JIANT | [juanjiant-bit/JIANT](https://github.com/juanjiant-bit/JIANT) @ `99faf54` | firmware/src/eng_formant.c:440 | UTA JA | UTA JA | VOICE (eng_sing.c) | WORDS(JA, W4) -> UTA ("sora no hoshi yume no hikari …", romaji); THEME 48 -> WORDS 2 |
+| JIANT | [juanjiant-bit/JIANT](https://github.com/juanjiant-bit/JIANT) @ `99faf54` | firmware/src/eng_formant.c:441 | WORD CHOIR | WORD CHOIR | VOICE (eng_sing.c) | WORDS(ES, W5) -> CORO ("luna de amor cielo y mar …"); THEME 64 -> WORDS 3 |
+| original | fm1-composer | firmware/src/sweet.c | - | OOH AH | VOICE (eng_sing.c) | original (fm1-composer): a lullaby choir singing "u a lu la …" (LULLA, Spanish vowels), soft and breathy, the consonants slurred |

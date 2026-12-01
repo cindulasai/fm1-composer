@@ -128,6 +128,11 @@ typedef struct { uint8_t id, cat; } feel_snd_t;
 #define FL_FLUTE_DUST  FSND(182, FK_PADS, "GRAIN", "FLUTE DUST")
 #define FL_STR_CLOUD   FSND(183, FK_PADS, "GRAIN", "STR CLOUD")
 #define FL_BELL_BLOOM  FSND(185, FK_PADS, "GRAIN", "BELL BLOOM")
+#define FL_SINGER_EN   FSND(187, FK_VOICES, "VOICE", "SINGER EN")   /* (US-80) the singing voices */
+#define FL_SCAT_EN     FSND(188, FK_VOICES, "VOICE", "SCAT EN")
+#define FL_UTA_JA      FSND(189, FK_VOICES, "VOICE", "UTA JA")
+#define FL_WORD_CHOIR  FSND(190, FK_VOICES, "VOICE", "WORD CHOIR")
+#define FL_OOH_AH      FSND(191, FK_VOICES, "VOICE", "OOH AH")
 #define FL_CHIP_CHOIR  FSND(25, FK_VOICES, "TRIO", "CHIP CHOIR")      /* (US-79) the FM-1's own styles */
 #define FL_ARP_8BIT    FSND(33, FK_LEADS, "LOFI", "ARP 8BIT")
 #define FL_STEP_LEAD   FSND(35, FK_LEADS, "LOFI", "STEP LEAD")
@@ -172,12 +177,15 @@ typedef struct { uint8_t id, cat; } feel_snd_t;
 
 /* by gen.c's style (gen_style_name order), then slot: LEAD, COUNTER, CHORDS, PAD (+ DRONE), BASS, ARP, KIT. (US-75)
  * SWEET pack 2 in slots that were free: GRAIN pads (HOUSE, TECHNO, TRAP, BOOMBAP, LOFI, BOSSA, CINEMA), VIBES
- * (LOFI, JAZZ, BOSSA), FLUTE (JAZZ, CINEMA). (US-79) then the FM-1's own styles, in t2m_kb.py FM1_STYLES' order */
+ * (LOFI, JAZZ, BOSSA), FLUTE (JAZZ, CINEMA). (US-79) then the FM-1's own styles, in t2m_kb.py FM1_STYLES' order.
+ * (US-80) the singing voices: SINGER EN leads POP (for SYNC LEAD) and RNB (for SOFT FLUTE), SCAT EN answers in RNB's
+ * counter (for HORNS), UTA JA leads AMBIENT (for FLUTE), WORD CHOIR in CINEMA's pads (for CHOIR AAH), OOH AH in POP's
+ * free pad slot (the sounds they replace are in other styles' palettes still, but CHOIR AAH) */
 #define FEEL_NSTYLE 18u                          /* = gen.c's T2M_NSTYLE (styles_test 79.4) */
 static const feel_snd_t FEEL_PAL[FEEL_NSTYLE][FS_N][FEEL_PER] = {
     {   /* POP */
-        {FL_WAVE_LEAD, FL_SOFT_FLUTE, FL_VOX_LEAD, FL_SYNC_LEAD}, {FL_PLUCK, FL_DEW_PLUCK, FL_FM_PLUCK, FL_KALIMBA},
-        {FL_PIANO, FL_TINE_EP, FL_SOFT_KEYS, FL_STEEL_GTR}, {FL_SOFT_PAD, FL_SUNSET_PAD, FL_OOH_PAD, FL___},
+        {FL_WAVE_LEAD, FL_SOFT_FLUTE, FL_VOX_LEAD, FL_SINGER_EN}, {FL_PLUCK, FL_DEW_PLUCK, FL_FM_PLUCK, FL_KALIMBA},
+        {FL_PIANO, FL_TINE_EP, FL_SOFT_KEYS, FL_STEEL_GTR}, {FL_SOFT_PAD, FL_SUNSET_PAD, FL_OOH_PAD, FL_OOH_AH},
         {FL_SQR_BASS, FL_BASS_GTR, FL_ROUND_BASS, FL___}, {FL_NEON_ARP, FL_ARP_LEAD, FL_NEUTRINO, FL___}, {FL_K_STD, FL_K_80S, FL_K_DISCO, FL___}},
     {   /* ROCK */
         {FL_SAW_LEAD, FL_BRASS, FL_HARMONICA, FL_RESO}, {FL_STEEL_GTR, FL_MUTED_GTR, FL_FULL_ORGAN, FL___},
@@ -221,10 +229,10 @@ static const feel_snd_t FEEL_PAL[FEEL_NSTYLE][FS_N][FEEL_PER] = {
         {FL_UPRIGHT, FL_PLUCK_BASS, FL_BASS_GTR, FL___}, {FL_NYLON_GTR, FL_MARIMBA, FL_KALIMBA, FL___}, {FL_K_LATIN, FL_K_TIGHT, FL_K_JAZZ, FL___}},
     {   /* CINEMA (orchestral) */
         {FL_HERO_BRASS, FL_CLARINET, FL_WAR_HORN, FL_BONE_FLUTE}, {FL_CLARINET, FL_BONE_FLUTE, FL_CELLO_BOW, FL_FLUTE},
-        {FL_SILK_STR, FL_STRINGS_S, FL_DARK_STRS, FL_HORNS}, {FL_WARM_CHOIR, FL_CHOIR_AAH, FL_DARK_STRS, FL_STR_CLOUD},
+        {FL_SILK_STR, FL_STRINGS_S, FL_DARK_STRS, FL_HORNS}, {FL_WARM_CHOIR, FL_WORD_CHOIR, FL_DARK_STRS, FL_STR_CLOUD},
         {FL_UPRIGHT, FL_CELLO_BOW, FL_SUB_BASS, FL___}, {FL_HARP, FL_CELESTA, FL_MUSIC_BOX, FL___}, {FL_K_AMBIENT, FL_K_STD, FL_K_TRIBAL, FL___}},
     {   /* AMBIENT (US-79): bells over GRAIN pads, soft keys, a sub, the AMBIENT kit */
-        {FL_VIBES, FL_SNOW_BELL, FL_GLASS_BELL, FL_FLUTE}, {FL_CELESTA, FL_TINE_BOX, FL_LULLABY, FL_NEUTRINO},
+        {FL_VIBES, FL_SNOW_BELL, FL_GLASS_BELL, FL_UTA_JA}, {FL_CELESTA, FL_TINE_BOX, FL_LULLABY, FL_NEUTRINO},
         {FL_GLASS_PAD, FL_FELT_PNO, FL_SOFT_KEYS, FL_GLASS_HARP}, {FL_CLOUD_PAD, FL_SHIMMER, FL_FROZEN, FL_DREAM_CHR},
         {FL_SUB_BASS, FL_ROUND_BASS, FL___, FL___}, {FL_HARP, FL_MUSIC_BOX, FL_DEW_PLUCK, FL_BELL_TREE}, {FL_K_AMBIENT, FL_K_MINIMAL, FL_K_LOFI, FL___}},
     {   /* DNB: a reese / sub bass, a hard lead, liquid keys and pads, the JUNGLE kit */
@@ -232,7 +240,7 @@ static const feel_snd_t FEEL_PAL[FEEL_NSTYLE][FS_N][FEEL_PER] = {
         {FL_DX_RHODES, FL_GLASS_PAD, FL_VELVET_EP, FL_PWM_STR}, {FL_STR_CLOUD, FL_SUNSET_PAD, FL_OOH_PAD, FL_WIND},
         {FL_FAT_BASS, FL_SUB_BASS, FL_WOW_BASS, FL_ACID}, {FL_NEON_ARP, FL_ISOTOPE, FL_DEW_PLUCK, FL___}, {FL_K_JUNGLE, FL_K_HYPER, FL_K_ELECTRO, FL___}},
     {   /* RNB (neo-soul): electric pianos, a voice or flute lead, soul choir pads, a round bass, a dusty kit */
-        {FL_VOX_LEAD, FL_TALKBOX, FL_FLUTE, FL_SOFT_FLUTE}, {FL_SOUL_OOH, FL_VIBES, FL_VIBRA_BAR, FL_HORNS},
+        {FL_VOX_LEAD, FL_TALKBOX, FL_FLUTE, FL_SINGER_EN}, {FL_SOUL_OOH, FL_VIBES, FL_VIBRA_BAR, FL_SCAT_EN},
         {FL_RHODES, FL_VELVET_EP, FL_WURLI, FL_TINE_EP}, {FL_SOUL_OOH, FL_WARM_CHOIR, FL_SILK_STR, FL_VIBE_HAZE},
         {FL_WOW_BASS, FL_ROUND_BASS, FL_BASS_GTR, FL_SUB_BASS}, {FL_MUTED_GTR, FL_KALIMBA, FL_NYLON_PICK, FL___}, {FL_K_LOFI, FL_K_BOOMBAP, FL_K_VINTAGE, FL___}},
     {   /* AFRO (afrobeat): horns calling, organ / guitar answering, a funky bass, the AFRO kit */

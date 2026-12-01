@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# COMPOSER (US-80): what the singing voices sing (engines/eng_sing.c, from JIANT's VOICE WORDS). A line: the lyric's
+# name (the WORDS value), its language (ES EN JA: how its words are read, as JIANT's sing.c reads them: Spanish by
+# rules, English through the dictionary assets/sing/en_words.txt, Japanese as romaji), then its words. Each note sings
+# the next syllable; at the end the lyric starts again. tools/gen_sing_words.py writes engines/sing_words.h from this
+# file and en_words.txt (every English word here must be in en_words.txt). Never reorder: a sound names its lyric by
+# its place (EDIT 2, WORDS).
+LOVE EN: oh my love you shine like the stars in the night hold me close and fly away with me tonight
+SCAT EN: doo bee doo dah bop wah day shoo bee dah la doo wah yeah oh
+UTA JA: sora no hoshi yume no hikari kimi to utau kokoro
+CORO ES: luna de amor cielo y mar canta la vida mi corazon
+LULLA ES: u a lu la a u lo la u a lu le

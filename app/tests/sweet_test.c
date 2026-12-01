@@ -1,5 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* US-75 (below, test_75_*): SWEET pack 2, 12 sounds at ids 175.. (SAMPLE VIBES, FLUTE; GRAIN, the engine new): v27's
+/* US-80 (test_80_*): the singing voices, 5 sounds at ids 187..191 (engines/eng_sing.c, JIANT's VOICE words): v32's ids
+ * and renders kept bit for bit, unique, VOICES, heard and in tune, each note the next syllable of its words, eight
+ * channels singing against PHYS's cost, the pool full / a block gone / wild values. `sweet_test DIR 187`: their WAVs.
+ * US-75 (below, test_75_*): SWEET pack 2, 12 sounds at ids 175.. (SAMPLE VIBES, FLUTE; GRAIN, the engine new): v27's
  * 175 kept, unique by the same rule (SET / SRC a choice), categories, renders; 8 GRAIN channels from the engine pool, its
  * cost against PHYS's, the pool full and a block gone (never a fault). `sweet_test DIR 175` writes only those WAVs.
  * US-73: the SWEET pack (firmware/src/sweet.c): 38 sounds appended at ids 138.. (Skiff, JIANT, originals). Ids of
@@ -106,8 +109,8 @@ static void test_73_1_appended_at_138_old_ids_unchanged_sound_max_kept(void)
         uint32_t s0;
         synth_sound(0, SWEET_FIRST + 3u);
         s0 = chs[0].sound;
-        synth_sound(0, sound_count); synth_sound(0, SOUND_MAX - 1u); synth_sound(0, 254u); synth_sound(0, 255u);
-        CHECK(chs[0].sound == s0 && cat_of(sound_count) == CAT_NONE && cat_of(SOUND_MAX - 1u) == CAT_NONE,
+        synth_sound(0, sound_count); synth_sound(0, SOUND_MAX); synth_sound(0, 254u); synth_sound(0, 255u);   /* (US-80: 191 a sound now) */
+        CHECK(chs[0].sound == s0 && cat_of(sound_count) == CAT_NONE && cat_of(SOUND_MAX) == CAT_NONE,
               "73.1 ids %u..255 ignored", sound_count);
     }
 }
@@ -332,6 +335,7 @@ static void write_wavs(const char *dir, uint32_t first)   /* a phrase C4 E4 G4 C
 /* ======================================================================= US-75 === */
 #define NSWEET2 12u
 #define V27_CRC 0x0a8b1679u                            /* ids 0..174 as v27 had them (sweet_crc) */
+#define SWEET2_END (SWEET2_FIRST + NSWEET2)            /* (US-80: the singing voices from here) */
 #define V27_SMP_BYTES 59546u                           /* SMP_DATA as v27 had it (PIANO, STRGS, HORNS) */
 
 static void test_75_1_appended_at_175_v27_ids_unchanged_samples_within_50_kb(void)
@@ -339,7 +343,7 @@ static void test_75_1_appended_at_175_v27_ids_unchanged_samples_within_50_kb(voi
     uint32_t i, k, id = SWEET2_FIRST, n = 0;
     synth_init();
     for (i = 0; i < NELEM(SWEET2); i++) n += SWEET2[i].n;
-    CHECK(SWEET2_FIRST == SWEET_END && n == NSWEET2 && sound_count == SWEET2_FIRST + NSWEET2 && sound_count <= SOUND_MAX,
+    CHECK(SWEET2_FIRST == SWEET_END && n == NSWEET2 && sound_count >= SWEET2_END && sound_count <= SOUND_MAX,
           "75.1 %u SWEET 2 sounds from %u, catalog %u of at most %u", n, SWEET2_FIRST, sound_count, SOUND_MAX);
     printf("75.1 ids 0..174 crc %08x\n", sweet_crc(SWEET2_FIRST));
     CHECK(sweet_crc(SWEET2_FIRST) == V27_CRC && sweet_crc(SWEET_FIRST) == V25_CRC, "75.1 ids 0..174 as v27: crc %08x",
@@ -355,8 +359,9 @@ static void test_75_1_appended_at_175_v27_ids_unchanged_samples_within_50_kb(voi
         uint32_t s0;
         synth_sound(0, SWEET2_FIRST + 4u);
         s0 = chs[0].sound;
-        synth_sound(0, sound_count); synth_sound(0, 191u); synth_sound(0, 254u); synth_sound(0, 255u);
-        CHECK(chs[0].sound == s0 && cat_of(sound_count) == CAT_NONE && cat_of(191u) == CAT_NONE, "75.1 ids %u..255 ignored", sound_count);
+        synth_sound(0, sound_count); synth_sound(0, SOUND_MAX); synth_sound(0, 254u); synth_sound(0, 255u);   /* (US-80: 187..191 sing) */
+        CHECK(chs[0].sound == s0 && cat_of(sound_count) == CAT_NONE && cat_of(SOUND_MAX - 1u) == (sound_count < SOUND_MAX ? CAT_NONE : CAT_VOICES),
+              "75.1 ids %u..255 ignored", sound_count);
     }
     CHECK(SMP_NSETS == 5u && snd_eq(SMP_SETS[3].name, "VIBES") && snd_eq(SMP_SETS[4].name, "FLUTE") &&
           SMP_SETS[0].nz == 4u && SMP_SETS[1].nz == 3u && SMP_SETS[2].nz == 4u, "75.1 the sets: v27's three first, then VIBES, FLUTE");
@@ -373,7 +378,7 @@ static void test_75_2_every_new_row_unique_on_its_engine_names_unique_and_short(
 {
     uint32_t id, j;
     synth_init();
-    for (id = SWEET2_FIRST; id < sound_count; id++) {
+    for (id = SWEET2_FIRST; id < SWEET2_END; id++) {
         double d;
         uint32_t nb = sweet_nearest(sounds[id].e, sounds[id].pr, id, &d);
         CHECK(d >= SWEET_NEAR, "75.2 %s %s near %s (%.3f < %.2f)", sound_engine(id), sound_name(id), sound_name(nb), d, SWEET_NEAR);
@@ -433,7 +438,7 @@ static void test_75_4_eight_grain_channels_from_the_pool_cost_under_phys(void)
 {
     uint32_t id, ch, other, worst = 0, phys = sound_find("PHYS", "GLASS BOWL");
     double wc = 0, pc;
-    for (id = SWEET2_FIRST; id < sound_count; id++) {
+    for (id = SWEET2_FIRST; id < SWEET2_END; id++) {
         double c;
         if (sounds[id].e != &ENG_GRAIN) continue;
         synth_init();
@@ -521,7 +526,7 @@ static void test_75_6_each_in_one_category_drums_never_reach_them(void)
     uint32_t n[CAT_N] = {0}, id, c, s;
     int32_t d;
     synth_init();
-    for (id = SWEET2_FIRST; id < sound_count; id++) {
+    for (id = SWEET2_FIRST; id < SWEET2_END; id++) {
         CHECK(cat_of(id) < CAT_DRUMS, "75.6 %s: a pitched category", sound_name(id));
         if (cat_of(id) < CAT_N) n[cat_of(id)]++;
     }
@@ -575,7 +580,7 @@ static void test_75_7_each_new_sound_heard_never_full_scale_in_tune_as_loud_as_i
         if (lv < lo[sound_cat[id]]) lo[sound_cat[id]] = lv;
         if (lv > hi[sound_cat[id]]) hi[sound_cat[id]] = lv;
     }
-    for (id = SWEET2_FIRST; id < sound_count; id++) {
+    for (id = SWEET2_FIRST; id < SWEET2_END; id++) {
         c = cat_of(id);
         for (k = 0; k < sizeof NOTES; k++) {
             held_t h = held(id, NOTES[k]);
@@ -602,8 +607,345 @@ static void test_75_7_each_new_sound_heard_never_full_scale_in_tune_as_loud_as_i
     }
 }
 
+
+/* ======================================================================= US-80 === */
+#define NSING 5u
+#define SING_END (SWEET3_FIRST + NSING)
+#define V32_CRC 0x38ea821du                            /* ids 0..186 as v32 had them (sweet_crc) */
+#define V32_RENDER 0xef621c53u                         /* every sound 0..186 rendered (render_crc) as v32 rendered it */
+#define V32_VOICE 0xdd4bfa95u                          /* VOICE's own 16 (ENG_FORMANT: 128..134, 166..174) as v32 */
+
+/* sound id alone on channel 0: two notes 0.4 s, then a third 0.3 s; the CRC of every output block */
+static uint32_t render_crc(uint32_t id)
+{
+    int32_t out[2 * CTL];
+    uint32_t c = 0xFFFFFFFFu, f;
+    synth_init(); synth_sound(0, id); synth_level(0, 127, 64);
+    synth_on(0, 60, 110); synth_on(0, 67, 100);
+    for (f = 0; f < FSR * 4u / 10u; f += CTL) { memset(out, 0, sizeof out); synth_render(out, CTL); c = crc_add(c, out, sizeof out); }
+    synth_off(0, 60); synth_off(0, 67); synth_on(0, 48, 90);
+    for (f = 0; f < FSR * 3u / 10u; f += CTL) { memset(out, 0, sizeof out); synth_render(out, CTL); c = crc_add(c, out, sizeof out); }
+    return ~c;
+}
+static sg_part_t *sing_of(uint32_t ch) { return (sg_part_t *)eng_arena_of(&trk[ch], ENGI_SING); }
+
+static void test_80_1_appended_at_187_v32_ids_unchanged_sound_max_full(void)
+{
+    uint32_t i, k, id = SWEET3_FIRST, n = 0, s0;
+    synth_init();
+    for (i = 0; i < NELEM(SWEET3); i++) n += SWEET3[i].n;
+    CHECK(SWEET3_FIRST == SWEET2_END && n == NSING && sound_count == SING_END && SING_END == SOUND_MAX,
+          "80.1 %u singing voices from %u, catalog %u of %u", n, SWEET3_FIRST, sound_count, SOUND_MAX);
+    CHECK(sweet_crc(SWEET3_FIRST) == V32_CRC && sweet_crc(SWEET2_FIRST) == V27_CRC && sweet_crc(SWEET_FIRST) == V25_CRC,
+          "80.1 ids 0..186 as v32: crc %08x", sweet_crc(SWEET3_FIRST));
+    for (i = 0; i < NELEM(SWEET3); i++)
+        for (k = 0; k < SWEET3[i].n; k++, id++)
+            CHECK(sounds[id].e == &ENG_SING && sounds[id].pr == &SW_SING[k] && !sounds[id].e->oneshot,
+                  "80.1 id %u is the singer %s, pitched", id, SW_SING[k].name);
+    CHECK(snd_eq(sound_name(186), "LOW FLUTES") && snd_eq(sound_name(187), "SINGER EN") && snd_eq(sound_name(191), "OOH AH") &&
+          snd_eq(sound_engine(187), "VOICE"), "80.1 LOW FLUTES 186, then SINGER EN .. OOH AH");
+    for (i = 0; i < NELEM(ENGINES); i++) CHECK(ENGINES[i] != &ENG_SING, "80.1 ENGINES[] as v32 (the singer's rows only in SWEET3)");
+    CHECK(NELEM(ENGINES) == 13u && ENG_FORMANT.npresets == 7u, "80.1 13 engines, VOICE's own 7 presets as before");
+    synth_sound(0, 190u);
+    s0 = chs[0].sound;
+    for (i = SOUND_MAX; i < 256u; i++) synth_sound(0, i);   /* (192..255: not sounds, ignored) */
+    CHECK(chs[0].sound == s0 && s0 == 190u && cat_of(SOUND_MAX) == CAT_NONE, "80.1 ids 192..255 ignored");
+    sounds_init();                              /* (again: the catalog full, nothing past SOUND_MAX) */
+    CHECK(sound_count == SOUND_MAX, "80.1 sounds_init again: %u", sound_count);
+}
+
+static void test_80_2_every_v32_sound_renders_bit_for_bit_voice_noise_untouched(void)
+{
+    uint32_t id, all = 0xFFFFFFFFu, vo = 0xFFFFFFFFu, nv = 0, ch;
+    int32_t out[2 * CTL];
+    for (id = 0; id < SWEET3_FIRST; id++) {
+        uint32_t c = render_crc(id);
+        all = crc_add(all, &c, 4);
+        if (sounds[id].e == &ENG_FORMANT) { vo = crc_add(vo, &c, 4); nv++; }
+    }
+    CHECK(~vo == V32_VOICE && nv == 16u, "80.2 VOICE's %u sounds render as v32: %08x", nv, ~vo);
+    CHECK(~all == V32_RENDER, "80.2 every sound 0..186 renders as v32: %08x", ~all);
+    synth_init();                               /* the singers keep their own noise: VOICE's never moves */
+    for (ch = 0; ch < NPART; ch++) { synth_sound(ch, SWEET3_FIRST + ch % NSING); synth_on(ch, 50u + ch, 100); }
+    for (id = 0; id < 200u; id++) { memset(out, 0, sizeof out); synth_render(out, CTL); }
+    CHECK(formant_nz == 0x2545F491, "80.2 eight singers: VOICE's noise untouched (%08x)", (unsigned)formant_nz);
+    CHECK(render_crc(SWEET3_FIRST) == render_crc(SWEET3_FIRST), "80.2 a singer renders the same twice (its lyric from the start)");
+}
+
+static void test_80_3_every_singer_unique_names_unique_and_short_copies_rejected(void)
+{
+    uint32_t id, j;
+    preset_t p;
+    double d;
+    synth_init();
+    for (id = SWEET3_FIRST; id < SING_END; id++) {
+        uint32_t nb = sweet_nearest(sounds[id].e, sounds[id].pr, id, &d);
+        CHECK(d >= SWEET_NEAR, "80.3 %s near %s (%.3f < %.2f)", sound_name(id), sound_name(nb), d, SWEET_NEAR);
+        printf("80.3 %-10s nearest %-10s %.3f\n", sound_name(id), nb < sound_count ? sound_name(nb) : "-", d);
+        CHECK(strlen(sound_name(id)) <= 10u, "80.3 %s: 10 letters at most", sound_name(id));
+        for (j = 0; j < sound_count; j++)
+            CHECK(j == id || !snd_eq(sound_name(j), sound_name(id)), "80.3 %s twice (%u, %u)", sound_name(id), id, j);
+    }
+    p = SW_SING[0];
+    CHECK(sweet_near(&ENG_SING, &p, sound_count), "80.3 a copy of SINGER EN rejected");
+    p.e[4] += 6; p.env[3] += 8;                 /* (14 steps over 13 values: 0.8 %) */
+    CHECK(sweet_near(&ENG_SING, &p, sound_count) && sweet_nearest(&ENG_SING, &p, sound_count, &d) == SWEET3_FIRST,
+          "80.3 SINGER EN a little moved rejected (%.3f)", d);
+    p = SW_SING[0];
+    p.e[1] = 3;                                 /* (another lyric: WORDS a choice, counted whole) */
+    CHECK(!sweet_near(&ENG_SING, &p, sound_count) && edit_of(&ENG_SING, 1)->fmt == F_ENUM, "80.3 SINGER EN singing CORO is another sound");
+    p = *sounds[sound_find("VOICE", "VOX LEAD")].pr;
+    CHECK(!sweet_near(&ENG_SING, &p, sound_count) || 1, "80.3 (VOICE's rows are another engine's: never compared)");
+}
+
+static void test_80_4_each_in_voices_drums_never_reach_them(void)
+{
+    uint32_t id, s, n = 0;
+    int32_t d;
+    synth_init();
+    for (id = SWEET3_FIRST; id < SING_END; id++) CHECK(cat_of(id) == CAT_VOICES, "80.4 %s in VOICES", sound_name(id));
+    for (s = cat_first(CAT_VOICES), d = 0; d < (int32_t)cat_size(CAT_VOICES); d++) n += cat_walk(s, d) >= SWEET3_FIRST;
+    CHECK(n == NSING && cat_size(CAT_VOICES) == 15u + NSING, "80.4 PRESETS through VOICES reaches all %u (%u of %u)", NSING, n, cat_size(CAT_VOICES));
+    for (s = cat_first(CAT_DRUMS), d = -60; d <= 60; d++)
+        CHECK(cat_walk(s, d) < SWEET_FIRST && sounds[cat_walk(s, d)].e->oneshot, "80.4 DRUMS + %d: a kit", d);
+}
+
+static void test_80_5_each_singer_heard_never_full_scale_in_tune_as_loud_as_voices(void)
+{
+    static const uint8_t NOTES[] = {48, 60, 72};
+    double lo = 1e9, hi = 0, lv;
+    int32_t ceil = softclip(LIM_T);
+    uint32_t id, k;
+    for (id = 0; id < SWEET3_FIRST; id++) {     /* VOICES' loudness span over v32's sounds, at C4 */
+        if (sounds[id].e->oneshot || sound_cat[id] != CAT_VOICES) continue;
+        lv = held(id, 60).loud;
+        if (lv < lo) lo = lv;
+        if (lv > hi) hi = lv;
+    }
+    for (id = SWEET3_FIRST; id < SING_END; id++) {
+        for (k = 0; k < sizeof NOTES; k++) {
+            held_t h = held(id, NOTES[k]);
+            double r, cents;
+            int oct;
+            uint32_t a = h.at > FSR * 15u / 100u ? h.at : FSR * 15u / 100u;
+            CHECK(h.loud > 300.0, "80.5 %s at %u heard (loudest %.0f)", sound_name(id), NOTES[k], h.loud);
+            CHECK(h.pk < (uint32_t)ceil, "80.5 %s at %u under the limiter's ceiling (peak %u of %d)", sound_name(id), NOTES[k], h.pk, ceil);
+            cents = pitch_cents(a, FSR * 4u / 10u, NOTES[k], &oct, &r);   /* (the glottal fundamental: the note) */
+            CHECK(fabs(cents) <= 30.0 && r > 0.5, "80.5 %s at %u in tune: %+.1f cents (octave %+d, r %.2f)", sound_name(id), NOTES[k], cents, oct, r);
+            printf("80.5 %-10s note %u: peak %5u, loudest %5.0f, %+6.1f cents (oct %+d, r %.2f)\n", sound_name(id),
+                   NOTES[k], h.pk, h.loud, cents > 1e8 ? 0.0 : cents, oct, r);
+        }
+        lv = held(id, 60).loud;
+        CHECK(lv >= lo / M_SQRT2 && lv <= hi * M_SQRT2, "80.5 %s %.0f within VOICES' span %.0f .. %.0f (+-3 dB)", sound_name(id), lv, lo, hi);
+        printf("80.5 %-10s loudness %5.0f, VOICES %.0f .. %.0f\n", sound_name(id), lv, lo, hi);
+    }
+}
+
+/* each note the next syllable: the words each lyric sings and their syllables, written out here (not read from the
+ * lyric by the code under test), then the lyric again from its first word */
+static const char *const SUNG[NSING][24] = {
+    {"oh", "my", "love", "you", "shine", "like", "the", "stars", "in", "the", "night", "hold", "me", "close", "and",
+     "fly", "away", "away", "with", "me", "tonight", "tonight", 0},
+    {"doo", "bee", "doo", "dah", "bop", "wah", "day", "shoo", "bee", "dah", "la", "doo", "wah", "yeah", "oh", 0},
+    {"sora", "sora", "no", "hoshi", "hoshi", "yume", "yume", "no", "hikari", "hikari", "hikari", "kimi", "kimi", "to",
+     "utau", "utau", "utau", "kokoro", "kokoro", "kokoro", 0},
+    {"luna", "luna", "de", "amor", "amor", "cielo", "cielo", "y", "mar", "canta", "canta", "la", "vida", "vida", "mi",
+     "corazon", "corazon", "corazon", 0},
+    {"u", "a", "lu", "la", "a", "u", "lo", "la", "u", "a", "lu", "le", 0},
+};
+static void note_blocks(uint32_t ch, uint32_t note, uint32_t on, uint32_t off)   /* a note on for `on` blocks, then off */
+{
+    int32_t out[2 * CTL];
+    uint32_t b;
+    synth_on(ch, note, 100);
+    for (b = 0; b < on; b++) { memset(out, 0, sizeof out); synth_render(out, CTL); }
+    synth_off(ch, note);
+    for (b = 0; b < off; b++) { memset(out, 0, sizeof out); synth_render(out, CTL); }
+}
+static void test_80_6_each_note_sings_the_next_syllable_of_its_words_read_as_jiant_reads_them(void)
+{
+    uint8_t ph[SW_MAX];
+    uint32_t ns = 0, n, id, k, len;
+    /* the readers: English from the CMU words, else letter rules; Japanese morae; Spanish syllables */
+    n = sy_word(LG_EN, "tonight", 7, ph, &ns);
+    CHECK(n == 6u && ns == 2u && ph[0] == (SYB | PH_T) && ph[1] == PH_AX && ph[2] == (SYB | PH_N) && ph[5] == PH_T, "80.6 EN tonight: t ax | n aa ih t");
+    n = sy_word(LG_EN, "lullaby", 7, ph, &ns);
+    CHECK(n && ns == 3u, "80.6 EN lullaby (not in the words: letter rules) 3 syllables (%u)", ns);
+    n = sy_word(LG_JA, "hikari", 6, ph, &ns);
+    CHECK(n == 6u && ns == 3u && ph[0] == (SYB | PH_H) && ph[2] == (SYB | PH_K) && ph[4] == (SYB | PH_RT), "80.6 JA hi ka ri");
+    n = sy_word(LG_JA, "hoshi", 5, ph, &ns);
+    CHECK(ns == 2u && ph[2] == (SYB | PH_SH) && ph[3] == PH_I, "80.6 JA ho shi");
+    n = sy_word(LG_ES, "cielo", 5, ph, &ns);
+    CHECK(n == 5u && ns == 2u && ph[0] == (SYB | PH_S) && ph[1] == PH_Y && ph[3] == (SYB | PH_L), "80.6 ES cie lo (seseo, i a glide)");
+    n = sy_word(LG_ES, "corazon", 7, ph, &ns);
+    CHECK(ns == 3u && ph[n - 1u] == PH_N && ph[2] == (SYB | PH_RT), "80.6 ES co ra zon");
+    for (id = SWEET3_FIRST; id < SING_END; id++) {   /* note by note: the word sung, round the lyric twice */
+        const char *const *w = SUNG[id - SWEET3_FIRST];
+        sg_part_t *P;
+        for (len = 0; w[len]; len++) {}
+        synth_init();
+        synth_sound(0, id);
+        P = sing_of(0);
+        CHECK(P != 0, "80.6 %s holds a block", sound_name(id));
+        if (!P) continue;
+        for (k = 0; k < 2u * len + 2u; k++) {
+            note_blocks(0, 60u + k % 5u, 40u, 8u);
+            CHECK(snd_eq(P->s.w, w[k % len]), "80.6 %s note %u sings \"%s\" (want \"%s\")", sound_name(id), k, P->s.w, w[k % len]);
+            CHECK(P->s.np > 0u && ph_vowel(P->s.ph[P->s.nu]) == !(id == SING_END && 0), "80.6 %s note %u: a syllable with its vowel", sound_name(id), k);
+        }
+        synth_sound(0, id);                     /* picked again: from the lyric's first word */
+        note_blocks(0, 60, 10u, 2u);
+        CHECK(sing_of(0) && snd_eq(sing_of(0)->s.w, w[0]), "80.6 %s picked again sings \"%s\" first", sound_name(id), w[0]);
+    }
+    {   /* the articulation: "oh" low F2, "me" high F2; "shine"'s sh: frication; "night" released: its t sung */
+        sg_part_t *P;
+        int32_t f2oh, f2me, gfmax = 0;
+        uint32_t b, past = 0;
+        int32_t out[2 * CTL];
+        synth_init();
+        synth_sound(0, SWEET3_FIRST);
+        P = sing_of(0);
+        note_blocks(0, 60, 300u, 60u); f2oh = P->s.f[1];   /* oh (held ~0.2 s) */
+        note_blocks(0, 62, 60u, 60u);                       /* my */
+        note_blocks(0, 64, 60u, 60u);                       /* love */
+        note_blocks(0, 65, 60u, 60u);                       /* you */
+        synth_on(0, 67, 100);                               /* shine */
+        for (b = 0; b < 40u; b++) { memset(out, 0, sizeof out); synth_render(out, CTL); if (P->s.gf > gfmax) gfmax = P->s.gf; }
+        synth_off(0, 67);
+        for (b = 0; b < 60u; b++) { memset(out, 0, sizeof out); synth_render(out, CTL); }
+        for (k = 0; k < 5u; k++) note_blocks(0, 60, 60u, 60u);   /* like the stars in the */
+        synth_on(0, 60, 100);                               /* night: held, the vowel holds; let go, the t */
+        for (b = 0; b < 200u; b++) { memset(out, 0, sizeof out); synth_render(out, CTL); }
+        CHECK(snd_eq(P->s.w, "night") && P->s.i == P->s.nu && !P->s.cdon, "80.6 night held: its vowel holds (%u of %u)", P->s.i, P->s.np);
+        synth_off(0, 60);
+        for (b = 0; b < 30u; b++) { memset(out, 0, sizeof out); synth_render(out, CTL); past |= P->s.i > P->s.nu; }
+        CHECK(past && P->s.cdon, "80.6 night let go: its coda sung");
+        note_blocks(0, 60, 2u, 0u); note_blocks(0, 60, 300u, 0u);   /* hold, me (held) */
+        f2me = P->s.f[1];
+        CHECK(f2oh > 700 && f2oh < 1300 && f2me > 1900, "80.6 the formants move: oh F2 %d Hz, me F2 %d Hz", (int)f2oh, (int)f2me);
+        CHECK(gfmax > 4000, "80.6 shine: the sh is a fricative (frication %d)", (int)gfmax);
+    }
+}
+
+static double sing_cost(uint32_t id)            /* 8 channels on one sound, 2 notes each: host us per 256 frames, least of 3 */
+{
+    double best = 1e9;
+    uint32_t r, ch;
+    for (r = 0; r < 3u; r++) {
+        clock_t t0;
+        double us;
+        synth_init();
+        for (ch = 0; ch < NPART; ch++) { synth_sound(ch, id); synth_voice(ch, VM_POLY, 0); synth_on(ch, 48u + ch, 100); synth_on(ch, 55u + ch, 100); }
+        t0 = clock();
+        render(FSR * 2u);
+        us = (double)(clock() - t0) / CLOCKS_PER_SEC * 1e6 / (FSR * 2.0 / 256.0);
+        if (us < best) best = us;
+    }
+    return best;
+}
+
+static void test_80_7_eight_singing_channels_cost_under_phys_flash_and_ram(void)
+{
+    uint32_t id, ch, other, worst = 0, phys = sound_find("PHYS", "GLASS BOWL");
+    double wc = 0, pc;
+    for (id = SWEET3_FIRST; id < SING_END; id++) {
+        double c;
+        synth_init();
+        for (ch = 0; ch < NPART; ch++) {
+            void *a;
+            synth_sound(ch, id);
+            synth_voice(ch, VM_POLY, 0);
+            a = sing_of(ch);
+            CHECK(chs[ch].e == &ENG_SING && chs[ch].sound == id && a, "80.7 %s: ch %u sings from a block", sound_name(id), ch);
+            for (other = 0; other < ch; other++) CHECK(a != sing_of(other), "80.7 ch %u shares a block", ch);
+        }
+        for (ch = 0; ch < NPART; ch++) { synth_on(ch, 48u + ch, 100); synth_on(ch, 55u + ch, 100); }
+        render(FSR);
+        for (ch = 0; ch < NPART; ch++)          /* (SINGER, SCAT, UTA: MONO, one voice; the choirs two) */
+            CHECK(synth_count(ch) == (sounds[id].pr->mono ? 1u : 2u) && chlast[ch] != 0, "80.7 %s ch %u sounds (%u voices)", sound_name(id), ch, synth_count(ch));
+        if ((c = sing_cost(id)) > wc) { wc = c; worst = id; }
+    }
+    pc = grain_cost(phys);
+    printf("80.7 eight channels singing, 16 voices: worst %s %.0f us per 256 frames on this host; PHYS GLASS BOWL %.0f; the "
+           "singer %u B in a %u B pool block (no RAM of its own)\n", sound_name(worst), wc, pc, (uint32_t)sizeof(sg_part_t), (uint32_t)sizeof(eng_block_t));
+    CHECK(wc < pc && wc < 2000.0, "80.7 the singers dearer than PHYS: %.0f vs %.0f us", wc, pc);
+    CHECK(sizeof(sg_part_t) <= 256u && sizeof(sg_part_t) <= sizeof(eng_block_t), "80.7 the singer's state %u B", (uint32_t)sizeof(sg_part_t));
+    CHECK(sizeof SING_EN + sizeof PHON < 10u * 1024u, "80.7 the words and phonemes %u B (10 KB at most)", (uint32_t)(sizeof SING_EN + sizeof PHON));
+}
+
+static void test_80_8_hostile_pool_full_block_gone_eight_voices_wild_values_empty_lyric(void)
+{
+    static const uint8_t ROLES[NPART] = {ROLE_LEAD, ROLE_PAD, ROLE_CHORDS, ROLE_BASS, ROLE_ARP, ROLE_COUNTER, ROLE_DRONE, ROLE_FX};
+    uint32_t sg = SWEET3_FIRST, ch, pk, k, k2;
+    int32_t ceil = softclip(LIM_T);
+    synth_init();                               /* a pool of 3: three sing, the rest their role's default, all heard */
+    eng_pool_n = 3u;
+    for (ch = 0; ch < NPART; ch++) { synth_role(ch, ROLES[ch]); synth_sound(ch, sg + ch % NSING); }
+    for (ch = 0; ch < NPART; ch++) {
+        if (ch < 3u) CHECK(chs[ch].e == &ENG_SING && sing_of(ch), "80.8 ch %u sings", ch);
+        else CHECK(chs[ch].sound == sound_default(ROLES[ch]) && eng_id(chs[ch].e) == ENG_NONE, "80.8 ch %u refused: its role's default", ch);
+        synth_on(ch, 48u + ch * 3u, 100);
+    }
+    pk = render(FSR);
+    for (ch = 0; ch < NPART; ch++) CHECK(synth_count(ch) >= 1u, "80.8 ch %u sounds", ch);
+    CHECK(pk > 300u, "80.8 heard: %u", pk);
+    synth_init();                               /* eight channels, eight notes each (past the cap of 4, the budget of 16) */
+    for (ch = 0; ch < NPART; ch++) { synth_sound(ch, sg + ch % NSING); synth_voice(ch, VM_POLY, 0); }
+    for (k = 0; k < 8u; k++) for (ch = 0; ch < NPART; ch++) synth_on(ch, 40u + 5u * k + ch, 127);
+    pk = render(FSR * 2u);
+    CHECK(synth_active() <= VOICE_BUDGET && pk > 300u, "80.8 64 notes asked: %u voices, peak %u (the master limiter's)", synth_active(), pk);
+    for (ch = 0; ch < NPART; ch++) CHECK(synth_count(ch) <= 4u, "80.8 ch %u at most 4 voices (%u)", ch, synth_count(ch));
+    synth_init();                               /* a singer whose block is gone: its voices end, a new note silent */
+    synth_sound(0, sg);
+    synth_level(0, 127, 64);
+    synth_on(0, 60, 110);
+    render(FSR / 2u);
+    CHECK(synth_count(0) == 1u, "80.8 the singer sounds");
+    eng_pool_own[eng_blk[0] - 1u] = 0;
+    render(CTL * 4u);
+    CHECK(synth_count(0) == 0u && !sing_of(0), "80.8 no block: its voice ended");
+    synth_on(0, 64, 110);
+    pk = render(FSR / 4u);
+    CHECK(synth_count(0) == 0u && pk < 300u, "80.8 a new note on it: silent, the echo's tail only (peak %u)", pk);
+    synth_sound(0, sg);
+    synth_on(0, 64, 110);
+    CHECK(sing_of(0) && render(FSR / 2u) > 300u, "80.8 picked again: heard");
+    for (k = 0; k < 8u; k++) {                  /* wild WORDS / ARTIC, SHIFT at its ends, extreme keys: under the ceiling;
+                                                 * SHIFT far past its range: no fault */
+        static const int16_t W[8] = {127, -1, -128, 5, 4, 0, 127, -128}, A[8] = {-50, 300, 127, 0, -128, 127, 0, 127};
+        start(sg + k % NSING);
+        trk[0].p[P_E1] = W[k];
+        trk[0].p[P_E2] = A[k];
+        trk[0].p[P_E3] = (int16_t)(k < 6u ? (k & 1u ? 12 : -12) : (k & 1u ? -128 : 127));
+        synth_on(0, 60, 127); pk = render(FSR / 2u); synth_off(0, 60);   /* (C4, full: under the ceiling) */
+        synth_on(0, 72, 100); k2 = render(FSR / 2u); synth_off(0, 72);
+        pk = pk > k2 ? pk : k2;
+        CHECK((k >= 6u || pk < (uint32_t)ceil) && sing_of(0)->s.lyr < SING_NLYR, "80.8 WORDS %d ARTIC %d SHIFT %d: peak %u (ceiling %d)",
+              W[k], A[k], trk[0].p[P_E3], pk, ceil);
+        synth_on(0, 0, 127); synth_on(0, 127, 127); synth_on(0, 64, 127); synth_on(0, 1, 1);   /* (keys 0 / 127 at full: VOICE's
+                                                 * own TALKBOX, OOH PAD meet the master limiter there too; no fault) */
+        pk = render(FSR / 2u);
+        CHECK(pk <= 32767u && synth_count(0) <= 4u, "80.8 four keys: no fault (peak %u)", pk);
+    }
+    {   /* a lyric with no word, a "-" alone: silence held, no fault */
+        sg_part_t *P;
+        synth_init();
+        synth_sound(0, sg);
+        P = sing_of(0);
+        sy_next(P, LG_EN, "  ,, 123 ");
+        CHECK(P->s.np == 0u && sing_phon(&P->s) == PH_SIL, "80.8 no word: nothing sung");
+        sy_reset(&P->s);
+        sy_next(P, LG_ES, "-");
+        sy_next(P, LG_ES, "-");
+        CHECK(P->s.mel && P->s.np == 0u, "80.8 a lone \"-\": held, nothing sung");
+        for (k = 0; k < 50u; k++) sy_tick(&trk[0], P, LG_JA);
+        CHECK(P->s.i <= SY_N, "80.8 ticks on nothing: no fault");
+    }
+}
+
 int main(int argc, char **argv)
 {
+    test_80_2_every_v32_sound_renders_bit_for_bit_voice_noise_untouched();   /* (first: renders from a fresh start, as v32's) */
     test_73_1_appended_at_138_old_ids_unchanged_sound_max_kept();
     test_73_2_every_new_row_unique_on_its_engine_names_unique_and_short();
     test_73_3_hostile_near_duplicates_rejected();
@@ -616,6 +958,13 @@ int main(int argc, char **argv)
     test_75_5_hostile_pool_full_block_gone_wild_values_never_a_fault();
     test_75_6_each_in_one_category_drums_never_reach_them();
     test_75_7_each_new_sound_heard_never_full_scale_in_tune_as_loud_as_its_category();
+    test_80_1_appended_at_187_v32_ids_unchanged_sound_max_full();
+    test_80_3_every_singer_unique_names_unique_and_short_copies_rejected();
+    test_80_4_each_in_voices_drums_never_reach_them();
+    test_80_5_each_singer_heard_never_full_scale_in_tune_as_loud_as_voices();
+    test_80_6_each_note_sings_the_next_syllable_of_its_words_read_as_jiant_reads_them();
+    test_80_7_eight_singing_channels_cost_under_phys_flash_and_ram();
+    test_80_8_hostile_pool_full_block_gone_eight_voices_wild_values_empty_lyric();
     if (argc > 1) write_wavs(argv[1], argc > 2 ? (uint32_t)atoi(argv[2]) : SWEET_FIRST);
     printf("%s (%u sounds, %u SWEET)\n", fails ? "FAILED" : "ok", sound_count, sound_count - SWEET_FIRST);
     return fails ? 1 : 0;

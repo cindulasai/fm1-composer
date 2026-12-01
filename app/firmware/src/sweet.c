@@ -129,3 +129,23 @@ static const sweet_t SWEET2[] = {              /* (the ids' order: never insert,
     {&ENG_SAMPLE, SMP_PRESET_TABLE2, NELEM(SMP_PRESET_TABLE2)}, {&ENG_GRAIN, SW_GRAIN, NELEM(SW_GRAIN)},
 };
 #define SWEET2_FIRST 175u                       /* the first SWEET 2 id: every sound before it as v27 had it */
+
+/* (US-80, SPEC decision 107) the singing voices: JIANT's VOICE in WORDS mode (engines/eng_sing.c, JIANT's sing.c and
+ * formant_word_render), five sounds in VOICES. Four of JIANT's (firmware/src/eng_formant.c, by Juan Ignacio Antonucci,
+ * GPL-3.0), one original (fm1-composer); each row's source, original name and what changed in
+ * firmware/SWEET-PROVENANCE.md. EDIT 2 (JIANT's THEME) is WORDS here: the lyric (engines/sing_words.h, from
+ * assets/sing/lyrics.txt) and its language, what JIANT's WORDS(LANG, LYRIC) gave; the rest as JIANT has it. */
+static const preset_t SW_SING[] = {
+    /* name, {POS, WORDS, ARTIC, SHIFT, BUZZ, BRTH, Q, LOOP}, {A D S R}, fenv, mono */
+    /* JIANT firmware/src/eng_formant.c */
+    {"SINGER EN", {0, 0, 0, 0, 84, 6, 72, 0}, {24, 70, 112, 72}, 0, 1},      /* WORDS LOVE (JIANT: W3, the dice) */
+    {"SCAT EN", {0, 1, 0, 0, 96, 4, 76, 0}, {16, 60, 100, 60}, 0, 1},        /* WORDS SCAT (JIANT: S1, the dice) */
+    {"UTA JA", {0, 2, 0, 5, 76, 8, 74, 0}, {24, 70, 112, 70}, 0, 1},         /* WORDS UTA (JIANT: W4) */
+    {"WORD CHOIR", {0, 3, 16, 0, 45, 20, 62, 0}, {60, 90, 115, 85}, 0, 0},   /* WORDS CORO (JIANT: W5) */
+    /* original (fm1-composer): a lullaby choir, "u a lu la" sung soft and breathy, the consonants slurred */
+    {"OOH AH", {0, 4, 40, 2, 40, 30, 58, 0}, {70, 90, 118, 95}, 0, 0},
+};
+static const sweet_t SWEET3[] = {              /* (the ids' order: never insert, only append) */
+    {&ENG_SING, SW_SING, NELEM(SW_SING)},
+};
+#define SWEET3_FIRST 187u                       /* the first singing voice's id: every sound before it as v32 had it */

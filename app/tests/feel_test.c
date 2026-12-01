@@ -284,7 +284,7 @@ static void t75_8_palettes_offer_sweet_pack_2_where_it_fits(void)
         for (sl = 0; sl < FS_N; sl++)
             for (k = 0; k < FEEL_PER; k++) {
                 const feel_snd_t *e = &FEEL_PAL[st][sl][k];
-                if (e->id == FEEL_NONE || e->id < 175u) continue;
+                if (e->id == FEEL_NONE || e->id < 175u || e->id >= 187u) continue;   /* (US-80: the singers, t80_9) */
                 n++;
                 CHECK(sounds[e->id].e == &ENG_GRAIN ? sl == FS_PAD : sl == FS_LEAD || sl == FS_COUNTER || sl == FS_ARP,
                       "75.8 %s: %s in slot %u", gen_style_name(st), e->p, sl);
@@ -298,17 +298,57 @@ static void t75_8_palettes_offer_sweet_pack_2_where_it_fits(void)
             for (i = 0; i < 8u; i++) {
                 uint32_t id = b[PIECE_HDR + i * PIECE_CHREC + 1];
                 seen[id] = 1;
-                if (id >= 175u) CHECK(!kit_role(ROLES[i]), "75.8 a kit part on %s", sound_name(id));
+                if (id >= 175u && id < 187u) CHECK(!kit_role(ROLES[i]), "75.8 a kit part on %s", sound_name(id));
                 for (j = 0; j < i; j++) CHECK(is_kit(id) || id != b[PIECE_HDR + j * PIECE_CHREC + 1], "75.8 %s twice", sound_name(id));
             }
         }
     for (st = 0, n = 0; st < 12u; st++)
         for (sl = 0; sl < FS_N; sl++)
             for (k = 0; k < FEEL_PER; k++)
-                if (FEEL_PAL[st][sl][k].id != FEEL_NONE && FEEL_PAL[st][sl][k].id >= 175u)
+                if (FEEL_PAL[st][sl][k].id != FEEL_NONE && FEEL_PAL[st][sl][k].id >= 175u && FEEL_PAL[st][sl][k].id < 187u)
                     CHECK(seen[FEEL_PAL[st][sl][k].id], "75.8 %s never drawn", FEEL_PAL[st][sl][k].p);
-    for (k = 175u, n = 0; k < sound_count; k++) n += seen[k];
+    for (k = 175u, n = 0; k < 187u; k++) n += seen[k];
     printf("75.8 SWEET 2 in the palettes: 12 entries, %u sounds drawn over 4,800 songs\n", n);
+}
+
+/* (US-80) the singing voices in the palettes: SINGER EN on POP's and RNB's LEAD, SCAT EN on RNB's COUNTER, UTA JA on
+ * AMBIENT's LEAD, WORD CHOIR on CINEMA's PAD, OOH AH on POP's PAD; only there; each drawn by some seed for its slot's
+ * role, never on a kit part, never shared by two parts of a song */
+static void t80_9_palettes_offer_the_singers_where_they_fit(void)
+{
+    static const uint8_t ROLES[8] = {ROLE_LEAD, ROLE_COUNTER, ROLE_CHORDS, ROLE_PAD, ROLE_BASS, ROLE_ARP, ROLE_DRONE, ROLE_DRUMS};
+    static const struct { uint8_t st, sl; uint16_t id; } WANT[6] = {
+        {0, FS_LEAD, 187}, {14, FS_LEAD, 187}, {14, FS_COUNTER, 188}, {12, FS_LEAD, 189}, {11, FS_PAD, 190}, {0, FS_PAD, 191}};
+    uint8_t b[256];
+    uint32_t st, sl, k, n = 0, s, i, j, w, seen[6] = {0};
+    for (st = 0; st < FEEL_NSTYLE; st++)
+        for (sl = 0; sl < FS_N; sl++)
+            for (k = 0; k < FEEL_PER; k++) {
+                const feel_snd_t *e = &FEEL_PAL[st][sl][k];
+                uint32_t ok = 0;
+                if (e->id == FEEL_NONE || e->id < 187u) continue;
+                n++;
+                for (w = 0; w < 6u; w++) ok |= WANT[w].st == st && WANT[w].sl == sl && WANT[w].id == e->id;
+                CHECK(ok && sounds[e->id].e == &ENG_SING && e->cat == CAT_VOICES, "80.9 %s: %s in slot %u", gen_style_name(st), e->p, sl);
+            }
+    CHECK(n == 6u, "80.9 %u singer palette entries (want 6)", n);
+    CHECK(!strcmp(gen_style_name(0), "POP") && !strcmp(gen_style_name(11), "CINEMA") && !strcmp(gen_style_name(12), "AMBIENT") &&
+          !strcmp(gen_style_name(14), "RNB"), "80.9 the styles by number");
+    for (w = 0; w < 6u; w++)
+        for (s = 0; s < 400u && !seen[w]; s++) {
+            bare(b, 8, ROLES);
+            feel_sounds(b, WANT[w].st, s * 2654435761u + 11u);
+            for (i = 0; i < 8u; i++) {
+                uint32_t id = b[PIECE_HDR + i * PIECE_CHREC + 1];
+                if (id >= 187u) {
+                    CHECK(!kit_role(ROLES[i]) && id < sound_count, "80.9 a kit part on %s", sound_name(id));
+                    for (j = 0; j < i; j++) CHECK(id != b[PIECE_HDR + j * PIECE_CHREC + 1], "80.9 %s twice", sound_name(id));
+                    if (id == WANT[w].id && feel_slot(ROLES[i]) == WANT[w].sl) seen[w] = 1;
+                }
+            }
+        }
+    for (w = 0; w < 6u; w++) CHECK(seen[w], "80.9 %s never drawn in %s", sound_name(WANT[w].id), gen_style_name(WANT[w].st));
+    printf("80.9 the singers in the palettes: 6 entries, each drawn\n");
 }
 
 int main(void)
@@ -322,6 +362,7 @@ int main(void)
     t74_6_hostile_never_negative_never_past_the_loop_off_never_before_on();
     t74_7_same_seed_same_piece_seeds_vary_it();
     t75_8_palettes_offer_sweet_pack_2_where_it_fits();
+    t80_9_palettes_offer_the_singers_where_they_fit();
     printf("%s\n", fails ? "FAILED" : "ok");
     return fails ? 1 : 0;
 }

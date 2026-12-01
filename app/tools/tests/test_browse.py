@@ -173,7 +173,7 @@ def test_72_8_hostile_keys_on_or_recording_algorithm_is_the_grid_mashing_never_l
     assert "ERROR" not in log and not [x for y, x in at(log, t) if x.endswith("..")]
 
 
-def test_72_9_every_sound_is_shown_whole_with_its_place(tmp_path):   # (US-73: 175; US-75: 187 now)
+def test_72_9_every_sound_is_shown_whole_with_its_place(tmp_path):   # (US-73: 175; US-75: 187; US-80: 192 now)
     cs = cats(tmp_path)
     m = members(cs)
     steps, want, ms = [(50, f"btn {BTN['PLAY']}")], [], 200
@@ -195,5 +195,5 @@ def test_72_9_every_sound_is_shown_whole_with_its_place(tmp_path):   # (US-73: 1
     got = [g for k, g in enumerate(got) if k == 0 or g != got[k - 1]]
     drums_first = got.index(("DRUMS 1/35", "STD KIT"))           # (KNOB1 shows the drums channel's own first)
     assert got[:drums_first] + got[drums_first + 1:] == want, [g for g in got if g not in want][:5]
-    assert {n for _, n in got} == {n for _, n in cs} and len(want) == len(cs) == 187
+    assert {n for _, n in got} == {n for _, n in cs} and len(want) == len(cs) == 192
     assert not [x for y, x in at(log, t) if x.endswith("..")], "every name whole"

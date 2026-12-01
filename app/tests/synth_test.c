@@ -173,9 +173,9 @@ static void test_4_3_role_defaults(void)
     }
     CHECK(sound_default(ROLE_DRUMS) == find("KIT", "STD KIT"), "drums get the kit");
     CHECK(sound_default(200) == sound_default(ROLE_OTHER), "unknown role: other's sound");
-    CHECK(sound_count == 80u + ENG_PHYS.npresets + ENG_DIGITAL.npresets + ENG_FORMANT.npresets + ENG_SAMPLE.npresets + 37u + 12u &&
+    CHECK(sound_count == 80u + ENG_PHYS.npresets + ENG_DIGITAL.npresets + ENG_FORMANT.npresets + ENG_SAMPLE.npresets + 37u + 12u + 5u &&
           sound_count <= SOUND_MAX, "catalog size %u", sound_count);   /* v4's 40, SLOOP's 32 kits, FM6, PHYS, DIGITAL, VOICE, SAMPLE,
-                                                 * US-73's SWEET 37, US-75's SWEET 2 12 */
+                                                 * US-73's SWEET 37, US-75's SWEET 2 12, US-80's singers 5 */
     CHECK(snd_eq(sound_name(sound_count), "?") && snd_eq(sound_engine(9999), "?"), "out of range names");
 }
 
@@ -1455,12 +1455,12 @@ static void test_35_4_sixteen_sampled_voices_steal_cleanly(void)
 /* ---- US-72: the sound browser (synth.c SOUND_CAT, cat_*) ---- */
 static void test_72_1_every_sound_in_exactly_one_category_kits_only_in_drums(void)
 {
-    static const uint32_t WANT[CAT_N] = {21, 18, 11, 19, 39, 19, 15, 10, 35};   /* KEYS .. DRUMS (US-73: + SWEET's 37;
-                                                 * US-75: + SWEET 2's 12, PADS 10, LEADS 1, BELLS 1) */
+    static const uint32_t WANT[CAT_N] = {21, 18, 11, 19, 39, 19, 20, 10, 35};   /* KEYS .. DRUMS (US-73: + SWEET's 37;
+                                                 * US-75: + SWEET 2's 12, PADS 10, LEADS 1, BELLS 1; US-80: VOICES 5) */
     uint8_t hits[SOUND_MAX] = {0};
     uint32_t i, s, c;
     synth_init();
-    CHECK(sound_count == 187u && NELEM(SOUND_CAT) == sound_count, "72.1 187 sounds, one table row each: %u / %u",
+    CHECK(sound_count == 192u && NELEM(SOUND_CAT) == sound_count, "72.1 192 sounds, one table row each: %u / %u",
           sound_count, (uint32_t)NELEM(SOUND_CAT));
     CHECK(CAT_N <= 9u, "72.1 nine categories at most");
     for (i = 0; i < NELEM(SOUND_CAT); i++) {

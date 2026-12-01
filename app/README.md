@@ -259,7 +259,7 @@ very busy one is made a few bars shorter, and says so), only major or minor, and
 Tested in host mode and against Studio on a computer only; it has not yet run on a real FM-1.
 
 The player shows each channel's role (LEAD, BASS, DRUMS…), its sound and M / S, with the position as
-bar:beat. There are 187 sounds: 40 from six Felucca engines plus COMPOSER's own drum kits, then SLOOP's (copied
+bar:beat. There are 192 sounds: 40 from six Felucca engines plus COMPOSER's own drum kits, then SLOOP's (copied
 unchanged): 32 synthesized kits (ids 40–71), FM6's DX7 patches (72–79), PHYS physical models (plucked strings, bells,
 bars, drum heads, sitar: 80–105), DIGITAL 4-operator FM keys and mallets (106–127) and VOICE sung vowels (128–134),
 then three recorded instruments played by SLOOP's SAMPLE engine (`engines/eng_sample.c`, IMA ADPCM): **PIANO** (a
@@ -281,7 +281,15 @@ vibraphone, VCSL; BELLS) and **FLUTE** (VSCO-2 CE; LEADS), 43 KB more of samples
 PIANO HAZE (from Skiff), VIBE HAZE, FLUTE DUST, STR CLOUD, HORN CLOUD (from SLOOP), BELL BLOOM and LOW FLUTES
 (COMPOSER's own). Each unlike the others on its engine, in tune and as loud as its category (tests hold them to it);
 the rows' sources in `firmware/SWEET-PROVENANCE.md`. Some style palettes offer them (US-74: LOFI, CINEMA, BOSSA…).
-PHYS and GRAIN can play on all 8 channels at once (GRAIN's state is a block of the engine pool, as PHYS's; 8 channels
+Then the **singing voices** (US-80, ids 187–191, VOICES): JIANT's VOICE engine in its WORDS mode
+(`engines/eng_sing.c`, from [JIANT](https://github.com/juanjiant-bit/JIANT)'s `sing.c`): each note sings the next
+syllable of the sound's words, the consonants and vowels shaped by moving formants, a vibrato on held notes. SINGER EN
+sings "oh my love, you shine like the stars in the night…", SCAT EN "doo bee doo dah bop…", UTA JA "sora no hoshi, yume
+no hikari…", WORD CHOIR (a choir) "luna de amor, cielo y mar…", OOH AH (a soft lullaby choir, COMPOSER's own) "u a lu
+la…". The words: `assets/sing/lyrics.txt`; English read through a few CMU Pronouncing Dictionary words
+(`assets/sing/en_words.txt`, BSD-2-Clause), Spanish and Japanese by JIANT's rules. POP and RNB may give a song a singing
+lead, AMBIENT UTA JA, CINEMA a WORD CHOIR pad.
+PHYS, GRAIN and the singers can play on all 8 channels at once (GRAIN's state is a block of the engine pool, as PHYS's; 8 channels
 on GRAIN cost less than 8 on PHYS), FM6 on 3, the sampled sounds on all 8. A piece starts each channel on its
 instrument's sound: text2midi's instrument (named in the track), else the part's General MIDI program (the pianos,
 programs 0–7, play PIANO; the strings, 40–51, STRINGS; the brass, 56–63, HORNS; an upright bass ROUND BASS, a GM

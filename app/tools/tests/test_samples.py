@@ -188,7 +188,7 @@ def test_35_2_the_three_sounds_in_the_catalog_and_fm1cs_table(tmp_path):
     assert names[135:138] == ["PIANO", "STRINGS", "HORNS"] == list(sounds.NAMES[135:138])   # (US-73: the SWEET pack after)
     assert (sounds.PIANO, sounds.STRINGS, sounds.HORNS) == (135, 136, 137)
     rs = (APP / "studio/engine/studio/src/sounds.rs").read_text()          # (decision 34: one table, sounds.rs a copy)
-    assert re.findall(r'"([^"]+)"', re.search(r"NAMES: \[&str; 187\] = \[(.*?)\];", rs, re.S)[1]) == list(sounds.NAMES)
+    assert re.findall(r'"([^"]+)"', re.search(r"NAMES: \[&str; 192\] = \[(.*?)\];", rs, re.S)[1]) == list(sounds.NAMES)
     gm = [int(v) for v in re.findall(r"\d+", re.search(r"const GM: \[u8; 128\] = \[(.*?)\];", rs, re.S)[1])]
     assert gm == list(sounds.GM)
 

@@ -11,7 +11,8 @@
  * take at most LIVE_VOICES voices; while one sounds the piece keeps to VOICE_BUDGET - LIVE_VOICES and never takes a live
  * voice, nor ends one (synth_off, synth_ch_off: the piece's notes only). Sounds: every preset of the six Felucca engines plus the drum
  * kits (drums.c), then SLOOP's FM6, PHYS, DIGITAL and VOICE presets (sloop_glue.c: appended, so ids 0-39 keep their v4
- * meaning), then (US-73) the SWEET pack's rows of those engines (sweet.c, ids 138 on); each
+ * meaning), then (US-73) the SWEET pack's rows of those engines (sweet.c, ids 138 on; US-75 SWEET 2 175 on; US-80 the
+ * singing voices, eng_sing.c, 187 on); each
  * text2midi role has a default sound.
  *
  * Interface (synth_*): the audio interrupt calls synth_render(); notes come from the player in the same
@@ -102,17 +103,20 @@ static const engine_t ENG_GRAIN = {
     .note_on = grain_note_on, .render = grain_render, .desc = grain_desc, .block = grain_block,
     .mem = sizeof(gr_part_t),
 };
+#include "eng_sing.c"                           /* (US-80) JIANT's singing voices: ENG_SING (its state a pool block) */
+_Static_assert(sizeof(sg_part_t) <= sizeof(eng_block_t), "the singer fits a pool block (the pool does not grow)");
 #include "synth_tables.h"
 #include "piece.h"
 #include "sweet.c"                              /* (US-73) the SWEET pack: more presets of these engines, ids from 138;
-                                                 * (US-75) SWEET2: VIBES, FLUTE, GRAIN from 175 */
+                                                 * (US-75) SWEET2: VIBES, FLUTE, GRAIN from 175; (US-80) SWEET3: the
+                                                 * singing voices from 187 */
 
 /* ---------------------------------------------------------------- the sounds --- */
 static const engine_t *const ENGINES[] = {&ENG_KIT, &ENG_ANALOG, &ENG_PHASE, &ENG_TRIO, &ENG_WHEEL, &ENG_LOFI, &ENG_NOISE,
                                           &ENG_DSYN, &ENG_FM6, &ENG_PHYS, &ENG_DIGITAL, &ENG_FORMANT,
                                           &ENG_SAMPLE};   /* (new engines go last: saved sound ids keep their meaning;
                                                  * US-35: PIANO, STRINGS, HORNS are 135-137; US-73: then sweet.c's
-                                                 * SWEET[], 138 on; US-75: SWEET2[], 175 on) */
+                                                 * SWEET[], 138 on; US-75: SWEET2[], 175 on; US-80: SWEET3[], 187 on) */
 #define SOUND_MAX 192u                          /* (a piece stores a sound in a byte, 255 = the role's default) */
 typedef struct { const engine_t *e; const preset_t *pr; } sound_t;
 static sound_t sounds[SOUND_MAX];
@@ -139,6 +143,12 @@ static void sounds_init(void)
         for (k = 0; k < SWEET2[i].n && sound_count < SOUND_MAX; k++) {
             sounds[sound_count].e = SWEET2[i].e;
             sounds[sound_count].pr = &SWEET2[i].pr[k];
+            sound_count++;
+        }
+    for (i = 0; i < NELEM(SWEET3); i++)         /* (US-80) then the singing voices */
+        for (k = 0; k < SWEET3[i].n && sound_count < SOUND_MAX; k++) {
+            sounds[sound_count].e = SWEET3[i].e;
+            sounds[sound_count].pr = &SWEET3[i].pr[k];
             sound_count++;
         }
 }
@@ -258,6 +268,9 @@ static const sound_cat_t SOUND_CAT[] = {
     {"VOICE", "VOX LEAD", CAT_VOICES}, {"VOICE", "WHISPER", CAT_VOICES}, {"VOICE", "CRYPT CHR", CAT_VOICES},
     {"VOICE", "MONK CHANT", CAT_VOICES}, {"VOICE", "DREAM CHR", CAT_VOICES}, {"VOICE", "OOH PAD", CAT_VOICES},
     {"VOICE", "CHANT", CAT_VOICES}, {"VOICE", "TALK WAH", CAT_VOICES}, {"VOICE", "WARM CHOIR", CAT_VOICES},
+    /* (US-80) the singing voices */
+    {"VOICE", "SINGER EN", CAT_VOICES}, {"VOICE", "SCAT EN", CAT_VOICES}, {"VOICE", "UTA JA", CAT_VOICES},
+    {"VOICE", "WORD CHOIR", CAT_VOICES}, {"VOICE", "OOH AH", CAT_VOICES},
     /* FX */
     {"NOISE", "WIND", CAT_FX}, {"NOISE", "RAIN", CAT_FX}, {"NOISE", "ARCADE", CAT_FX}, {"NOISE", "METAL", CAT_FX},
     {"PHYS", "HAND DRUM", CAT_FX}, {"PHYS", "MEMB TOMS", CAT_FX}, {"PHYS", "TABLA", CAT_FX}, {"PHYS", "CONGA", CAT_FX},
@@ -289,7 +302,7 @@ static void cats_init(void)                     /* each sound's category from th
             sound_cat[s] = SOUND_CAT[i].c;
 }
 
-static uint32_t cat_of(uint32_t id) { return id < sound_count ? sound_cat[id] : CAT_NONE; }
+static uint32_t cat_of(uint32_t id) { return id < sound_count && id < SOUND_MAX ? sound_cat[id] : CAT_NONE; }   /* (US-80: the catalog full) */
 static uint32_t cat_size(uint32_t c)
 {
     uint32_t i, n = 0;
