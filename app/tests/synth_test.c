@@ -1451,8 +1451,82 @@ static void test_35_4_sixteen_sampled_voices_steal_cleanly(void)
     printf("35.4 16 sampled voices, 8 more notes: the oldest stolen each time, largest step %d\n", step_max);
 }
 
+/* ---- US-72: the sound browser (synth.c SOUND_CAT, cat_*) ---- */
+static void test_72_1_every_sound_in_exactly_one_category_kits_only_in_drums(void)
+{
+    static const uint32_t WANT[CAT_N] = {16, 6, 10, 13, 26, 17, 6, 9, 35};   /* KEYS .. DRUMS */
+    uint8_t hits[SOUND_MAX] = {0};
+    uint32_t i, s, c;
+    synth_init();
+    CHECK(sound_count == 138u && NELEM(SOUND_CAT) == sound_count, "72.1 138 sounds, one table row each: %u / %u",
+          sound_count, (uint32_t)NELEM(SOUND_CAT));
+    CHECK(CAT_N <= 9u, "72.1 nine categories at most");
+    for (i = 0; i < NELEM(SOUND_CAT); i++) {
+        s = sound_find(SOUND_CAT[i].e, SOUND_CAT[i].p);
+        CHECK(s < sound_count, "72.1 row %u names a sound: %s %s", i, SOUND_CAT[i].e, SOUND_CAT[i].p);
+        if (s >= sound_count) continue;
+        hits[s]++;
+        CHECK(sound_cat[s] == SOUND_CAT[i].c, "72.1 %s %s in its row's category", SOUND_CAT[i].e, SOUND_CAT[i].p);
+    }
+    for (i = 0; i < sound_count; i++) {
+        CHECK(hits[i] == 1u, "72.1 sound %u (%s %s) assigned %u times", i, sound_engine(i), sound_name(i), hits[i]);
+        CHECK((sound_cat[i] == CAT_DRUMS) == !!sounds[i].e->oneshot, "72.1 %s: DRUMS iff a kit", sound_name(i));
+        CHECK(cat_of(i) == sound_cat[i] && cat_pos(i) >= 1u && cat_pos(i) <= cat_size(sound_cat[i]), "72.1 %u's place", i);
+    }
+    for (c = 0; c < CAT_N; c++) {
+        CHECK(cat_size(c) == WANT[c], "72.1 %s holds %u (want %u)", CAT_NAME[c], cat_size(c), WANT[c]);
+        CHECK(strlen(CAT_NAME[c]) <= 7u && cat_pos(cat_first(c)) == 1u, "72.1 %s: short, its first sound 1", CAT_NAME[c]);
+    }
+    CHECK(cat_of(sound_default(ROLE_PAD)) == CAT_PADS && cat_of(sound_default(ROLE_DRUMS)) == CAT_DRUMS &&
+          cat_of(sound_default(ROLE_LEAD)) == CAT_LEADS, "72.1 the role defaults where a user looks");
+}
+
+static void test_72_2_presets_walk_one_category_algorithm_turns_round(void)
+{
+    uint32_t c, s, last, n, k;
+    synth_init();
+    for (c = 0; c < CAT_N; c++) {
+        s = cat_first(c);
+        n = cat_size(c);
+        for (last = s, k = 0; k + 1u < n; k++) last = cat_walk(last, 1);
+        CHECK(cat_pos(last) == n && cat_walk(last, 1) == s && cat_walk(s, -1) == last, "72.2 %s round at both ends", CAT_NAME[c]);
+        CHECK(cat_walk(s, (int32_t)n) == s && cat_walk(s, -(int32_t)n * 3) == s, "72.2 %s a whole turn back to it", CAT_NAME[c]);
+        for (s = cat_first(c), k = 0; k < n; k++, s = cat_walk(s, 1)) CHECK(cat_of(s) == c, "72.2 %s stays in it", CAT_NAME[c]);
+    }
+    CHECK(cat_turn(CAT_FX, 1, 0) == CAT_KEYS && cat_turn(CAT_KEYS, -1, 0) == CAT_FX, "72.2 FX + 1 = KEYS, KEYS - 1 = FX");
+    CHECK(cat_turn(CAT_LEADS, 1, 0) == CAT_BELLS && cat_turn(CAT_LEADS, 9, 0) == CAT_BELLS && cat_turn(CAT_LEADS, -7, 0) == CAT_BELLS,
+          "72.2 round over the eight, DRUMS never");
+    for (c = 0; c < CAT_N; c++) CHECK(cat_turn(c, 3, 1) == CAT_DRUMS && cat_turn(c, -1, 1) == CAT_DRUMS, "72.2 a kit channel: DRUMS");
+    CHECK(cat_turn(CAT_DRUMS, 1, 0) == CAT_KEYS && cat_turn(CAT_DRUMS, -1, 0) == CAT_FX && cat_turn(CAT_NONE, 2, 0) == CAT_PADS,
+          "72.2 a kit on a pitched channel: up KEYS, down FX");
+}
+
+static void test_72_3_a_single_sound_category_an_empty_one_and_ids_past_the_catalog(void)
+{
+    uint8_t keep[SOUND_MAX];
+    uint32_t i, choir;
+    synth_init();
+    memcpy(keep, sound_cat, sizeof keep);
+    choir = find("VOICE", "CHOIR AAH");
+    for (i = 0; i < sound_count; i++) {
+        if (sound_cat[i] == CAT_VOICES && i != choir) sound_cat[i] = CAT_FX;   /* VOICES: CHOIR AAH alone */
+        if (sound_cat[i] == CAT_PADS) sound_cat[i] = CAT_KEYS;                  /* PADS: empty */
+    }
+    CHECK(cat_size(CAT_VOICES) == 1u && cat_pos(choir) == 1u, "72.3 one sound: 1/1");
+    CHECK(cat_walk(choir, 1) == choir && cat_walk(choir, -1) == choir && cat_walk(choir, 7) == choir, "72.3 PRESETS stays on it");
+    CHECK(cat_turn(CAT_KEYS, 1, 0) == CAT_BASS && cat_turn(CAT_BASS, -1, 0) == CAT_KEYS, "72.3 an empty category is passed");
+    CHECK(cat_turn(CAT_STRINGS, 1, 0) == CAT_VOICES && cat_first(CAT_VOICES) == choir, "72.3 ALGORITHM lands on the one sound");
+    memcpy(sound_cat, keep, sizeof keep);
+    CHECK(cat_of(255) == CAT_NONE && cat_of(sound_count) == CAT_NONE && cat_pos(255) == 0u, "72.3 255 / past the catalog: none");
+    CHECK(cat_walk(255, 3) == 255u && cat_walk(sound_count, -1) == sound_count && cat_first(CAT_NONE) == sound_count,
+          "72.3 nothing walked from an id that is not a sound");
+}
+
 int main(void)
 {
+    test_72_1_every_sound_in_exactly_one_category_kits_only_in_drums();
+    test_72_2_presets_walk_one_category_algorithm_turns_round();
+    test_72_3_a_single_sound_category_an_empty_one_and_ids_past_the_catalog();
     test_4_4_render_before_init_is_silent();
     test_4_1_budget_and_stealing();
     test_4_1_mono_and_retrigger();

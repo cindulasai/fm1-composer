@@ -128,7 +128,8 @@ python3 -m http.server -d site 8000 # then open http://127.0.0.1:8000/
 | | hold SEL + OCT+ | adds a channel after the last (up to 8), selected: its role the first of DRUMS, BASS, CHORDS, LEAD, PAD, ARP, COUNTER, PERC the piece lacks, PRESETS picks its sound; fill it with STEPS, REC or EDIT. Full: `8 CHANNELS MAX`; no room in the piece: `PIECE FULL` |
 | | hold SEL + OCT- | removes the selected channel and its notes once you say yes (`REMOVE CH 3? PLAY = YES`; any other button keeps it). The channels after it move down one, their sounds, effects, mutes and solos with them; while playing, its notes let go at once. A song keeps at least 1 channel. Both are edits: SAVE keeps them, and the undo history starts again |
 | | KNOB1 (or SELECT) | picks a channel |
-| | PRESETS | changes that channel's sound, heard at once |
+| | PRESETS | changes that channel's sound within its category, heard at once (round at the category's ends). Each turn shows the category, the place and the sound large at the bottom, `PADS 3/6` over `SOFT PAD`, for 1.5 s; the footer then says `PADS 3/6  SOFT PAD` |
+| | ALGORITHM (KEYS off, not recording) | the sound browser's category: KEYS, PADS, BASS, LEADS, BELLS, STRINGS, VOICES, FX, round; it lands on the sound you last used there (else its first). A DRUMS / PERC channel stays in DRUMS: its 35 kits. The sound id is what is saved, so pieces and saved choices are unchanged (US-72) |
 | | KNOB2 | tempo, 30 to 300 BPM |
 | | white keys F3 to F4 (1 to 8) | mute channel 1 to 8 |
 | | hold SEL + white key | solo |
@@ -151,7 +152,7 @@ python3 -m http.server -d site 8000 # then open http://127.0.0.1:8000/
 | | REC | records live play into the selected channel: a bar of clicks first (playing: the next whole bar, or this one from its line; stopped: one bar at the tempo, then it plays from the start), the footer counting `REC IN 4` .. `REC IN 1`, then `RECORDING 1/16 OVERDUB` and a red REC by the playhead. Each note played on that channel (the keys with KEYS on, or MIDI IN that plays on it) goes into the piece where you heard it: SLOOP's latency compensation takes the key-to-ear delay (512 samples) back, then the grid snaps it (or not). It keeps its velocity and the length you held it. REC again, PLAY (stop), or leaving the PLAYER ends the pass (`REC OFF: 4 NOTES`). Recording past the end wraps with the loop. A full piece (32 KB) or a pass of more than 640 changes stops it, keeps what fits and says so (`PIECE FULL: 7 NOTES KEPT`). A pass is one undo (FX in EDIT or STEPS; only the last pass is kept). SAVE keeps it, as an edit |
 | | GLO (a song composed here) | NEW TAKE: the selected part (KNOB1) gets new notes, every other part stays note for note; heard from bar 1 when the song loops, no stop (stopped: at once). `NEW BASS` (its role) shows large where the position is; each press another take. Unsaved, as an edit (SAVE keeps it). During a REC pass or its count-in GLO stays REC's mode (US-71) |
 | | GLO (any other piece) | REC's mode: OVERDUB (the notes there stay) / REPLACE (the channel's notes are cleared just ahead of the playhead while recording: each lap replaces the last) |
-| | ALGORITHM | REC's grid: OFF (the tick it was heard at), 1/32, 1/16 (the default), 1/8, 1/4 |
+| | ALGORITHM (KEYS on, or during a REC pass or its count-in) | REC's grid: OFF (the tick it was heard at), 1/32, 1/16 (the default), 1/8, 1/4 |
 | FX | SELECT | picks the row: REVERB, DELAY, CHORUS, FILTER, RESO, DRIVE |
 | | KNOB1 | sets it (0 to 127; RESO 0 to 10), heard at once |
 | | KNOB2 | the next / previous channel |

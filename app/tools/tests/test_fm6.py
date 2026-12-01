@@ -152,7 +152,10 @@ def test_19_4_presets_reach_fm6_strip_names_it_and_it_sounds_different(tmp_path)
     data = encode(Piece("fm", 1200, 64 * 96, [Channel("lead", notes)]))
     lines, t = push(100, data)
     runs = {}
-    for name, extra in (("fm6_saw", []), ("fm6_tine", [f"{t + 300} enc {ENC_PRESETS} {FM6_FIRST - SAW_LEAD - 32}"])):   # (a lead skips the 32 kits)
+    from test_browse import browse, cats
+    tine = [f"{t + 300 + 20 * k} enc {1 if e == 'ALGORITHM' else ENC_PRESETS} {d}"           # (US-72: KEYS, then TINE EP)
+            for k, (e, d) in enumerate(browse(cats(tmp_path), {}, SAW_LEAD, FM6_FIRST))]
+    for name, extra in (("fm6_saw", []), ("fm6_tine", tine)):
         p = tmp_path / f"{name}.txt"
         p.write_text("\n".join(lines + [f"{t + 50} btn {BTN_PLAY}"] + extra + [f"{t + 3000} end"]) + "\n")
         runs[name] = run_host(p)

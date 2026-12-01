@@ -19,7 +19,7 @@ launch live.
 
 | On the FM-1 | What you get |
 | --- | --- |
-| **KNOB1** + **PRESETS** | pick a part, change its sound (SLOOP's engines: FM, wavetable, analog, plucked, drums) |
+| **KNOB1** + **ALGORITHM** + **PRESETS** | pick a part, a category (KEYS, PADS, BASS, LEADS, BELLS, STRINGS, VOICES, FX, DRUMS), then a sound in it (SLOOP's engines: FM, wavetable, analog, plucked, sampled, drums) |
 | white keys | mute parts; hold **SEL** for solo; the upper keys launch sections (verse, hook…) at the next bar |
 | **ARP** | play the keys yourself over the piece, locked to its key, with auto-chords (**ENV**) |
 | **EDIT** / **LFO** | a piano roll / a step sequencer for any part, with undo |

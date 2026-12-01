@@ -39,12 +39,14 @@ def test_21_3_presets_on_a_drum_channel_turns_through_35_kits(tmp_path):
 
 
 def test_21_3_presets_elsewhere_skips_the_kits(tmp_path):
+    from test_browse import cats, members
     names = catalog(tmp_path)
     assert names.index("SAW LEAD") == 3 and names[:3] == ["STD KIT", "TIGHT KIT", "BOOM KIT"]
+    leads = [names[i] for i in members(cats(tmp_path))["LEADS"]]              # (US-72: PRESETS walks the lead's LEADS)
     steps = [(50, f"btn {BTN['PLAY']}"), (200, f"enc {ENC['PRESETS']} -1"), (300, f"enc {ENC['PRESETS']} 1"),
              (400, f"enc {ENC['PRESETS']} 37")]                                   # channel 1: lead
     (log, _), t = library_with(tmp_path, ["lead"], steps, 700, name="lead1")
     seen = [txt for ms, y, txt in screen(log) if y == UI.strip(0) and ms >= t + 200 and txt in names]
-    assert seen[0] == names[-1], "SAW LEAD turned down: past the 3 kits, round to the last sound (FM6)"
-    assert seen[1] == "SAW LEAD" and seen[2] == names[72], "36 sounds up, then past the 32 kits to FM6's first"
+    assert leads[0] == "SAW LEAD" and seen[0] == leads[-1], "SAW LEAD turned down: round to LEADS' last"
+    assert seen[1] == "SAW LEAD" and seen[2] == leads[37 % len(leads)], "37 sounds up, round inside LEADS"
     assert not [x for x in seen if names.index(x) in range(40, 72) or names.index(x) < 3], seen

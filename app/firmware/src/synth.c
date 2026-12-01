@@ -137,6 +137,131 @@ static uint32_t sound_default(uint32_t role)
 static const char *sound_name(uint32_t id) { return id < sound_count ? sounds[id].pr->name : "?"; }
 static const char *sound_engine(uint32_t id) { return id < sound_count ? sounds[id].e->name : "?"; }
 
+/* ------------------------------------------------------- the sound browser --- */
+/* (US-72, decision 99) the sounds by category: PLAYER's ALGORITHM turns the category, PRESETS walks the sounds in it.
+ * Every sound is in exactly one, named by engine and preset (ids never move: a piece keeps storing the id); DRUMS is
+ * the kits and only they (a drums / perc channel walks DRUMS alone, the rest the eight others). synth_test.c t72_1
+ * holds this table to the catalog */
+enum { CAT_KEYS, CAT_PADS, CAT_BASS, CAT_LEADS, CAT_BELLS, CAT_STRINGS, CAT_VOICES, CAT_FX, CAT_DRUMS, CAT_N };
+#define CAT_NONE 255u
+static const char *const CAT_NAME[CAT_N] = {"KEYS", "PADS", "BASS", "LEADS", "BELLS", "STRINGS", "VOICES", "FX", "DRUMS"};
+typedef struct { const char *e, *p; uint8_t c; } sound_cat_t;
+static const sound_cat_t SOUND_CAT[] = {
+    /* KEYS */
+    {"ANALOG", "SINE KEY", CAT_KEYS}, {"PHASE", "ORGAN", CAT_KEYS}, {"WHEEL", "FULL ORGAN", CAT_KEYS},
+    {"WHEEL", "JAZZ PERC", CAT_KEYS}, {"WHEEL", "GOSPEL", CAT_KEYS}, {"WHEEL", "ROCK DRIVE", CAT_KEYS},
+    {"FM6", "TINE EP", CAT_KEYS}, {"FM6", "DRAWBARS", CAT_KEYS}, {"DIGITAL", "RHODES", CAT_KEYS},
+    {"DIGITAL", "DX RHODES", CAT_KEYS}, {"DIGITAL", "WURLI", CAT_KEYS}, {"DIGITAL", "CLAV", CAT_KEYS},
+    {"DIGITAL", "M1 PIANO", CAT_KEYS}, {"DIGITAL", "AFRO KEYS", CAT_KEYS}, {"DIGITAL", "FM GRAND", CAT_KEYS},
+    {"SAMPLE", "PIANO", CAT_KEYS},
+    /* PADS */
+    {"ANALOG", "SOFT PAD", CAT_PADS}, {"ANALOG", "PWM STR", CAT_PADS}, {"ANALOG", "WIND", CAT_PADS},
+    {"FM6", "SOFT PAD", CAT_PADS}, {"PHYS", "GLASS BOWL", CAT_PADS}, {"DIGITAL", "GLASS PAD", CAT_PADS},
+    /* BASS */
+    {"ANALOG", "SQR BASS", CAT_BASS}, {"ANALOG", "ACID", CAT_BASS}, {"ANALOG", "SUB BASS", CAT_BASS},
+    {"TRIO", "FAT BASS", CAT_BASS}, {"LOFI", "WAVE BASS", CAT_BASS}, {"FM6", "ROUND BASS", CAT_BASS},
+    {"PHYS", "PLUCK BASS", CAT_BASS}, {"DIGITAL", "FM BASS", CAT_BASS}, {"DIGITAL", "BASS GTR", CAT_BASS},
+    {"VOICE", "WOW BASS", CAT_BASS},
+    /* LEADS */
+    {"ANALOG", "SAW LEAD", CAT_LEADS}, {"ANALOG", "RAVE", CAT_LEADS}, {"ANALOG", "BRASS", CAT_LEADS},
+    {"PHASE", "BRASS", CAT_LEADS}, {"PHASE", "RESO", CAT_LEADS}, {"TRIO", "ARP LEAD", CAT_LEADS},
+    {"TRIO", "SYNC LEAD", CAT_LEADS}, {"WHEEL", "SOFT FLUTE", CAT_LEADS}, {"LOFI", "PULSE LD", CAT_LEADS},
+    {"LOFI", "ARP 8BIT", CAT_LEADS}, {"LOFI", "WAVE LEAD", CAT_LEADS}, {"LOFI", "STEP LEAD", CAT_LEADS},
+    {"VOICE", "HARMONICA", CAT_LEADS},
+    /* BELLS */
+    {"ANALOG", "PLUCK", CAT_BELLS}, {"PHASE", "BELL", CAT_BELLS}, {"PHASE", "WIRE", CAT_BELLS},
+    {"TRIO", "RING BELL", CAT_BELLS}, {"FM6", "GLASS BELL", CAT_BELLS}, {"FM6", "WOOD BARS", CAT_BELLS},
+    {"PHYS", "BELL TREE", CAT_BELLS}, {"PHYS", "MODAL BAR", CAT_BELLS}, {"PHYS", "BOWED MTL", CAT_BELLS},
+    {"PHYS", "THUMB PNO", CAT_BELLS}, {"PHYS", "CHIMES", CAT_BELLS}, {"PHYS", "BIG BELL", CAT_BELLS},
+    {"PHYS", "VIBRA BAR", CAT_BELLS}, {"PHYS", "STEEL PAN", CAT_BELLS}, {"PHYS", "WOOD BLOCK", CAT_BELLS},
+    {"DIGITAL", "TRAP BELL", CAT_BELLS}, {"DIGITAL", "MUSIC BOX", CAT_BELLS}, {"DIGITAL", "MARIMBA", CAT_BELLS},
+    {"DIGITAL", "KALIMBA", CAT_BELLS}, {"DIGITAL", "PLUGG BELL", CAT_BELLS}, {"DIGITAL", "STEEL DRUM", CAT_BELLS},
+    {"DIGITAL", "GLOCKEN", CAT_BELLS}, {"DIGITAL", "CELESTA", CAT_BELLS}, {"DIGITAL", "XYLOPHONE", CAT_BELLS},
+    {"DIGITAL", "TUBE BELL", CAT_BELLS}, {"DIGITAL", "FM PLUCK", CAT_BELLS},
+    /* STRINGS */
+    {"ANALOG", "STRINGS", CAT_STRINGS}, {"PHASE", "STRING", CAT_STRINGS}, {"FM6", "BRASS SECT", CAT_STRINGS},
+    {"FM6", "NYLON PICK", CAT_STRINGS}, {"PHYS", "STR PLUCK", CAT_STRINGS}, {"PHYS", "SITAR", CAT_STRINGS},
+    {"PHYS", "PHYS HARP", CAT_STRINGS}, {"PHYS", "NYLON GTR", CAT_STRINGS}, {"PHYS", "STEEL GTR", CAT_STRINGS},
+    {"PHYS", "MUTED GTR", CAT_STRINGS}, {"PHYS", "KOTO", CAT_STRINGS}, {"PHYS", "BANJO", CAT_STRINGS},
+    {"PHYS", "CELLO BOW", CAT_STRINGS}, {"PHYS", "TANPURA", CAT_STRINGS}, {"DIGITAL", "HARP", CAT_STRINGS},
+    {"SAMPLE", "STRINGS", CAT_STRINGS}, {"SAMPLE", "HORNS", CAT_STRINGS},
+    /* VOICES */
+    {"TRIO", "CHIP CHOIR", CAT_VOICES}, {"VOICE", "CHOIR AAH", CAT_VOICES}, {"VOICE", "SOUL OOH", CAT_VOICES},
+    {"VOICE", "TALKBOX", CAT_VOICES}, {"VOICE", "ROBOT", CAT_VOICES}, {"VOICE", "VOX PAD", CAT_VOICES},
+    /* FX */
+    {"NOISE", "WIND", CAT_FX}, {"NOISE", "RAIN", CAT_FX}, {"NOISE", "ARCADE", CAT_FX}, {"NOISE", "METAL", CAT_FX},
+    {"PHYS", "HAND DRUM", CAT_FX}, {"PHYS", "MEMB TOMS", CAT_FX}, {"PHYS", "TABLA", CAT_FX}, {"PHYS", "CONGA", CAT_FX},
+    {"PHYS", "TIMPANI", CAT_FX},
+    /* DRUMS */
+    {"KIT", "STD KIT", CAT_DRUMS}, {"KIT", "TIGHT KIT", CAT_DRUMS}, {"KIT", "BOOM KIT", CAT_DRUMS},
+    {"KIT", "808", CAT_DRUMS}, {"KIT", "909", CAT_DRUMS}, {"KIT", "606", CAT_DRUMS}, {"KIT", "80S", CAT_DRUMS},
+    {"KIT", "VINTAGE", CAT_DRUMS}, {"KIT", "TRAP", CAT_DRUMS}, {"KIT", "DRILL", CAT_DRUMS},
+    {"KIT", "BOOMBAP", CAT_DRUMS}, {"KIT", "LO-FI", CAT_DRUMS}, {"KIT", "PHONK", CAT_DRUMS},
+    {"KIT", "HOUSE", CAT_DRUMS}, {"KIT", "D.HOUSE", CAT_DRUMS}, {"KIT", "TECHNO", CAT_DRUMS},
+    {"KIT", "MINIMAL", CAT_DRUMS}, {"KIT", "ELECTRO", CAT_DRUMS}, {"KIT", "DISCO", CAT_DRUMS},
+    {"KIT", "GARAGE", CAT_DRUMS}, {"KIT", "JUNGLE", CAT_DRUMS}, {"KIT", "DUBSTEP", CAT_DRUMS},
+    {"KIT", "DEMBOW", CAT_DRUMS}, {"KIT", "AMAPIANO", CAT_DRUMS}, {"KIT", "AFRO", CAT_DRUMS},
+    {"KIT", "LATIN", CAT_DRUMS}, {"KIT", "TRIBAL", CAT_DRUMS}, {"KIT", "SYNTHWV", CAT_DRUMS},
+    {"KIT", "CHIP", CAT_DRUMS}, {"KIT", "ARCADE", CAT_DRUMS}, {"KIT", "GLITCH", CAT_DRUMS},
+    {"KIT", "INDUSTR", CAT_DRUMS}, {"KIT", "HYPER", CAT_DRUMS}, {"KIT", "AMBIENT", CAT_DRUMS},
+    {"KIT", "JAZZ", CAT_DRUMS},
+};
+static uint8_t sound_cat[SOUND_MAX];
+
+static void cats_init(void)                     /* each sound's category from the table; one it misses: DRUMS (a kit) or FX */
+{
+    uint32_t i, s;
+    for (i = 0; i < SOUND_MAX; i++) sound_cat[i] = i < sound_count ? (sounds[i].e->oneshot ? CAT_DRUMS : CAT_FX) : CAT_NONE;
+    for (i = 0; i < NELEM(SOUND_CAT); i++)
+        if ((s = sound_find(SOUND_CAT[i].e, SOUND_CAT[i].p)) < sound_count && (SOUND_CAT[i].c == CAT_DRUMS) == !!sounds[s].e->oneshot)
+            sound_cat[s] = SOUND_CAT[i].c;
+}
+
+static uint32_t cat_of(uint32_t id) { return id < sound_count ? sound_cat[id] : CAT_NONE; }
+static uint32_t cat_size(uint32_t c)
+{
+    uint32_t i, n = 0;
+    for (i = 0; i < sound_count; i++) n += sound_cat[i] == c;
+    return n;
+}
+static uint32_t cat_pos(uint32_t id)            /* 1..cat_size: its place in its category (0: no such sound) */
+{
+    uint32_t i, n = 0;
+    if (id >= sound_count) return 0;
+    for (i = 0; i <= id; i++) n += sound_cat[i] == sound_cat[id];
+    return n;
+}
+static uint32_t cat_first(uint32_t c)           /* its first sound (sound_count: none) */
+{
+    uint32_t i;
+    for (i = 0; i < sound_count && sound_cat[i] != c; i++) {}
+    return i;
+}
+static uint32_t cat_walk(uint32_t s, int32_t d) /* PRESETS: d sounds on in s's category, round at its ends */
+{
+    int32_t i = (int32_t)s, n = (int32_t)sound_count, step;
+    if (s >= sound_count) return s;
+    for (; d; d -= step) {
+        step = d > 0 ? 1 : -1;
+        do i = (i + step + n) % n; while (sound_cat[i] != sound_cat[s]);
+    }
+    return (uint32_t)i;
+}
+static uint32_t cat_turn(uint32_t c, int32_t d, uint32_t kit)   /* ALGORITHM: d categories on, round; a kit channel: DRUMS */
+{
+    int32_t n = (int32_t)CAT_N - 1, i = c < CAT_DRUMS ? (int32_t)c : d > 0 ? n - 1 : 0, step, k;   /* (a kit on a
+                                                 * pitched channel: d > 0 lands on KEYS, d < 0 on FX) */
+    if (kit) return CAT_DRUMS;
+    for (; d; d -= step) {
+        step = d > 0 ? 1 : -1;
+        for (k = 0; k < n; k++) {               /* (an empty one is passed) */
+            i = (i + step + n) % n;
+            if (cat_size((uint32_t)i)) break;
+        }
+    }
+    return (uint32_t)i;
+}
+
 /* -------------------------------------------------------------- the channels --- */
 typedef struct {
     const engine_t *e;
@@ -250,6 +375,7 @@ static void synth_init(void)
 {
     uint32_t ch;
     sounds_init();
+    cats_init();
     eng_pool_reset();
     fm6_init();
     vage = 0;

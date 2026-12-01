@@ -7,7 +7,8 @@
  * LIBRARY: SELECT turns, ALGORITHM a page of four (US-68), PLAY opens the piece, playing it; REC: MIDI OUT on / off (US-69:
  * whatever plays also goes out as USB MIDI, player.c); SAVE: NEW SONG (US-38), an empty piece of the channels,
  * roles, tempo and bars set up there, saved at once as NEW n and opened in PLAYER.
- * PLAYER: PLAY starts / stops; KNOB1 (or SELECT) picks a channel, PRESETS its sound (a drum channel: the 35 kits),
+ * PLAYER: PLAY starts / stops; KNOB1 (or SELECT) picks a channel, PRESETS its sound in its category, ALGORITHM the
+ * category (US-72: KEYS PADS BASS LEADS BELLS STRINGS VOICES FX; a drum channel: DRUMS, the 35 kits),
  * KNOB2 the tempo, KNOB3 / KNOB4 its voice (US-30: AUTO = the sound's SLOOP mode + glide, POLY, MONO, LEGATO) / glide,
  * saved in the piece (SAVE); white keys F3..F4 (1..8) mute a channel, holding SEL a key solos it; SAVE keeps the sounds, mutes,
  * tempo for this piece; HOME goes back to the library (and stops). Holding SEL: OCT+ adds a channel, OCT- removes the
@@ -21,7 +22,7 @@
  * length (steps) / velocity, KNOB4 the channel's loop length, ALGORITHM its swing, ENV the step's SLIDE (US-30: it
  * glides into the next step's note); edits also while playing.
  * REC (US-26, live.c): from PLAYER, a bar of clicks, then what is played live on the selected channel goes into it
- * (GLO: OVERDUB / REPLACE, ALGORITHM: the quantize grid); REC again, PLAY or leaving the PLAYER ends the pass.
+ * (GLO: OVERDUB / REPLACE, ALGORITHM with KEYS on or in the pass: the quantize grid); REC again, PLAY or leaving the PLAYER ends the pass.
  * NEW TAKE (US-71): in PLAYER, on a piece composed here, GLO gives the selected part a new take (gen_part), every
  * other part as it is, heard from the next time round (its loop) without a stop (REC's OVERDUB / REPLACE: GLO during a
  * pass, or on another piece).
@@ -162,7 +163,8 @@ static void app_idle(void)
 
 static uint32_t status_n;                       /* (each set_status: LIBRARY shows what its own buttons said) */
 static const char *lib_msg;
-static void set_status(const char *s) { status = s; status_n++; dirty |= D_FOOT; }
+static uint32_t br_big;                         /* (US-72) till when PLAYER shows the sound browser's card */
+static void set_status(const char *s) { status = s; status_n++; dirty |= D_FOOT; br_big = 0; }   /* (a word: the card goes) */
 static int32_t clampi(int32_t v, int32_t lo, int32_t hi) { return v < lo ? lo : v > hi ? hi : v; }
 
 /* (US-48) a piece longer than play_buf: its head in play_buf, the rest streamed from flash (player.c); play only */
@@ -198,17 +200,31 @@ static void set_tempo(uint32_t x10)               /* the player's and the delay'
     post(SC_TEMPO, 0, x10 & 255u, x10 >> 8);
 }
 
-/* PRESETS turned d clicks on channel ch: the next sound; a drum channel (DRUMS, PERC) turns through the kits only */
+/* PRESETS turned d clicks on channel ch: the next sound in its category (US-72, synth.c cat_walk); a drum channel
+ * (DRUMS, PERC) walks DRUMS (the kits) only, the rest never it: a sound of the other kind goes to that kind's first */
+static uint32_t ch_kit(uint32_t ch) { return role[ch] == ROLE_DRUMS || role[ch] == ROLE_PERC; }
 static uint32_t sound_turn(uint32_t ch, int32_t d)
 {
-    int32_t s = snd[ch], n = (int32_t)sound_count, step;
-    uint32_t kit = role[ch] == ROLE_DRUMS || role[ch] == ROLE_PERC;   /* drums turn through kits, the rest skip them */
-    for (; d; d -= step) {
-        step = d > 0 ? 1 : -1;
-        do s = (s + step + n) % n; while ((uint32_t)!!sounds[s].e->oneshot != kit);
-    }
-    return (uint32_t)s;
+    uint32_t kit = ch_kit(ch), s = snd[ch];
+    if ((cat_of(s) == CAT_DRUMS) != kit) return cat_first(kit ? CAT_DRUMS : CAT_KEYS);
+    return cat_walk(s, d);
 }
+
+/* (US-72, decision 99) the sound browser in PLAYER: ALGORITHM turns the selected channel's category, PRESETS the sound
+ * in it; br_big: till when the knob bar's place shows the category and the sound large (each turn 1.5 s); br_last:
+ * each channel's last sound (id + 1; 0: none) in each category, where ALGORITHM lands coming back (until another
+ * piece opens or a channel is added / removed) */
+static uint8_t br_last[PIECE_MAX_CH][CAT_N];
+static char br_cat[24], br_txt[48];
+static void br_show(void)                       /* "PADS 3/6", and the footer "PADS 3/6  SOFT PAD" */
+{
+    uint32_t s = snd[sel], c = cat_of(s);
+    ui_fmt(br_cat, sizeof br_cat, "%s %u/%u", c < CAT_N ? CAT_NAME[c] : "?", cat_pos(s), cat_size(c));
+    ui_fmt(br_txt, sizeof br_txt, "%s  %s", br_cat, sound_name(s));
+    set_status(br_txt);
+    br_big = (fm1_ms + 1500u) | 1u;
+}
+static void br_forget(void) { __builtin_memset(br_last, 0, sizeof br_last); br_big = 0; }
 
 static const char *const VM_NAME[VM_N] = {"POLY", "AUTO", "MONO", "LEGATO", "UNISON", "MONO LO", "MONO HI", "LEG LO",
                                           "LEG HI", "UNI LO", "UNI HI"};   /* (US-60: LO / HI the note priority) */
@@ -276,6 +292,19 @@ static void sound_next(int32_t d)               /* PRESETS: the selected channel
 {
     snd[sel] = (uint8_t)sound_turn(sel, d);
     post(SC_SOUND, sel, snd[sel], 0);           /* (0: the role kept) */
+    if (scr == 1u) br_show();
+}
+
+static void cat_next(int32_t d)                 /* (US-72) ALGORITHM in PLAYER: the selected channel's next category */
+{
+    uint32_t s = snd[sel], c = cat_of(s), to = cat_turn(c, d, ch_kit(sel));
+    if (c < CAT_N) br_last[sel][c] = (uint8_t)(s + 1u);
+    if (to != c) {                              /* (a drums channel stays in DRUMS: only shown) */
+        s = br_last[sel][to] ? br_last[sel][to] - 1u : cat_first(to);
+        snd[sel] = (uint8_t)s;
+        post(SC_SOUND, sel, s, 0);
+    }
+    br_show();
 }
 
 /* ---- setlists (US-46) ----
@@ -526,6 +555,7 @@ static void piece_opened(uint32_t id)
     rm_ask = 0;
     gen_made = ag_ask = 0;                      /* (US-67: set again by ns_generate when it composed this one) */
     rg_cancel();                                /* (US-71: a new take of the piece before: gone with it) */
+    br_forget();                                /* (US-72: the browser's places were that piece's) */
     pf = id != 0xFFFFFFFFu ? pref_find(id) : 0;
     post(SC_ALL_OFF, 0, 0, 0);
     for (ch = 0; ch < PIECE_MAX_CH; ch++) {      /* (piece_view: unused channels are OTHER, default sound, volume 0) */
@@ -726,6 +756,7 @@ static void chan_add(void)
     if (e) { set_status("PIECE FULL"); return; }
     role[n] = (uint8_t)r;
     snd[n] = (uint8_t)sound_default(r);
+    br_forget();
     fx_defaults(r, fxv[n]);
     mute &= ~(1u << n); solo &= ~(1u << n);
     chan_synth(n);
@@ -743,6 +774,7 @@ static void chan_remove(uint32_t k)
     player_hold();
     if (edit_chan_remove(play_buf, k)) { player_edited(); set_status("A SONG NEEDS 1 CHANNEL"); return; }
     player_edited();
+    br_forget();
     for (j = k; j + 1u < n; j++) {
         role[j] = role[j + 1u]; snd[j] = snd[j + 1u];
         for (f = 0; f < FX_N; f++) fxv[j][f] = fxv[j + 1u][f];
@@ -788,7 +820,10 @@ static void player_input(uint32_t pressed, uint32_t keys)
         if (gen_made && !rc.mode) regen();
         else { rc.replace ^= 1u; rc_label(); }
     }
-    if ((d = fm1_enc_take(ENC_ALGORITHM))) { rc.quant = (uint32_t)clamp((int32_t)rc.quant + d, 0, 4); rc_label(); }
+    if ((d = fm1_enc_take(ENC_ALGORITHM))) {     /* (US-72) the sound's category; KEYS on or a REC pass: REC's grid */
+        if (lk.on || rc.mode) { rc.quant = (uint32_t)clamp((int32_t)rc.quant + d, 0, 4); rc_label(); }
+        else { cat_next(d); dirty |= D_STRIPS; }
+    }
     if (pressed & 1u << BTN_PLAY) {
         if (player_playing()) { player_stop(); set_status("STOPPED"); }
         else { player_play(); set_status(player_gone() ? GONE_SAY : "PLAYING"); }
@@ -856,6 +891,7 @@ static void player_input(uint32_t pressed, uint32_t keys)
     }
     if ((d = fm1_enc_take(ENC_KNOB1) + fm1_enc_take(ENC_SELECT))) {
         sel = (uint32_t)(((int32_t)sel + d) % (int32_t)pl_v.nch + (int32_t)pl_v.nch) % pl_v.nch;
+        if (br_big) br_show();                  /* (US-72: the browser up: now the channel picked) */
         dirty |= D_STRIPS;
     }
     if ((d = fm1_enc_take(ENC_PRESETS))) { sound_next(d); dirty |= D_STRIPS; }
@@ -1743,6 +1779,7 @@ static void app_main(void)
             if (ps != st_play) { st_play = ps; dirty |= D_POS; }
         }
         if (rg_big && (int32_t)(fm1_ms - rg_big) >= 0) { rg_big = 0; dirty |= D_POS; }   /* (US-71) said long enough */
+        if (br_big && (int32_t)(fm1_ms - br_big) >= 0) { br_big = 0; dirty |= D_FOOT; }   /* (US-72) the knob bar again */
         if (scr && playing) {
             uint32_t pos = player_pos(), beat = pos / PIECE_PPQ;
             if (beat != last_beat) { last_beat = beat; last_pos = pos; dirty |= D_POS; }
@@ -1793,7 +1830,7 @@ static void app_main(void)
                 ui_player_t p = {title, status, pl_v.nch, sel, mute, solo, tempo_x10, player_pos(), role, snd,
                                  &pl_v, player_section(), player_queued(), sloop, rc.mode, player_playing(), k3l, k3, k4l, k4,
                                  long_id != LONG_NONE ? "PLAY ONLY" : 0, gen_made && !lk.on ? "ENV AGAIN" : 0,
-                                 gen_made && pl_loop, rg_big ? rg_msg : 0};
+                                 gen_made && pl_loop, rg_big ? rg_msg : 0, br_big ? br_cat : 0};
                 ui_player(dirty, &p);
             }
             idle_ok = 0;

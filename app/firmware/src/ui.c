@@ -9,7 +9,8 @@
  *            picked one at a glance (US-68): its parts, bars, BPM and length, where it is in the list, its size; SELECT
  *            moves, ALGORITHM a page, PLAY opens one, playing it; the free space as a bar and in KB at the foot
  *   PLAYER   the piece: bar:beat (in a section: its name and the bar:beat in it), its sections as pills (playing amber,
- *            queued outlined), then a row per channel (role colour, role, sound, M / S)
+ *            queued outlined), then a row per channel (role colour, role, sound, M / S); turning a sound (US-72), its
+ *            category and place in amber over its name, large, where the knob bar and the footer are
  *   FX       one channel's six effects, each a row with a bar
  *   EDIT     one channel as a piano roll: 16 grid steps across, the 27 note keys' pitches down, the cursor's step lit
  *   STEPS    the 8 channels x 16 steps of a page (a note starts in its role's colour, sounds on dimmer, the playing step
@@ -434,6 +435,8 @@ typedef struct {
     const char *hint;                           /* (US-67) right of the position: "ENV AGAIN" (a piece composed here), or 0 */
     uint32_t loop;                              /* (US-70) a piece composed here, playing in a loop: the chip says LOOP */
     const char *big;                            /* (US-71) in the position's place, large and amber: "NEW BASS", or 0 */
+    const char *br;                             /* (US-72) turning a sound: "PADS 3/6", over the sound's name, in the
+                                                 * knob bar's and the footer's place; or 0 */
 } ui_player_t;
 
 /* the sections as pills: from the one before the playing one, as many as fit: "N NAME"; LOOP first when it is on */
@@ -512,6 +515,14 @@ static void ui_player(uint32_t dirty, const ui_player_t *p)
             }
             u_end();
         }
+    }
+    if (p->br && (dirty & (D_ALL | D_STRIPS | D_HEAD | D_FOOT))) {   /* (US-72) the browser: category, then the sound */
+        u_begin(0, UI_KB_Y, 240, 240u - UI_KB_Y, C_BG);
+        cv_rect(8, 0, 224, 1, C_LINE2);
+        u_text(4, 3, 232, &UI_M, p->br, C_ACC, 1);
+        u_text(4, 23, 232, &UI_L, sound_name(p->sound[p->sel]), C_TXT, 1);
+        u_end();
+        return;
     }
     if (dirty & (D_ALL | D_STRIPS | D_HEAD | D_FOOT)) {
         ui_fmt(pt, sizeof pt, "PART %u", p->sel + 1u);

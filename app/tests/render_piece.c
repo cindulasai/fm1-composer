@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* render_piece IN.f1p OUT.wav [SECONDS [loop]]: play a piece through COMPOSER's player and synth (the firmware's own
+/* render_piece IN.f1p OUT.wav [SECONDS [loop]] (--sounds: the catalog; --cats: each sound's category, US-72): play a piece through COMPOSER's player and synth (the firmware's own
  * code, on this computer) into a 44.1 kHz stereo WAV. Prints the peak, the RMS and the clipped share. US-70: "loop"
  * plays it in a loop for the SECONDS, as the FM-1 plays a piece composed on it. */
 #include <stdio.h>
@@ -23,6 +23,11 @@ int main(int argc, char **argv)
     if (argc == 2 && !strcmp(argv[1], "--sounds")) {           /* the catalog, in PRESETS order */
         synth_init();
         for (i = 0; i < sound_count; i++) printf("%s\n", sound_name(i));
+        return 0;
+    }
+    if (argc == 2 && !strcmp(argv[1], "--cats")) {             /* (US-72) each sound's category: "PADS\tSOFT PAD" */
+        synth_init();
+        for (i = 0; i < sound_count; i++) printf("%s\t%s\n", CAT_NAME[cat_of(i)], sound_name(i));
         return 0;
     }
     if (argc < 3) { fprintf(stderr, "usage: render_piece IN.f1p OUT.wav [SECONDS]\n"); return 2; }

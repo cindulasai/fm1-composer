@@ -8,6 +8,7 @@ from pathlib import Path
 from conftest import APP, UI, run_host, screen, wav_frames
 from test_fm6 import provenance, push                     # (it puts tools/ on the path: fm1c)
 from test_ui import catalog
+from test_browse import browse, cats
 from fm1c.piece import Piece, Channel, Note, encode  # noqa: E402
 
 COPIES = {"app/engines/eng_phys.c": "GPL-3.0-only", "app/engines/phys_dsp.c": "MIT", "app/engines/phys_symp.c": "MIT",
@@ -32,6 +33,7 @@ def test_20_1_generated_sloop_tables_in_sync(tmp_path):
 
 
 BTN_PLAY, ENC_PRESETS, SAW_LEAD, KITS = 12, 6, 3, 32
+ENC_BR = {"ALGORITHM": 1, "PRESETS": 6}                       # (US-72: the category, then the sound in it)
 
 
 def test_20_4_presets_reach_phys_digital_voice_strip_names_wav_sounds(tmp_path):
@@ -43,12 +45,12 @@ def test_20_4_presets_reach_phys_digital_voice_strip_names_wav_sounds(tmp_path):
     notes = [Note(t * 96, 60 + (t % 4) * 2, 90, 110) for t in range(64)]
     data = encode(Piece("eng", 1200, 64 * 96, [Channel("lead", notes)]))
     lines, t = push(100, data)
-    turns, at, here = [], t + 300, SAW_LEAD
-    for eng, sid in firsts.items():                                           # a lead turns past the 32 kits
-        turns.append((at, eng, sid, f"{at} enc {ENC_PRESETS} {sid - here - (KITS if here < 40 <= sid else 0)}"))
+    turns, at, here, cs, mem = [], t + 300, SAW_LEAD, cats(tmp_path), {}
+    for eng, sid in firsts.items():                                           # (US-72) ALGORITHM, then PRESETS
+        turns.append((at, eng, sid, [f"{at + 20 * k} enc {ENC_BR[e]} {d}" for k, (e, d) in enumerate(browse(cs, mem, here, sid))]))
         here, at = sid, at + 1000
     p = tmp_path / "engines.txt"
-    p.write_text("\n".join(lines + [f"{t + 50} btn {BTN_PLAY}"] + [c for *_, c in turns] + [f"{at + 200} end"]) + "\n")
+    p.write_text("\n".join(lines + [f"{t + 50} btn {BTN_PLAY}"] + [c for *_, cc in turns for c in cc] + [f"{at + 200} end"]) + "\n")
     log, wav = run_host(p)
     s = screen(log)
     f = wav_frames(wav)
