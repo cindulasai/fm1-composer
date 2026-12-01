@@ -22,6 +22,9 @@
  * glides into the next step's note); edits also while playing.
  * REC (US-26, live.c): from PLAYER, a bar of clicks, then what is played live on the selected channel goes into it
  * (GLO: OVERDUB / REPLACE, ALGORITHM: the quantize grid); REC again, PLAY or leaving the PLAYER ends the pass.
+ * NEW TAKE (US-71): in PLAYER, on a piece composed here, GLO gives the selected part a new take (gen_part), every
+ * other part as it is, heard from the next time round (its loop) without a stop (REC's OVERDUB / REPLACE: GLO during a
+ * pass, or on another piece).
  * LIVE SEND (US-34): a piece sent while one plays takes over at the next bar line (footer NEXT: <name>, then
  * LIVE: <name>), keeping the sounds, mutes, solos and effects changed here; it is saved to the library once stopped. */
 #define APP_NAME "COMPOSER"
@@ -87,6 +90,18 @@ static uint32_t rm_ask;                         /* US-39: the channel + 1 a remo
  * any other button keeps the piece) */
 static uint32_t gen_made, ag_ask;
 static void again(void);
+/* US-71 (decision 98): the piece composed here as it was composed (its options with gen_vary's choices, seed, bars),
+ * for GLO's new take of one part; rg_take: the takes so far (each press its own); rg_wait: a new take armed in xf_buf
+ * for the piece's end (player_next_at_end); rg_big: till when PLAYER says rg_msg ("NEW BASS") large (pressed, heard) */
+static gen_opts_t gen_o;
+static uint32_t gen_seed, gen_bars, rg_take, rg_big;
+static volatile uint32_t rg_wait;
+static char rg_msg[16], rg_say[40];
+static void regen(void);
+static void rg_done(void);
+static void rg_now(void);
+static void rg_cancel(void);
+static void rg_settle(void);
 /* EDIT: the cursor's tick, grid (index into GRID), the keys' octave, the next new note, unsaved edits, HOME armed */
 static const uint16_t GRID[4] = {12, 24, 48, 96};
 static uint32_t ed_tick, ed_gi = 1, ed_len = 24, ed_vel = 100, edited, discard, preview;
@@ -371,6 +386,7 @@ static void lv_prepare(int arm)
 static void lv_apply(void)
 {
     uint32_t ch, k;
+    if (rg_wait) return;                        /* (US-71) a new take: the same channels, sounds, effects and tempo */
     for (ch = 0; ch < PIECE_MAX_CH; ch++) {
         const lv_ch_t *t = &lv_tab[ch];
         if (chs[ch].sound != t->snd || ch_role[ch] != t->role) { synth_role(ch, t->role); synth_sound(ch, t->snd); }
@@ -393,6 +409,16 @@ static void lv_take(void)
     player_hold();
     for (k = 0; k < n; k++) play_buf[k] = xf_buf[k];
     player_moved(play_buf);
+    if (rg_wait) {                              /* (US-71) a new take of one part: the same piece, edited */
+        rg_wait = 0;
+        for (ch = 0; ch < PIECE_MAX_CH; ch++) { player_mute(ch, (int)(mute >> ch & 1u)); player_solo(ch, (int)(solo >> ch & 1u)); }
+        set_tempo(tempo_x10);                   /* (turned while it waited: as turned) */
+#ifdef DINGHY_HOST
+        printf("%6u ms  REGEN SWITCH tick %u\n", fm1_ms, player_pos());   /* (tests: where it took over) */
+#endif
+        rg_done();
+        return;
+    }
     if (long_nx_len) long_at ^= 1u;             /* (its reader now reads the playing piece) */
     long_id = long_nx_len ? long_ids[long_at] : LONG_NONE;   /* (US-48: a live-sent piece is all in RAM) */
     long_nx_len = 0;
@@ -438,7 +464,7 @@ static void lv_put_begins(void)
     lv_take();
     if (set_take != SET_NONE) { set_take = SET_NONE; set_on = 0; pl_loop = 1; }   /* (US-46) a push ends the set */
     long_nx_len = 0;
-    if (pl_nx) { player_next(0, 0, 0, 0); set_status(""); }
+    if (pl_nx) { player_next(0, 0, 0, 0); rg_wait = 0; set_status(""); }   /* (US-71: a new take waiting too) */
 }
 
 /* (main loop) a staged piece armed while playing, its set-up kept current; stopped, nothing waits (xfer.c saves it).
@@ -447,7 +473,10 @@ static void lv_poll(uint32_t playing)
 {
     uint32_t hold = edited || save_pending, fresh;
     lv_take();
-    if (!playing) { if (pl_nx) player_next(0, 0, 0, 0); return; }
+    if (!playing) {                             /* (US-71: a new take waiting: now) */
+        if (pl_nx) { player_next(0, 0, 0, 0); if (rg_wait) rg_now(); }
+        return;
+    }
     if (xf_state != XS_STAGED) return;
     fresh = xf_puts != lv_puts;
     lv_puts = xf_puts;
@@ -496,6 +525,7 @@ static void piece_opened(uint32_t id)
     ed_tick = 0;
     rm_ask = 0;
     gen_made = ag_ask = 0;                      /* (US-67: set again by ns_generate when it composed this one) */
+    rg_cancel();                                /* (US-71: a new take of the piece before: gone with it) */
     pf = id != 0xFFFFFFFFu ? pref_find(id) : 0;
     post(SC_ALL_OFF, 0, 0, 0);
     for (ch = 0; ch < PIECE_MAX_CH; ch++) {      /* (piece_view: unused channels are OTHER, default sound, volume 0) */
@@ -736,12 +766,13 @@ static void player_input(uint32_t pressed, uint32_t keys)
 {
     int32_t d;
     uint32_t k;
-    if (rm_ask && (pressed & 1u << BTN_PLAY)) { k = rm_ask - 1u; rm_ask = 0; chan_remove(k); return; }   /* yes (any
+    if (rm_ask && (pressed & 1u << BTN_PLAY)) { k = rm_ask - 1u; rm_ask = 0; rg_settle(); chan_remove(k); return; }   /* yes (any
                                                  * other button: the main loop keeps it) */
     if (gen_made && !lk.on && (pressed & 1u << BTN_ENV)) { again(); return; }   /* (US-67) AGAIN (KEYS: ENV is the chord) */
     if ((fm1_in.buttons & 1u << BTN_SEL) && (pressed & (1u << BTN_OCT_UP | 1u << BTN_OCT_DOWN))) {
         static char b[40];
         if (play_only()) return;
+        rg_settle();                            /* (US-71: an edit: a new take still waiting is heard first) */
         if (pressed & 1u << BTN_OCT_UP) chan_add();
         else if (pl_v.nch < 2u) set_status("A SONG NEEDS 1 CHANNEL");
         else { rm_ask = sel + 1u; ui_fmt(b, sizeof b, "REMOVE CH %u? PLAY = YES", sel + 1u); set_status(b); }
@@ -751,8 +782,12 @@ static void player_input(uint32_t pressed, uint32_t keys)
         rc_end(play_buf, ED_OK);
         pressed &= ~(1u << BTN_REC);
     }
-    if ((pressed & 1u << BTN_REC) && !play_only()) rc_arm(sel);
-    if (pressed & 1u << BTN_GLO) { rc.replace ^= 1u; rc_label(); }
+    if ((pressed & 1u << BTN_REC) && !play_only()) { rg_settle(); rc_arm(sel); }
+    if (pressed & 1u << BTN_GLO) {              /* (US-71) a piece composed here: a new take of the part; in a pass (or
+                                                 * another piece) REC's OVERDUB / REPLACE, as before */
+        if (gen_made && !rc.mode) regen();
+        else { rc.replace ^= 1u; rc_label(); }
+    }
     if ((d = fm1_enc_take(ENC_ALGORITHM))) { rc.quant = (uint32_t)clamp((int32_t)rc.quant + d, 0, 4); rc_label(); }
     if (pressed & 1u << BTN_PLAY) {
         if (player_playing()) { player_stop(); set_status("STOPPED"); }
@@ -764,6 +799,7 @@ static void player_input(uint32_t pressed, uint32_t keys)
     }
     if ((pressed & 1u << BTN_EDIT) && !play_only()) {
         uint32_t g = GRID[ed_gi];
+        rg_settle();
         if (player_playing()) ed_tick = player_pos() - player_pos() % (16u * g);
         ed_tick -= ed_tick % g;
         scr = 2;
@@ -773,7 +809,9 @@ static void player_input(uint32_t pressed, uint32_t keys)
         return;
     }
     if ((pressed & 1u << BTN_LFO) && !play_only()) {   /* STEPS, from the playing section's start */
-        uint32_t s = player_section();
+        uint32_t s;
+        rg_settle();
+        s = player_section();
         st_base = s < pl_v.nsect ? piece_sect_start(&pl_v, s) : 0u;
         st_step = 0;
         scr = 4;
@@ -814,7 +852,7 @@ static void player_input(uint32_t pressed, uint32_t keys)
         if (de || ds) { player_macros(mac_e, mac_s); set_status(mac_txt); }
     } else {                                    /* the selected channel's voice */
         int32_t dm = fm1_enc_take(ENC_KNOB3), dg = fm1_enc_take(ENC_KNOB4);
-        if (dm || dg) voice_turn(dm, dg);
+        if (dm || dg) { rg_settle(); voice_turn(dm, dg); }
     }
     if ((d = fm1_enc_take(ENC_KNOB1) + fm1_enc_take(ENC_SELECT))) {
         sel = (uint32_t)(((int32_t)sel + d) % (int32_t)pl_v.nch + (int32_t)pl_v.nch) % pl_v.nch;
@@ -1254,6 +1292,12 @@ static void ns_generate(uint32_t how)
     piece_opened(0xFFFFFFFFu);
     edited = 1;                                 /* (not in the library: an edit, kept by SAVE, asked about by HOME) */
     gen_made = 1;                               /* (US-67: ENV composes another) */
+    gen_o = o;                                  /* (US-71: GLO's new takes compose from these) */
+    gen_o.name = 0;
+    gen_o.work = 0;
+    gen_seed = seed;
+    gen_bars = bars;
+    rg_take = 0;
     discard = 0;
     lv_unsaved = 0;
     scr = 1;
@@ -1292,6 +1336,109 @@ static void again(void)
     ns_generate(NS_AGAIN);
     while (gen_made && pl_want_run && !player_playing()) platform_poll();   /* (started before the main loop looks:
                                                  * else it would see the old one's stop, not a new one playing) */
+}
+
+/* US-71 (decision 98) PLAYER, a piece composed here: GLO, a new take of the selected part. gen_part composes that
+ * part alone (its draws salted by the take) in xf_buf; the piece is then put together there from play_buf's bytes
+ * with only that channel's events replaced (every other part note for note as it plays, edits and set-up included),
+ * and armed as a live send is, but for the piece's end (player_next_at_end): it takes over where the piece loops,
+ * from bar 1, in the interrupt, sample for sample as the loop would (no stop, nothing cut short, the synth untouched:
+ * lv_apply). Stopped, or a section looping (SEQ: the end never comes): at once, as an edit is heard. A take with no
+ * notes, or the very notes playing, gives way to the next (8 at most). Pressed again while one waits: that take gives
+ * way to a new one. An edit while one waits: it is heard first */
+static void rg_done(void)                       /* the new take is the piece now */
+{
+    edit_forget();                              /* (the undo log was the old part's) */
+    edited = 1;                                 /* (unsaved: SAVE keeps it, HOME asks) */
+    discard = 0;
+    ag_ask = 0;
+    rg_big = (fm1_ms + 1500u) | 1u;
+    if (player_playing()) ui_fmt(rg_say, sizeof rg_say, "%s PLAYING", rg_msg);
+    else ui_fmt(rg_say, sizeof rg_say, "%s", rg_msg);
+    set_status(rg_say);
+    dirty |= D_POS | D_STRIPS;
+}
+static void rg_now(void)                        /* (main loop) xf_buf's piece into play_buf, heard as an edit is */
+{
+    uint32_t k, n = pc_u32(xf_buf + 40);
+    player_hold();
+    for (k = 0; k < n; k++) play_buf[k] = xf_buf[k];
+    player_edited();
+    rg_wait = 0;
+#ifdef DINGHY_HOST
+    printf("%6u ms  REGEN NOW\n", fm1_ms);
+#endif
+    rg_done();
+}
+static void rg_cancel(void)                     /* (the player stopped) a take waiting is dropped: another piece came */
+{
+    if (rg_wait) { rg_wait = 0; player_next(0, 0, 0, 0); lv_swaps = player_swaps(); }
+    rg_big = 0;
+}
+static void rg_settle(void)                     /* an edit comes: a take waiting is heard now (mid-bar), not lost */
+{
+    if (!rg_wait) return;
+    player_next(0, 0, 0, 0);
+    lv_take();                                  /* (switched meanwhile: taken) */
+    if (rg_wait) rg_now();
+}
+static void regen(void)
+{
+    uint8_t *x = xf_buf;
+    const uint32_t cap = sizeof xf_buf;
+    uint32_t k = sel, len = pl_v.len_ticks, kept = 0, tries, i, j, cnt = 0, eo = 0, off, oe, was, total;
+    const uint8_t *c = play_buf + PIECE_HDR + k * PIECE_CHREC;
+    int n = GEN_EEMPTY;
+    if (rg_wait) { player_next(0, 0, 0, 0); lv_take(); rg_wait = 0; }   /* (one waiting: switched, or it gives way) */
+    if (xf_state != XS_IDLE) { set_status("BUSY: A PIECE IS ARRIVING"); return; }   /* (xf_buf is the piece's) */
+    if (k >= pl_v.nch || long_id != LONG_NONE) return;
+    for (tries = 0; tries < 8u; tries++) {
+        const uint8_t *e, *o = pl_v.ch[k].ev;
+        uint32_t tk = 0;
+        n = gen_part(&gen_o, gen_seed, gen_bars, c, ++rg_take, x, cap);
+        if (n == GEN_EEMPTY) continue;
+        if (n < 0) break;
+        cnt = pc_u32(x + PIECE_HDR + 8);
+        eo = pc_u32(x + PIECE_HDR + 12);
+        e = x + eo;
+        for (kept = 0; kept < cnt; kept++) { tk += pc_u16(e + kept * PIECE_EV); if (tk >= len) break; }   /* (the piece's length) */
+        if (!kept) { n = GEN_EEMPTY; continue; }
+        if (kept != pl_v.ch[k].nev) break;
+        for (i = 0; i < kept * PIECE_EV && e[i] == o[i]; i++) {}
+        if (i < kept * PIECE_EV) break;
+        n = GEN_EEMPTY;                         /* (the notes playing: another) */
+    }
+#ifdef DINGHY_HOST
+    printf("%6u ms  REGEN ch %u take %u: %d\n", fm1_ms, k, rg_take, n);   /* (tests: which take, made or why not) */
+#endif
+    if (n == GEN_ENOPART) { set_status("ONLY FOR PARTS MADE HERE"); return; }
+    if (n == GEN_EEMPTY) { set_status("NO OTHER TAKE OF THIS PART"); return; }
+    if (n < 0) { set_status("TOO MANY NOTES FOR A NEW TAKE"); return; }
+    was = pc_u32(play_buf + 40);
+    off = pc_u32(c + 12);
+    oe = pl_v.ch[k].nev * PIECE_EV;
+    total = was - oe + kept * PIECE_EV;
+    if (total > cap) { set_status("32 KB IS FULL: NO NEW TAKE"); return; }
+    ed_mv(x, cap - kept * PIECE_EV, eo, kept * PIECE_EV);   /* (the new events to the top, then the piece below them) */
+    for (i = 0; i < off; i++) x[i] = play_buf[i];
+    ed_mv(x, off, cap - kept * PIECE_EV, kept * PIECE_EV);
+    for (i = off + oe; i + 4u < was; i++) x[i - oe + kept * PIECE_EV] = play_buf[i];
+    ed_w32(x + PIECE_HDR + k * PIECE_CHREC + 8, kept);
+    for (j = k + 1u; j < pl_v.nch; j++) {
+        uint8_t *p = x + PIECE_HDR + j * PIECE_CHREC + 12;
+        ed_w32(p, pc_u32(p) - oe + kept * PIECE_EV);
+    }
+    ed_w32(x + 40, total);
+    ed_seal(x);
+    if (piece_check(x, total)) { set_status("COULD NOT MAKE A NEW TAKE"); return; }
+    ui_fmt(rg_msg, sizeof rg_msg, "NEW %s", ROLE_NAME[role[k] < ROLE_COUNT ? role[k] : ROLE_OTHER]);
+    if (!player_playing() || sloop) { rg_now(); return; }
+    rg_big = (fm1_ms + 1500u) | 1u;
+    rg_wait = 1;                                /* (before the arm: the switch reads it) */
+    player_next_at_end(x, tempo_x10, mute, solo);
+    ui_fmt(rg_say, sizeof rg_say, "%s FROM BAR 1", rg_msg);
+    set_status(rg_say);
+    dirty |= D_POS;
 }
 
 static void newsong_input(uint32_t pressed)
@@ -1556,6 +1703,7 @@ static void app_main(void)
                     while (player_playing()) platform_poll();
                     lk_midi_off();
                     gen_made = ag_ask = 0;      /* (US-67: back in the PLAYER only through a piece opened or composed) */
+                    rg_cancel();
                     scr = 0;
                     lib_msg = 0;
                     dirty = D_ALL;
@@ -1594,6 +1742,7 @@ static void app_main(void)
             uint32_t ps = playing ? player_local(sel) / ST_TICKS + 1u : 0u;
             if (ps != st_play) { st_play = ps; dirty |= D_POS; }
         }
+        if (rg_big && (int32_t)(fm1_ms - rg_big) >= 0) { rg_big = 0; dirty |= D_POS; }   /* (US-71) said long enough */
         if (scr && playing) {
             uint32_t pos = player_pos(), beat = pos / PIECE_PPQ;
             if (beat != last_beat) { last_beat = beat; last_pos = pos; dirty |= D_POS; }
@@ -1644,7 +1793,7 @@ static void app_main(void)
                 ui_player_t p = {title, status, pl_v.nch, sel, mute, solo, tempo_x10, player_pos(), role, snd,
                                  &pl_v, player_section(), player_queued(), sloop, rc.mode, player_playing(), k3l, k3, k4l, k4,
                                  long_id != LONG_NONE ? "PLAY ONLY" : 0, gen_made && !lk.on ? "ENV AGAIN" : 0,
-                                 gen_made && pl_loop};
+                                 gen_made && pl_loop, rg_big ? rg_msg : 0};
                 ui_player(dirty, &p);
             }
             idle_ok = 0;

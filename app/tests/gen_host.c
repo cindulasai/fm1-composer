@@ -3,7 +3,9 @@
  * (ROLES: piece.h role numbers, comma separated) writes the piece gen_song makes; prints its bytes and the time.
  * GEN_HOST_WORK=N gives it N bytes of work area (to 64 KB) in place of 32 KB: a longer score, then cut to 32 KB.
  * US-70: [ARTS PROG] after OUT: each part's GEN_ART_* (comma separated) and the progression (0: the style's own), or
- * "vary": gen_vary's for the seed, as the FM-1 draws them; the line then also says "arts A,B,.. prog P". */
+ * "vary": gen_vary's for the seed, as the FM-1 draws them; the line then also says "arts A,B,.. prog P".
+ * US-71: GEN_HOST_PART=CH,TAKE writes instead the one-channel piece gen_part makes of the song's channel CH (0..),
+ * take TAKE, in 32 KB (as the FM-1's xf_buf). */
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -11,7 +13,7 @@
 #include <time.h>
 #include "gen.c"
 
-static uint8_t work[2 * GEN_WORK], out[PIECE_MAX_BYTES];
+static uint8_t work[2 * GEN_WORK], out[PIECE_MAX_BYTES], part[PIECE_MAX_BYTES];
 
 int main(int argc, char **argv)
 {
@@ -51,6 +53,13 @@ int main(int argc, char **argv)
     clock_gettime(CLOCK_MONOTONIC, &t1);
     if (n < 0) { fprintf(stderr, "gen_song: %d\n", n); return 1; }
     if (piece_check(out, (uint32_t)n) != PE_OK) { fprintf(stderr, "piece_check fails\n"); return 1; }
+    if (getenv("GEN_HOST_PART")) {
+        uint32_t ch = (uint32_t)strtoul(getenv("GEN_HOST_PART"), (char **)&p, 10), take = *p == ',' ? (uint32_t)strtoul(p + 1, 0, 10) : 1u;
+        if (ch >= out[5]) { fprintf(stderr, "no channel %u\n", ch); return 1; }
+        n = gen_part(&o, (uint32_t)strtoul(argv[7], 0, 10), bars, out + PIECE_HDR + ch * PIECE_CHREC, take, part, sizeof part);
+        if (n < 0) { fprintf(stderr, "gen_part: %d\n", n); return 1; }
+        memcpy(out, part, (size_t)n);
+    }
     f = fopen(argv[9], "wb");
     if (!f || fwrite(out, 1, (size_t)n, f) != (size_t)n) return 1;
     fclose(f);

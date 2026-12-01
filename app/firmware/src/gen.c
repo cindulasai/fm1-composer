@@ -208,11 +208,16 @@ static void rng_block(rng_t *r)
     r->ctr++;
     r->at = 0;
 }
+/* (US-71, decision 98) a new take of one part (gen_part): that track's draws keyed by the seed with the take's salt in
+ * its high half (a song's seed is 32 bits: never one of these), every other track's as they were; 0: none */
+static uint64_t g_salt;
+static const char *g_salt_id;
 /* sub_rng(seed, track, label + section, reroll 0) */
 static void rng_init(rng_t *r, uint64_t seed, const char *track, const char *label, const char *section)
 {
     uint8_t sb[8];
     uint32_t d, k;
+    if (g_salt && track == g_salt_id) seed ^= g_salt;
     for (k = 0; k < 8; k++) sb[k] = (uint8_t)(seed >> (8 * k));
     for (d = 0; d < 4; d++) {
         uint64_t h = fnv_end(fnv_raw(FNV_OFF, (const char *)sb, 8));
@@ -283,6 +288,7 @@ static struct {
 static span_t *S;                               /* the chord timeline (in buf while composing) */
 static uint8_t *A;                              /* the score: 6 bytes a note (o->work) */
 static uint32_t A_cap, A_n;
+static uint32_t g_only = GEN_MAX_PARTS;         /* (US-71) the one track composed (gen_part); GEN_MAX_PARTS: all */
 
 enum { TR_NONE, TR_FILL_LIGHT, TR_FILL_HEAVY, TR_CRASH, TR_RISER, TR_IMPACT, TR_BREAK };
 enum { BF_ROOT_HOLD, BF_ROOT_EIGHTHS, BF_KICK_LOCK, BF_WALKING, BF_OCTAVE_BOUNCE, BF_SYNCOPATED, BF_TUMBAO };
@@ -401,7 +407,7 @@ static void allocate(const uint8_t *w, uint32_t n, uint32_t total, uint16_t *bar
 static int resolve(const gen_opts_t *o, uint32_t bars)
 {
     const t2m_style_t *st = &T2M_STYLE[o->style];
-    uint8_t w[G_MAXSEC];
+    uint8_t w[G_MAXSEC] = {0};                  /* (all set below: gcc -O2 cannot tell, US-71) */
     uint16_t nb[G_MAXSEC];
     uint32_t i, k;
     int32_t start = 0;
@@ -1283,7 +1289,7 @@ static int compose(uint8_t *scratch, uint8_t *scratch_end)
                 int e;
                 P.cell[ti][si].off = (uint16_t)A_n;
                 P.cell[ti][si].n = 0;
-                if (!(P.sec[si].active >> ti & 1u)) continue;
+                if (!(P.sec[si].active >> ti & 1u) || (g_only < GEN_MAX_PARTS && ti != g_only)) continue;
                 l.v = (gn_t *)(void *)scratch;
                 l.n = 0;
                 l.cap = (uint32_t)((scratch_end - scratch) / sizeof(gn_t));
@@ -1748,7 +1754,27 @@ void gen_vary(gen_opts_t *o, uint32_t seed)
     }
 }
 
-static int gen_once(const gen_opts_t *o, uint32_t seed, uint8_t *buf, uint32_t cap, uint32_t bars, const char *name)
+/* (US-71) the track a piece's channel record (piece.h: role, sound, src) was written from, as write_piece writes
+ * them: role and src (each pitched track its own src); a kit's by its sound too, else the first kit of the role; -1 none */
+static int g_track(const uint8_t *c)
+{
+    uint32_t pass, ti, ordinal, src;
+    for (pass = 0; pass < 2u; pass++)
+        for (ti = 0, ordinal = 0; ti < P.ntr; ti++) {
+            const trk_t *t = &P.tr[ti];
+            src = t->kit ? 9u : PITCHED_CH[ordinal < 15 ? ordinal : 14];
+            if (!t->kit) ordinal++;
+            if (role_of(t, src) != c[0] || src != c[4]) continue;
+            if (!pass && t->kit && T2M_INST[t->inst].sound != c[1]) continue;
+            return (int)ti;
+        }
+    return -1;
+}
+
+/* the whole song (chrec 0), or (US-71) only the part chrec names, as take `take` (its draws salted, its articulation
+ * drawn again) */
+static int gen_once(const gen_opts_t *o, uint32_t seed, uint8_t *buf, uint32_t cap, uint32_t bars, const char *name,
+                    const uint8_t *chrec, uint32_t take)
 {
     uint8_t *base = (uint8_t *)(((uintptr_t)buf + 3u) & ~(uintptr_t)3u), *scratch, *end = buf + cap;
     int e;
@@ -1757,7 +1783,18 @@ static int gen_once(const gen_opts_t *o, uint32_t seed, uint8_t *buf, uint32_t c
     P.seed = seed;
     A = o->work;
     A_cap = o->work_len / 6u;
+    g_only = GEN_MAX_PARTS;
+    g_salt = 0;
     resolve(o, bars);
+    if (chrec) {
+        int ti = g_track(chrec);
+        uint32_t r = vary_mix(take * 0x9E3779B9u + 0x71u) % 4u;
+        if (ti < 0) return GEN_ENOPART;
+        g_only = (uint32_t)ti;
+        g_salt_id = P.tr[ti].id;
+        g_salt = (uint64_t)(vary_mix(take ^ 0x71A5E5u) | 1u) << 32;
+        P.tr[ti].art = (uint8_t)(r == 0u ? GEN_ART_LEGATO : r == 1u ? GEN_ART_STACCATO : GEN_ART_NORMAL);
+    }
     S = (span_t *)(void *)base;
     scratch = base + G_MAXSPAN * sizeof(span_t);
     if ((e = timeline(o->mood)) != 0) return e;
@@ -1768,17 +1805,24 @@ static int gen_once(const gen_opts_t *o, uint32_t seed, uint8_t *buf, uint32_t c
     return write_piece(name, buf, cap < PIECE_MAX_BYTES ? cap : PIECE_MAX_BYTES, base, (uint32_t)(end - base));
 }
 
-int gen_song_bars(const gen_opts_t *o, uint32_t seed, uint8_t *buf, uint32_t cap, uint32_t *bars_used)
+static int g_valid(const gen_opts_t *o)        /* the options' fields in range: 0, else GEN_EARG */
 {
-    char name[PIECE_NAME + 1];
-    uint32_t i, bars;
-    int n;
-    if (!o || !buf) return GEN_EARG;
+    uint32_t i;
     if (o->style >= T2M_NSTYLE || o->mood > GEN_MIN || o->key > 11 || o->tempo < GEN_MIN_TEMPO || o->tempo > GEN_MAX_TEMPO
         || o->bars < 1 || o->bars > GEN_MAX_BARS || o->parts < 1 || o->parts > GEN_MAX_PARTS)
         return GEN_EARG;
     for (i = 0; i < o->parts; i++) if (o->role[i] >= ROLE_COUNT || o->art[i] >= GEN_NART) return GEN_EARG;
     if (o->prog > sizeof T2M_PROG / sizeof T2M_PROG[0]) return GEN_EARG;
+    return 0;
+}
+
+int gen_song_bars(const gen_opts_t *o, uint32_t seed, uint8_t *buf, uint32_t cap, uint32_t *bars_used)
+{
+    char name[PIECE_NAME + 1];
+    uint32_t bars;
+    int n;
+    if (!o || !buf) return GEN_EARG;
+    if (g_valid(o)) return GEN_EARG;
     if (cap < GEN_MIN_CAP || !o->work || o->work_len < GEN_WORK) return GEN_ESPACE;
     {
         const char *sn = T2M_STYLE[o->style].name;
@@ -1791,7 +1835,7 @@ int gen_song_bars(const gen_opts_t *o, uint32_t seed, uint8_t *buf, uint32_t cap
     }
     bars = o->bars < T2M_STYLE[o->style].nform ? T2M_STYLE[o->style].nform : o->bars;
     for (;;) {                                  /* a score too big for the work area: fewer bars */
-        n = gen_once(o, seed, buf, cap, bars, o->name && o->name[0] ? o->name : name);
+        n = gen_once(o, seed, buf, cap, bars, o->name && o->name[0] ? o->name : name, 0, 0);
         if (n != GEN_EFULL || bars <= T2M_STYLE[o->style].nform) break;
         bars = bars > T2M_STYLE[o->style].nform + 4u ? bars - 4u : T2M_STYLE[o->style].nform;
     }
@@ -1800,3 +1844,23 @@ int gen_song_bars(const gen_opts_t *o, uint32_t seed, uint8_t *buf, uint32_t cap
 }
 
 int gen_song(const gen_opts_t *o, uint32_t seed, uint8_t *buf, uint32_t cap) { return gen_song_bars(o, seed, buf, cap, 0); }
+
+/* (US-71) gen.h. The score in the first third of buf (6 B a note: a part, not a song), the rest the scratch and the
+ * piece, which then moves to buf's start */
+int gen_part(const gen_opts_t *o, uint32_t seed, uint32_t bars, const uint8_t *chrec, uint32_t take, uint8_t *buf, uint32_t cap)
+{
+    gen_opts_t v;
+    uint32_t w, k;
+    int n;
+    if (!o || !buf || !chrec || !take || bars < 1 || bars > GEN_MAX_BARS) return GEN_EARG;
+    if (g_valid(o)) return GEN_EARG;
+    if (cap < GEN_PART_MIN) return GEN_ESPACE;
+    w = cap / 3u / 12u * 12u;
+    v = *o;
+    v.work = buf;
+    v.work_len = w;
+    if (bars < T2M_STYLE[o->style].nform) bars = T2M_STYLE[o->style].nform;
+    n = gen_once(&v, seed, buf + w, cap - w, bars, "PART", chrec, take);
+    for (k = 0; n > 0 && k < (uint32_t)n; k++) buf[k] = buf[w + k];   /* (forward: the piece lies above) */
+    return n;
+}

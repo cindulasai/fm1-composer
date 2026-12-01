@@ -300,6 +300,18 @@ def test_70_6_the_real_firmware_save_then_play_composes_a_song_heard_on_usb(tmp_
     assert tuple(px) == (255 >> 3, 176 >> 2, 32 >> 3), ("the PLAYER, playing: an amber chip", tuple(px))
 
 
+@emu_only
+def test_71_8_the_real_firmware_glo_gives_a_part_a_new_take_said_large_still_heard(tmp_path):
+    """US-71: on the CI-built firmware: SAVE, PLAY composes and plays; GLO (the DRUMS part, the first, selected) makes a
+    new take: `NEW DRUMS` large and amber where the position is, and the song plays on, heard on the USB audio"""
+    keys = "1600:SAVE,1650:SAVE^,1900:PLAY,1950:PLAY^,4500:GLO,4550:GLO^"
+    report, lcd, s = emu(tmp_path, 5200, keys=keys, wav=True)
+    amber = sum(1 for y in range(28, 56) for x in range(4, 236)
+                if tuple(lcd[(y * 240 + x) * 3:(y * 240 + x) * 3 + 3]) == (255 >> 3, 176 >> 2, 32 >> 3))
+    assert amber > 300, ("NEW DRUMS, amber, in the position's place", amber)
+    assert rms(s, len(s) // 2 - 22050) > 300, "the song plays on"
+
+
 def test_9_5_missing_emulator_or_firmware_is_a_visible_skip(tmp_path):
     sh = APP / "tests/emu_e2e.sh"
     r = subprocess.run(["sh", str(sh)], env={**os.environ, "FM1_LIVE": str(tmp_path / "none")}, capture_output=True, text=True)

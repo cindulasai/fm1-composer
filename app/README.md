@@ -149,7 +149,8 @@ python3 -m http.server -d site 8000 # then open http://127.0.0.1:8000/
 | | FX | opens the selected channel's effects |
 | | LFO | opens STEPS, from the playing section's start |
 | | REC | records live play into the selected channel: a bar of clicks first (playing: the next whole bar, or this one from its line; stopped: one bar at the tempo, then it plays from the start), the footer counting `REC IN 4` .. `REC IN 1`, then `RECORDING 1/16 OVERDUB` and a red REC by the playhead. Each note played on that channel (the keys with KEYS on, or MIDI IN that plays on it) goes into the piece where you heard it: SLOOP's latency compensation takes the key-to-ear delay (512 samples) back, then the grid snaps it (or not). It keeps its velocity and the length you held it. REC again, PLAY (stop), or leaving the PLAYER ends the pass (`REC OFF: 4 NOTES`). Recording past the end wraps with the loop. A full piece (32 KB) or a pass of more than 640 changes stops it, keeps what fits and says so (`PIECE FULL: 7 NOTES KEPT`). A pass is one undo (FX in EDIT or STEPS; only the last pass is kept). SAVE keeps it, as an edit |
-| | GLO | REC's mode: OVERDUB (the notes there stay) / REPLACE (the channel's notes are cleared just ahead of the playhead while recording: each lap replaces the last) |
+| | GLO (a song composed here) | NEW TAKE: the selected part (KNOB1) gets new notes, every other part stays note for note; heard from bar 1 when the song loops, no stop (stopped: at once). `NEW BASS` (its role) shows large where the position is; each press another take. Unsaved, as an edit (SAVE keeps it). During a REC pass or its count-in GLO stays REC's mode (US-71) |
+| | GLO (any other piece) | REC's mode: OVERDUB (the notes there stay) / REPLACE (the channel's notes are cleared just ahead of the playhead while recording: each lap replaces the last) |
 | | ALGORITHM | REC's grid: OFF (the tick it was heard at), 1/32, 1/16 (the default), 1/8, 1/4 |
 | FX | SELECT | picks the row: REVERB, DELAY, CHORUS, FILTER, RESO, DRIVE |
 | | KNOB1 | sets it (0 to 127; RESO 0 to 10), heard at once |
@@ -219,7 +220,11 @@ takes a fresh seed (a count kept in flash, so not even after switching off and o
 song within its style (how each part is phrased, legato or staccato, and its chord progression). It is not saved until
 you press SAVE (HOME asks first, as for any edit); press PLAY or GLO again on NEW SONG for another, or ENV (AGAIN,
 shown beside the position) in PLAYER: a new song from the same choices, at once when this one is saved; unsaved, the
-first press asks (`UNSAVED: ENV AGAIN FOR A NEW SONG`), ENV again makes it, any other button keeps this one. The
+first press asks (`UNSAVED: ENV AGAIN FOR A NEW SONG`), ENV again makes it, any other button keeps this one. Like
+the song but not one part? Pick it with KNOB1 and press GLO: only that part (the bass, the melody, the chords, the
+drums) gets a new take, every other part stays note for note, and the song plays on: the new take comes in when it
+loops back to bar 1 (`NEW BASS FROM BAR 1`, then `NEW BASS` large on the screen); press again for another. SAVE keeps
+it. The
 composer is text2midi's own, ported to C (`firmware/src/gen.c`, SPEC decisions 93 and 97): for the same choices and seed
 it makes the same notes, byte for byte, as Studio does (`tools/tests/test_gen.py`). Limits: a song is at most 32 KB (a
 very busy one is made a few bars shorter, and says so), only major or minor, and no words to describe it.

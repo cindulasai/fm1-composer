@@ -433,6 +433,7 @@ typedef struct {
     const char *tag;                            /* (US-48) beside the name: "PLAY ONLY" (a streamed piece), or 0 */
     const char *hint;                           /* (US-67) right of the position: "ENV AGAIN" (a piece composed here), or 0 */
     uint32_t loop;                              /* (US-70) a piece composed here, playing in a loop: the chip says LOOP */
+    const char *big;                            /* (US-71) in the position's place, large and amber: "NEW BASS", or 0 */
 } ui_player_t;
 
 /* the sections as pills: from the one before the playing one, as many as fit: "N NAME"; LOOP first when it is on */
@@ -485,7 +486,8 @@ static void ui_player(uint32_t dirty, const ui_player_t *p)
         } else {
             ui_fmt(b, sizeof b, "%u:%u", p->pos / (4u * PIECE_PPQ) + 1u, p->pos / PIECE_PPQ % 4u + 1u);
         }
-        if (p->hint) {                          /* (US-67) a button's meaning: the position moves left to make room */
+        if (p->big) u_text(4, 0, 232, &UI_L, p->big, C_ACC, 1);   /* (US-71) a new take: said where the eye is */
+        else if (p->hint) {                     /* (US-67) a button's meaning: the position moves left to make room */
             int32_t hw = text_w(&UI_S, p->hint);
             u_text(4, 0, 232 - hw - 8, &UI_L, b, C_TXT, 0);
             u_text(236 - hw, 8, hw, &UI_S, p->hint, C_SUB, 2);

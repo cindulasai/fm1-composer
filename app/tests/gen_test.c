@@ -3,7 +3,8 @@
  * of at most 32 KB; 65.2 a seed always makes the same piece (1,000 seeds, whatever the work area held before; that
  * it is text2midi's piece is tools/tests/test_gen.py), and the f64 steps match the host's doubles bit for bit;
  * 65.3 100 seeds make at least 90 different pieces over at least 3 progressions; 65.4 hostile options are refused
- * cleanly, nothing written past cap. Also: the slowest piece's time (US-65 asks under 200 ms on the host). */
+ * cleanly, nothing written past cap. Also: the slowest piece's time (US-65 asks under 200 ms on the host).
+ * US-71: gen_part, a new take of one part (t71_*). */
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -242,6 +243,87 @@ static void t70_vary(void)
     CHECK(!memcmp(&o, &v, sizeof o), "gen_vary: the same seed, the same fields");
 }
 
+/* 71.1: every style, every channel of the song: gen_part makes a valid one-channel piece of that channel's role and
+ * src; the same take, the same bytes; take after take, new notes (at least 90% of the parts: a take differs from
+ * the song's and from the take before); the whole song is still byte for byte what it was (gen_part leaves no state) */
+static uint8_t part[PIECE_MAX_BYTES + 64], part2[PIECE_MAX_BYTES];
+static void t71_1_part(void)
+{
+    uint32_t s, k, ch, t, bars = 0, total = 0, fresh = 0, pairs = 0, moved = 0;
+    for (s = 0; s < gen_nstyles(); s++)
+        for (k = 0; k < 4; k++) {
+            gen_opts_t o = opts(s, k & 1u, (s * 5u + k) % 12u, 90 + 10 * k, 8 + 8 * k, 4 + k, BAND);
+            uint32_t seed = s * 7919u + k * 31u + 1u, h;
+            piece_view_t v;
+            int n;
+            gen_vary(&o, seed);
+            n = gen_song_bars(&o, seed, out, PIECE_MAX_BYTES, &bars);
+            CHECK(n > 0, "71.1 style %u case %u: %d", s, k, n);
+            if (n <= 0) continue;
+            h = fnv32(out, (uint32_t)n);
+            piece_view(out, &v);
+            for (ch = 0; ch < v.nch; ch++) {
+                const uint8_t *c = out + PIECE_HDR + ch * PIECE_CHREC;
+                uint32_t prev = 0, same = 1;
+                for (t = 1; t <= 4; t++) {
+                    piece_view_t pv;
+                    uint32_t ph;
+                    int m = gen_part(&o, seed, bars, c, t, part, sizeof part - 64), m2;
+                    if (m == GEN_EEMPTY) continue;
+                    CHECK(m > 0 && piece_check(part, (uint32_t)m) == PE_OK, "71.1 style %u case %u ch %u take %u: %d", s, k, ch, t, m);
+                    if (m <= 0) continue;
+                    piece_view(part, &pv);
+                    CHECK(pv.nch == 1 && pv.ch[0].role == v.ch[ch].role && pv.ch[0].src == v.ch[ch].src, "71.1 style %u ch %u: role %u/%u src %u/%u",
+                          s, ch, pv.ch[0].role, v.ch[ch].role, pv.ch[0].src, v.ch[ch].src);
+                    if (pv.ch[0].nev != v.ch[ch].nev || memcmp(pv.ch[0].ev, v.ch[ch].ev, pv.ch[0].nev * PIECE_EV)) same = 0;
+                    ph = fnv32(pv.ch[0].ev, pv.ch[0].nev * PIECE_EV);
+                    if (t > 1) { pairs++; moved += ph != prev; }
+                    prev = ph;
+                    m2 = gen_part(&o, seed, bars, c, t, part2, sizeof part2);
+                    CHECK(m2 == m && !memcmp(part, part2, (size_t)m), "71.1 style %u ch %u take %u: not the same twice", s, ch, t);
+                }
+                total++;
+                fresh += !same;
+            }
+            n = gen_song_bars(&o, seed, again, PIECE_MAX_BYTES, 0);
+            CHECK(n > 0 && fnv32(again, (uint32_t)n) == h, "71.1 style %u case %u: the song changed after gen_part", s, k);
+        }
+    CHECK(fresh * 10u >= total * 9u, "71.1: %u of %u parts got new notes", fresh, total);
+    CHECK(moved * 10u >= pairs * 9u, "71.1: %u of %u takes differ from the one before", moved, pairs);
+    printf("t71_1: %u parts, %u new, %u of %u takes new\n", total, fresh, moved, pairs);
+}
+
+/* 71.7 hostile: no such part (GEN_ENOPART), take 0, bad options, too little memory, out-of-range bars refused; the
+ * densest part (FUNK, 64 bars, 8 parts, 240 BPM drums) made or refused (GEN_EFULL), nothing written past cap */
+static void t71_7_hostile(void)
+{
+    static const uint8_t ODDC[16] = {ROLE_FX, 0, 100, 64, 3};
+    gen_opts_t o = opts(7, 0, 4, 240, 64, 8, BAND);
+    uint32_t bars = 0, k, guard = 1;
+    int n = gen_song_bars(&o, 99, out, PIECE_MAX_BYTES, &bars), m;
+    piece_view_t v;
+    CHECK(n > 0, "71.7 dense song: %d", n);
+    if (n <= 0) return;
+    piece_view(out, &v);
+    CHECK(gen_part(&o, 99, bars, ODDC, 1, part, sizeof part - 64) == GEN_ENOPART, "71.7: an FX channel no part wrote");
+    CHECK(gen_part(&o, 99, bars, out + PIECE_HDR, 0, part, sizeof part - 64) == GEN_EARG, "71.7: take 0");
+    CHECK(gen_part(&o, 99, 0, out + PIECE_HDR, 1, part, sizeof part - 64) == GEN_EARG, "71.7: 0 bars");
+    CHECK(gen_part(&o, 99, 65, out + PIECE_HDR, 1, part, sizeof part - 64) == GEN_EARG, "71.7: 65 bars");
+    CHECK(gen_part(&o, 99, bars, out + PIECE_HDR, 1, part, GEN_PART_MIN - 1) == GEN_ESPACE, "71.7: too little memory");
+    CHECK(gen_part(0, 99, bars, out + PIECE_HDR, 1, part, sizeof part - 64) == GEN_EARG, "71.7: no options");
+    o.style = 200;
+    CHECK(gen_part(&o, 99, bars, out + PIECE_HDR, 1, part, sizeof part - 64) == GEN_EARG, "71.7: a bad style");
+    o.style = 7;
+    for (k = 0; k < v.nch; k++) {
+        uint32_t cap = GEN_PART_MIN + k * 2048u, i;
+        memset(part, 0xA5, sizeof part);
+        m = gen_part(&o, 99, bars, out + PIECE_HDR + k * PIECE_CHREC, 1, part, cap);
+        CHECK(m == GEN_EFULL || m == GEN_EEMPTY || m == GEN_ESPACE || (m > 0 && piece_check(part, (uint32_t)m) == PE_OK), "71.7 ch %u: %d", k, m);
+        for (i = cap; i < sizeof part; i++) guard &= part[i] == 0xA5;
+    }
+    CHECK(guard, "71.7: written past cap");
+}
+
 int main(void)
 {
     setvbuf(stdout, 0, _IONBF, 0);
@@ -252,6 +334,8 @@ int main(void)
     t65_4_hostile();
     t65_time();
     t70_vary();
+    t71_1_part();
+    t71_7_hostile();
     {
         gen_opts_t o = opts(0, 0, 0, 116, 16, 4, BAND);
         int n = gen_song(&o, 4821, out, PIECE_MAX_BYTES);

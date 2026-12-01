@@ -14,10 +14,11 @@
 #define GEN_MAX_TEMPO 300u
 #define GEN_MIN_CAP 32768u                      /* buf is also the composer's scratch: at least 32 KB */
 #define GEN_WORK 32768u                          /* the work area the score is kept in (xfer.c's xf_buf when idle) */
+#define GEN_PART_MIN 16384u                     /* (US-71) gen_part's buf: at least 16 KB */
 
 enum { GEN_MAJ, GEN_MIN };
 enum { GEN_ART_NORMAL, GEN_ART_LEGATO, GEN_ART_STACCATO, GEN_NART };
-enum { GEN_EARG = -1, GEN_ESPACE = -2, GEN_EFULL = -3, GEN_EEMPTY = -4 };
+enum { GEN_EARG = -1, GEN_ESPACE = -2, GEN_EFULL = -3, GEN_EEMPTY = -4, GEN_ENOPART = -5 };
 
 typedef struct {
     uint8_t style;                              /* 0 .. GEN_NSTYLE-1 (gen_style_name) */
@@ -50,5 +51,12 @@ uint32_t gen_nprogs(void);
  * style's own half the time, else another of the mood's). Same seed, same choices; a piece is still exactly what
  * text2midi makes of the brief these choices give (test_gen.py) */
 void gen_vary(gen_opts_t *o, uint32_t seed);
+/* (US-71, decision 98) a new take of one part of the song o, seed made in bars bars (gen_song_bars' *bars_used): the
+ * part that piece's channel record chrec (piece.h: role, sound, src) was written from, composed alone, its draws
+ * salted by take (1, 2 ..: each its own take, the same take the same notes) and its articulation drawn again; every
+ * other part, the chords and the form are not composed. Written to buf as a piece of that one channel (piece_check
+ * passes); its length, or GEN_E* (GEN_ENOPART: no part of the song wrote such a channel; GEN_EFULL: too many notes
+ * for buf; GEN_EEMPTY: this take has none). buf (cap >= GEN_PART_MIN) is all its memory: o->work is not used */
+int gen_part(const gen_opts_t *o, uint32_t seed, uint32_t bars, const uint8_t *chrec, uint32_t take, uint8_t *buf, uint32_t cap);
 
 #endif

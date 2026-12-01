@@ -139,6 +139,7 @@ static volatile uint32_t pl_late;               /* the interrupt writes: notes t
 static volatile uint32_t pl_gen, pl_wg[PIECE_MAX_CH];
 static piece_rd_t volatile pl_nx_rd;
 static volatile uint32_t pl_nx_len;
+static volatile uint32_t pl_nx_end;             /* (US-71) the armed piece waits for the playing one's end (its loop) */
 static volatile uint32_t pl_gone;               /* (US-64) the stream cannot be read (its piece deleted): no read until a load */
 /* (US-69) MIDI out: on (the main loop writes), as the interrupt last applied; each part's MIDI channel 0..15; the MIDI
  * channels (bits) that sent a note since their last all-notes-off, those owed one; ticks to the next clock */
@@ -437,10 +438,12 @@ static void player_edited(void)
     PL_BARRIER();
     pl_hold = 0;
 }
-static void pl_arm(const uint8_t *piece, uint32_t len, piece_rd_t rd, uint32_t tempo_x10, uint32_t mute, uint32_t solo)
+static void pl_arm(const uint8_t *piece, uint32_t len, piece_rd_t rd, uint32_t tempo_x10, uint32_t mute, uint32_t solo,
+                   uint32_t end)
 {
     pl_nx = 0;
     PL_BARRIER();
+    pl_nx_end = end;
     pl_nx_tempo = tempo_x10 < 300u ? 300u : tempo_x10 > 3000u ? 3000u : tempo_x10;
     pl_nx_mute = mute;
     pl_nx_solo = solo;
@@ -452,7 +455,13 @@ static void pl_arm(const uint8_t *piece, uint32_t len, piece_rd_t rd, uint32_t t
 /* live send: arm a checked piece (0: none) to take over at the next bar line, with this tempo and these mutes / solos */
 static void player_next(const uint8_t *piece, uint32_t tempo_x10, uint32_t mute, uint32_t solo)
 {
-    pl_arm(piece, 0, 0, tempo_x10, mute, solo);
+    pl_arm(piece, 0, 0, tempo_x10, mute, solo, 0);
+}
+/* (US-71) as player_next, but it takes over at the playing piece's end, where it would loop: from bar 1 as the loop
+ * would, so nothing is cut short (a new take of one part of the same piece) */
+static void player_next_at_end(const uint8_t *piece, uint32_t tempo_x10, uint32_t mute, uint32_t solo)
+{
+    pl_arm(piece, 0, 0, tempo_x10, mute, solo, 1);
 }
 /* (US-58) as player_next, a checked piece longer than RAM holds (as player_load_stream: its head stays put at head
  * until the switch has been taken, player_moved(); rd reads the rest, from the main loop only). A RAM piece playing:
@@ -474,7 +483,7 @@ static void player_next_stream(const uint8_t *head, uint32_t len, piece_rd_t rd,
             if (!rd(pc_u32(head + PIECE_HDR + ch * PIECE_CHREC + 12u), pl_win[ch], n * PIECE_EV)) pl_whi[ch] = n;
         }
     }
-    pl_arm(head, len, rd, tempo_x10, mute, solo);
+    pl_arm(head, len, rd, tempo_x10, mute, solo, 0);
 }
 static uint32_t player_swaps(void) { return pl_swaps; }        /* live switches made so far */
 /* (held: player_hold() first) the playing piece's bytes now live at p, copied unchanged: read from there on */
@@ -734,7 +743,7 @@ static void player_tick(uint32_t nframes)
         pl_acc -= PL_TICK_UNITS;
         pl_tick++;
         if (pl_mo_on && ++pl_mo_clk >= PIECE_PPQ / 24u) { pl_mo_clk = 0; PL_MIDI(0xF8u, 0u, 0u); }   /* (US-69) 24 a quarter */
-        if (pl_nx && (pl_tick % PL_BAR == 0u || pl_tick >= pl_v.len_ticks)) { pl_swap(); pl_events(); continue; }
+        if (pl_nx && ((pl_tick % PL_BAR == 0u && !pl_nx_end) || pl_tick >= pl_v.len_ticks)) { pl_swap(); pl_events(); continue; }
         /* (unless a launch or a section loop jumped) the end: loop (keeping the part of a tick already counted), or stop */
         if (!(pl_v.nsect && pl_section_edge()) && pl_tick >= pl_v.len_ticks) {
             uint32_t acc = pl_acc;
