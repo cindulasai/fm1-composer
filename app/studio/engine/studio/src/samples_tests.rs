@@ -38,8 +38,8 @@ fn pitch(out: &[f32]) -> f32 {
 /// by the note's distance from the zone's root (the sets are blends whose period can sit under the named root, so the
 /// recording is the reference, not the note)
 fn want(set: usize, hz: f32) -> f32 {
-    let note = note_of(hz);
-    let z = zone_for(set, note.round() as u8).unwrap();
+    let note = note_of(hz) + KINDS[set].shift;                            // (US-78: set is a SOUNDS index)
+    let z = zone_for(KINDS[set].set, note.round() as u8).unwrap();
     let zi = ZONES.iter().position(|x| std::ptr::eq(x, z)).unwrap();
     let src: Vec<f32> = decode(zi, 12000, true).unwrap().iter().map(|&v| v as f32).collect();
     pitch_of(&src, z.rate as f32 / 65536.0 * 44_100.0) * ((note * 16.0 - f32::from(z.root16)) / 192.0).exp2()
@@ -121,5 +121,52 @@ fn test_36_1_a_released_note_ends_in_exact_silence() {
         let tail = &out[(RATE as usize * 3 / 2) * 2..];                    // 1 s after its end, on
         assert!(tail.iter().all(|&x| x == 0.0), "{}: still sounding 1 s after its end ({:e})", SOUNDS[set],
                 tail.iter().fold(0.0f32, |m, &x| m.max(x.abs())));
+    }
+}
+
+#[test]
+fn test_78_5_vibes_and_flute_play_their_own_fm1_sets() {
+    for (id, name, set) in [(175u8, "VIBES", 3usize), (176, "FLUTE", 4)] {
+        assert_eq!(crate::sounds::NAMES[usize::from(id)], name);
+        let k = set_of_sound(id).unwrap_or_else(|| panic!("{name} ({id}) not sampled"));
+        assert_eq!((SOUNDS[k], KINDS[k].set, KINDS[k].shift), (name, set, 0.0));
+        assert_eq!(SETS[set].name, name, "the firmware's set {set}");
+        let out = render(k, 330.0);
+        assert!(rms(&out, 0.05, 0.3) > 0.01, "{name} sounds");
+    }
+}
+
+#[test]
+fn test_78_6_every_grain_pad_plays_its_source_set_never_silent() {
+    // sweet.c SW_GRAIN: name, SRC (0 PIANO, 1 STRGS, 2 HORNS, 3 VIBES, 4 FLUTE), PTCH
+    let grain = [("CLOUD PAD", 4, 0.0), ("FROZEN", 0, 0.0), ("SHIMMER", 0, 12.0), ("PIANO HAZE", 0, 0.0), ("VIBE HAZE", 3, 0.0),
+                 ("FLUTE DUST", 4, 0.0), ("STR CLOUD", 1, 0.0), ("HORN CLOUD", 2, 0.0), ("BELL BLOOM", 3, 12.0), ("LOW FLUTES", 4, -12.0)];
+    for (i, (name, src, ptch)) in grain.iter().enumerate() {
+        let id = 177 + i as u8;
+        assert_eq!(crate::sounds::NAMES[usize::from(id)], *name);
+        let k = set_of_sound(id).unwrap_or_else(|| panic!("{name} ({id}) plays the preview"));
+        assert_eq!((KINDS[k].set, KINDS[k].shift), (*src, *ptch), "{name}");
+        assert!(KINDS[k].attack > 0.0 && KINDS[k].decay == 0.0, "{name}: a pad (a swell, held)");
+        let out = render_long(k, 4, 1.6);                                 // a 2 s note
+        assert!(out.iter().all(|x| x.is_finite()), "{name}: finite");
+        for at in [0.4f32, 1.2] {
+            assert!(rms(&out, at, at + 0.1) > 0.02, "{name}: silent at {at} s");
+        }
+        assert!(rms(&out, 0.0, 0.03) < rms(&out, 0.4, 0.5), "{name}: swells in");
+    }
+}
+
+#[test]
+fn test_78_7_any_sound_id_and_any_note_never_panics_or_goes_non_finite() {
+    for id in 0..=255u8 {
+        if let Some(k) = set_of_sound(id) { assert!(k < KINDS.len() && KINDS[k].set < SETS.len(), "{id}"); }
+    }
+    assert_eq!(set_of_sound(187), None);
+    assert_eq!(set_of_sound(255), None);
+    for k in 0..KINDS.len() {
+        for hz in [8.0f32, 27.5, 4186.0, 12_543.0, 0.0, -5.0] {                // MIDI 0 .. 127 and nonsense: clamped
+            let out = render(k, hz);
+            assert!(out.iter().all(|x| x.is_finite() && x.abs() <= 4.0), "{} at {hz} Hz", SOUNDS[k]);
+        }
     }
 }

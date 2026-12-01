@@ -808,6 +808,18 @@ static void chan_remove(uint32_t k)
     dirty |= D_ALL;
 }
 
+/* (US-78) SEL held in PLAYER on a piece composed here: the footer's GROOVE; let go, the word it replaced (unless
+ * something was said meanwhile) */
+static uint32_t sel_in;
+static const char *sel_prev = "";
+static char sel_g[24];
+static void sel_let_go(void)
+{
+    if (!sel_in) return;
+    sel_in = 0;
+    if (status == sel_g) set_status(sel_prev);
+}
+
 static void player_input(uint32_t pressed, uint32_t keys)
 {
     int32_t d;
@@ -887,6 +899,7 @@ static void player_input(uint32_t pressed, uint32_t keys)
     if (lk.on) {
         int32_t ds = fm1_enc_take(ENC_KNOB3), dr = fm1_enc_take(ENC_KNOB4);
         uint32_t ch0 = (uint32_t)lk.t.p[P_CHORD], oct0 = (uint32_t)lk.oct, sc0 = lk_scale(), r0 = (uint32_t)lk.t.p[P_ROOT];
+        sel_let_go();
         if (ds) lk_key((uint32_t)lk.t.p[P_ROOT], (uint32_t)(((int32_t)lk_scale() + ds) % 17 + 17) % 17u);
         if (dr) lk_key((uint32_t)(((int32_t)lk.t.p[P_ROOT] + dr) % 12 + 12), lk_scale());
         if (pressed & 1u << BTN_ENV) lk.t.p[P_CHORD] = (int16_t)((lk.t.p[P_CHORD] + 1) % 6);
@@ -898,12 +911,22 @@ static void player_input(uint32_t pressed, uint32_t keys)
                                                  * KNOB1 DENSITY, KNOB2 CHORDS, PRESETS GROOVE */
         int32_t de = fm1_enc_take(ENC_KNOB3), ds = fm1_enc_take(ENC_KNOB4);
         int32_t md = fm1_enc_take(ENC_KNOB1), mc = fm1_enc_take(ENC_KNOB2), mg = fm1_enc_take(ENC_PRESETS);
+        if (!sel_in) {                          /* (US-78) just pressed, a piece composed here: the footer says GROOVE
+                                                 * (the knob bar shows the rest); a turn's word replaces it */
+            sel_in = 1;
+            if (gen_made) {
+                sel_prev = status;
+                ui_fmt(sel_g, sizeof sel_g, "PRESETS: GROOVE %u/%u", mo_g + 1u, GEN_MORPH_GROOVES);
+                set_status(sel_g);
+            }
+        }
         if (md || mc || mg) mo_turn(md, mc, mg);
         if (de) { mac_e = clampi(mac_e + de, -50, 50); ui_fmt(mac_txt, sizeof mac_txt, "ENERGY %s%u", mac_e > 0 ? "+" : mac_e < 0 ? "-" : "", (unsigned)(mac_e < 0 ? -mac_e : mac_e)); }
         if (ds) { mac_s = (uint32_t)clampi((int32_t)mac_s + ds, 0, 100); ui_fmt(mac_txt, sizeof mac_txt, "SWING %u", (unsigned)mac_s); }
         if (de || ds) { player_macros(mac_e, mac_s); set_status(mac_txt); }
     } else {                                    /* the selected channel's voice */
         int32_t dm = fm1_enc_take(ENC_KNOB3), dg = fm1_enc_take(ENC_KNOB4);
+        sel_let_go();
         if (dm || dg) { rg_settle(); voice_turn(dm, dg); }
     }
     if ((d = fm1_enc_take(ENC_KNOB1) + fm1_enc_take(ENC_SELECT))) {
@@ -1524,7 +1547,7 @@ static void mo_back(void)                       /* not made: the settings back t
     mo_d = mo_ad; mo_c = mo_ac; mo_g = mo_ag;
     mo_due = 0;
     rg_big = 0;
-    dirty |= D_POS;
+    dirty |= D_POS | D_FOOT;                    /* (the knob bar's DENSITY / CHORDS back too) */
 }
 static void mo_turn(int32_t dd, int32_t dc, int32_t dg)
 {
@@ -1931,8 +1954,8 @@ static void app_main(void)
                 ui_fx_t f = {status, sel, role[sel], snd[sel], fxrow, fxv[sel]};
                 ui_fx(dirty, &f);
             } else {
-                char k3[8], k4[8];
-                const char *k3l = "VOICE", *k4l = "GLIDE";
+                char k1[8] = "", k2[8] = "", k3[8], k4[8];
+                const char *k1l = 0, *k2l = 0, *k3l = "VOICE", *k4l = "GLIDE";
                 if (lk.on) {                    /* KEYS: KNOB3 the scale, KNOB4 the root */
                     k3l = "SCALE"; k4l = "ROOT";
                     ui_fmt(k3, sizeof k3, "%s", LK_SCALE_NAME[lk_scale()]);
@@ -1941,6 +1964,11 @@ static void app_main(void)
                     k3l = "ENERGY"; k4l = "SWING";
                     ui_fmt(k3, sizeof k3, "%s%u", mac_e > 0 ? "+" : mac_e < 0 ? "-" : "", (uint32_t)(mac_e < 0 ? -mac_e : mac_e));
                     ui_fmt(k4, sizeof k4, "%u", (uint32_t)mac_s);
+                    if (gen_made) {             /* (US-78) a piece composed here: KNOB1 / KNOB2 morph it */
+                        k1l = "DENSITY"; k2l = "CHORDS";
+                        ui_fmt(k1, sizeof k1, "%u/5", mo_d + 1u);
+                        ui_fmt(k2, sizeof k2, "%u/%u", mo_c + 1u, gen_morph_nchords(&gen_o));
+                    }
                 } else {
                     ui_fmt(k3, sizeof k3, "%s", VM_NAME[piece_mode(play_buf, sel)]);
                     ui_fmt(k4, sizeof k4, "%u", (uint32_t)ch_rec(sel)[PIECE_CH_GLIDE]);
@@ -1948,7 +1976,8 @@ static void app_main(void)
                 ui_player_t p = {title, status, pl_v.nch, sel, mute, solo, tempo_x10, player_pos(), role, snd,
                                  &pl_v, player_section(), player_queued(), sloop, rc.mode, player_playing(), k3l, k3, k4l, k4,
                                  long_id != LONG_NONE ? "PLAY ONLY" : 0, gen_made && !lk.on ? "ENV AGAIN" : 0,
-                                 gen_made ? pl_loop ? 1u : gen_form ? 2u : 0u : 0u, rg_big ? rg_msg : 0, br_big ? br_cat : 0};
+                                 gen_made ? pl_loop ? 1u : gen_form ? 2u : 0u : 0u, rg_big ? rg_msg : 0, br_big ? br_cat : 0,
+                                 k1l, k1, k2l, k2};
                 ui_player(dirty, &p);
             }
             idle_ok = 0;

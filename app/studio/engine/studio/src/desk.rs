@@ -148,7 +148,7 @@ impl Desk {
             "voices" => {
                 let v = self.voices()?;
                 let note = if crate::samples::SETS.is_empty() && v.iter().any(|x| x.1.is_some_and(|s| crate::samples::SOUNDS.contains(&crate::sounds::NAMES[usize::from(s)]))) {
-                    "This build has no sample tables: PIANO, STRINGS and HORNS parts play Studio's preview sound."
+                    "This build has no sample tables: the FM-1's sampled sounds (PIANO, STRINGS, HORNS, VIBES, FLUTE, GRAIN pads) play Studio's preview sound."
                 } else { "" };
                 json!({ "tracks": v.iter().map(|(id, snd, set)| json!({ "id": id, "sound": snd, "name": snd.map(|s| crate::sounds::NAMES[usize::from(s)]),
                                                                           "sampled": set.map(|i| crate::samples::SOUNDS[i]) })).collect::<Vec<_>>(),

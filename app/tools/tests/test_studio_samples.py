@@ -51,7 +51,7 @@ def zones():
 def test_36_1_studio_decodes_every_zone_as_the_firmware_does(tmp_path, studio_cli):
     exe = firmware_decoder(tmp_path)
     zs = zones()
-    assert len(zs) == 11
+    assert len(zs) == 17                                            # (US-75: VIBES, FLUTE)
     for zi, z in enumerate(zs):
         n, ls, le = z[1], z[2], z[3]
         count = n + 3 * (le - ls + 1)                               # to the end, then round its loop three times
@@ -67,8 +67,8 @@ USAGE = "usage: studio-cli samples-dump ZONE COUNT (COUNT 0 to 1000000)"
 
 def test_36_3_a_zone_that_is_not_there_is_refused(studio_cli):
     """a zone not there or not a number: exit 2, the usage (and for a zone not there, which zones there are)"""
-    r = run(studio_cli, "samples-dump", 11, 4)
-    assert (r.returncode, r.stdout, r.stderr.splitlines()) == (2, "", ["studio: no zone 11 (there are 11)", USAGE]), r
+    r = run(studio_cli, "samples-dump", 17, 4)
+    assert (r.returncode, r.stdout, r.stderr.splitlines()) == (2, "", ["studio: no zone 17 (there are 17)", USAGE]), r
     for zone in ("x", "-1", "99999999999999999999", "é", ""):
         r = run(studio_cli, "samples-dump", zone, 4)
         assert (r.returncode, r.stdout, r.stderr.strip()) == (2, "", f"studio: {USAGE}"), (zone, r)
@@ -163,7 +163,8 @@ def test_36_3_parts_not_sampled_and_a_build_without_tables_use_the_preview(tmp_p
     v = json.loads(run(old, "voices", "funk-classic-1").stdout)
     lead = next(t for t in v["tracks"] if t["id"] == "lead")
     assert lead["name"] == "PIANO" and lead["sampled"] is None              # the FM-1's sound, played as the preview
-    assert v["note"] == "This build has no sample tables: PIANO, STRINGS and HORNS parts play Studio's preview sound."
+    assert v["note"] == ("This build has no sample tables: the FM-1's sampled sounds (PIANO, STRINGS, HORNS, VIBES, FLUTE, "
+                         "GRAIN pads) play Studio's preview sound.")
     r = run(old, "samples-dump", 0, 4)
     assert (r.returncode, r.stderr.splitlines()) == (2, ["studio: no zone 0 (there are 0)", USAGE]), r
     assert not os.environ.get("FM1_SAMPLES_H")
@@ -180,3 +181,18 @@ def test_36_1_a_sampled_part_renders_at_its_notes_pitch_on_both_sides():
     assert r.returncode == 0, out[-3000:]
     for name in ("the_played_pitch_is_the_notes", "left_and_right_are_the_same_signal"):
         assert f"samples::tests::test_36_1_{name} ... ok" in out, name
+
+
+def test_78_5_78_6_78_7_vibes_flute_and_the_grain_pads_play_sampled_never_silent_never_panic():
+    """studio/src/samples_tests.rs (cargo test): VIBES / FLUTE play the FM-1's sets 3 / 4; each GRAIN pad its source set
+    at its PTCH under a pad envelope, never silent; any sound id and any note: no panic, finite"""
+    import os
+    env = {**os.environ, "PATH": f"{os.path.expanduser('~/.cargo/bin')}:{os.environ['PATH']}"}
+    r = subprocess.run(["cargo", "test", "--release", "-p", "studio", "--manifest-path",
+                        str(APP / "studio" / "engine" / "Cargo.toml"), "--lib", "samples::tests::test_78", "--", "--test-threads=4"],
+                       capture_output=True, text=True, env=env, timeout=900)
+    out = r.stdout + r.stderr
+    assert r.returncode == 0, out[-3000:]
+    for name in ("5_vibes_and_flute_play_their_own_fm1_sets", "6_every_grain_pad_plays_its_source_set_never_silent",
+                 "7_any_sound_id_and_any_note_never_panics_or_goes_non_finite"):
+        assert f"samples::tests::test_78_{name} ... ok" in out, name

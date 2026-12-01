@@ -443,6 +443,8 @@ typedef struct {
     const char *big;                            /* (US-71) in the position's place, large and amber: "NEW BASS", or 0 */
     const char *br;                             /* (US-72) turning a sound: "PADS 3/6", over the sound's name, in the
                                                  * knob bar's and the footer's place; or 0 */
+    const char *k1l, *k1v, *k2l, *k2v;          /* (US-78) what KNOB 1 / 2 set instead of PART / TEMPO (SEL held on a
+                                                 * piece composed here: DENSITY, CHORDS), or 0 */
 } ui_player_t;
 
 /* the sections as pills: from the one before the playing one, as many as fit: "N NAME"; LOOP first when it is on */
@@ -534,7 +536,8 @@ static void ui_player(uint32_t dirty, const ui_player_t *p)
         ui_fmt(pt, sizeof pt, "PART %u", p->sel + 1u);
         ui_fmt(t, sizeof t, "%u", p->tempo_x10 / 10u);
         {
-            const char *const lab[4] = {pt, "TEMPO", p->k3l, p->k4l}, *const val[4] = {ROLE_NAME[p->role[p->sel]], t, p->k3v, p->k4v};
+            const char *const lab[4] = {p->k1l ? p->k1l : pt, p->k2l ? p->k2l : "TEMPO", p->k3l, p->k4l},
+                              *const val[4] = {p->k1l ? p->k1v : ROLE_NAME[p->role[p->sel]], p->k2l ? p->k2v : t, p->k3v, p->k4v};
             u_knobs(lab, val);
         }
     }
