@@ -327,6 +327,18 @@ def test_76_11_the_real_firmware_seq_then_play_composes_a_song_its_chip_says_son
     assert all(lcd[i:i + 3] == ref[i:i + 3] for i in box), "the chip: SONG, as host mode draws it"
 
 
+@emu_only
+def test_77_13_the_real_firmware_sel_knob1_morphs_density_said_large_still_heard(tmp_path):
+    """US-77: on the CI-built firmware: SAVE, PLAY composes and plays; SEL held + KNOB1 two detents up: `DENSITY 5/5`
+    large and amber where the position is, the song composed again (gen_morph) and still heard on the USB audio"""
+    keys = "1600:SAVE,1650:SAVE^,1900:PLAY,1950:PLAY^,4000:SEL,4050:e2:2,4150:SEL^"
+    report, lcd, s = emu(tmp_path, 5000, keys=keys, wav=True)
+    amber = sum(1 for y in range(28, 56) for x in range(4, 236)
+                if tuple(lcd[(y * 240 + x) * 3:(y * 240 + x) * 3 + 3]) == (255 >> 3, 176 >> 2, 32 >> 3))
+    assert amber > 300, ("DENSITY 5/5, amber, in the position's place", amber)
+    assert rms(s, len(s) // 2 - 22050) > 300, "the song plays on"
+
+
 def test_9_5_missing_emulator_or_firmware_is_a_visible_skip(tmp_path):
     sh = APP / "tests/emu_e2e.sh"
     r = subprocess.run(["sh", str(sh)], env={**os.environ, "FM1_LIVE": str(tmp_path / "none")}, capture_output=True, text=True)

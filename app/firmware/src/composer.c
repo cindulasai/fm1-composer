@@ -106,6 +106,15 @@ static void rg_done(void);
 static void rg_now(void);
 static void rg_cancel(void);
 static void rg_settle(void);
+/* US-77 (decision 104) MORPH, a piece composed here: SEL held + KNOB1 DENSITY (mo_d 0..4: 1/5..5/5, 3/5 as composed),
+ * KNOB2 CHORDS (mo_c: 0 as composed, then gen_morph_chords' steps), PRESETS GROOVE (mo_g: 0 as composed .. 7); the
+ * settings heard (mo_ad, mo_ac, mo_ag); mo_due: a turn waits to be composed, from mo_t + MO_SETTLE (turns coalesce) */
+#define MO_SETTLE 250u
+static uint32_t mo_d = 2, mo_c, mo_g, mo_ad = 2, mo_ac, mo_ag, mo_due, mo_t;
+static void mo_turn(int32_t dd, int32_t dc, int32_t dg);
+static void mo_poll(void);
+static void mo_reset(void) { mo_d = mo_ad = 2; mo_c = mo_ac = mo_g = mo_ag = mo_due = 0; }
+static void mo_opts(gen_opts_t *o, uint32_t d, uint32_t c);
 /* EDIT: the cursor's tick, grid (index into GRID), the keys' octave, the next new note, unsaved edits, HOME armed */
 static const uint16_t GRID[4] = {12, 24, 48, 96};
 static uint32_t ed_tick, ed_gi = 1, ed_len = 24, ed_vel = 100, edited, discard, preview;
@@ -559,6 +568,7 @@ static void piece_opened(uint32_t id)
     gen_made = ag_ask = 0;                      /* (US-67: set again by ns_generate when it composed this one) */
     if (gen_form) { gen_form = 0; pl_loop = 1; pl_ring = 0; }   /* (US-76: a SONG's play-once went with it) */
     rg_cancel();                                /* (US-71: a new take of the piece before: gone with it) */
+    mo_reset();                                 /* (US-77: a morph waiting: gone with it) */
     br_forget();                                /* (US-72: the browser's places were that piece's) */
     pf = id != 0xFFFFFFFFu ? pref_find(id) : 0;
     post(SC_ALL_OFF, 0, 0, 0);
@@ -884,8 +894,11 @@ static void player_input(uint32_t pressed, uint32_t keys)
         if (pressed & 1u << BTN_OCT_DOWN && lk.oct > -3) lk.oct--;
         if (ch0 != (uint32_t)lk.t.p[P_CHORD] || oct0 != (uint32_t)lk.oct || sc0 != lk_scale() || r0 != (uint32_t)lk.t.p[P_ROOT])
             keys_status();
-    } else if (fm1_in.buttons & 1u << BTN_SEL) {   /* (US-45) SEL held: KNOB3 ENERGY, KNOB4 SWING */
+    } else if (fm1_in.buttons & 1u << BTN_SEL) {   /* (US-45) SEL held: KNOB3 ENERGY, KNOB4 SWING; (US-77) MORPH:
+                                                 * KNOB1 DENSITY, KNOB2 CHORDS, PRESETS GROOVE */
         int32_t de = fm1_enc_take(ENC_KNOB3), ds = fm1_enc_take(ENC_KNOB4);
+        int32_t md = fm1_enc_take(ENC_KNOB1), mc = fm1_enc_take(ENC_KNOB2), mg = fm1_enc_take(ENC_PRESETS);
+        if (md || mc || mg) mo_turn(md, mc, mg);
         if (de) { mac_e = clampi(mac_e + de, -50, 50); ui_fmt(mac_txt, sizeof mac_txt, "ENERGY %s%u", mac_e > 0 ? "+" : mac_e < 0 ? "-" : "", (unsigned)(mac_e < 0 ? -mac_e : mac_e)); }
         if (ds) { mac_s = (uint32_t)clampi((int32_t)mac_s + ds, 0, 100); ui_fmt(mac_txt, sizeof mac_txt, "SWING %u", (unsigned)mac_s); }
         if (de || ds) { player_macros(mac_e, mac_s); set_status(mac_txt); }
@@ -1342,6 +1355,7 @@ static void ns_generate(uint32_t how)
     gen_seed = seed;
     gen_bars = bars;
     rg_take = 0;
+    mo_reset();                                 /* (US-77: as composed) */
     discard = 0;
     lv_unsaved = 0;
     scr = 1;
@@ -1435,13 +1449,15 @@ static void regen(void)
     uint32_t k = sel, len = pl_v.len_ticks, kept = 0, tries, i, j, cnt = 0, eo = 0, off, oe, was, total;
     const uint8_t *c = play_buf + PIECE_HDR + k * PIECE_CHREC;
     int n = GEN_EEMPTY;
+    gen_opts_t mo;
+    mo_opts(&mo, mo_ad, mo_ac);                 /* (US-77: the song as morphed: its density and chords) */
     if (rg_wait) { player_next(0, 0, 0, 0); lv_take(); rg_wait = 0; }   /* (one waiting: switched, or it gives way) */
     if (xf_state != XS_IDLE) { set_status("BUSY: A PIECE IS ARRIVING"); return; }   /* (xf_buf is the piece's) */
     if (k >= pl_v.nch || long_id != LONG_NONE) return;
     for (tries = 0; tries < 8u; tries++) {
         const uint8_t *e, *o = pl_v.ch[k].ev;
         uint32_t tk = 0;
-        n = gen_part(&gen_o, gen_seed, gen_bars, c, ++rg_take, x, cap);
+        n = gen_part(&mo, gen_seed, gen_bars, c, ++rg_take, x, cap);
         if (n == GEN_EEMPTY) continue;
         if (n < 0) break;
         feel_groove(x, gen_seed, len);          /* (US-74: felt as the song is, so "the very notes playing" compares) */
@@ -1481,6 +1497,90 @@ static void regen(void)
     if (piece_check(x, total)) { set_status("COULD NOT MAKE A NEW TAKE"); return; }
     ui_fmt(rg_msg, sizeof rg_msg, "NEW %s", ROLE_NAME[role[k] < ROLE_COUNT ? role[k] : ROLE_OTHER]);
     if (!player_playing() || sloop || gen_form) { rg_now(); return; }   /* (US-76: a SONG never comes round: at once) */
+    rg_big = (fm1_ms + 1500u) | 1u;
+    rg_wait = 1;                                /* (before the arm: the switch reads it) */
+    player_next_at_end(x, tempo_x10, mute, solo);
+    ui_fmt(rg_say, sizeof rg_say, "%s FROM BAR 1", rg_msg);
+    set_status(rg_say);
+    dirty |= D_POS;
+}
+
+/* US-77 (decision 104) MORPH: SEL held, a piece composed here, KNOB1 / KNOB2 / PRESETS turn DENSITY / CHORDS /
+ * GROOVE. Said large at once (`DENSITY 4/5`); the turns settle (MO_SETTLE: the last setting wins), then the whole song
+ * is composed again in xf_buf (gen_morph: gen.c's song for those settings, then feel.c and a SONG's arc, as
+ * ns_generate made it), every channel's set-up kept from play_buf (sound, level, pan, voice, glide, tempo), checked and
+ * armed for the piece's end as a new take is (player_next_at_end, rg_wait: from bar 1, no stop); stopped, a section
+ * looping or a SONG: at once. The settings as composed give back the song's very bytes. Too big for one 32 KB
+ * buffer: said, the setting back to what plays. GLO takes and note edits made since are composed over (a morph is of
+ * the song as composed); an unsaved edit as a take is */
+static void mo_opts(gen_opts_t *o, uint32_t d, uint32_t c)
+{
+    *o = gen_o;
+    o->energy = (int8_t)((int32_t)d - 2);
+    gen_morph_chords(o, c);
+}
+static void mo_back(void)                       /* not made: the settings back to what plays */
+{
+    mo_d = mo_ad; mo_c = mo_ac; mo_g = mo_ag;
+    mo_due = 0;
+    rg_big = 0;
+    dirty |= D_POS;
+}
+static void mo_turn(int32_t dd, int32_t dc, int32_t dg)
+{
+    uint32_t nc = gen_morph_nchords(&gen_o);
+    if (!gen_made) { set_status("MORPH: ONLY FOR SONGS MADE HERE"); return; }
+    if (dd) { mo_d = (uint32_t)clampi((int32_t)mo_d + dd, 0, 4); ui_fmt(rg_msg, sizeof rg_msg, "DENSITY %u/5", mo_d + 1u); }
+    if (dc) { mo_c = (uint32_t)clampi((int32_t)mo_c + dc, 0, (int32_t)nc - 1); ui_fmt(rg_msg, sizeof rg_msg, "CHORDS %u/%u", mo_c + 1u, nc); }
+    if (dg) { mo_g = (uint32_t)clampi((int32_t)mo_g + dg, 0, GEN_MORPH_GROOVES - 1); ui_fmt(rg_msg, sizeof rg_msg, "GROOVE %u/%u", mo_g + 1u, GEN_MORPH_GROOVES); }
+    if (rg_wait) { player_next(0, 0, 0, 0); lv_take(); rg_wait = 0; }   /* (one waiting: switched, or it gives way) */
+    mo_due = 1;
+    mo_t = fm1_ms;
+    rg_big = (fm1_ms + 1500u) | 1u;
+    set_status(rg_msg);
+    dirty |= D_POS;
+}
+static void mo_poll(void)                       /* (main loop) the turns settled: the song composed again */
+{
+    uint8_t *x = xf_buf;
+    const uint32_t cap = sizeof xf_buf;
+    uint32_t ch, nb;
+    gen_opts_t o;
+    int n;
+    if (!mo_due || (int32_t)(fm1_ms - mo_t) < (int32_t)MO_SETTLE || rc.mode) return;
+    mo_due = 0;
+    if (!gen_made) return;
+    if (mo_d == mo_ad && mo_c == mo_ac && mo_g == mo_ag) {   /* (turned back to what plays: nothing to make) */
+        ui_fmt(rg_say, sizeof rg_say, "%s PLAYING", rg_msg);
+        set_status(rg_say);
+        return;
+    }
+    if (xf_state != XS_IDLE) { set_status("BUSY: A PIECE IS ARRIVING"); mo_back(); return; }   /* (xf_buf is the piece's) */
+    mo_opts(&o, mo_d, mo_c);
+    n = gen_morph(&o, gen_seed, gen_bars, mo_g, title, x, cap);
+#ifdef DINGHY_HOST
+    printf("%6u ms  MORPH %u %u %u: %d\n", fm1_ms, mo_d, mo_c, mo_g, n);   /* (tests: which setting, made or why not) */
+#endif
+    if (n == GEN_EFULL || n == GEN_ESPACE) { set_status("TOO MANY NOTES TO MORPH"); mo_back(); return; }
+    if (n > 0) {
+        feel_apply(x, o.style, gen_seed);       /* (as ns_generate: the style's sounds, the feel; a SONG's arc) */
+        if (gen_form) song_arc(x, x, gen_seed, cap);
+        n = (int)pc_u32(x + 40);
+    }
+    if (n > 0 && x[5] != pl_v.nch) n = GEN_EARG;   /* (a channel added or gone here: not this song's parts) */
+    for (ch = 0; n > 0 && ch < pl_v.nch; ch++) {   /* each channel's set-up as it plays */
+        uint8_t *c = x + PIECE_HDR + ch * PIECE_CHREC;
+        const uint8_t *p = ch_rec(ch);
+        if (c[0] != p[0] || c[4] != p[4]) { n = GEN_EARG; break; }
+        c[1] = p[1]; c[2] = p[2]; c[3] = p[3]; c[5] = p[5]; c[6] = p[6]; c[7] = p[7];
+    }
+    if (n > 0) {
+        for (nb = 0; nb < 4u; nb++) { x[8 + nb] = play_buf[8 + nb]; x[PIECE_VOICES + nb] = play_buf[PIECE_VOICES + nb]; }
+        ed_seal(x);
+    }
+    if (n <= 0 || piece_check(x, (uint32_t)n)) { set_status("COULD NOT MORPH IT"); mo_back(); return; }
+    mo_ad = mo_d; mo_ac = mo_c; mo_ag = mo_g;
+    if (!player_playing() || sloop || gen_form) { rg_now(); return; }   /* (a SONG never comes round: at once) */
     rg_big = (fm1_ms + 1500u) | 1u;
     rg_wait = 1;                                /* (before the arm: the switch reads it) */
     player_next_at_end(x, tempo_x10, mute, solo);
@@ -1708,6 +1808,7 @@ static void app_main(void)
 #endif
         lv_poll(playing);
         if (playing) set_poll();
+        mo_poll();
         pressed = fm1_input_edges(&rel);
         keys = fm1_input_note_edges() | (fm1_in.notes & ~held);   /* (also a press shorter than a pass) */
         held = fm1_in.notes;

@@ -9,7 +9,10 @@
  * US-74: "fm1" in place of "vary": gen_vary's, then the piece as the FM-1 keeps it (feel.c feel_apply: the style's
  * sounds, the feel); with GEN_HOST_PART the part felt as the FM-1 feels a new take (feel_groove, the song's length).
  * US-76: "song" in place of "fm1": that, then song.c's arc (SONG on NEW SONG); with GEN_HOST_PART the take gets the
- * song's arc (by the song's sections), as the FM-1's GLO in a SONG. */
+ * song's arc (by the song's sections), as the FM-1's GLO in a SONG.
+ * US-77: GEN_HOST_MORPH=D,C,G writes instead the song MORPH makes of it on the FM-1 (DENSITY D 0..4, 2 as composed;
+ * CHORDS step C; GROOVE G): gen_morph in one 32 KB buffer, then as "fm1" / "song" (feel_apply, song_arc); "full" when
+ * it does not fit (exit 3). */
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -63,7 +66,20 @@ int main(int argc, char **argv)
     if (piece_check(out, (uint32_t)n) != PE_OK) { fprintf(stderr, "piece_check fails\n"); return 1; }
     if (fm1) feel_apply(out, o.style, (uint32_t)strtoul(argv[7], 0, 10));
     if (song) { song_arc(out, out, (uint32_t)strtoul(argv[7], 0, 10), sizeof out); n = (int)pc_u32(out + 40); }
-    if (getenv("GEN_HOST_PART")) {
+    if (getenv("GEN_HOST_MORPH")) {
+        uint32_t d = (uint32_t)strtoul(getenv("GEN_HOST_MORPH"), (char **)&p, 10), c = 0, g = 0, seed = (uint32_t)strtoul(argv[7], 0, 10);
+        gen_opts_t v = o;
+        if (*p == ',') c = (uint32_t)strtoul(p + 1, (char **)&p, 10);
+        if (*p == ',') g = (uint32_t)strtoul(p + 1, 0, 10);
+        v.energy = (int8_t)((int32_t)d - 2);
+        gen_morph_chords(&v, c);
+        n = gen_morph(&v, seed, bars, g, argv[8], part, GEN_WORK);
+        if (n == GEN_EFULL) { fprintf(stderr, "full\n"); return 3; }
+        if (n < 0) { fprintf(stderr, "gen_morph: %d\n", n); return 1; }
+        if (fm1) feel_apply(part, o.style, seed);
+        if (song) { song_arc(part, part, seed, GEN_WORK); n = (int)pc_u32(part + 40); }
+        memcpy(out, part, (size_t)n);
+    } else if (getenv("GEN_HOST_PART")) {
         uint32_t ch = (uint32_t)strtoul(getenv("GEN_HOST_PART"), (char **)&p, 10), take = *p == ',' ? (uint32_t)strtoul(p + 1, 0, 10) : 1u;
         if (ch >= out[5]) { fprintf(stderr, "no channel %u\n", ch); return 1; }
         n = gen_part(&o, (uint32_t)strtoul(argv[7], 0, 10), bars, out + PIECE_HDR + ch * PIECE_CHREC, take, part, sizeof part);

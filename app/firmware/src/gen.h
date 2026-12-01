@@ -15,6 +15,8 @@
 #define GEN_MIN_CAP 32768u                      /* buf is also the composer's scratch: at least 32 KB */
 #define GEN_WORK 32768u                          /* the work area the score is kept in (xfer.c's xf_buf when idle) */
 #define GEN_PART_MIN 16384u                     /* (US-71) gen_part's buf: at least 16 KB */
+#define GEN_MAX_ENERGY 2                        /* (US-77) gen_opts_t.energy: -2 .. +2 */
+#define GEN_MORPH_GROOVES 8u                    /* (US-77) gen_morph's grooves: 0 (as composed) .. 7 */
 
 enum { GEN_MAJ, GEN_MIN };
 enum { GEN_ART_NORMAL, GEN_ART_LEGATO, GEN_ART_STACCATO, GEN_NART };
@@ -34,6 +36,11 @@ typedef struct {
     const char *name;                           /* the piece's name; 0 or "" = "<STYLE> <seed % 10000>" */
     uint8_t *work;                              /* GEN_WORK bytes of scratch, kept only while composing */
     uint32_t work_len;
+    int8_t energy;                              /* (US-77) MORPH's DENSITY -GEN_MAX_ENERGY..+: 0 = text2midi's own; else
+                                                 * the drum pattern band, chord stabs / comping, the arp's rate and the
+                                                 * lead's note lengths and rests move busier (+) or sparser (-) */
+    uint8_t flow;                               /* (US-77) MORPH's CHORDS: 1 = the progression flows on from one section
+                                                 * into the next (0: each section starts it again, as text2midi) */
 } gen_opts_t;
 
 /* A piece (.f1p, piece_check passes, at most min(cap, 32 KB)) composed from o and seed into buf; its length, or
@@ -58,5 +65,17 @@ void gen_vary(gen_opts_t *o, uint32_t seed);
  * passes); its length, or GEN_E* (GEN_ENOPART: no part of the song wrote such a channel; GEN_EFULL: too many notes
  * for buf; GEN_EEMPTY: this take has none). buf (cap >= GEN_PART_MIN) is all its memory: o->work is not used */
 int gen_part(const gen_opts_t *o, uint32_t seed, uint32_t bars, const uint8_t *chrec, uint32_t take, uint8_t *buf, uint32_t cap);
+
+/* (US-77, decision 104) MORPH: the whole song o, seed in bars bars (gen_song_bars' *bars_used), composed again in buf
+ * alone (cap >= GEN_MIN_CAP; o->work not used: the score in buf's first half, the piece in the other), named name.
+ * groove 0 and o as composed: gen_song_bars' very bytes; groove g (1 .. GEN_MORPH_GROOVES-1): the bass and lead parts'
+ * draws salted by g (a new bass line and lead, each groove its own), every other part as o makes it. Its length, or
+ * GEN_E* (GEN_EFULL: the score or the piece does not fit buf whole: never a piece cut shorter) */
+int gen_morph(const gen_opts_t *o, uint32_t seed, uint32_t bars, uint32_t groove, const char *name, uint8_t *buf, uint32_t cap);
+/* (US-77) MORPH's CHORDS: the steps o's style and mood can take, and step k into o (0, or past the last: o as it is;
+ * then the mood's other progressions, the knowledge base's order, never o's own; last o's own; each flowing on across
+ * sections, o->flow, where text2midi starts it again in each) */
+uint32_t gen_morph_nchords(const gen_opts_t *o);
+void gen_morph_chords(gen_opts_t *o, uint32_t k);
 
 #endif

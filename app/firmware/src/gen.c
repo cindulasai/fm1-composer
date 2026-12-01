@@ -212,12 +212,16 @@ static void rng_block(rng_t *r)
  * its high half (a song's seed is 32 bits: never one of these), every other track's as they were; 0: none */
 static uint64_t g_salt;
 static const char *g_salt_id;
+static const char *g_salt_ids[GEN_MAX_PARTS];   /* (US-77) gen_morph's groove: these tracks' draws salted too */
+static uint32_t g_nsalt;
+static uint32_t g_cut;                          /* (US-77) write_piece cut the piece shorter to fit */
 /* sub_rng(seed, track, label + section, reroll 0) */
 static void rng_init(rng_t *r, uint64_t seed, const char *track, const char *label, const char *section)
 {
     uint8_t sb[8];
     uint32_t d, k;
     if (g_salt && track == g_salt_id) seed ^= g_salt;
+    for (k = 0; k < g_nsalt; k++) if (track == g_salt_ids[k]) { seed ^= g_salt; break; }
     for (k = 0; k < 8; k++) sb[k] = (uint8_t)(seed >> (8 * k));
     for (d = 0; d < 4; d++) {
         uint64_t h = fnv_end(fnv_raw(FNV_OFF, (const char *)sb, 8));
@@ -280,6 +284,8 @@ static struct {
     int32_t tonic_midi;
     uint16_t tempo;
     uint8_t style, sys, groove, ntr, nsec, nspan, prog;
+    int8_t energy;                              /* (US-77) MORPH's DENSITY: 0 = text2midi's own */
+    uint8_t flow;                               /* (US-77) MORPH's CHORDS: the progression carries on across sections */
     trk_t tr[GEN_MAX_PARTS];
     sec_t sec[G_MAXSEC];
     uint8_t span0[G_MAXSEC + 1];                /* sec s has spans span0[s] .. span0[s+1]-1 */
@@ -418,6 +424,8 @@ static int resolve(const gen_opts_t *o, uint32_t bars)
     P.tempo = o->tempo;
     P.tonic_midi = 12 + o->key;
     P.prog = o->prog ? (uint8_t)(o->prog - 1u) : st->prog[o->mood];
+    P.energy = o->energy;
+    P.flow = o->flow;
     P.ntr = o->parts;
     P.nsec = st->nform;
     for (i = 0; i < o->parts; i++) {           /* the brief's tracks (t2m_kb.brief), plan_track */
@@ -537,13 +545,13 @@ static int timeline(uint32_t mood)
 {
     const t2m_prog_t *pg = &T2M_PROG[P.prog];
     int32_t low = (48 - P.tonic_midi) * 100, high = (76 - P.tonic_midi) * 100, len = (int32_t)(pg->bpc ? pg->bpc : 1) * G_BAR;
-    uint32_t si, k;
+    uint32_t si, k, carry = 0;
     P.nspan = 0;
     for (si = 0; si < P.nsec; si++) {
         const sec_t *s = &P.sec[si];
         int32_t start = s->start;
         P.span0[si] = P.nspan;
-        for (k = 0; start < s->end; k = (k + 1) % pg->n) {
+        for (k = P.flow ? carry : 0u; start < s->end; k = (k + 1) % pg->n) {
             const t2m_chord_t *c = &T2M_CHORD[pg->first + k];
             span_t *sp;
             int32_t root;
@@ -560,6 +568,7 @@ static int timeline(uint32_t mood)
             sp->end = g_min(start + len, s->end);
             start = sp->end;
             P.nspan++;
+            carry = (k + 1) % pg->n;            /* (US-77: where a flowing progression goes on) */
         }
     }
     P.span0[P.nsec] = P.nspan;
@@ -618,9 +627,10 @@ static void drums(uint32_t ti, uint32_t si, nl_t *out)
         int32_t pair;
         uint32_t ratio;
         uint64_t roll;
-        for (i = 0; i < g->npat; i++) near = (uint32_t)g_min((int32_t)near, g_abs((int32_t)T2M_PAT[g->pat0 + i].band - f->band));
+        int32_t band = P.energy ? g_max(0, g_min(2, (int32_t)f->band + P.energy)) : (int32_t)f->band;   /* (US-77) */
+        for (i = 0; i < g->npat; i++) near = (uint32_t)g_min((int32_t)near, g_abs((int32_t)T2M_PAT[g->pat0 + i].band - band));
         for (i = 0; i < g->npat; i++)
-            if ((uint32_t)g_abs((int32_t)T2M_PAT[g->pat0 + i].band - f->band) == near) choice[nch++] = &T2M_PAT[g->pat0 + i];
+            if ((uint32_t)g_abs((int32_t)T2M_PAT[g->pat0 + i].band - band) == near) choice[nch++] = &T2M_PAT[g->pat0 + i];
         main = rng_below(&r, nch);
         var = rng_below(&r, nch);
         roll = rng_u64(&r);
@@ -666,7 +676,14 @@ static void drums(uint32_t ti, uint32_t si, nl_t *out)
             }
             for (at = 0; at < G_BAR; at += G_BEAT) {
                 if (filling && at >= 3 * G_BEAT) { if (snare) nl_push(out, bs + at, G_BEAT / 2, (int32_t)snare * 100, 100 + rng_between(&r, -3, 3)); }
-                else if (hat) nl_push(out, bs + at, G_BEAT / 2, (int32_t)hat * 100, 92 + rng_between(&r, -3, 3));
+                else if (hat && !P.energy) nl_push(out, bs + at, G_BEAT / 2, (int32_t)hat * 100, 92 + rng_between(&r, -3, 3));
+                else if (hat) {                 /* (US-77) DENSITY: hats on every other beat / none, or 8ths / 16ths */
+                    int32_t v = 92 + rng_between(&r, -3, 3), sub = P.energy > 1 ? 4 : 2, x;
+                    if (P.energy > 0 || (P.energy == -1 && at % (2 * G_BEAT) == 0))
+                        nl_push(out, bs + at, P.energy > 0 ? G_BEAT / sub : G_BEAT / 2, (int32_t)hat * 100, v);
+                    for (x = 1; P.energy > 0 && x < sub; x++)
+                        nl_push(out, bs + at + x * G_BEAT / sub, G_BEAT / sub, (int32_t)hat * 100, x * 2 == sub ? 76 : 64);
+                }
             }
         }
     }
@@ -837,11 +854,17 @@ static void chords(uint32_t ti, uint32_t si, nl_t *out)
             for (i = 0, j = 0; i < np; i++) if (!j || pp[j - 1] != pp[i]) pp[j++] = pp[i];
             np = j;
             switch (fam) {
-            case CF_SUSTAIN: chord_hit(out, sp, pp, np, sp->start, sp->end, 92); break;
+            case CF_SUSTAIN:
+                if (P.energy > 0)               /* (US-77) DENSITY: hit again each half bar / beat */
+                    for (at = sp->start; at < sp->end; at += P.energy > 1 ? G_BEAT : 2 * G_BEAT)
+                        chord_hit(out, sp, pp, np, at, g_min(at + (P.energy > 1 ? G_BEAT : 2 * G_BEAT), sp->end), at == sp->start ? 92 : 80);
+                else chord_hit(out, sp, pp, np, sp->start, sp->end, 92);
+                break;
             case CF_STABS:
                 for (b = 0; b < (int32_t)nb; b++) {
                     int32_t bs = sp->start + b * G_BAR, x;
-                    for (x = 0; x < f->stabs; x++) {
+                    int32_t stabs = P.energy ? g_max(1, g_min(4, (int32_t)f->stabs + P.energy)) : (int32_t)f->stabs;   /* (US-77) */
+                    for (x = 0; x < stabs; x++) {
                         at = bs + x * G_BEAT;
                         if (at >= bs + G_BAR) break;
                         chord_hit(out, sp, pp, np, at, at + G_EIGHTH, x == 0 ? 92 : 78);
@@ -863,6 +886,7 @@ static void chords(uint32_t ti, uint32_t si, nl_t *out)
                 static const int32_t ORDER[8] = {0, 3, 6, 2, 5, 4, 7, 1};
                 int32_t pos[8];
                 uint32_t want = f->comping < 8 ? f->comping : 8, n;
+                if (P.energy) want = (uint32_t)g_max(1, g_min(8, (int32_t)want + P.energy));   /* (US-77) */
                 for (n = 0; n < want; n++) pos[n] = ORDER[n];
                 for (i = 1; i < n; i++)
                     for (j = i; j > 0 && pos[j - 1] > pos[j]; j--) { int32_t x = pos[j]; pos[j] = pos[j - 1]; pos[j - 1] = x; }
@@ -875,11 +899,13 @@ static void chords(uint32_t ti, uint32_t si, nl_t *out)
                 }
                 break;
             }
-            case CF_BROKEN:
+            case CF_BROKEN: {
+                int32_t bk = P.energy > 1 ? G_EIGHTH / 2 : P.energy < 0 ? G_BEAT : G_EIGHTH;   /* (US-77) DENSITY */
                 if (!np) break;
-                for (at = sp->start, i = 0; at < sp->end; at += G_EIGHTH, i++)
-                    nl_push(out, at, g_min(at + G_EIGHTH, sp->end) - at, pp[i % np], i == 0 ? 92 : 78);
+                for (at = sp->start, i = 0; at < sp->end; at += bk, i++)
+                    nl_push(out, at, g_min(at + bk, sp->end) - at, pp[i % np], i == 0 ? 92 : 78);
                 break;
+            }
             }
         }
     tidy(out, s);
@@ -998,12 +1024,13 @@ static void phrase(singer_t *g, const sec_t *s, int32_t start, int32_t end, cons
     }
     while (at < cadence) {
         uint32_t pick = rng_below(r, 1000);     /* duration (busy 0.5: an eighth below 450, a half above 875) */
-        int32_t dur = g_max(g_min(pick < 450 ? G_EIGHTH : pick > 875 ? 2 * G_BEAT : G_BEAT, cadence - at), 1), pitch;
+        uint32_t e8 = (uint32_t)(450 + 100 * P.energy), h2 = (uint32_t)(875 + 50 * P.energy);   /* (US-77: busier, sparser) */
+        int32_t dur = g_max(g_min(pick < e8 ? G_EIGHTH : pick > h2 ? 2 * G_BEAT : G_BEAT, cadence - at), 1), pitch;
         int st = strong_at(s, at);
         pitch = st ? chord_tone(g, at, g->last, r, 0) : melody_step(g, g->last, r);
         sing(g, at, dur, pitch, st ? 98 : 84);
         at += dur;
-        if (at < cadence && rng_below(r, 1000) < 75) at += g_min(G_EIGHTH, cadence - at);   /* a rest: (1 - 0.5) x 150 */
+        if (at < cadence && rng_below(r, 1000) < (uint32_t)(75 - 25 * P.energy)) at += g_min(G_EIGHTH, cadence - at);   /* a rest: (1 - 0.5) x 150 */
     }
     sing(g, cadence, g_min(G_BEAT, end - cadence), chord_tone(g, cadence, g->last, r, lastp), 98);
 }
@@ -1127,6 +1154,7 @@ static void arp(uint32_t ti, uint32_t si, nl_t *out)
     const trk_t *t = &P.tr[ti];
     const sec_t *s = &P.sec[si];
     uint32_t shape = t->pattern != 255 ? t->pattern : AS_UP, k;
+    int32_t step = P.energy >= 0 ? G_BEAT / 4 : P.energy == -1 ? G_BEAT / 2 : G_BEAT;   /* (US-77: sparser, slower) */
     rng_t r;
     rng_init(&r, P.seed, t->id, "", frm(s)->id);
     for (k = P.span0[si]; k < P.span0[si + 1]; k++) {
@@ -1141,7 +1169,7 @@ static void arp(uint32_t ti, uint32_t si, nl_t *out)
         for (oc = g_div(t->low, G_OCT) * G_OCT; oc <= t->high && np < 8; oc += G_OCT)
             for (i = 0; i < nc && np < 8; i++) if (oc + cls[i] >= t->low && oc + cls[i] <= t->high) pool[np++] = oc + cls[i];
         if (!np) continue;
-        for (at = sp->start, idx = 0; at < sp->end; at += G_BEAT / 4, idx++) {   /* (busy 0.5: sixteenths) */
+        for (at = sp->start, idx = 0; at < sp->end; at += step, idx++) {   /* (busy 0.5: sixteenths) */
             uint32_t w, cyc = 2 * np > 2 ? 2 * np - 2 : 1;
             switch (shape) {
             case AS_DOWN: w = np - 1 - idx % np; break;
@@ -1149,7 +1177,7 @@ static void arp(uint32_t ti, uint32_t si, nl_t *out)
             case AS_RANDOM: w = rng_below(&r, np); break;
             default: w = idx % np; break;
             }
-            nl_push(out, at, g_min(at + G_BEAT / 4, sp->end) - at, pool[w < np ? w : np - 1], (at - sp->start) % G_BEAT == 0 ? 90 : 76);
+            nl_push(out, at, g_min(at + step, sp->end) - at, pool[w < np ? w : np - 1], (at - sp->start) % G_BEAT == 0 ? 90 : 76);
         }
     }
     tidy(out, s);
@@ -1654,6 +1682,7 @@ static int write_piece(const char *name, uint8_t *buf, uint32_t limit, uint8_t *
         if (total <= limit) { ns = k; break; }
         if (len <= 384) return GEN_ESPACE;
         len -= 384;
+        g_cut = 1;
     }
     if (!notes) return GEN_EEMPTY;
     if (!clean_name(name, nm)) g_cpy(nm, "untitled");
@@ -1774,7 +1803,7 @@ static int g_track(const uint8_t *c)
 /* the whole song (chrec 0), or (US-71) only the part chrec names, as take `take` (its draws salted, its articulation
  * drawn again) */
 static int gen_once(const gen_opts_t *o, uint32_t seed, uint8_t *buf, uint32_t cap, uint32_t bars, const char *name,
-                    const uint8_t *chrec, uint32_t take)
+                    const uint8_t *chrec, uint32_t take, uint32_t groove)
 {
     uint8_t *base = (uint8_t *)(((uintptr_t)buf + 3u) & ~(uintptr_t)3u), *scratch, *end = buf + cap;
     int e;
@@ -1785,7 +1814,15 @@ static int gen_once(const gen_opts_t *o, uint32_t seed, uint8_t *buf, uint32_t c
     A_cap = o->work_len / 6u;
     g_only = GEN_MAX_PARTS;
     g_salt = 0;
+    g_nsalt = 0;
+    g_cut = 0;
     resolve(o, bars);
+    if (groove) {                               /* (US-77) MORPH's GROOVE: a new bass line and lead */
+        uint32_t ti;
+        for (ti = 0; ti < P.ntr; ti++) if (P.tr[ti].role == ROLE_BASS || P.tr[ti].role == ROLE_LEAD) g_salt_ids[g_nsalt++] = P.tr[ti].id;
+        g_salt_id = 0;
+        g_salt = (uint64_t)(vary_mix(groove ^ 0x77A5E5u) | 1u) << 32;
+    }
     if (chrec) {
         int ti = g_track(chrec);
         uint32_t r = vary_mix(take * 0x9E3779B9u + 0x71u) % 4u;
@@ -1813,6 +1850,7 @@ static int g_valid(const gen_opts_t *o)        /* the options' fields in range: 
         return GEN_EARG;
     for (i = 0; i < o->parts; i++) if (o->role[i] >= ROLE_COUNT || o->art[i] >= GEN_NART) return GEN_EARG;
     if (o->prog > sizeof T2M_PROG / sizeof T2M_PROG[0]) return GEN_EARG;
+    if (o->energy < -GEN_MAX_ENERGY || o->energy > GEN_MAX_ENERGY || o->flow > 1u) return GEN_EARG;
     return 0;
 }
 
@@ -1835,7 +1873,7 @@ int gen_song_bars(const gen_opts_t *o, uint32_t seed, uint8_t *buf, uint32_t cap
     }
     bars = o->bars < T2M_STYLE[o->style].nform ? T2M_STYLE[o->style].nform : o->bars;
     for (;;) {                                  /* a score too big for the work area: fewer bars */
-        n = gen_once(o, seed, buf, cap, bars, o->name && o->name[0] ? o->name : name, 0, 0);
+        n = gen_once(o, seed, buf, cap, bars, o->name && o->name[0] ? o->name : name, 0, 0, 0);
         if (n != GEN_EFULL || bars <= T2M_STYLE[o->style].nform) break;
         bars = bars > T2M_STYLE[o->style].nform + 4u ? bars - 4u : T2M_STYLE[o->style].nform;
     }
@@ -1860,7 +1898,54 @@ int gen_part(const gen_opts_t *o, uint32_t seed, uint32_t bars, const uint8_t *c
     v.work = buf;
     v.work_len = w;
     if (bars < T2M_STYLE[o->style].nform) bars = T2M_STYLE[o->style].nform;
-    n = gen_once(&v, seed, buf + w, cap - w, bars, "PART", chrec, take);
+    n = gen_once(&v, seed, buf + w, cap - w, bars, "PART", chrec, take, 0);
     for (k = 0; n > 0 && k < (uint32_t)n; k++) buf[k] = buf[w + k];   /* (forward: the piece lies above) */
     return n;
+}
+
+/* (US-77, decision 104) gen.h. gen_part's memory plan for the whole song: the score in buf's first half (2,730 notes
+ * in 32 KB), the scratch and the piece in the other, which then moves to buf's start. groove: the bass and lead
+ * tracks' draws salted (each groove its own salt, never a take's: 0x77 in the mix) */
+int gen_morph(const gen_opts_t *o, uint32_t seed, uint32_t bars, uint32_t groove, const char *name, uint8_t *buf, uint32_t cap)
+{
+    gen_opts_t v;
+    uint32_t w, k;
+    int n;
+    if (!o || !buf || bars < 1 || bars > GEN_MAX_BARS || groove >= GEN_MORPH_GROOVES) return GEN_EARG;
+    if (g_valid(o)) return GEN_EARG;
+    if (cap < GEN_MIN_CAP) return GEN_ESPACE;
+    w = cap / 2u / 12u * 12u;
+    v = *o;
+    v.work = buf;
+    v.work_len = w;
+    if (bars < T2M_STYLE[o->style].nform) bars = T2M_STYLE[o->style].nform;
+    n = gen_once(&v, seed, buf + w, cap - w, bars, name && name[0] ? name : "MORPH", 0, 0, groove);
+    if (n > 0 && g_cut) n = GEN_EFULL;          /* (cut shorter to fit: not the song) */
+    for (k = 0; n > 0 && k < (uint32_t)n; k++) buf[k] = buf[w + k];
+    return n;
+}
+
+/* (US-77) gen.h. CHORDS: o as composed; then the mood's other progressions as gen_vary picks among them (o's own,
+ * o->prog or the style's when 0, left out), each flowing on across sections; last o's own, flowing */
+static uint32_t morph_progs(const gen_opts_t *o, uint8_t *out)
+{
+    uint32_t i, n = 0, own, np = gen_nprogs();
+    if (!o || o->style >= T2M_NSTYLE || o->mood > GEN_MIN || o->prog > np) return 0;
+    own = o->prog ? o->prog - 1u : T2M_STYLE[o->style].prog[o->mood];
+    for (i = 0; i < np && n < 15u; i++) {
+        const t2m_chord_t *c = &T2M_CHORD[T2M_PROG[i].first];
+        uint32_t minor = c->degree == 0 && c->acc == 0 && c->n > 1u && c->iv[1] == 3;
+        if (minor == o->mood && i != own) out[n++] = (uint8_t)(i + 1u);
+    }
+    out[n++] = (uint8_t)(own + 1u);
+    return n + 1u;                              /* (+ step 0: as composed) */
+}
+uint32_t gen_morph_nchords(const gen_opts_t *o) { uint8_t l[16]; return morph_progs(o, l); }
+void gen_morph_chords(gen_opts_t *o, uint32_t k)
+{
+    uint8_t l[16];
+    uint32_t n = morph_progs(o, l);
+    if (!k || k >= n) return;
+    o->prog = l[k - 1u];
+    o->flow = 1;
 }
