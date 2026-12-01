@@ -1,0 +1,17 @@
+// (US-79) The FM-1's own progressions, for its own styles (styles.ron). Not text2midi's: tools/t2m_kb.py appends
+// them after the knowledge base's, so a brief's progression k (1 .. 10) still means text2midi's k-th. Symbols as
+// text2midi's (harmony.rs parse_roman), plus 9 (a seventh and a major ninth) and maj9, which t2m_kb.py spells out.
+[
+    (id: "prog.fm1_lydian_float", name: "Lydian float", roman: ["Imaj9", "II"], bars_per_chord: 2),
+    (id: "prog.fm1_ambient_minor", name: "Ambient minor", roman: ["i9", "bVImaj7"], bars_per_chord: 2),
+    (id: "prog.fm1_liquid_minor", name: "Liquid minor", roman: ["i7", "bVImaj7", "bIIImaj7", "bVII"], bars_per_chord: 2),
+    (id: "prog.fm1_liquid_major", name: "Liquid major", roman: ["Imaj7", "vi7", "IVmaj7", "V"], bars_per_chord: 2),
+    (id: "prog.fm1_neosoul_minor", name: "Neo-soul minor", roman: ["i9", "IV9", "bVIImaj7", "v7"], bars_per_chord: 1),
+    (id: "prog.fm1_neosoul_major", name: "Neo-soul major", roman: ["Imaj9", "vi9", "ii9", "V9"], bars_per_chord: 1),
+    (id: "prog.fm1_afro_minor", name: "Afrobeat vamp", roman: ["i7", "i7", "IV7", "bVII"], bars_per_chord: 1),
+    (id: "prog.fm1_afro_major", name: "Afrobeat mixolydian", roman: ["I7", "IV", "bVII", "IV"], bars_per_chord: 1),
+    (id: "prog.fm1_outrun", name: "Outrun", roman: ["i", "i", "bVI", "bVII"], bars_per_chord: 1),
+    (id: "prog.fm1_royal_road", name: "Royal road", roman: ["IVmaj7", "V", "iii7", "vi"], bars_per_chord: 1),
+    (id: "prog.fm1_chip_major", name: "Eight-bit doo-wop", roman: ["I", "vi", "IV", "V"], bars_per_chord: 1),
+    (id: "prog.fm1_andalusian", name: "Andalusian", roman: ["i", "bVII", "bVI", "V"], bars_per_chord: 1),
+]

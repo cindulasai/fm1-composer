@@ -73,7 +73,7 @@ static void t77_1_gen_unchanged_morph_as_composed_is_the_song(void)
             n = gen_song_bars(&o, seed, out, PIECE_MAX_BYTES, &bars);
             CHECK(n > 0, "style %u seed %u: %d", st, s, n);
             if (n <= 0) continue;
-            crc = piece_crc_step(crc, out, (uint32_t)n);
+            if (st < T2M_NSTYLE_T2M) crc = piece_crc_step(crc, out, (uint32_t)n);   /* (US-79: text2midi's 12; the FM-1's own after, tested too) */
             memset(mo, 0xA5, sizeof mo);
             o.name = 0;
             {

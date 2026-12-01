@@ -1,0 +1,5 @@
+// (US-79) Modes the FM-1's own styles use beside text2midi's major, minor and dorian (12-TET steps).
+[
+    (id: "mode.lydian", family: Mode, steps: [0, 2, 4, 6, 7, 9, 11], default_tuning: "12tet", aliases: ["lydian"], chordable: true),
+    (id: "mode.mixolydian", family: Mode, steps: [0, 2, 4, 5, 7, 9, 10], default_tuning: "12tet", aliases: ["mixolydian"], chordable: true),
+]

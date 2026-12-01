@@ -24,7 +24,7 @@ def palette(style):
     """{slot: [sound ids]} of feel.c's FEEL_PAL for the style (0 POP .. 11 CINEMA), read from the source"""
     src = FEEL.read_text()
     ids = {m[0]: int(m[1]) for m in re.findall(r"^#define (FL_\w+)\s+FSND\((\d+),", src, re.M)}
-    body = src[src.index("FEEL_PAL[12]"):]
+    body = src[src.index("FEEL_PAL["):]
     blocks = re.findall(r"\{   /\* (\w+)[^*]*\*/\n(.*?)\}\},?\n", body, re.S)
     rows = re.findall(r"\{([^{}]*)\}", blocks[style][1] + "}")
     slots = ["lead", "counter", "chords", "pad", "bass", "arp", "kit"]

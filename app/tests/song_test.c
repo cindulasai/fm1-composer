@@ -133,7 +133,8 @@ static uint32_t arc_ok(const uint8_t *b, const uint8_t *a, uint32_t cap, int rul
                     break;
                 }
                 case SK_BRIDGE:
-                    if (drum) CHECK(n->tick % (2u * PIECE_PPQ) == 0u, "%s ch %u: a bridge drum at %u", what, ch, n->tick);
+                    if (drum) CHECK(n->tick % (2u * PIECE_PPQ) == 0u || (ch == fdrum && fill_tick(&p, n->tick, n->pitch)),   /* (US-79: */
+                                    "%s ch %u: a bridge drum at %u", what, ch, n->tick);   /* a fill into a chorus on a dropped hit's tick) */
                     else if (role == ROLE_BASS) {
                         if (n->tick / SONG_BAR != kbar) { kbar = n->tick / SONG_BAR; kt = n->tick; }
                         CHECK(n->tick == kt, "%s ch %u: a second bass onset in bar %u", what, ch, kbar);
@@ -173,7 +174,7 @@ static void t76_1_gen_unchanged_arc_keeps_the_piece(void)
             n = gen_song(&o, 1000u + s * 7919u, out, PIECE_MAX_BYTES);
             CHECK(n > 0, "style %u seed %u: %d", st, s, n);
             if (n <= 0) continue;
-            crc = piece_crc_step(crc, out, (uint32_t)n);
+            if (st < T2M_NSTYLE_T2M) crc = piece_crc_step(crc, out, (uint32_t)n);   /* (US-79: text2midi's 12; the FM-1's own after, tested too) */
             memcpy(arced, out, (size_t)n);
             song_arc(arced, arced, 1000u + s * 7919u, PIECE_MAX_BYTES);
             arc_ok(out, arced, PIECE_MAX_BYTES, 1, gen_style_name(st));

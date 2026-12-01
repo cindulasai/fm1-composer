@@ -237,6 +237,14 @@ static void rng_init(rng_t *r, uint64_t seed, const char *track, const char *lab
     r->ctr = 0;
     r->at = 16;
 }
+static int g_salted(const char *track)         /* (US-79) its draws salted (a GROOVE morph, a new take) */
+{
+    uint32_t k;
+    if (!g_salt) return 0;
+    if (track == g_salt_id) return 1;
+    for (k = 0; k < g_nsalt; k++) if (track == g_salt_ids[k]) return 1;
+    return 0;
+}
 static uint64_t rng_u64(rng_t *r)
 {
     uint64_t v;
@@ -726,6 +734,9 @@ static void bass(uint32_t ti, uint32_t si, const int32_t *kicks, uint32_t nk, nl
     uint32_t fam = t->pattern != 255 ? t->pattern : grv()->bass, k;
     line_t ln = {t, out, t->low + (t->high - t->low) / 3};
     rng_t r;
+    if (P.style >= T2M_NSTYLE_T2M && g_salted(t->id)                  /* (US-79) the FM-1's styles: a GROOVE morph or */
+        && (fam == BF_ROOT_HOLD || fam == BF_ROOT_EIGHTHS || fam == BF_OCTAVE_BOUNCE))   /* a new take of a line */
+        fam = (uint32_t)(g_salt >> 32) & 2u ? BF_KICK_LOCK : BF_SYNCOPATED;   /* that draws nothing gets one that does */
     rng_init(&r, P.seed, t->id, "", frm(s)->id);
     for (k = P.span0[si]; k < P.span0[si + 1]; k++) {
         const span_t *sp = &S[k], *next = k + 1 < P.span0[si + 1] ? &S[k + 1] : 0;
@@ -1756,7 +1767,10 @@ const char *gen_style_name(uint32_t s) { return s < T2M_NSTYLE ? T2M_STYLE[s].na
 uint32_t gen_style_tempo(uint32_t s) { return s < T2M_NSTYLE ? T2M_STYLE[s].tdef : 120u; }
 uint32_t gen_style_mood(uint32_t s) { return s < T2M_NSTYLE ? T2M_STYLE[s].mood : GEN_MAJ; }
 uint32_t gen_style_sections(uint32_t s) { return s < T2M_NSTYLE ? T2M_STYLE[s].nform : 1u; }
-uint32_t gen_nprogs(void) { return sizeof T2M_PROG / sizeof T2M_PROG[0]; }
+uint32_t gen_nprogs(void) { return sizeof T2M_PROG / sizeof T2M_PROG[0]; }   /* (US-79: text2midi's 10, then the FM-1's) */
+/* (US-79) the progressions a style's variety draws from: text2midi's for its 12 (so a brief stays one studio-cli
+ * knows), every one (text2midi's, then the FM-1's own) for the FM-1's styles */
+static uint32_t g_nprogs_for(uint32_t style) { return style < T2M_NSTYLE_T2M ? T2M_NPROG_T2M : (uint32_t)(sizeof T2M_PROG / sizeof T2M_PROG[0]); }
 
 /* (US-70) gen.h. A progression is the mood's when its first chord, the tonic's, is (ii-V-I: major); a part legato a quarter of
  * the time, staccato a quarter, else normal. Its own little generator (murmur3's finaliser over seed and a counter),
@@ -1768,9 +1782,10 @@ static uint32_t vary_mix(uint32_t h)
 }
 void gen_vary(gen_opts_t *o, uint32_t seed)
 {
-    uint32_t i, k = 0, n = 0, pick[16], np = gen_nprogs();
+    uint32_t i, k = 0, n = 0, pick[24], np;
     if (!o || o->style >= T2M_NSTYLE || o->mood > GEN_MIN) return;
-    for (i = 0; i < np && n < 16u; i++) {
+    np = g_nprogs_for(o->style);
+    for (i = 0; i < np && n < 24u; i++) {
         const t2m_chord_t *c = &T2M_CHORD[T2M_PROG[i].first];
         uint32_t minor = c->degree == 0 && c->acc == 0 && c->n > 1u && c->iv[1] == 3;   /* (i .. : minor; I, ii-V-I: major) */
         if (minor == o->mood) pick[n++] = i;
@@ -1929,8 +1944,9 @@ int gen_morph(const gen_opts_t *o, uint32_t seed, uint32_t bars, uint32_t groove
  * o->prog or the style's when 0, left out), each flowing on across sections; last o's own, flowing */
 static uint32_t morph_progs(const gen_opts_t *o, uint8_t *out)
 {
-    uint32_t i, n = 0, own, np = gen_nprogs();
-    if (!o || o->style >= T2M_NSTYLE || o->mood > GEN_MIN || o->prog > np) return 0;
+    uint32_t i, n = 0, own, np;
+    if (!o || o->style >= T2M_NSTYLE || o->mood > GEN_MIN || o->prog > sizeof T2M_PROG / sizeof T2M_PROG[0]) return 0;
+    np = g_nprogs_for(o->style);
     own = o->prog ? o->prog - 1u : T2M_STYLE[o->style].prog[o->mood];
     for (i = 0; i < np && n < 15u; i++) {
         const t2m_chord_t *c = &T2M_CHORD[T2M_PROG[i].first];

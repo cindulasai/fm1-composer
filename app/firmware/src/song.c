@@ -4,8 +4,8 @@
  * pieces are not touched). gen.c already thins by section (its forms: roles per section, a velocity scale, a drum
  * pattern band, fills / crashes / risers at some edges); this layers what it does not do, by the section's name:
  *   INTRO  (INTRO): lead, counter and arp out; drums on the beats only, softer (x0.8); the rest x0.85
- *   VERSE  (VERSE*, HEAD*, BUILD, RISE, LOOP1, LOOP2): the counter out (the lead carries it)
- *   CHORUS (CHORUS*, HOOK*, DROP*, CLIMAX, SOLO*, LOOP3): every part x1.12 (a lift)
+ *   VERSE  (VERSE*, HEAD*, BUILD, RISE, LOOP1, LOOP2; US-79 DRIFT*, CALL*): the counter out (the lead carries it)
+ *   CHORUS (CHORUS*, HOOK*, DROP*, CLIMAX, SOLO*, LOOP3; US-79 BLOOM*, ANSWER*): every part x1.12 (a lift)
  *   BRIDGE (BRIDGE, BREAK): drums half time (beats 1 and 3 only, x0.85); the bass held (a bar's first note, to the bar end)
  *   OUTRO  (OUTRO, FADE): every part fades from x1.0 to x0.55; drums out in its last bar (half a bar when 1 bar long)
  *   the end: each pitched part's last chord in the last section rings to the piece's end (the player then lets go
@@ -38,9 +38,11 @@ static int sg_pre(const uint8_t *nm, const char *p)   /* the name starts with p 
 static uint32_t song_kind(const uint8_t *nm)
 {
     if (sg_pre(nm, "INTRO")) return SK_INTRO;
-    if (sg_pre(nm, "VERSE") || sg_pre(nm, "HEAD") || sg_pre(nm, "BUILD") || sg_pre(nm, "RISE") || sg_pre(nm, "LOOP1") || sg_pre(nm, "LOOP2"))
+    if (sg_pre(nm, "VERSE") || sg_pre(nm, "HEAD") || sg_pre(nm, "BUILD") || sg_pre(nm, "RISE") || sg_pre(nm, "LOOP1") || sg_pre(nm, "LOOP2")
+        || sg_pre(nm, "DRIFT") || sg_pre(nm, "CALL"))   /* (US-79: AMBIENT's, AFRO's) */
         return SK_VERSE;
-    if (sg_pre(nm, "CHORUS") || sg_pre(nm, "HOOK") || sg_pre(nm, "DROP") || sg_pre(nm, "CLIMAX") || sg_pre(nm, "SOLO") || sg_pre(nm, "LOOP3"))
+    if (sg_pre(nm, "CHORUS") || sg_pre(nm, "HOOK") || sg_pre(nm, "DROP") || sg_pre(nm, "CLIMAX") || sg_pre(nm, "SOLO") || sg_pre(nm, "LOOP3")
+        || sg_pre(nm, "BLOOM") || sg_pre(nm, "ANSWER"))
         return SK_CHORUS;
     if (sg_pre(nm, "BRIDGE") || sg_pre(nm, "BREAK")) return SK_BRIDGE;
     if (sg_pre(nm, "OUTRO") || sg_pre(nm, "FADE")) return SK_OUTRO;

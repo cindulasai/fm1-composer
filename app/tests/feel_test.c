@@ -85,7 +85,7 @@ static void t74_1_gen_unchanged_feel_changes_only_sounds_onsets_velocities(void)
             n = mksong(st, 1000u + s * 7919u, s % 2u, out);
             CHECK(n > 0, "style %u seed %u: %d", st, s, n);
             if (n <= 0) continue;
-            crc = piece_crc_step(crc, out, (uint32_t)n);
+            if (st < T2M_NSTYLE_T2M) crc = piece_crc_step(crc, out, (uint32_t)n);   /* (US-79: text2midi's 12; the FM-1's own after, tested too) */
             memcpy(felt, out, (size_t)n);
             feel_apply(felt, st, 1000u + s * 7919u);
             groove_ok(out, felt, pc_u32(out + 12), gen_style_name(st));
@@ -165,9 +165,9 @@ static void t74_3_kits_only_on_kit_parts_never_a_pitched_part_on_a_kit(void)
         }
     bare(b, 4, SETS[0]);                        /* (hostile) a style past the last: nothing changes */
     memcpy(felt, b, 256);
-    feel_sounds(b, 12, 1);
+    feel_sounds(b, FEEL_NSTYLE, 1);             /* (US-79: the FM-1's own styles after the 12) */
     feel_sounds(b, 255, 1);
-    CHECK(!memcmp(b, felt, 256), "style 12 / 255 changed the piece");
+    CHECK(!memcmp(b, felt, 256), "style %u / 255 changed the piece", FEEL_NSTYLE);
 }
 
 static void t74_4_palettes_name_their_sounds(void)

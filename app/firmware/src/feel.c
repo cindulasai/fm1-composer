@@ -128,6 +128,26 @@ typedef struct { uint8_t id, cat; } feel_snd_t;
 #define FL_FLUTE_DUST  FSND(182, FK_PADS, "GRAIN", "FLUTE DUST")
 #define FL_STR_CLOUD   FSND(183, FK_PADS, "GRAIN", "STR CLOUD")
 #define FL_BELL_BLOOM  FSND(185, FK_PADS, "GRAIN", "BELL BLOOM")
+#define FL_CHIP_CHOIR  FSND(25, FK_VOICES, "TRIO", "CHIP CHOIR")      /* (US-79) the FM-1's own styles */
+#define FL_ARP_8BIT    FSND(33, FK_LEADS, "LOFI", "ARP 8BIT")
+#define FL_STEP_LEAD   FSND(35, FK_LEADS, "LOFI", "STEP LEAD")
+#define FL_GLASS_BELL  FSND(73, FK_BELLS, "FM6", "GLASS BELL")
+#define FL_BELL_TREE   FSND(80, FK_BELLS, "PHYS", "BELL TREE")
+#define FL_AFRO_KEYS   FSND(111, FK_KEYS, "DIGITAL", "AFRO KEYS")
+#define FL_PHOTON      FSND(153, FK_BELLS, "LOFI", "PHOTON")
+#define FL_HARPSICHRD  FSND(160, FK_KEYS, "PHYS", "HARPSICHRD")
+#define FL_GLASS_HARP  FSND(165, FK_PADS, "PHYS", "GLASS HARP")
+#define FL_DREAM_CHR   FSND(170, FK_VOICES, "VOICE", "DREAM CHR")
+#define FL_FROZEN      FSND(178, FK_PADS, "GRAIN", "FROZEN")
+#define FL_K_ELECTRO   FSND(54, FK_DRUMS, "KIT", "ELECTRO")
+#define FL_K_JUNGLE    FSND(57, FK_DRUMS, "KIT", "JUNGLE")
+#define FL_K_AMAPIANO  FSND(60, FK_DRUMS, "KIT", "AMAPIANO")
+#define FL_K_AFRO      FSND(61, FK_DRUMS, "KIT", "AFRO")
+#define FL_K_SYNTHWV   FSND(64, FK_DRUMS, "KIT", "SYNTHWV")
+#define FL_K_CHIP      FSND(65, FK_DRUMS, "KIT", "CHIP")
+#define FL_K_ARCADE    FSND(66, FK_DRUMS, "KIT", "ARCADE")
+#define FL_K_GLITCH    FSND(67, FK_DRUMS, "KIT", "GLITCH")
+#define FL_K_HYPER     FSND(69, FK_DRUMS, "KIT", "HYPER")
 #define FL_K_STD       FSND(0, FK_DRUMS, "KIT", "STD KIT")
 #define FL_K_TIGHT     FSND(1, FK_DRUMS, "KIT", "TIGHT KIT")
 #define FL_K_BOOM      FSND(2, FK_DRUMS, "KIT", "BOOM KIT")
@@ -152,8 +172,9 @@ typedef struct { uint8_t id, cat; } feel_snd_t;
 
 /* by gen.c's style (gen_style_name order), then slot: LEAD, COUNTER, CHORDS, PAD (+ DRONE), BASS, ARP, KIT. (US-75)
  * SWEET pack 2 in slots that were free: GRAIN pads (HOUSE, TECHNO, TRAP, BOOMBAP, LOFI, BOSSA, CINEMA), VIBES
- * (LOFI, JAZZ, BOSSA), FLUTE (JAZZ, CINEMA) */
-static const feel_snd_t FEEL_PAL[12][FS_N][FEEL_PER] = {
+ * (LOFI, JAZZ, BOSSA), FLUTE (JAZZ, CINEMA). (US-79) then the FM-1's own styles, in t2m_kb.py FM1_STYLES' order */
+#define FEEL_NSTYLE 18u                          /* = gen.c's T2M_NSTYLE (styles_test 79.4) */
+static const feel_snd_t FEEL_PAL[FEEL_NSTYLE][FS_N][FEEL_PER] = {
     {   /* POP */
         {FL_WAVE_LEAD, FL_SOFT_FLUTE, FL_VOX_LEAD, FL_SYNC_LEAD}, {FL_PLUCK, FL_DEW_PLUCK, FL_FM_PLUCK, FL_KALIMBA},
         {FL_PIANO, FL_TINE_EP, FL_SOFT_KEYS, FL_STEEL_GTR}, {FL_SOFT_PAD, FL_SUNSET_PAD, FL_OOH_PAD, FL___},
@@ -202,6 +223,30 @@ static const feel_snd_t FEEL_PAL[12][FS_N][FEEL_PER] = {
         {FL_HERO_BRASS, FL_CLARINET, FL_WAR_HORN, FL_BONE_FLUTE}, {FL_CLARINET, FL_BONE_FLUTE, FL_CELLO_BOW, FL_FLUTE},
         {FL_SILK_STR, FL_STRINGS_S, FL_DARK_STRS, FL_HORNS}, {FL_WARM_CHOIR, FL_CHOIR_AAH, FL_DARK_STRS, FL_STR_CLOUD},
         {FL_UPRIGHT, FL_CELLO_BOW, FL_SUB_BASS, FL___}, {FL_HARP, FL_CELESTA, FL_MUSIC_BOX, FL___}, {FL_K_AMBIENT, FL_K_STD, FL_K_TRIBAL, FL___}},
+    {   /* AMBIENT (US-79): bells over GRAIN pads, soft keys, a sub, the AMBIENT kit */
+        {FL_VIBES, FL_SNOW_BELL, FL_GLASS_BELL, FL_FLUTE}, {FL_CELESTA, FL_TINE_BOX, FL_LULLABY, FL_NEUTRINO},
+        {FL_GLASS_PAD, FL_FELT_PNO, FL_SOFT_KEYS, FL_GLASS_HARP}, {FL_CLOUD_PAD, FL_SHIMMER, FL_FROZEN, FL_DREAM_CHR},
+        {FL_SUB_BASS, FL_ROUND_BASS, FL___, FL___}, {FL_HARP, FL_MUSIC_BOX, FL_DEW_PLUCK, FL_BELL_TREE}, {FL_K_AMBIENT, FL_K_MINIMAL, FL_K_LOFI, FL___}},
+    {   /* DNB: a reese / sub bass, a hard lead, liquid keys and pads, the JUNGLE kit */
+        {FL_RESO, FL_SYNC_LEAD, FL_VOX_LEAD, FL_RAVE}, {FL_NEUTRINO, FL_FM_PLUCK, FL_COLLIDER, FL___},
+        {FL_DX_RHODES, FL_GLASS_PAD, FL_VELVET_EP, FL_PWM_STR}, {FL_STR_CLOUD, FL_SUNSET_PAD, FL_OOH_PAD, FL_WIND},
+        {FL_FAT_BASS, FL_SUB_BASS, FL_WOW_BASS, FL_ACID}, {FL_NEON_ARP, FL_ISOTOPE, FL_DEW_PLUCK, FL___}, {FL_K_JUNGLE, FL_K_HYPER, FL_K_ELECTRO, FL___}},
+    {   /* RNB (neo-soul): electric pianos, a voice or flute lead, soul choir pads, a round bass, a dusty kit */
+        {FL_VOX_LEAD, FL_TALKBOX, FL_FLUTE, FL_SOFT_FLUTE}, {FL_SOUL_OOH, FL_VIBES, FL_VIBRA_BAR, FL_HORNS},
+        {FL_RHODES, FL_VELVET_EP, FL_WURLI, FL_TINE_EP}, {FL_SOUL_OOH, FL_WARM_CHOIR, FL_SILK_STR, FL_VIBE_HAZE},
+        {FL_WOW_BASS, FL_ROUND_BASS, FL_BASS_GTR, FL_SUB_BASS}, {FL_MUTED_GTR, FL_KALIMBA, FL_NYLON_PICK, FL___}, {FL_K_LOFI, FL_K_BOOMBAP, FL_K_VINTAGE, FL___}},
+    {   /* AFRO (afrobeat): horns calling, organ / guitar answering, a funky bass, the AFRO kit */
+        {FL_HORNS, FL_BRASS_SECT, FL_BRASS, FL_SAW_LEAD}, {FL_BRASS_SECT, FL_HORNS, FL_MARIMBA, FL_FULL_ORGAN},
+        {FL_AFRO_KEYS, FL_MUTED_GTR, FL_ORGAN, FL_CLAV}, {FL_FULL_ORGAN, FL_SOFT_PAD, FL_STRINGS_A, FL_VOX_PAD},
+        {FL_BASS_GTR, FL_PLUCK_BASS, FL_WOW_BASS, FL___}, {FL_MUTED_GTR, FL_MARIMBA, FL_KALIMBA, FL_MBIRA}, {FL_K_AFRO, FL_K_AMAPIANO, FL_K_LATIN, FL_K_TRIBAL}},
+    {   /* SYNTHWV: saw leads, 80s keys and pads, a fat eighths bass, gated drums */
+        {FL_SAW_LEAD, FL_SYNC_LEAD, FL_HERO_BRASS, FL_RESO}, {FL_NEON_ARP, FL_PLUCK, FL_FM_PLUCK, FL___},
+        {FL_DX_RHODES, FL_PWM_STR, FL_M1_PIANO, FL_SINE_KEY}, {FL_SUNSET_PAD, FL_GLASS_PAD, FL_PWM_STR, FL_VOX_PAD},
+        {FL_FAT_BASS, FL_SQR_BASS, FL_FM_BASS, FL___}, {FL_ARP_LEAD, FL_NEON_ARP, FL_DEW_PLUCK, FL___}, {FL_K_SYNTHWV, FL_K_80S, FL_K_ELECTRO, FL___}},
+    {   /* CHIP: the LOFI engine's pulse and wave voices, chip bells, the CHIP kit */
+        {FL_PULSE_LD, FL_WAVE_LEAD, FL_STEP_LEAD, FL_ARP_8BIT}, {FL_CHIP_BELL, FL_PHOTON, FL_ARP_8BIT, FL___},
+        {FL_CHIP_CHOIR, FL_PLUCK, FL_SINE_KEY, FL_HARPSICHRD}, {FL_CHIP_CHOIR, FL_SOFT_PAD, FL_PWM_STR, FL___},
+        {FL_WAVE_BASS, FL_SQR_BASS, FL_FM_BASS, FL___}, {FL_ARP_8BIT, FL_CHIP_BELL, FL_PHOTON, FL_NEON_ARP}, {FL_K_CHIP, FL_K_ARCADE, FL_K_GLITCH, FL___}},
 };
 #undef FSND
 #undef FL___
@@ -329,6 +374,26 @@ static const feel_snd_t FEEL_PAL[12][FS_N][FEEL_PER] = {
 #undef FL_K_TRIBAL
 #undef FL_K_AMBIENT
 #undef FL_K_JAZZ
+#undef FL_CHIP_CHOIR
+#undef FL_ARP_8BIT
+#undef FL_STEP_LEAD
+#undef FL_GLASS_BELL
+#undef FL_BELL_TREE
+#undef FL_AFRO_KEYS
+#undef FL_PHOTON
+#undef FL_HARPSICHRD
+#undef FL_GLASS_HARP
+#undef FL_DREAM_CHR
+#undef FL_FROZEN
+#undef FL_K_ELECTRO
+#undef FL_K_JUNGLE
+#undef FL_K_AMAPIANO
+#undef FL_K_AFRO
+#undef FL_K_SYNTHWV
+#undef FL_K_CHIP
+#undef FL_K_ARCADE
+#undef FL_K_GLITCH
+#undef FL_K_HYPER
 
 static uint32_t feel_mix(uint32_t h)            /* murmur3's finaliser */
 {
@@ -357,7 +422,7 @@ static void feel_sounds(uint8_t *b, uint32_t style, uint32_t seed)
 {
     uint8_t used[PIECE_MAX_CH], ucat[PIECE_MAX_CH], urole[PIECE_MAX_CH];
     uint32_t nch = b[5], i, j, k, nu = 0;
-    if (style >= 12u) return;
+    if (style >= FEEL_NSTYLE) return;
     for (i = 0; i < nch && i < PIECE_MAX_CH; i++) {
         uint8_t *c = b + PIECE_HDR + i * PIECE_CHREC;
         uint32_t slot = feel_slot(c[0]), kit = slot == FS_KIT, h = feel_mix(seed ^ 0xFEE15u ^ (i + 1u) * 0x9E3779B9u);

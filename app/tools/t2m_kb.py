@@ -14,6 +14,7 @@ from pathlib import Path
 
 APP = Path(__file__).resolve().parents[1]
 DATA = APP / "studio/engine/crates/t2m-core/data"
+FM1 = APP / "tools/fm1_kb"                 # (US-79) the FM-1's own styles, grooves, progressions, modes: not text2midi's
 OUT = APP / "firmware/gen/t2m_kb.h"
 
 # ---------------------------------------------------------------------------------------------- RON (the subset used)
@@ -87,7 +88,7 @@ def ron(text):
 
 
 def load():
-    """{kind: {id: entry}}"""
+    """{kind: {id: entry}}: text2midi's knowledge base alone (what studio-cli knows)"""
     kb = {}
     for kind in ("styles", "grooves", "instruments", "progressions", "tonal", "tunings"):
         kb[kind] = {}
@@ -97,12 +98,28 @@ def load():
     return kb
 
 
+def load_all():
+    """(US-79) text2midi's knowledge base, then the FM-1's own entries (tools/fm1_kb/<kind>.ron) after each kind's:
+    text2midi's keep their places (indices), an FM-1 id never replaces one of text2midi's"""
+    kb = load()
+    for kind in ("styles", "grooves", "progressions", "tonal"):
+        f = FM1 / f"{kind}.ron"
+        for e in ron(f.read_text()) if f.exists() else []:
+            assert e["id"] not in kb[kind], e["id"]
+            e["fm1"] = True
+            kb[kind][e["id"]] = e
+    return kb
+
+
 # ----------------------------------------------------------------------------------------------------- the knobs
 # The 12 styles, in the order the FM-1's STYLE knob shows them, with their names on the screen (7 characters at most)
 STYLES = [("pop.generic", "POP"), ("rock.classic", "ROCK"), ("electronic.house", "HOUSE"),
           ("electronic.techno", "TECHNO"), ("hiphop.trap", "TRAP"), ("hiphop.boombap", "BOOMBAP"),
           ("hiphop.lofi", "LOFI"), ("funk.classic", "FUNK"), ("jazz.swing", "JAZZ"), ("reggae.roots", "REGGAE"),
           ("latin.bossa", "BOSSA"), ("cinematic.orchestral", "CINEMA")]
+# (US-79, decision 106) the FM-1's own styles, after text2midi's on the knob (then EMPTY): never in a brief for studio-cli
+FM1_STYLES = [("fm1.ambient", "AMBIENT"), ("fm1.dnb", "DNB"), ("fm1.rnb", "RNB"), ("fm1.afrobeat", "AFRO"),
+              ("fm1.synthwave", "SYNTHWV"), ("fm1.chiptune", "CHIP")]
 # COMPOSER's roles (piece.h ROLE_*) -> text2midi's (OTHER plays as a lead, its track named "other")
 ROLES = ["lead", "counter", "chords", "pad", "bass", "drums", "percussion", "arp", "drone", "fx", "other"]
 T2M_ROLE = {"other": "lead"}
@@ -122,16 +139,24 @@ def mood_of(kb, style):
 
 
 def system_for(kb, style, mood):
-    """the style's own mode in its own mood, else plain major / minor"""
+    """the style's own mode in its own mood, else plain major / minor; (US-79) an FM-1 style may name both"""
+    if "systems" in style:
+        return style["systems"][MOODS.index(mood)]
     if mood_of(kb, style) == mood:
         return style["system"]
     return "mode.major" if mood == "MAJ" else "mode.minor"
 
 
 def progression_for(kb, style, mood):
-    prog = style["progressions"][0]
-    first = kb["progressions"][prog]["roman"][0].lstrip("b#")
-    return prog if (first[0].islower()) == (mood == "MIN") else MOOD_PROG[mood]
+    """the style's progression when its tonic chord is the mood's, else the mood's axis; (US-79) an FM-1 style lists
+    one per mood: the first of the mood's (text2midi's list one: the same)"""
+    for prog in style["progressions"]:
+        first = kb["progressions"][prog]["roman"][0].lstrip("b#")
+        if (first[0].islower()) == (mood == "MIN"):
+            return prog
+        if not style.get("fm1"):
+            break
+    return MOOD_PROG[mood]
 
 
 def instrument_for(kb, style, role):
@@ -221,6 +246,8 @@ def band_of(e):
 
 
 def bass_family(groove):
+    if isinstance(groove, dict):                             # (US-79) an FM-1 groove names its own
+        return BASS_FAM.index(groove["bass"]) if groove.get("fm1") else bass_family(groove["id"])
     return {"groove.house": 4, "groove.techno": 4, "groove.trap": 0, "groove.lofi_swing": 0, "groove.boom_bap": 2,
             "groove.jazz_ride": 3, "groove.funk_16": 5, "groove.one_drop": 5, "groove.afrobeats": 5,
             "groove.bossa": 6}.get(groove, 1)
@@ -228,6 +255,8 @@ def bass_family(groove):
 
 def chord_family(groove):
     """Family::default_for a role other than pad and drone"""
+    if isinstance(groove, dict):                             # (US-79) an FM-1 groove names its own
+        return CHORD_FAM.index(groove["chords"]) if groove.get("fm1") else chord_family(groove["id"])
     if groove in ("groove.house", "groove.techno", "groove.one_drop"):
         return 1
     if groove in ("groove.funk_16", "groove.jazz_ride", "groove.bossa", "groove.afrobeats"):
@@ -256,6 +285,10 @@ def parse_roman(sym):
         seventh, suf = 11, suf[4:]
     elif suf.startswith("7"):
         seventh, suf = 10, suf[1:]
+    elif suf.startswith("maj9"):                             # (US-79, the FM-1's progressions) + the major ninth
+        seventh, added, suf = 11, [14], suf[4:]
+    elif suf.startswith("9"):
+        seventh, added, suf = 10, [14], suf[1:]
     assert suf == "" and "/" not in sym, sym
     iv = sorted([0, third, fifth] + ([seventh] if seventh is not None else []) + added)
     return degree, acc, iv
@@ -264,6 +297,8 @@ def parse_roman(sym):
 def piece_names(kb):
     names = []
     for g in kb["grooves"].values():
+        if g.get("fm1"):                                     # (US-79: the FM-1's grooves play only these pieces)
+            continue
         for p in g.get("patterns", []) + g.get("fills", []):
             for l in p["lanes"]:
                 if l["piece"] not in names:
@@ -288,18 +323,20 @@ def cstr(s):
 
 
 def tables(kb):
+    """kb: load_all()'s: text2midi's 12 styles, then the FM-1's (FM1_STYLES)"""
     import fm1c.sounds as snd
     out = ["/* SPDX-License-Identifier: GPL-3.0-only */",
            "/* generated by tools/t2m_kb.py from text2midi's knowledge base (app/studio/engine/crates/t2m-core/data):",
            " * do not edit. gen.c reads it: the 12 styles the FM-1's STYLE knob offers, their grooves, progressions,",
-           " * instruments and tonal systems, already looked up (US-65). */",
+           " * instruments and tonal systems, already looked up (US-65); (US-79) then the FM-1's own styles, grooves,",
+           " * progressions and modes (tools/fm1_kb), after text2midi's. */",
            "#ifndef T2M_KB_H", "#define T2M_KB_H", "#include <stdint.h>", ""]
     pieces = piece_names(kb)
     grooves = [g for g in kb["grooves"].values() if not g.get("cycles")]
     gix = {g["id"]: i for i, g in enumerate(grooves)}
     insts = list(kb["instruments"].values())
     iix = {i["id"]: n for n, i in enumerate(insts)}
-    systems = ["mode.major", "mode.minor", "mode.dorian"]
+    systems = ["mode.major", "mode.minor", "mode.dorian"] + [k for k, v in kb["tonal"].items() if v.get("fm1")]
     progs = list(kb["progressions"].values())
     pix = {p["id"]: n for n, p in enumerate(progs)}
     for s in systems:
@@ -312,6 +349,9 @@ def tables(kb):
     gl = []
     for g in grooves:
         assert tuple(g.get("meter", (4, 4))) == (4, 4) and not g.get("cycles"), g["id"]
+        for p in g.get("patterns", []) + g.get("fills", []):
+            for l in p["lanes"]:
+                assert len(l["hits"]) == g.get("steps", 16) and l["piece"] in pieces, (g["id"], l)
         p0, f0 = len(pats), len(fills)
         for p in g.get("patterns", []):
             pats.append((BAND.index(p["energy"]), len(lanes), len(p["lanes"])))
@@ -340,7 +380,7 @@ def tables(kb):
         tim = g.get("timing") or [0] * 16
         acc = g.get("accent") or [0] * 16
         out.append(f"    {{{g.get('steps', 16)}, {g.get('swing_steps', 2)}, {len(sw)}, {g.get('human_ticks', 8)}, {p0}, "
-                   f"{len(g.get('patterns', []))}, {f0}, {len(g.get('fills', []))}, {bass_family(g['id'])}, {chord_family(g['id'])},\n"
+                   f"{len(g.get('patterns', []))}, {f0}, {len(g.get('fills', []))}, {bass_family(g)}, {chord_family(g)},\n"
                    f"     {{{', '.join(str(p['bpm']) for p in sw) or 0}}}, {{{', '.join(str(p['ratio']) for p in sw) or 0}}},\n"
                    f"     {{{', '.join(map(str, tim))}}}, {{{', '.join(map(str, acc))}}}}},   /* {g['id']} */")
     out.append("};")
@@ -379,15 +419,16 @@ def tables(kb):
         st = kb["tonal"][s]["steps"]
         mask = sum(1 << x for x in st)
         sl.append(f"{{{{{', '.join(map(str, st))}}}, {SLOOP_MASKS.index(mask)}}}")
-    out.append("static const t2m_sys_t T2M_SYS[] = {" + ", ".join(sl) + "};   /* major, minor, dorian */")
+    out.append("static const t2m_sys_t T2M_SYS[] = {" + ", ".join(sl) + "};   /* " + ", ".join(s.split(".")[1] for s in systems) + " */")
     # styles
     forms = []
     out.append("typedef struct { const char *id; uint64_t scale; uint8_t bars, band, stabs, comping, transition; uint16_t roles; } t2m_form_t;")
     out.append("/* scale: expression's 0.55 + 0.45 * energy, the f64's bits; stabs / comping: 1 + round(density * 3), 2 + round(density * 5);"
                " roles: the t2m roles that play (bit per role), 0 = every part */")
     sty = []
-    for sid, screen in STYLES:
+    for sid, screen in STYLES + FM1_STYLES:
         st = kb["styles"][sid]
+        assert len(screen) <= 7 and len(st["form"]) <= 8, sid           # (gen.c G_MAXSEC; the screen's 7 letters)
         f0 = len(forms)
         for f in st["form"]:
             e, d = min(max(f["energy"], 0.0), 1.0), min(max(f["density"], 0.0), 1.0)
@@ -419,7 +460,9 @@ def tables(kb):
     out.append("typedef struct { uint8_t inst, pattern; int8_t shift; } t2m_pal_t;   /* pattern: the family / shape, 255 = the default */")
     out.append("typedef struct {\n    const char *name, *id;\n    uint16_t tmin, tmax, tdef;\n    uint8_t groove, lang, mood, sys[2], prog[2], form0, nform;\n"
                "    t2m_pal_t pal[11];                 /* by COMPOSER role (piece.h ROLE_*) */\n} t2m_style_t;")
-    out.append(f"#define T2M_NSTYLE {len(STYLES)}u")
+    out.append(f"#define T2M_NSTYLE {len(STYLES) + len(FM1_STYLES)}u")
+    out.append(f"#define T2M_NSTYLE_T2M {len(STYLES)}u                   /* (US-79) text2midi's own: 0 .. 11; the FM-1's after */")
+    out.append(f"#define T2M_NPROG_T2M {sum(1 for p in progs if not p.get('fm1'))}u                   /* text2midi's progressions: a brief's 1 .. 10 */")
     out.append("static const t2m_style_t T2M_STYLE[T2M_NSTYLE] = {")
     out += sty
     out.append("};")
@@ -432,7 +475,7 @@ if __name__ == "__main__" and len(sys.argv) > 1 and sys.argv[1] == "--brief":
     print(json.dumps(brief(load(), s, m, k, t, b, sys.argv[7].split(",")), indent=1))
 elif __name__ == "__main__":
     sys.path.insert(0, str(APP / "tools"))
-    text = tables(load())
+    text = tables(load_all())
     if "--check" in sys.argv:
         sys.exit(0 if OUT.exists() and OUT.read_text() == text else 1)
     OUT.write_text(text)

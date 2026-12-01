@@ -150,7 +150,7 @@ static void t65_4_hostile(void)
     static const struct { const char *what; uint32_t style, mood, key, tempo, bars, parts; uint8_t role0; } BAD[] = {
         {"0 parts", 0, 0, 0, 120, 16, 0, ROLE_LEAD}, {"9 parts", 0, 0, 0, 120, 16, 9, ROLE_LEAD},
         {"999 bars", 0, 0, 0, 120, 999, 4, ROLE_LEAD}, {"0 bars", 0, 0, 0, 120, 0, 4, ROLE_LEAD},
-        {"style 255", 255, 0, 0, 120, 16, 4, ROLE_LEAD}, {"style 12", 12, 0, 0, 120, 16, 4, ROLE_LEAD},
+        {"style 255", 255, 0, 0, 120, 16, 4, ROLE_LEAD}, {"style past the last", T2M_NSTYLE, 0, 0, 120, 16, 4, ROLE_LEAD},
         {"mood 2", 0, 2, 0, 120, 16, 4, ROLE_LEAD}, {"key 12", 0, 0, 12, 120, 16, 4, ROLE_LEAD},
         {"tempo 0", 0, 0, 0, 0, 16, 4, ROLE_LEAD}, {"tempo 999", 0, 0, 0, 999, 16, 4, ROLE_LEAD},
         {"role 11", 0, 0, 0, 120, 16, 4, ROLE_COUNT}, {"role 255", 0, 0, 0, 120, 16, 4, 255}};

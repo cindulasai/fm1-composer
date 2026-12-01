@@ -118,7 +118,7 @@ python3 -m http.server -d site 8000 # then open http://127.0.0.1:8000/
 | LIBRARY | SELECT | moves through the pieces, newest first, one at a time |
 | | ALGORITHM | moves a page (four pieces) at a time, stopping at the first and the last |
 | | PLAY | opens the piece and plays it |
-| | SAVE | NEW SONG: a set-up screen for an empty piece. KNOB1 the channels (1 to 8, default 4: DRUMS, BASS, CHORDS, LEAD), SELECT picks one, PRESETS its role (its sound: the role's own, changed in PLAYER as in any piece), KNOB2 the tempo (40 to 240 BPM, default 120), KNOB3 the length (1 to 64 bars, default 8). PLAY makes it, saved at once as `NEW 1` (`NEW 2`… when the name is taken), and opens it in PLAYER: fill it with STEPS, REC or EDIT. HOME cancels: nothing is made. A full library says `LIBRARY FULL` and makes nothing. KNOB4 is the STYLE: EMPTY (the above), or one of 12 styles to compose a song on the FM-1 (below): ALGORITHM then picks the key and mood (C MAJ … B MIN), PLAY composes it and GLO (SURPRISE) picks the style, key, mood and tempo too. SEQ: LOOP (the song plays round until stopped) or SONG (an intro, verses, choruses, a bridge and an outro with a build: it plays through once, rings out and stops), shown beside the length, kept with the style (US-76) |
+| | SAVE | NEW SONG: a set-up screen for an empty piece. KNOB1 the channels (1 to 8, default 4: DRUMS, BASS, CHORDS, LEAD), SELECT picks one, PRESETS its role (its sound: the role's own, changed in PLAYER as in any piece), KNOB2 the tempo (40 to 240 BPM, default 120), KNOB3 the length (1 to 64 bars, default 8). PLAY makes it, saved at once as `NEW 1` (`NEW 2`… when the name is taken), and opens it in PLAYER: fill it with STEPS, REC or EDIT. HOME cancels: nothing is made. A full library says `LIBRARY FULL` and makes nothing. KNOB4 is the STYLE: EMPTY (the above), or one of 18 styles to compose a song on the FM-1 (below): ALGORITHM then picks the key and mood (C MAJ … B MIN), PLAY composes it and GLO (SURPRISE) picks the style, key, mood and tempo too. SEQ: LOOP (the song plays round until stopped) or SONG (an intro, verses, choruses, a bridge and an outro with a build: it plays through once, rings out and stops), shown beside the length, kept with the style (US-76) |
 | | ARP | adds the selected piece to the **setlist** (up to 16; the same piece may come more than once): `SET 3: name` |
 | | SEQ | plays the setlist: each piece takes over at the end of the one before, with no gap (`SET 2/3 name`); the last plays once, then `SET DONE`. STOP, HOME or a piece pushed meanwhile ends it; SEQ again starts from the top. Kept across power-off; a piece deleted from the library leaves the set |
 | | GLO | clears the setlist (`SET CLEARED`) |
@@ -210,8 +210,8 @@ note sounding on from an earlier step dimmer, the cursor framed white. Under the
 
 **Composing on the FM-1.** NEW SONG can compose a whole song with no computer: press SAVE in LIBRARY, then PLAY,
 and a song plays (NEW SONG opens on the style you used last, POP the first time). Turn SELECT to another style (POP,
-ROCK, HOUSE, TECHNO, TRAP, BOOMBAP, LOFI, FUNK, JAZZ, REGGAE, BOSSA, CINEMA; its tempo and mood come with it; EMPTY,
-last, makes a blank grid to fill by hand), ALGORITHM to
+ROCK, HOUSE, TECHNO, TRAP, BOOMBAP, LOFI, FUNK, JAZZ, REGGAE, BOSSA, CINEMA, then the FM-1's own six: AMBIENT, DNB,
+RNB, AFRO, SYNTHWV, CHIP; its tempo and mood come with it; EMPTY, last, makes a blank grid to fill by hand), ALGORITHM to
 the key and mood, KNOB3 to the length (the screen shows it in bars and minutes at the tempo, `16 BARS  0:34`, up to
 64 bars), KNOB2 the tempo, KNOB1 the number of parts (up to 8; KNOB4 picks one, PRESETS sets its role), and press
 PLAY. Each control's name is on the screen beside what it sets. GLO (SURPRISE) picks the style, key, mood and tempo
@@ -240,7 +240,13 @@ large (`DENSITY 5/5`); once you stop turning, the FM-1 composes the song again w
 comes round to bar 1, without a stop (`firmware/src/gen.c` gen_morph, SPEC decision 104). Turn back to 3/5, 1/N, 1/8
 and the song you started with comes back, note for note. The
 composer is text2midi's own, ported to C (`firmware/src/gen.c`, SPEC decisions 93 and 97): for the same choices and seed
-it makes the same notes, byte for byte, as Studio does (`tools/tests/test_gen.py`). Then the FM-1 gives the song its
+it makes the same notes, byte for byte, as Studio does (`tools/tests/test_gen.py`). The last six styles are the FM-1's own, not text2midi's
+(US-79, SPEC decision 106; their data in `tools/fm1_kb`, composed by the same port): AMBIENT (72 BPM, lydian, bells
+over granular pads, drums only in its two BLOOM sections and soft), DNB (174 BPM two-step breakbeat, a rolling bass,
+liquid seventh chords), RNB (84 BPM neo-soul: swung sixteenths, a late snare, ninth chords on electric piano), AFRO
+(112 BPM afrobeat: a cowbell bell pattern, toms, horns calling and organ answering in CALL / ANSWER sections), SYNTHWV
+(104 BPM: driving eighth-note bass, gated drums with tom fills, arps) and CHIP (150 BPM: square leads, arpeggiated
+chords, the CHIP kit). Then the FM-1 gives the song its
 style's sounds and a human feel (`firmware/src/feel.c`, SPEC decision 101): each style has a small palette of sounds
 per part (LOFI: FELT PNO or VELVET EP chords, an MBIRA or BONE FLUTE lead, an UPRIGHT bass, the LO-FI kit; CINEMA:
 SILK STR, HERO BRASS, CLARINET, WARM CHOIR …), the seed picks from it (so every new song sounds a little different),

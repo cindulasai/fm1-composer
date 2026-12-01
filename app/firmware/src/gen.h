@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* US-65: the on-device composer. text2midi's composer (app/studio/engine/crates/t2m-compose) ported to C, with the
- * knowledge it reads for the 12 styles of the STYLE knob (firmware/gen/t2m_kb.h, made by tools/t2m_kb.py), then
+ * knowledge it reads for the 12 styles of the STYLE knob (US-79: and the FM-1's own 6 after them) (firmware/gen/t2m_kb.h, made by tools/t2m_kb.py), then
  * Studio's MIDI -> piece fitting (studio/src/fit.rs), so a song made here is the song Studio makes of the same brief:
  * the same notes, byte for byte, when it fits 32 KB (tools/tests/test_gen.py proves it against studio-cli).
  * No malloc, no float (the few f64 steps are done in integers, bit for bit), fixed buffers only. */
@@ -49,7 +49,7 @@ typedef struct {
 int gen_song_bars(const gen_opts_t *o, uint32_t seed, uint8_t *buf, uint32_t cap, uint32_t *bars_used);
 int gen_song(const gen_opts_t *o, uint32_t seed, uint8_t *buf, uint32_t cap);
 uint32_t gen_nstyles(void);
-const char *gen_style_name(uint32_t style);     /* "POP" .. "CINEMA"; 0 past the last */
+const char *gen_style_name(uint32_t style);     /* "POP" .. "CINEMA", (US-79) "AMBIENT" .. "CHIP"; 0 past the last */
 uint32_t gen_style_tempo(uint32_t style);       /* the style's own tempo (BPM) */
 uint32_t gen_style_mood(uint32_t style);        /* the style's own mood */
 uint32_t gen_style_sections(uint32_t style);    /* how many sections its form has (the fewest bars it plays) */
