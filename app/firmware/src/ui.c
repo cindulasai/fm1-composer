@@ -208,7 +208,7 @@ static void ui_splash(const char *ver)
  * small capitals at the right: the STYLE (SELECT), the key and mood (ALGORITHM), the length in bars and m:ss at this
  * tempo with LOOP (a composed piece plays in a loop); then the parts, two columns of four (KNOB4 picks, PRESETS sets
  * its role); EMPTY (the last style) says what it makes, `A BLANK GRID` */
-typedef struct { uint32_t n, sel, tempo_x10, bars, style, km; uint8_t role[PIECE_MAX_CH]; const char *status, *style_name; } ns_t;
+typedef struct { uint32_t n, sel, tempo_x10, bars, style, km, song; uint8_t role[PIECE_MAX_CH]; const char *status, *style_name; } ns_t;
 static const char *const NS_KEY[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
 static void ns_line(uint32_t y, const char *val, uint16_t c, const char *ctl)
 {
@@ -235,7 +235,12 @@ static void ui_newsong(uint32_t dirty, const ns_t *s)
         ui_fmt(b, sizeof b, "%u BAR%s  %u:%c%c", s->bars, s->bars == 1u ? "" : "S", secs / 60u, '0' + secs % 60u / 10u, '0' + secs % 10u);
         u_begin(0, 72, 240, 24, C_BG);
         u_text(10, 2, 160, &UI_M, b, C_TXT, 0);
-        if (s->style) u_pill(236 - text_w(&UI_S, "LOOP") - 14, 1, &UI_S, "LOOP", C_BG, C_ACC, C_ACC);
+        if (s->style) {                         /* (US-76) LOOP or SONG, SEQ sets it */
+            const char *f = s->song ? "SONG" : "LOOP";
+            int32_t px = 236 - text_w(&UI_S, f) - 14;
+            u_pill(px, 1, &UI_S, f, s->song ? C_ACC : C_BG, s->song ? C_INK : C_ACC, C_ACC);
+            u_text(px - text_w(&UI_XS, "SEQ") - 6, 5, text_w(&UI_XS, "SEQ"), &UI_XS, "SEQ", C_SUB, 0);
+        }
         u_end();
         for (i = 0; i < PIECE_MAX_CH; i++) {
             uint32_t x = i / 4u * NS_W + 4u;
@@ -433,7 +438,8 @@ typedef struct {
     const char *k3l, *k3v, *k4l, *k4v;          /* what KNOB 3 / 4 set now (the voice, or KEYS' scale and root) */
     const char *tag;                            /* (US-48) beside the name: "PLAY ONLY" (a streamed piece), or 0 */
     const char *hint;                           /* (US-67) right of the position: "ENV AGAIN" (a piece composed here), or 0 */
-    uint32_t loop;                              /* (US-70) a piece composed here, playing in a loop: the chip says LOOP */
+    uint32_t loop;                              /* (US-70) a piece composed here, playing in a loop: the chip says LOOP;
+                                                 * (US-76) 2: a SONG, played through once: SONG */
     const char *big;                            /* (US-71) in the position's place, large and amber: "NEW BASS", or 0 */
     const char *br;                             /* (US-72) turning a sound: "PADS 3/6", over the sound's name, in the
                                                  * knob bar's and the footer's place; or 0 */
@@ -476,7 +482,7 @@ static void ui_player(uint32_t dirty, const ui_player_t *p)
             if (w > room - text_w(&UI_S, b) && w <= room) b[0] = 0;
         }
         if (p->rec) u_head(p->rec == 1u ? "IN" : "REC", C_REC, C_TXT, p->name, b, p->playing ? 1 : 2);
-        else u_head(p->playing ? p->loop ? "LOOP" : "PLAY" : "STOP", p->playing ? C_ACC : C_LIFT, p->playing ? C_INK : C_SUB, p->name, b,
+        else u_head(p->playing ? p->loop == 2u ? "SONG" : p->loop ? "LOOP" : "PLAY" : "STOP", p->playing ? C_ACC : C_LIFT, p->playing ? C_INK : C_SUB, p->name, b,
                     p->playing ? 1 : 2);
     }
     if (dirty & (D_ALL | D_POS | D_SECT)) {

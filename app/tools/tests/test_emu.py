@@ -312,6 +312,21 @@ def test_71_8_the_real_firmware_glo_gives_a_part_a_new_take_said_large_still_hea
     assert rms(s, len(s) // 2 - 22050) > 300, "the song plays on"
 
 
+@emu_only
+def test_76_11_the_real_firmware_seq_then_play_composes_a_song_its_chip_says_song(tmp_path):
+    """US-76: on the CI-built firmware: SAVE, SEQ (SONG), PLAY composes a SONG (song.c's arc) that plays, heard on the
+    USB audio; the PLAYER's chip is drawn as host mode draws `SONG` (pixel for pixel: the chip's corner)"""
+    keys = "1600:SAVE,1650:SAVE^,1800:SEQ,1850:SEQ^,1900:PLAY,1950:PLAY^"
+    report, lcd, s = emu(tmp_path, 5000, keys=keys, wav=True)
+    assert rms(s, len(s) // 2 - 22050) > 300, "a composed SONG, heard"
+    p = tmp_path / "song.txt"
+    p.write_text("1600 btn 9\n1800 btn 11\n1900 btn 12\n5000 shot\n5100 end\n")
+    run_host(p)
+    ref = rgb565(APP / "build/host/song-5000.ppm")
+    box = [(y * 240 + x) * 3 for y in range(2, 22) for x in range(0, 56)]
+    assert all(lcd[i:i + 3] == ref[i:i + 3] for i in box), "the chip: SONG, as host mode draws it"
+
+
 def test_9_5_missing_emulator_or_firmware_is_a_visible_skip(tmp_path):
     sh = APP / "tests/emu_e2e.sh"
     r = subprocess.run(["sh", str(sh)], env={**os.environ, "FM1_LIVE": str(tmp_path / "none")}, capture_output=True, text=True)

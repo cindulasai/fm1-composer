@@ -118,7 +118,7 @@ python3 -m http.server -d site 8000 # then open http://127.0.0.1:8000/
 | LIBRARY | SELECT | moves through the pieces, newest first, one at a time |
 | | ALGORITHM | moves a page (four pieces) at a time, stopping at the first and the last |
 | | PLAY | opens the piece and plays it |
-| | SAVE | NEW SONG: a set-up screen for an empty piece. KNOB1 the channels (1 to 8, default 4: DRUMS, BASS, CHORDS, LEAD), SELECT picks one, PRESETS its role (its sound: the role's own, changed in PLAYER as in any piece), KNOB2 the tempo (40 to 240 BPM, default 120), KNOB3 the length (1 to 64 bars, default 8). PLAY makes it, saved at once as `NEW 1` (`NEW 2`… when the name is taken), and opens it in PLAYER: fill it with STEPS, REC or EDIT. HOME cancels: nothing is made. A full library says `LIBRARY FULL` and makes nothing. KNOB4 is the STYLE: EMPTY (the above), or one of 12 styles to compose a song on the FM-1 (below): ALGORITHM then picks the key and mood (C MAJ … B MIN), PLAY composes it and GLO (SURPRISE) picks the style, key, mood and tempo too |
+| | SAVE | NEW SONG: a set-up screen for an empty piece. KNOB1 the channels (1 to 8, default 4: DRUMS, BASS, CHORDS, LEAD), SELECT picks one, PRESETS its role (its sound: the role's own, changed in PLAYER as in any piece), KNOB2 the tempo (40 to 240 BPM, default 120), KNOB3 the length (1 to 64 bars, default 8). PLAY makes it, saved at once as `NEW 1` (`NEW 2`… when the name is taken), and opens it in PLAYER: fill it with STEPS, REC or EDIT. HOME cancels: nothing is made. A full library says `LIBRARY FULL` and makes nothing. KNOB4 is the STYLE: EMPTY (the above), or one of 12 styles to compose a song on the FM-1 (below): ALGORITHM then picks the key and mood (C MAJ … B MIN), PLAY composes it and GLO (SURPRISE) picks the style, key, mood and tempo too. SEQ: LOOP (the song plays round until stopped) or SONG (an intro, verses, choruses, a bridge and an outro with a build: it plays through once, rings out and stops), shown beside the length, kept with the style (US-76) |
 | | ARP | adds the selected piece to the **setlist** (up to 16; the same piece may come more than once): `SET 3: name` |
 | | SEQ | plays the setlist: each piece takes over at the end of the one before, with no gap (`SET 2/3 name`); the last plays once, then `SET DONE`. STOP, HOME or a piece pushed meanwhile ends it; SEQ again starts from the top. Kept across power-off; a piece deleted from the library leaves the set |
 | | GLO | clears the setlist (`SET CLEARED`) |
@@ -225,7 +225,14 @@ first press asks (`UNSAVED: ENV AGAIN FOR A NEW SONG`), ENV again makes it, any 
 the song but not one part? Pick it with KNOB1 and press GLO: only that part (the bass, the melody, the chords, the
 drums) gets a new take, every other part stays note for note, and the song plays on: the new take comes in when it
 loops back to bar 1 (`NEW BASS FROM BAR 1`, then `NEW BASS` large on the screen); press again for another. SAVE keeps
-it. The
+it. Want a song with a beginning and an end rather than a loop? Press SEQ on NEW SONG: the ring beside the length
+turns from `LOOP` to `SONG` (SEQ again: back), and the choice is kept for next time. A SONG is the same song with an
+energy arc over its sections (`firmware/src/song.c`): a sparse intro (no melody, drums on the beat), verses
+without the counter-melody, choruses a little louder with a short drum fill into each (and a crash, when the kit has
+one), a half-time bridge with the bass held, and an outro that fades and lets its last chord ring to the end. It
+plays through once (the chip says `SONG`), the last notes ring out, and it stops; GLO's new take of a part gets the
+same arc and comes in at once (a song never comes round to bar 1), ENV makes another SONG. Longer lengths (24 bars and
+up) give each section room to breathe. The
 composer is text2midi's own, ported to C (`firmware/src/gen.c`, SPEC decisions 93 and 97): for the same choices and seed
 it makes the same notes, byte for byte, as Studio does (`tools/tests/test_gen.py`). Then the FM-1 gives the song its
 style's sounds and a human feel (`firmware/src/feel.c`, SPEC decision 101): each style has a small palette of sounds

@@ -59,6 +59,7 @@ static void lv_apply(void);
 #include "edit.c"
 #include "gen.c"                                /* US-65: the composer (text2midi's, in C) */
 #include "feel.c"                               /* US-74: its style's sounds and a human feel */
+#include "song.c"                               /* US-76: SONG, an energy arc over its sections */
 #include "steps.c"
 static void lib_tidy_say(void);
 #define LIB_HOLD() player_playing()             /* (US-63) no tidying while music plays */
@@ -97,6 +98,7 @@ static void again(void);
  * for the piece's end (player_next_at_end); rg_big: till when PLAYER says rg_msg ("NEW BASS") large (pressed, heard) */
 static gen_opts_t gen_o;
 static uint32_t gen_seed, gen_bars, rg_take, rg_big;
+static uint32_t gen_form;                       /* (US-76) the piece composed here is a SONG: the arc, played once */
 static volatile uint32_t rg_wait;
 static char rg_msg[16], rg_say[40];
 static void regen(void);
@@ -555,6 +557,7 @@ static void piece_opened(uint32_t id)
     ed_tick = 0;
     rm_ask = 0;
     gen_made = ag_ask = 0;                      /* (US-67: set again by ns_generate when it composed this one) */
+    if (gen_form) { gen_form = 0; pl_loop = 1; pl_ring = 0; }   /* (US-76: a SONG's play-once went with it) */
     rg_cancel();                                /* (US-71: a new take of the piece before: gone with it) */
     br_forget();                                /* (US-72: the browser's places were that piece's) */
     pf = id != 0xFFFFFFFFu ? pref_find(id) : 0;
@@ -1200,10 +1203,11 @@ static uint32_t ns_min_bars(void) { return ns.style ? gen_style_sections(ns.styl
  * pieces composed (from 1, the number in a new piece's name); seed = fmix32(n + salt), a bijection, so no two counts
  * share a seed; salt is drawn once from the clock (the first piece ever). The count is reserved in flash 16 at a
  * time (blob 7: one write in 16 pieces); after a power cycle it resumes past the reserve, so none is used twice.
- * The same blob keeps the style last composed (NEW SONG opens on it; never on EMPTY; the first time ever POP) */
+ * The same blob keeps the style last composed (NEW SONG opens on it; never on EMPTY; the first time ever POP);
+ * (US-76) its bit 8: SONG was chosen (SEQ), else LOOP */
 #define GS_MAGIC 0x32534447u                    /* "GDS2" */
 #define GS_RESERVE 16u
-static struct { uint32_t magic, next, salt, last; } gs;   /* next: the first count not reserved; last: style + 1 */
+static struct { uint32_t magic, next, salt, last; } gs;   /* next: the first count not reserved; last: style + 1 (| 256: SONG) */
 static uint32_t gs_n;                           /* the next count; 0: not read from flash yet */
 static uint32_t gs_mix(uint32_t h)              /* murmur3's finaliser: a bijection of 32 bits */
 {
@@ -1219,10 +1223,10 @@ static void gs_load(void)
         gs.salt = gs_mix(fm1_ms * 2654435761u ^ gen_rs);
         gs.last = 0;
     }
-    if (gs.last > gen_nstyles()) gs.last = 0;
+    if ((gs.last & 255u) > gen_nstyles() || gs.last > 511u) gs.last = 0;
     gs_n = gs.next;
 }
-static uint32_t gs_take(uint32_t *n, uint32_t style)   /* (style: gen's + 1, kept as the last used) */
+static uint32_t gs_take(uint32_t *n, uint32_t style)   /* (style: gen's + 1, kept as the last used; | 256: SONG) */
 {
     gs_load();
     if (gs_n >= gs.next || gs.last != style) {
@@ -1240,7 +1244,8 @@ static void newsong_open(void)
     if (!ns.style) {                            /* (US-66: a style's set-up is kept, to compose again from it;
                                                  * US-70: never EMPTY at first: the style last composed, else POP) */
         gs_load();
-        ns.style = gs.last ? gs.last : 1u;
+        ns.style = gs.last & 255u ? gs.last & 255u : 1u;
+        ns.song = gs.last >> 8 & 1u;           /* (US-76: LOOP or SONG, as last composed) */
         ns.n = 4u; ns.sel = 0; ns.bars = 8u;    /* (8 bars a loop: US-70 sets the length) */
         ns.tempo_x10 = gen_style_tempo(ns.style - 1u) * 10u;
         ns.km = (ns.km & ~1u) | gen_style_mood(ns.style - 1u);
@@ -1309,7 +1314,7 @@ static void ns_generate(uint32_t how)
     long_nx_len = 0;
     if (pl_nx) player_next(0, 0, 0, 0);
     long_id = long_ids[long_at] = LONG_NONE;
-    seed = gs_take(&count, ns.style);                     /* (stopped: the flash write, one in 16, sounds nothing out) */
+    seed = gs_take(&count, ns.style | ns.song << 8);                    /* (stopped: the flash write, one in 16, sounds nothing out) */
     gen_vary(&o, seed);
     ui_fmt(ns_name, sizeof ns_name, "%s %u", gen_style_name(o.style), count);
     o.name = ns_name;
@@ -1318,6 +1323,7 @@ static void ns_generate(uint32_t how)
 #endif
     n = gen_song_bars(&o, seed, play_buf, sizeof play_buf, &bars);
     if (n > 0) feel_apply(play_buf, o.style, seed);   /* (US-74, decision 101: gen.c's piece, then the style's sounds, the feel) */
+    if (n > 0 && ns.song) { song_arc(play_buf, play_buf, seed, sizeof play_buf); n = (int)pc_u32(play_buf + 40); }   /* (US-76) */
     if (n < 0 || piece_check(play_buf, (uint32_t)n) || player_load(play_buf)) {
         edit_blank(play_buf, ns.n, ns.role, ns.tempo_x10, ns.bars * PIECE_PPQ * 4u, "NEW");   /* (play_buf was its
                                                  * scratch: an empty piece in the player; the library is untouched) */
@@ -1339,7 +1345,9 @@ static void ns_generate(uint32_t how)
     discard = 0;
     lv_unsaved = 0;
     scr = 1;
-    pl_loop = 1;                                /* (US-70) it plays in a loop until stopped */
+    gen_form = ns.song;
+    pl_loop = !ns.song;                         /* (US-70) it plays in a loop until stopped; (US-76) a SONG once, then STOP */
+    pl_ring = ns.song;
     player_play();
     bars = (pl_v.len_ticks + 4u * PIECE_PPQ - 1u) / (4u * PIECE_PPQ);   /* (the piece's: a score cut to fit is shorter) */
     want = ns.bars < ns_min_bars() ? ns_min_bars() : ns.bars;
@@ -1437,6 +1445,7 @@ static void regen(void)
         if (n == GEN_EEMPTY) continue;
         if (n < 0) break;
         feel_groove(x, gen_seed, len);          /* (US-74: felt as the song is, so "the very notes playing" compares) */
+        if (gen_form) song_arc(x, play_buf, gen_seed, cap);   /* (US-76: the song's arc on the take too) */
         cnt = pc_u32(x + PIECE_HDR + 8);
         eo = pc_u32(x + PIECE_HDR + 12);
         e = x + eo;
@@ -1471,7 +1480,7 @@ static void regen(void)
     ed_seal(x);
     if (piece_check(x, total)) { set_status("COULD NOT MAKE A NEW TAKE"); return; }
     ui_fmt(rg_msg, sizeof rg_msg, "NEW %s", ROLE_NAME[role[k] < ROLE_COUNT ? role[k] : ROLE_OTHER]);
-    if (!player_playing() || sloop) { rg_now(); return; }
+    if (!player_playing() || sloop || gen_form) { rg_now(); return; }   /* (US-76: a SONG never comes round: at once) */
     rg_big = (fm1_ms + 1500u) | 1u;
     rg_wait = 1;                                /* (before the arm: the switch reads it) */
     player_next_at_end(x, tempo_x10, mute, solo);
@@ -1515,6 +1524,11 @@ static void newsong_input(uint32_t pressed)
         int32_t k = ((int32_t)ns.km + d) % 24;
         ns.km = (uint32_t)(k < 0 ? k + 24 : k);
         dirty |= D_LIST;
+    }
+    if ((pressed & 1u << BTN_SEQ) && ns.style) {   /* (US-76) LOOP / SONG */
+        ns.song ^= 1u;
+        set_status(ns.song ? "SONG: PLAYS ONCE, THEN ENDS" : "LOOP: PLAYS ROUND TILL STOP");
+        dirty |= D_HEAD;
     }
     if (pressed & 1u << BTN_HOME) { scr = 0; dirty = D_ALL; status = ""; ns_ask = 0; return; }
     if ((pressed & 1u << BTN_GLO) || ((pressed & 1u << BTN_PLAY) && ns.style)) { ns_generate(pressed & 1u << BTN_PLAY ? NS_PLAY : NS_GLO); return; }
@@ -1833,7 +1847,7 @@ static void app_main(void)
                 ui_player_t p = {title, status, pl_v.nch, sel, mute, solo, tempo_x10, player_pos(), role, snd,
                                  &pl_v, player_section(), player_queued(), sloop, rc.mode, player_playing(), k3l, k3, k4l, k4,
                                  long_id != LONG_NONE ? "PLAY ONLY" : 0, gen_made && !lk.on ? "ENV AGAIN" : 0,
-                                 gen_made && pl_loop, rg_big ? rg_msg : 0, br_big ? br_cat : 0};
+                                 gen_made ? pl_loop ? 1u : gen_form ? 2u : 0u : 0u, rg_big ? rg_msg : 0, br_big ? br_cat : 0};
                 ui_player(dirty, &p);
             }
             idle_ok = 0;

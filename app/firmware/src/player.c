@@ -104,6 +104,7 @@ static const uint8_t *pl_piece;                /* the bytes player_load() was gi
 static uint32_t pl_mute_on, pl_solo_on;         /* what the interrupt last applied */
 /* the main loop writes these; the interrupt reads them */
 static volatile uint32_t pl_want_run, pl_tempo, pl_mute, pl_solo, pl_loop = 1, pl_start;
+static volatile uint32_t pl_ring;                /* (US-76) a piece played once ends with its notes let go, ringing out: no hush */
 static volatile uint32_t pl_pos;                /* the interrupt writes: the current tick */
 static volatile uint32_t pl_state;              /* the interrupt writes: 1 playing, 0 stopped */
 /* sections: the cursors at each one's start (24 x 8 x 12 B = 2.3 KB on the chip), the one playing */
@@ -751,7 +752,7 @@ static void player_tick(uint32_t nframes)
             pl_rewind(!pl_v.nsect && pl_loop);
             pl_acc = acc;
             if (!pl_loop) {
-                PL_HUSH();
+                if (!pl_ring) PL_HUSH();
                 if (pl_mo_on) { PL_MIDI(0xFCu, 0u, 0u); pl_mo_all(); }
                 pl_want_run = 0;
                 pl_running = 0;
