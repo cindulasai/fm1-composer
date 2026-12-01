@@ -78,7 +78,7 @@
 | US-76 | Song mode | 29 | done-self | 0 |
 | US-77 | Morph while playing | 30 | done-self | 0 |
 | US-78 | Macro labels + Studio SWEET 2 preview | 31 | done-self | 0 |
-| US-79 | New styles | 32 | proven | 0 |
+| US-79 | New styles | 32 | done-self | 0 |
 
 ## Impediments
 - US-14, US-15: done-self: v3 Adversary FAILs were on criteria replaced by v4 (US-16, US-17, done); their remaining criteria (14.4 key file, 14.5 server, 15.5 emulator pin) were not re-reviewed fresh
