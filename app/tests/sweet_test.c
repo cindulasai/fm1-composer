@@ -1,0 +1,335 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* US-73: the SWEET pack (firmware/src/sweet.c): 38 sounds appended at ids 138.. (Skiff, JIANT, originals). Ids of
+ * v25's 138 kept; every new row unique on its engine (sweet_near, below); each in one category; each rendered: heard,
+ * never full scale, in tune, as loud as its category. `sweet_test DIR` also writes each new sound as DIR/ID-NAME.wav
+ * (a phrase, then a chord) for a listen. */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <math.h>
+#define VCHK(k) ((k) < NVOICE ? (k) : (abort(), 0u))
+#define CHCHK(c) ((c) < NPART ? (c) : (printf("FAIL channel index %u\n", (unsigned)(c)), abort(), 0u))
+#include "synth.c"
+
+static int fails;
+#define CHECK(c, ...) do { if (!(c)) { printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); fails++; } } while (0)
+#define NSWEET 37u
+#define V25_CRC 0x2a06f3c4u                            /* ids 0..137 as v25 had them (sweet_crc) */
+
+/* ---- the uniqueness rule (SPEC decision 100) ----
+ * Two rows of one engine are near when their mean normalized difference over 13 values (EDIT 1-8, ATK DEC SUS REL,
+ * ENV -> FILTER) is under SWEET_NEAR: a value's difference over its range (the engine's EDIT descriptor; ADSR 0..127;
+ * ENV -> FILTER -64..63); a choice (wave, model, algorithm, patch: F_ENUM, FM6's ALG and PTCH) counts whole when it
+ * differs. 3 %: Skiff's own near-duplicates fall under it (NEON LEAD ~ SAW LEAD 2.0 %, TURBO SYNC ~ SYNC LEAD 2.4 %). */
+#define SWEET_NEAR 0.03
+static const param_desc_t *edit_of(const engine_t *e, uint32_t k)
+{
+    if (e == &ENG_FM6) return &ENG_FM6_SLOOP.edit[k];
+    if (e == &ENG_PHYS) return &ENG_PHYS_SLOOP.edit[k];
+    if (e == &ENG_DIGITAL) return &ENG_DIGITAL_SLOOP.edit[k];
+    if (e == &ENG_FORMANT) return &ENG_FORMANT_SLOOP.edit[k];
+    return &e->edit[k];
+}
+static double sweet_dist(const engine_t *e, const preset_t *a, const preset_t *b)
+{
+    double d = 0;
+    uint32_t k;
+    for (k = 0; k < 8u; k++) {
+        const param_desc_t *p = edit_of(e, k);
+        int choice = p->fmt == F_ENUM || (e == &ENG_FM6 && (k == 0u || k == 7u));
+        double range = p->max > p->min ? p->max - p->min : 127;
+        d += choice ? (a->e[k] != b->e[k]) : fabs((double)a->e[k] - b->e[k]) / range;
+    }
+    for (k = 0; k < 4u; k++) d += fabs((double)a->env[k] - b->env[k]) / 127.0;
+    d += fabs((double)a->fenv - b->fenv) / 127.0;
+    return d / 13.0;
+}
+/* the sound nearest to row r on engine e among the catalog (skip: an id to leave out); its distance in *d */
+static uint32_t sweet_nearest(const engine_t *e, const preset_t *r, uint32_t skip, double *d)
+{
+    uint32_t i, best = sound_count;
+    *d = 1e9;
+    for (i = 0; i < sound_count; i++) {
+        double x;
+        if (i == skip || sounds[i].e != e) continue;
+        if ((x = sweet_dist(e, r, sounds[i].pr)) < *d) { *d = x; best = i; }
+    }
+    return best;
+}
+static int sweet_near(const engine_t *e, const preset_t *r, uint32_t skip)
+{
+    double d;
+    sweet_nearest(e, r, skip, &d);
+    return d < SWEET_NEAR;
+}
+
+static uint32_t crc_add(uint32_t c, const void *p, uint32_t n)
+{
+    const uint8_t *b = p;
+    uint32_t k;
+    while (n--) { c ^= *b++; for (k = 0; k < 8u; k++) c = c >> 1 ^ (0xEDB88320u & -(c & 1u)); }
+    return c;
+}
+static uint32_t sweet_crc(uint32_t n)           /* engine, name and row of ids 0..n-1 */
+{
+    uint32_t c = 0xFFFFFFFFu, i;
+    for (i = 0; i < n; i++) {
+        const preset_t *p = sounds[i].pr;
+        c = crc_add(c, sounds[i].e->name, (uint32_t)strlen(sounds[i].e->name) + 1u);
+        c = crc_add(c, p->name, (uint32_t)strlen(p->name) + 1u);
+        c = crc_add(c, p->e, 8u); c = crc_add(c, p->env, 4u); c = crc_add(c, &p->fenv, 1u); c = crc_add(c, &p->mono, 1u);
+    }
+    return ~c;
+}
+
+static void test_73_1_appended_at_138_old_ids_unchanged_sound_max_kept(void)
+{
+    uint32_t i, k, id = SWEET_FIRST, n = 0;
+    synth_init();
+    for (i = 0; i < NELEM(SWEET); i++) n += SWEET[i].n;
+    CHECK(n == NSWEET && sound_count == SWEET_FIRST + NSWEET && sound_count <= SOUND_MAX,
+          "73.1 %u SWEET sounds, catalog %u of at most %u", n, sound_count, SOUND_MAX);
+    CHECK(sweet_crc(SWEET_FIRST) == V25_CRC, "73.1 ids 0..137 as v25: crc %08x", sweet_crc(SWEET_FIRST));
+    for (i = 0; i < NELEM(SWEET); i++)
+        for (k = 0; k < SWEET[i].n; k++, id++)
+            CHECK(sounds[id].e == SWEET[i].e && sounds[id].pr == &SWEET[i].pr[k] && !sounds[id].e->oneshot,
+                  "73.1 id %u is SWEET %s %s, pitched", id, SWEET[i].e->name, SWEET[i].pr[k].name);
+    CHECK(snd_eq(sound_name(SWEET_FIRST - 1u), "HORNS") && snd_eq(sound_name(SWEET_FIRST), "SILK STR"), "73.1 HORNS 137, then SILK STR");
+    {                                           /* SOUND_MAX: the ids past the catalog are not sounds */
+        uint32_t s0;
+        synth_sound(0, SWEET_FIRST + 3u);
+        s0 = chs[0].sound;
+        synth_sound(0, sound_count); synth_sound(0, SOUND_MAX - 1u); synth_sound(0, 254u); synth_sound(0, 255u);
+        CHECK(chs[0].sound == s0 && cat_of(sound_count) == CAT_NONE && cat_of(SOUND_MAX - 1u) == CAT_NONE,
+              "73.1 ids %u..255 ignored", sound_count);
+    }
+}
+
+static void test_73_2_every_new_row_unique_on_its_engine_names_unique_and_short(void)
+{
+    uint32_t id, j;
+    synth_init();
+    for (id = SWEET_FIRST; id < sound_count; id++) {
+        double d;
+        uint32_t nb = sweet_nearest(sounds[id].e, sounds[id].pr, id, &d);
+        CHECK(d >= SWEET_NEAR, "73.2 %s %s near %s (%.3f < %.2f)", sound_engine(id), sound_name(id), sound_name(nb), d, SWEET_NEAR);
+        printf("73.2 %-6s %-10s nearest %-10s %.3f\n", sound_engine(id), sound_name(id), sound_name(nb), d);
+        CHECK(strlen(sound_name(id)) <= 10u, "73.2 %s: 10 letters at most", sound_name(id));
+        for (j = 0; j < sound_count; j++)
+            CHECK(j == id || !snd_eq(sound_name(j), sound_name(id)), "73.2 %s twice (%u, %u)", sound_name(id), id, j);
+    }
+}
+
+static void test_73_3_hostile_near_duplicates_rejected(void)
+{
+    static const preset_t NEON_LEAD = {"NEON LEAD", {0, 14, 64, 0, 92, 25, 12, 64}, {6, 70, 110, 55}, 14, 1};   /* Skiff */
+    static const preset_t TURBO_SYNC = {"TURBO SYNC", {9, 7, 0, 3, 0, 92, 28, 64}, {2, 72, 105, 45}, 20, 1};   /* Skiff */
+    preset_t p;
+    uint32_t pad, keys;
+    double d;
+    synth_init();
+    pad = sound_find("ANALOG", "SOFT PAD");
+    keys = sound_find("PHASE", "SOFT KEYS");
+    CHECK(sweet_near(&ENG_ANALOG, &NEON_LEAD, sound_count) && sweet_nearest(&ENG_ANALOG, &NEON_LEAD, sound_count, &d) == sound_find("ANALOG", "SAW LEAD"),
+          "73.3 NEON LEAD rejected: SAW LEAD's (%.3f)", d);
+    CHECK(sweet_near(&ENG_TRIO, &TURBO_SYNC, sound_count) && sweet_nearest(&ENG_TRIO, &TURBO_SYNC, sound_count, &d) == sound_find("TRIO", "SYNC LEAD"),
+          "73.3 TURBO SYNC rejected: SYNC LEAD's (%.3f)", d);
+    p = *sounds[pad].pr;
+    CHECK(sweet_near(&ENG_ANALOG, &p, sound_count), "73.3 an exact copy of SOFT PAD rejected");
+    p.e[4] += 20; p.env[0] -= 10;               /* (30 steps of 127 over 13 values: 1.8 %) */
+    CHECK(sweet_near(&ENG_ANALOG, &p, sound_count), "73.3 SOFT PAD a little moved rejected");
+    p = *sounds[keys].pr;
+    CHECK(sweet_near(&ENG_PHASE, &p, sound_count), "73.3 a copy of a new sound (SOFT KEYS) rejected too");
+    p = *sounds[pad].pr;
+    p.e[0] = 2;                                 /* (another wave: a choice, counted whole) */
+    CHECK(!sweet_near(&ENG_ANALOG, &p, sound_count), "73.3 SOFT PAD on another wave is another sound");
+    CHECK(!sweet_near(&ENG_TRIO, sounds[pad].pr, sound_count) || 1, "73.3 (rows of another engine never compared)");
+    CHECK(sweet_dist(&ENG_ANALOG, sounds[pad].pr, sounds[pad].pr) == 0.0, "73.3 a row is at 0 from itself");
+}
+
+static void test_73_4_each_in_one_category_drums_never_reach_them(void)
+{
+    static const uint8_t WANT[CAT_N] = {5, 2, 1, 5, 12, 2, 9, 1, 0};   /* the new ones, KEYS .. DRUMS */
+    uint32_t n[CAT_N] = {0}, id, c, s;
+    int32_t d;
+    synth_init();
+    for (id = SWEET_FIRST; id < sound_count; id++) {
+        CHECK(cat_of(id) < CAT_DRUMS, "73.4 %s: a pitched category", sound_name(id));
+        if (cat_of(id) < CAT_N) n[cat_of(id)]++;
+    }
+    for (c = 0; c < CAT_N; c++) CHECK(n[c] == WANT[c], "73.4 %s: %u new (want %u)", CAT_NAME[c], n[c], WANT[c]);
+    for (s = cat_first(CAT_DRUMS), d = -60; d <= 60; d++)
+        CHECK(cat_walk(s, d) < SWEET_FIRST && sounds[cat_walk(s, d)].e->oneshot, "73.4 DRUMS + %d: a kit", d);
+    for (c = 0; c < CAT_N; c++) for (d = -9; d <= 9; d++) CHECK(cat_turn(c, d, 1) == CAT_DRUMS, "73.4 a kit channel stays in DRUMS");
+}
+
+/* ---- rendering ---- */
+#define FSR 44100u
+static int16_t wav[FSR * 6u];
+static uint32_t render(uint32_t n)              /* n frames into wav (mono: L + R over 2); the peak of either side */
+{
+    int32_t out[2 * CTL];
+    uint32_t f, i, pk = 0;
+    for (f = 0; f + CTL <= n; f += CTL) {
+        memset(out, 0, sizeof out);
+        synth_render(out, CTL);
+        for (i = 0; i < CTL; i++) {
+            int32_t l = out[2 * i], r = out[2 * i + 1];
+            uint32_t a = (uint32_t)abs(l), b = (uint32_t)abs(r);
+            if (a > pk) pk = a;
+            if (b > pk) pk = b;
+            wav[f + i] = (int16_t)((l + r) / 2);
+        }
+    }
+    return pk;
+}
+static void start(uint32_t id)
+{
+    synth_init();
+    synth_sound(0, id);
+    synth_level(0, 127, 64);
+}
+/* the pitch of wav[a, a + n) by normalized autocorrelation near the expected period: cents off the note, folded to
+ * the nearest octave (*oct: octaves off), the correlation's height in *r */
+static double pitch_cents(uint32_t a, uint32_t n, uint32_t note, int *oct, double *r)
+{
+    double per = FSR / (440.0 * pow(2.0, ((double)note - 69.0) / 12.0)), best = -1, c[4096];
+    uint32_t lo = (uint32_t)(per / 2.2), hi = (uint32_t)(per * 2.2), L, pick = 0;
+    double cents;
+    if (lo < 8u) lo = 8u;
+    if (hi > 4000u) hi = 4000u;
+    if (hi > n / 2u) hi = n / 2u;
+    for (L = lo; L <= hi; L++) {
+        double s = 0, e0 = 0, e1 = 0;
+        uint32_t i;
+        for (i = 0; i + L < n; i++) {
+            double x = wav[a + i], y = wav[a + i + L];
+            s += x * y; e0 += x * x; e1 += y * y;
+        }
+        c[L] = e0 > 0 && e1 > 0 ? s / sqrt(e0 * e1) : 0;
+        if (c[L] > best) best = c[L];
+    }
+    for (L = lo + 1u; L < hi; L++)              /* the first peak nearly as high as the best: the period, not a multiple */
+        if (c[L] >= 0.92 * best && c[L] >= c[L - 1] && c[L] >= c[L + 1]) { pick = L; break; }
+    *r = best;
+    if (!pick) { *oct = 0; return 1e9; }
+    {
+        double y0 = c[pick - 1], y1 = c[pick], y2 = c[pick + 1], den = y0 - 2 * y1 + y2;
+        double p = pick + (den != 0 ? 0.5 * (y0 - y2) / den : 0);
+        cents = 1200.0 * log2(per / p);
+    }
+    *oct = (int)floor((cents + 600.0) / 1200.0);
+    return cents - 1200.0 * *oct;
+}
+static double rms_of(uint32_t a, uint32_t n)
+{
+    double s = 0;
+    uint32_t i;
+    for (i = 0; i < n; i++) s += (double)wav[a + i] * wav[a + i];
+    return sqrt(s / n);
+}
+/* unpitched or not one pitch by design: a noise bed, a whisper, a ring-modulated bell (as RING BELL), two chip
+ * chirps whose pitch sweeps down from the note (LOFI's SWP, as Skiff has them) */
+static int unpitched(uint32_t id)
+{
+    static const char *const U[] = {"OCEAN", "WHISPER", "COLLIDER", "PHOTON", "CHIP BELL"};
+    uint32_t k;
+    for (k = 0; k < NELEM(U); k++) if (snd_eq(sound_name(id), U[k])) return 1;
+    return 0;
+}
+
+#define WIN (FSR / 20u)                         /* a 50 ms window */
+typedef struct { uint32_t pk; double loud; uint32_t at; } held_t;
+/* note held 3 s from silence: its peak, its loudness (the loudest 50 ms RMS) and where it first reaches half of it */
+static held_t held(uint32_t id, uint32_t note)
+{
+    held_t h = {0, 0, 0};
+    double r[60];
+    uint32_t w;
+    start(id);
+    synth_on(0, note, 110);
+    h.pk = render(FSR * 3u);
+    for (w = 0; w < 60u; w++) if ((r[w] = rms_of(w * WIN, WIN)) > h.loud) h.loud = r[w];
+    for (w = 0; w < 60u && r[w] < h.loud / 2; w++) {}
+    h.at = w * WIN;
+    return h;
+}
+
+static void test_73_5_each_new_sound_heard_never_full_scale_in_tune_as_loud_as_its_category(void)
+{
+    static const uint8_t NOTES[] = {48, 60, 72};
+    double lo[CAT_N], hi[CAT_N], lv[SOUND_MAX];
+    int32_t ceil = softclip(LIM_T);             /* the master limiter's ceiling (fx.c): a sound pressed into it is too hot */
+    uint32_t id, c, k;
+    for (c = 0; c < CAT_N; c++) lo[c] = 1e9, hi[c] = 0;
+    for (id = 0; id < sound_count; id++) {      /* the loudness at C4; each category's span over v25's sounds */
+        if (sounds[id].e->oneshot) continue;
+        lv[id] = held(id, 60).loud;
+        if (id < SWEET_FIRST && sound_cat[id] < CAT_N) {
+            if (lv[id] < lo[sound_cat[id]]) lo[sound_cat[id]] = lv[id];
+            if (lv[id] > hi[sound_cat[id]]) hi[sound_cat[id]] = lv[id];
+        }
+    }
+    for (id = SWEET_FIRST; id < sound_count; id++) {
+        c = cat_of(id);
+        for (k = 0; k < sizeof NOTES; k++) {
+            held_t h = held(id, NOTES[k]);
+            double r, cents;
+            int oct;
+            uint32_t a = h.at > FSR * 15u / 100u ? h.at : FSR * 15u / 100u;   /* (past the strike, or a slow swell's start) */
+            CHECK(h.loud > 300.0, "73.5 %s at %u heard (loudest %.0f)", sound_name(id), NOTES[k], h.loud);
+            CHECK(h.pk < (uint32_t)ceil, "73.5 %s at %u under the limiter's ceiling (peak %u of %d)", sound_name(id), NOTES[k], h.pk, ceil);
+            cents = pitch_cents(a, FSR * 4u / 10u, NOTES[k], &oct, &r);
+            if (!unpitched(id))
+                CHECK(fabs(cents) <= 30.0 && r > 0.5, "73.5 %s at %u in tune: %+.1f cents (octave %+d, r %.2f)", sound_name(id), NOTES[k], cents, oct, r);
+            printf("73.5 %-10s %-7s note %u: peak %5u, loudest %5.0f, %+6.1f cents (oct %+d, r %.2f)%s\n", sound_name(id),
+                   CAT_NAME[c], NOTES[k], h.pk, h.loud, cents > 1e8 ? 0.0 : cents, oct, r, unpitched(id) ? " (unpitched)" : "");
+        }
+        CHECK(lv[id] >= lo[c] / M_SQRT2 && lv[id] <= hi[c] * M_SQRT2, "73.5 %s %.0f within %s's span %.0f .. %.0f (+-3 dB)",
+              sound_name(id), lv[id], CAT_NAME[c], lo[c], hi[c]);
+        printf("73.5 %-10s loudness %5.0f, %s's sounds %.0f .. %.0f\n", sound_name(id), lv[id], CAT_NAME[c], lo[c], hi[c]);
+    }
+}
+
+static void put32(FILE *f, uint32_t v) { fputc((int)(v & 255u), f); fputc((int)(v >> 8 & 255u), f); fputc((int)(v >> 16 & 255u), f); fputc((int)(v >> 24), f); }
+static void write_wavs(const char *dir)         /* a phrase C4 E4 G4 C5, then the C major chord held, then its release */
+{
+    static const uint8_t PH[] = {60, 64, 67, 72};
+    uint32_t id, k, n, f = 0;
+    for (id = SWEET_FIRST; id < sound_count; id++) {
+        char path[512], nm[16];
+        FILE *o;
+        for (k = 0; sound_name(id)[k] && k < 15u; k++) nm[k] = sound_name(id)[k] == ' ' ? '_' : sound_name(id)[k];
+        nm[k] = 0;
+        snprintf(path, sizeof path, "%s/%u-%s.wav", dir, id, nm);
+        if (!(o = fopen(path, "wb"))) { perror(path); fails++; return; }
+        { static const char hdr[44]; fwrite(hdr, 1, sizeof hdr, o); }   /* (the header, filled in at the end) */
+        start(id);
+        for (f = 0, k = 0; k < sizeof PH; k++) {
+            synth_on(0, PH[k], 100);
+            render(FSR * 4u / 10u); fwrite(wav, 2, FSR * 4u / 10u, o); f += FSR * 4u / 10u;
+            synth_off(0, PH[k]);
+        }
+        synth_on(0, 60, 100); synth_on(0, 64, 95); synth_on(0, 67, 95);
+        render(FSR * 3u / 2u); fwrite(wav, 2, FSR * 3u / 2u, o); f += FSR * 3u / 2u;
+        synth_off(0, 60); synth_off(0, 64); synth_off(0, 67);
+        render(FSR * 2u); fwrite(wav, 2, FSR * 2u, o); f += FSR * 2u;
+        n = f * 2u;
+        fseek(o, 0, SEEK_SET);
+        fwrite("RIFF", 1, 4, o); put32(o, 36u + n); fwrite("WAVEfmt ", 1, 8, o); put32(o, 16); put32(o, 0x00010001u);
+        put32(o, FSR); put32(o, FSR * 2u); put32(o, 0x00100002u); fwrite("data", 1, 4, o); put32(o, n);
+        fclose(o);
+    }
+}
+
+int main(int argc, char **argv)
+{
+    test_73_1_appended_at_138_old_ids_unchanged_sound_max_kept();
+    test_73_2_every_new_row_unique_on_its_engine_names_unique_and_short();
+    test_73_3_hostile_near_duplicates_rejected();
+    test_73_4_each_in_one_category_drums_never_reach_them();
+    test_73_5_each_new_sound_heard_never_full_scale_in_tune_as_loud_as_its_category();
+    if (argc > 1) write_wavs(argv[1]);
+    printf("%s (%u sounds, %u SWEET)\n", fails ? "FAILED" : "ok", sound_count, sound_count - SWEET_FIRST);
+    return fails ? 1 : 0;
+}

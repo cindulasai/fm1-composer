@@ -1,0 +1,101 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* sweet.c: (US-73, SPEC decision 100) the SWEET pack: 37 more sounds on the engines COMPOSER already has, as preset
+ * rows only (no engine code). 24 from Skiff by illuminus5 (GPL-3.0), 3 from JIANT by Juan Ignacio Antonucci
+ * (GPL-3.0), both built on Felucca (Leo Kuroshita, Hügelton Instruments); 10 original (fm1-composer). Each row: source,
+ * file, original name and what changed in firmware/SWEET-PROVENANCE.md.
+ *
+ * What a row keeps: EDIT 1-8 (e[]), the ADSR, ENV -> FILTER and MONO, as the source has them (the engines' EDIT
+ * parameters are the same, in the same order, in all three repos). Dropped (COMPOSER does not play them): the FX
+ * sends and the pattern hint (the piece's effects are its own), Skiff's `more[]` (LFO, glide, ENV -> PITCH) and type
+ * tag, JIANT's tag bits in MONO and its `xp` (VOICE words).
+ *
+ * Included by synth.c after the engines: the rows are COMPOSER's preset_t, const, in flash (not SLOOP's tables,
+ * which sloop_presets_init copies into RAM). synth.c's sounds_init appends them after every engine's own presets, in
+ * SWEET[] order: their ids start at 138 and no older id moves (a saved piece keeps its sounds). A sound here plays its
+ * engine as any other (sounds[].e is the engine itself: the FM6 / PHYS pool, the voice caps, UNISON's spread). */
+
+static const preset_t SW_ANALOG[] = {
+    /* Skiff firmware/src/eng_analog.c */
+    {"SILK STR", {4, 6, 64, 0, 92, 8, 0, 48}, {48, 90, 118, 72}, 6, 0},   /* STRINGS */
+    {"SUNSET PAD", {4, 9, 55, 0, 74, 15, 0, 48}, {78, 90, 115, 92}, 10, 0},
+    {"DARK STRS", {1, 4, 64, 6, 40, 34, 22, 40}, {100, 90, 120, 105}, 10, 0},   /* DARK STRINGS */
+    {"BONE FLUTE", {2, 3, 30, 22, 84, 15, 0, 64}, {56, 80, 110, 64}, 6, 1},
+    {"HERO BRASS", {0, 16, 64, 0, 50, 18, 8, 56}, {50, 75, 95, 55}, 44, 0},
+    {"WAR HORN", {0, 5, 64, 4, 42, 12, 20, 64}, {72, 80, 110, 80}, 30, 1},
+    /* original (fm1-composer): a breathy pan pipe, two sines a hair apart over a little filtered noise (the chiff) */
+    {"PAN PIPE", {3, 4, 64, 26, 74, 8, 0, 48}, {14, 70, 104, 40}, 14, 0},
+};
+static const preset_t SW_PHASE[] = {
+    /* Skiff firmware/src/eng_phase.c */
+    {"SOFT KEYS", {3, 0, 30, 60, 6, 0, 0, 0}, {0, 85, 30, 60}, 0, 0},
+    {"NEUTRINO", {3, 0, 20, 70, 0, 0, 0, 0}, {0, 80, 0, 75}, 0, 0},
+    /* original (fm1-composer): a round lullaby bell, a resonant triangle ringing a double sine, a slow decay */
+    {"LULLABY", {6, 4, 30, 70, 0, 1, 0, 0}, {0, 95, 0, 85}, 0, 0},
+};
+static const preset_t SW_TRIO[] = {
+    /* Skiff firmware/src/eng_trio.c */
+    {"NEON ARP", {1, 12, 0, 5, 0, 70, 35, 40}, {0, 66, 0, 45}, 36, 0},
+    {"COLLIDER", {13, 0, 23, 9, 2, 60, 50, 64}, {0, 70, 0, 55}, 0, 0},
+    /* original (fm1-composer): a dreamy pluck, three soft triangles an octave apart, the low-pass closing */
+    {"DEW PLUCK", {4, 12, 0, 8, 0, 60, 20, 64}, {0, 75, 0, 70}, 30, 0},
+};
+static const preset_t SW_WHEEL[] = {
+    /* Skiff firmware/src/eng_wheel.c */
+    {"CATHEDRAL", {12, 2, 0, 0, 0, 6, 0, 0}, {48, 64, 127, 72}, 0, 0},
+    {"CLARINET", {9, 0, 2, -5, 0, 0, 14, 1}, {24, 64, 120, 45}, 0, 1},
+};
+static const preset_t SW_LOFI[] = {
+    /* Skiff firmware/src/eng_lofi.c */
+    {"PHOTON", {2, 1, 64, 0, 16, 0, 0, 120}, {0, 70, 0, 40}, 0, 0},
+    {"CHIP BELL", {2, 0, 20, 0, 30, 0, 0, 110}, {0, 70, 0, 50}, 0, 0},
+};
+static const preset_t SW_NOISE[] = {
+    /* Skiff firmware/src/eng_noise.c */
+    {"OCEAN", {NZ_ANLG, 50, 60, 20, 0, 0, 40, 0}, {100, 90, 120, 110}, 0, 0},
+};
+static const preset_t SW_FM6[] = {
+    /* Skiff firmware/src/eng_fm6.c (the factory slot F2: COMPOSER's felucca_fm6.h has the same eight) */
+    {"GRAVE BELL", {0, 0, 6, 0, 20, 0, 30, 1}, {0, 0, 127, 0}, 0, 0},
+    {"ISOTOPE", {0, 0, 14, 3, -10, 0, 50, 1}, {0, 0, 127, 0}, 0, 0},   /* (MRAT +2: ~110 cents flat here) */
+    /* original (fm1-composer): the tine EP softened, less index and a shorter one, a touch of detune */
+    {"VELVET EP", {0, 0, -36, 0, -20, 0, 8, 0}, {0, 0, 127, 0}, 0, 0},
+    /* original (fm1-composer): a celesta, the wooden bars made metal (the modulators a ratio up), softly struck */
+    {"SNOW BELL", {0, 0, -20, 3, -24, 0, 4, 5}, {0, 0, 127, 0}, 0, 0},
+};
+static const preset_t SW_PHYS[] = {
+    /* Skiff firmware/src/eng_phys.c */
+    {"HARPSICHRD", {PM_STRING, 38, 112, 76, 10, 127, 0, 24}, {0, 100, 127, 50}, 0, 0},   /* HARPSICHORD; STRC 44: flat */
+    {"UPRIGHT", {PM_STRING, 40, 60, 90, 20, 127, 0, 60}, {0, 100, 127, 40}, 0, 1},   /* (STRC 60: a semitone flat) */
+    /* original (fm1-composer): a music box, bright harmonic tines ringing on, a small click */
+    {"TINE BOX", {PM_MODAL, 36, 112, 104, 8, 96, 0, 20}, {0, 100, 127, 80}, 0, 0},
+    /* original (fm1-composer): a felt piano, a string struck soft and dark near its end, the felt's thump */
+    {"FELT PNO", {PM_STRING, 36, 30, 90, 12, 90, 0, 40}, {0, 100, 127, 46}, 0, 0},
+    /* original (fm1-composer): a kalimba / mbira, a bright tine struck hard near its end, its click */
+    {"MBIRA", {PM_MODAL, 36, 80, 76, 30, 110, 0, 50}, {0, 100, 127, 56}, 0, 0},
+    /* original (fm1-composer): a glass harp, rubbed rims: the modal bank bowed, bright, ringing on */
+    {"GLASS HARP", {PM_MODAL, 34, 100, 112, 25, 90, 70, 0}, {40, 90, 127, 80}, 0, 0},
+};
+static const preset_t SW_VOICE[] = {
+    /* Skiff firmware/src/eng_formant.c */
+    {"VOX LEAD", {32, 0, 0, 2, 90, 8, 72, 0}, {6, 70, 105, 55}, 0, 1},
+    {"WHISPER", {0, 95, 88, 3, 50, 120, 50, 0}, {50, 90, 110, 90}, 0, 0},
+    {"CRYPT CHR", {112, 0, 0, -3, 34, 30, 64, 14}, {90, 90, 118, 100}, 0, 0},   /* CRYPT CHOIR */
+    {"MONK CHANT", {95, 0, 96, -5, 80, 12, 80, 0}, {50, 80, 115, 85}, 0, 1},
+    {"DREAM CHR", {0, 20, 0, 3, 55, 45, 55, 8}, {80, 90, 118, 95}, 0, 0},      /* DREAM CHOIR */
+    /* JIANT firmware/src/eng_formant.c */
+    {"OOH PAD", {80, 100, 50, 0, 55, 25, 55, 0}, {70, 90, 115, 95}, 0, 0},
+    {"CHANT", {20, 60, 100, -12, 70, 15, 65, 10}, {30, 90, 110, 80}, 0, 0},
+    {"TALK WAH", {10, 110, 40, 0, 110, 4, 85, 0}, {2, 65, 95, 40}, 0, 1},      /* TALK BOX */
+    /* original (fm1-composer): a warm choir pad, an "oh" turning slowly to "ah", formants a little low, some breath */
+    {"WARM CHOIR", {85, 60, 30, -2, 45, 35, 50, 6}, {90, 90, 118, 100}, 0, 0},
+};
+
+typedef struct { const engine_t *e; const preset_t *pr; uint8_t n; } sweet_t;
+static const sweet_t SWEET[] = {               /* (the ids' order: never insert, only append) */
+    {&ENG_ANALOG, SW_ANALOG, NELEM(SW_ANALOG)}, {&ENG_PHASE, SW_PHASE, NELEM(SW_PHASE)},
+    {&ENG_TRIO, SW_TRIO, NELEM(SW_TRIO)},       {&ENG_WHEEL, SW_WHEEL, NELEM(SW_WHEEL)},
+    {&ENG_LOFI, SW_LOFI, NELEM(SW_LOFI)},       {&ENG_NOISE, SW_NOISE, NELEM(SW_NOISE)},
+    {&ENG_FM6, SW_FM6, NELEM(SW_FM6)},          {&ENG_PHYS, SW_PHYS, NELEM(SW_PHYS)},
+    {&ENG_FORMANT, SW_VOICE, NELEM(SW_VOICE)},
+};
+#define SWEET_FIRST 138u                        /* the first SWEET id: every sound before it as v25 had it */

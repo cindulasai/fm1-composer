@@ -11,7 +11,7 @@
  * take at most LIVE_VOICES voices; while one sounds the piece keeps to VOICE_BUDGET - LIVE_VOICES and never takes a live
  * voice, nor ends one (synth_off, synth_ch_off: the piece's notes only). Sounds: every preset of the six Felucca engines plus the drum
  * kits (drums.c), then SLOOP's FM6, PHYS, DIGITAL and VOICE presets (sloop_glue.c: appended, so ids 0-39 keep their v4
- * meaning); each
+ * meaning), then (US-73) the SWEET pack's rows of those engines (sweet.c, ids 138 on); each
  * text2midi role has a default sound.
  *
  * Interface (synth_*): the audio interrupt calls synth_render(); notes come from the player in the same
@@ -79,12 +79,14 @@ static const engine_t ENG_SAMPLE = {
 };
 #include "synth_tables.h"
 #include "piece.h"
+#include "sweet.c"                              /* (US-73) the SWEET pack: more presets of these engines, ids from 138 */
 
 /* ---------------------------------------------------------------- the sounds --- */
 static const engine_t *const ENGINES[] = {&ENG_KIT, &ENG_ANALOG, &ENG_PHASE, &ENG_TRIO, &ENG_WHEEL, &ENG_LOFI, &ENG_NOISE,
                                           &ENG_DSYN, &ENG_FM6, &ENG_PHYS, &ENG_DIGITAL, &ENG_FORMANT,
                                           &ENG_SAMPLE};   /* (new engines go last: saved sound ids keep their meaning;
-                                                 * US-35: PIANO, STRINGS, HORNS are 135-137) */
+                                                 * US-35: PIANO, STRINGS, HORNS are 135-137; US-73: then sweet.c's
+                                                 * SWEET[], 138 on) */
 #define SOUND_MAX 192u                          /* (a piece stores a sound in a byte, 255 = the role's default) */
 typedef struct { const engine_t *e; const preset_t *pr; } sound_t;
 static sound_t sounds[SOUND_MAX];
@@ -99,6 +101,12 @@ static void sounds_init(void)
         for (k = 0; k < ENGINES[i]->npresets && sound_count < SOUND_MAX; k++) {
             sounds[sound_count].e = ENGINES[i];
             sounds[sound_count].pr = &ENGINES[i]->presets[k];
+            sound_count++;
+        }
+    for (i = 0; i < NELEM(SWEET); i++)          /* (US-73) after them all: no older id moves */
+        for (k = 0; k < SWEET[i].n && sound_count < SOUND_MAX; k++) {
+            sounds[sound_count].e = SWEET[i].e;
+            sounds[sound_count].pr = &SWEET[i].pr[k];
             sound_count++;
         }
 }
@@ -154,20 +162,30 @@ static const sound_cat_t SOUND_CAT[] = {
     {"DIGITAL", "DX RHODES", CAT_KEYS}, {"DIGITAL", "WURLI", CAT_KEYS}, {"DIGITAL", "CLAV", CAT_KEYS},
     {"DIGITAL", "M1 PIANO", CAT_KEYS}, {"DIGITAL", "AFRO KEYS", CAT_KEYS}, {"DIGITAL", "FM GRAND", CAT_KEYS},
     {"SAMPLE", "PIANO", CAT_KEYS},
+    /* (US-73) SWEET */
+    {"PHASE", "SOFT KEYS", CAT_KEYS}, {"WHEEL", "CATHEDRAL", CAT_KEYS}, {"FM6", "VELVET EP", CAT_KEYS},
+    {"PHYS", "HARPSICHRD", CAT_KEYS}, {"PHYS", "FELT PNO", CAT_KEYS},
     /* PADS */
     {"ANALOG", "SOFT PAD", CAT_PADS}, {"ANALOG", "PWM STR", CAT_PADS}, {"ANALOG", "WIND", CAT_PADS},
     {"FM6", "SOFT PAD", CAT_PADS}, {"PHYS", "GLASS BOWL", CAT_PADS}, {"DIGITAL", "GLASS PAD", CAT_PADS},
+    /* (US-73) SWEET */
+    {"ANALOG", "SUNSET PAD", CAT_PADS}, {"PHYS", "GLASS HARP", CAT_PADS},
     /* BASS */
     {"ANALOG", "SQR BASS", CAT_BASS}, {"ANALOG", "ACID", CAT_BASS}, {"ANALOG", "SUB BASS", CAT_BASS},
     {"TRIO", "FAT BASS", CAT_BASS}, {"LOFI", "WAVE BASS", CAT_BASS}, {"FM6", "ROUND BASS", CAT_BASS},
     {"PHYS", "PLUCK BASS", CAT_BASS}, {"DIGITAL", "FM BASS", CAT_BASS}, {"DIGITAL", "BASS GTR", CAT_BASS},
     {"VOICE", "WOW BASS", CAT_BASS},
+    /* (US-73) SWEET */
+    {"PHYS", "UPRIGHT", CAT_BASS},
     /* LEADS */
     {"ANALOG", "SAW LEAD", CAT_LEADS}, {"ANALOG", "RAVE", CAT_LEADS}, {"ANALOG", "BRASS", CAT_LEADS},
     {"PHASE", "BRASS", CAT_LEADS}, {"PHASE", "RESO", CAT_LEADS}, {"TRIO", "ARP LEAD", CAT_LEADS},
     {"TRIO", "SYNC LEAD", CAT_LEADS}, {"WHEEL", "SOFT FLUTE", CAT_LEADS}, {"LOFI", "PULSE LD", CAT_LEADS},
     {"LOFI", "ARP 8BIT", CAT_LEADS}, {"LOFI", "WAVE LEAD", CAT_LEADS}, {"LOFI", "STEP LEAD", CAT_LEADS},
     {"VOICE", "HARMONICA", CAT_LEADS},
+    /* (US-73) SWEET */
+    {"ANALOG", "BONE FLUTE", CAT_LEADS}, {"ANALOG", "HERO BRASS", CAT_LEADS}, {"ANALOG", "WAR HORN", CAT_LEADS},
+    {"ANALOG", "PAN PIPE", CAT_LEADS}, {"WHEEL", "CLARINET", CAT_LEADS},
     /* BELLS */
     {"ANALOG", "PLUCK", CAT_BELLS}, {"PHASE", "BELL", CAT_BELLS}, {"PHASE", "WIRE", CAT_BELLS},
     {"TRIO", "RING BELL", CAT_BELLS}, {"FM6", "GLASS BELL", CAT_BELLS}, {"FM6", "WOOD BARS", CAT_BELLS},
@@ -178,6 +196,11 @@ static const sound_cat_t SOUND_CAT[] = {
     {"DIGITAL", "KALIMBA", CAT_BELLS}, {"DIGITAL", "PLUGG BELL", CAT_BELLS}, {"DIGITAL", "STEEL DRUM", CAT_BELLS},
     {"DIGITAL", "GLOCKEN", CAT_BELLS}, {"DIGITAL", "CELESTA", CAT_BELLS}, {"DIGITAL", "XYLOPHONE", CAT_BELLS},
     {"DIGITAL", "TUBE BELL", CAT_BELLS}, {"DIGITAL", "FM PLUCK", CAT_BELLS},
+    /* (US-73) SWEET */
+    {"PHASE", "NEUTRINO", CAT_BELLS}, {"PHASE", "LULLABY", CAT_BELLS}, {"TRIO", "NEON ARP", CAT_BELLS},
+    {"TRIO", "COLLIDER", CAT_BELLS}, {"TRIO", "DEW PLUCK", CAT_BELLS}, {"LOFI", "PHOTON", CAT_BELLS},
+    {"LOFI", "CHIP BELL", CAT_BELLS}, {"FM6", "GRAVE BELL", CAT_BELLS}, {"FM6", "ISOTOPE", CAT_BELLS},
+    {"FM6", "SNOW BELL", CAT_BELLS}, {"PHYS", "TINE BOX", CAT_BELLS}, {"PHYS", "MBIRA", CAT_BELLS},
     /* STRINGS */
     {"ANALOG", "STRINGS", CAT_STRINGS}, {"PHASE", "STRING", CAT_STRINGS}, {"FM6", "BRASS SECT", CAT_STRINGS},
     {"FM6", "NYLON PICK", CAT_STRINGS}, {"PHYS", "STR PLUCK", CAT_STRINGS}, {"PHYS", "SITAR", CAT_STRINGS},
@@ -185,13 +208,21 @@ static const sound_cat_t SOUND_CAT[] = {
     {"PHYS", "MUTED GTR", CAT_STRINGS}, {"PHYS", "KOTO", CAT_STRINGS}, {"PHYS", "BANJO", CAT_STRINGS},
     {"PHYS", "CELLO BOW", CAT_STRINGS}, {"PHYS", "TANPURA", CAT_STRINGS}, {"DIGITAL", "HARP", CAT_STRINGS},
     {"SAMPLE", "STRINGS", CAT_STRINGS}, {"SAMPLE", "HORNS", CAT_STRINGS},
+    /* (US-73) SWEET */
+    {"ANALOG", "SILK STR", CAT_STRINGS}, {"ANALOG", "DARK STRS", CAT_STRINGS},
     /* VOICES */
     {"TRIO", "CHIP CHOIR", CAT_VOICES}, {"VOICE", "CHOIR AAH", CAT_VOICES}, {"VOICE", "SOUL OOH", CAT_VOICES},
     {"VOICE", "TALKBOX", CAT_VOICES}, {"VOICE", "ROBOT", CAT_VOICES}, {"VOICE", "VOX PAD", CAT_VOICES},
+    /* (US-73) SWEET */
+    {"VOICE", "VOX LEAD", CAT_VOICES}, {"VOICE", "WHISPER", CAT_VOICES}, {"VOICE", "CRYPT CHR", CAT_VOICES},
+    {"VOICE", "MONK CHANT", CAT_VOICES}, {"VOICE", "DREAM CHR", CAT_VOICES}, {"VOICE", "OOH PAD", CAT_VOICES},
+    {"VOICE", "CHANT", CAT_VOICES}, {"VOICE", "TALK WAH", CAT_VOICES}, {"VOICE", "WARM CHOIR", CAT_VOICES},
     /* FX */
     {"NOISE", "WIND", CAT_FX}, {"NOISE", "RAIN", CAT_FX}, {"NOISE", "ARCADE", CAT_FX}, {"NOISE", "METAL", CAT_FX},
     {"PHYS", "HAND DRUM", CAT_FX}, {"PHYS", "MEMB TOMS", CAT_FX}, {"PHYS", "TABLA", CAT_FX}, {"PHYS", "CONGA", CAT_FX},
     {"PHYS", "TIMPANI", CAT_FX},
+    /* (US-73) SWEET */
+    {"NOISE", "OCEAN", CAT_FX},
     /* DRUMS */
     {"KIT", "STD KIT", CAT_DRUMS}, {"KIT", "TIGHT KIT", CAT_DRUMS}, {"KIT", "BOOM KIT", CAT_DRUMS},
     {"KIT", "808", CAT_DRUMS}, {"KIT", "909", CAT_DRUMS}, {"KIT", "606", CAT_DRUMS}, {"KIT", "80S", CAT_DRUMS},

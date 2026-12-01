@@ -177,7 +177,7 @@ static void sloop_voice(const engine_t *e, const preset_t *pr, int16_t *mode, in
     uint32_t i;
     *mode = pr->mono ? V_LEGATO : V_POLY;
     *glide = *glmode = 0;
-    if (!s) return;
+    if (!s || pr < e->presets || pr >= e->presets + e->npresets) return;   /* (US-73: a SWEET row has no extras) */
     s += pr - e->presets;
     for (i = 0; i + 1u < 8u; i += 2u) {
         int32_t id = s->x[i] - 1, v = s->x[i + 1u];

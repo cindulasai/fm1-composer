@@ -1,0 +1,55 @@
+# The SWEET pack: where each sound comes from
+
+US-73 (SPEC decision 100): 37 sounds appended to COMPOSER's catalog at ids 138-174, as preset rows of the engines
+COMPOSER already has (`firmware/src/sweet.c`; no engine code copied). Licences: Skiff and JIANT are GPL-3.0 (Skiff:
+GPL-3.0, its `LICENSE`; JIANT: GPL-3.0-only), both built on Felucca (GPL-3.0-only, Copyright (C) 2026 Leo Kuroshita
+(@kurogedelic), Hügelton Instruments); COMPOSER is GPL-3.0-only. Credit: "Skiff by illuminus5"; JIANT, Copyright (C)
+2026 Juan Ignacio Antonucci (Juan Jiant), whose voice rows carry both copyright lines (Hügelton's and "Portions" his).
+They are credited for the licence, as LICENSING.md does; they are not contributors to this repository.
+
+What every ported row keeps: EDIT 1-8, ATK DEC SUS REL, ENV -> FILTER, MONO (the EDIT parameters of these engines are
+the same, in the same order, in Felucca, Skiff and JIANT). Dropped from every row (COMPOSER does not play them): the FX
+sends and the pattern hint (a piece's effects are its own), Skiff's type tag, JIANT's tag bits in MONO and its `xp`.
+"more[] dropped" names Skiff's extra values a row loses (its LFO, glide, ENV -> PITCH). Left out on purpose: Skiff's
+NEON LEAD (near SAW LEAD), TURBO SYNC (near SYNC LEAD) and GLASS KEYS (near TINE EP: the same patch, +8 MLVL, +24
+DTUN), each under the uniqueness rule (sweet_test.c 73.3); its four GRAIN rows (COMPOSER has no GRAIN engine).
+
+| source | repo @ commit | file:line | original name | our name | engine | what changed |
+| --- | --- | --- | --- | --- | --- | --- |
+| Skiff | [illuminus5/skiff](https://github.com/illuminus5/skiff) @ `392c1df` | firmware/src/eng_analog.c:191 | STRINGS | SILK STR | ANALOG | renamed (ANALOG STRINGS exists); more[] dropped: LFO -> SHAPE 20, LFO rate 72, LFO -> PITCH 8, LFO fade 80 |
+| Skiff | [illuminus5/skiff](https://github.com/illuminus5/skiff) @ `392c1df` | firmware/src/eng_analog.c:199 | SUNSET PAD | SUNSET PAD | ANALOG | more[] dropped: LFO wave 1, rate 52, LFO -> SHAPE 48 |
+| Skiff | [illuminus5/skiff](https://github.com/illuminus5/skiff) @ `392c1df` | firmware/src/eng_analog.c:196 | DARK STRINGS | DARK STRS | ANALOG | renamed (10 letters); more[] dropped: LFO rate 30, LFO -> FILTER 8, LFO -> PITCH 8, LFO fade 110 |
+| Skiff | [illuminus5/skiff](https://github.com/illuminus5/skiff) @ `392c1df` | firmware/src/eng_analog.c:194 | BONE FLUTE | BONE FLUTE | ANALOG | more[] dropped: LFO rate 84, fade 90, LFO -> PITCH 8 (its vibrato) |
+| Skiff | [illuminus5/skiff](https://github.com/illuminus5/skiff) @ `392c1df` | firmware/src/eng_analog.c:200 | HERO BRASS | HERO BRASS | ANALOG | as it is |
+| Skiff | [illuminus5/skiff](https://github.com/illuminus5/skiff) @ `392c1df` | firmware/src/eng_analog.c:195 | WAR HORN | WAR HORN | ANALOG | more[] dropped: LFO rate 80, fade 96, LFO -> PITCH 8 |
+| Skiff | [illuminus5/skiff](https://github.com/illuminus5/skiff) @ `392c1df` | firmware/src/eng_phase.c:307 | SOFT KEYS | SOFT KEYS | PHASE | as it is (Skiff's PHASE is the CrispyZebra port, ours Felucca-Engines' own: same EDIT labels; checked by ear and in tune, sweet_test 73.5) |
+| Skiff | [illuminus5/skiff](https://github.com/illuminus5/skiff) @ `392c1df` | firmware/src/eng_phase.c:304 | NEUTRINO | NEUTRINO | PHASE | as it is (PHASE: as SOFT KEYS) |
+| Skiff | [illuminus5/skiff](https://github.com/illuminus5/skiff) @ `392c1df` | firmware/src/eng_trio.c:355 | NEON ARP | NEON ARP | TRIO | as it is |
+| Skiff | [illuminus5/skiff](https://github.com/illuminus5/skiff) @ `392c1df` | firmware/src/eng_trio.c:356 | COLLIDER | COLLIDER | TRIO | more[] dropped: ENV -> PITCH 36 |
+| Skiff | [illuminus5/skiff](https://github.com/illuminus5/skiff) @ `392c1df` | firmware/src/eng_wheel.c:276 | CATHEDRAL | CATHEDRAL | WHEEL | as it is |
+| Skiff | [illuminus5/skiff](https://github.com/illuminus5/skiff) @ `392c1df` | firmware/src/eng_wheel.c:279 | CLARINET | CLARINET | WHEEL | more[] dropped: LFO -> PITCH 8, rate 89, fade 70 (its vibrato) |
+| Skiff | [illuminus5/skiff](https://github.com/illuminus5/skiff) @ `392c1df` | firmware/src/eng_lofi.c:215 | PHOTON | PHOTON | LOFI | as it is (SWP: a chirp down from the note, by design) |
+| Skiff | [illuminus5/skiff](https://github.com/illuminus5/skiff) @ `392c1df` | firmware/src/eng_lofi.c:218 | CHIP BELL | CHIP BELL | LOFI | as it is (SWP: as PHOTON) |
+| Skiff | [illuminus5/skiff](https://github.com/illuminus5/skiff) @ `392c1df` | firmware/src/eng_noise.c:271 | OCEAN | OCEAN | NOISE | more[] dropped: LFO rate 20, LFO -> FILTER 40, wave 1 (its swell: static here) |
+| Skiff | [illuminus5/skiff](https://github.com/illuminus5/skiff) @ `392c1df` | firmware/src/eng_fm6.c:398 | GRAVE BELL | GRAVE BELL | FM6 | as it is (factory slot F2, the same in felucca_fm6.h) |
+| Skiff | [illuminus5/skiff](https://github.com/illuminus5/skiff) @ `392c1df` | firmware/src/eng_fm6.c:400 | ISOTOPE | ISOTOPE | FM6 | MRAT +2 -> +3: at +2 it sounds ~110 cents flat here (sweet_test 73.5), at +3 in tune |
+| Skiff | [illuminus5/skiff](https://github.com/illuminus5/skiff) @ `392c1df` | firmware/src/eng_phys.c:237 | HARPSICHORD | HARPSICHRD | PHYS | renamed (10 letters); STRC 44 -> 38: the string's dispersion made it 30 cents flat low down |
+| Skiff | [illuminus5/skiff](https://github.com/illuminus5/skiff) @ `392c1df` | firmware/src/eng_phys.c:239 | UPRIGHT | UPRIGHT | PHYS | STRC 60 -> 40: at 60 it plays a semitone flat from C2 to C4 |
+| Skiff | [illuminus5/skiff](https://github.com/illuminus5/skiff) @ `392c1df` | firmware/src/eng_formant.c:215 | VOX LEAD | VOX LEAD | VOICE | as it is |
+| Skiff | [illuminus5/skiff](https://github.com/illuminus5/skiff) @ `392c1df` | firmware/src/eng_formant.c:217 | WHISPER | WHISPER | VOICE | as it is |
+| Skiff | [illuminus5/skiff](https://github.com/illuminus5/skiff) @ `392c1df` | firmware/src/eng_formant.c:219 | CRYPT CHOIR | CRYPT CHR | VOICE | renamed (10 letters); more[] dropped: LFO rate 70, LFO -> PITCH 8 |
+| Skiff | [illuminus5/skiff](https://github.com/illuminus5/skiff) @ `392c1df` | firmware/src/eng_formant.c:220 | MONK CHANT | MONK CHANT | VOICE | more[] dropped: LFO rate 82, fade 96, LFO -> PITCH 8 |
+| Skiff | [illuminus5/skiff](https://github.com/illuminus5/skiff) @ `392c1df` | firmware/src/eng_formant.c:221 | DREAM CHOIR | DREAM CHR | VOICE | renamed (10 letters) |
+| JIANT | [juanjiant-bit/JIANT](https://github.com/juanjiant-bit/JIANT) @ `99faf54` | firmware/src/eng_formant.c:431 | OOH PAD | OOH PAD | VOICE | as it is (VOICE words off: xp 0) |
+| JIANT | [juanjiant-bit/JIANT](https://github.com/juanjiant-bit/JIANT) @ `99faf54` | firmware/src/eng_formant.c:432 | CHANT | CHANT | VOICE | as it is |
+| JIANT | [juanjiant-bit/JIANT](https://github.com/juanjiant-bit/JIANT) @ `99faf54` | firmware/src/eng_formant.c:433 | TALK BOX | TALK WAH | VOICE | renamed (COMPOSER has TALKBOX); MONO kept, the type tag in its bits dropped |
+| original | fm1-composer | firmware/src/sweet.c | - | PAN PIPE | ANALOG | original (fm1-composer): two sines a hair apart over filtered noise |
+| original | fm1-composer | firmware/src/sweet.c | - | LULLABY | PHASE | original (fm1-composer): a round bell, resonant triangle ringing a double sine |
+| original | fm1-composer | firmware/src/sweet.c | - | DEW PLUCK | TRIO | original (fm1-composer): three soft triangles an octave apart, the low-pass closing |
+| original | fm1-composer | firmware/src/sweet.c | - | VELVET EP | FM6 | original (fm1-composer): the tine EP softened (less, shorter index, a little detune) |
+| original | fm1-composer | firmware/src/sweet.c | - | SNOW BELL | FM6 | original (fm1-composer): a celesta: the wooden-bar patch with its modulators a ratio up, softly struck |
+| original | fm1-composer | firmware/src/sweet.c | - | TINE BOX | PHYS | original (fm1-composer): a music box, bright harmonic tines ringing on |
+| original | fm1-composer | firmware/src/sweet.c | - | FELT PNO | PHYS | original (fm1-composer): a felt piano, a string struck soft and dark |
+| original | fm1-composer | firmware/src/sweet.c | - | MBIRA | PHYS | original (fm1-composer): a kalimba, a bright tine struck hard near its end |
+| original | fm1-composer | firmware/src/sweet.c | - | GLASS HARP | PHYS | original (fm1-composer): rubbed glass rims, the modal bank bowed |
+| original | fm1-composer | firmware/src/sweet.c | - | WARM CHOIR | VOICE | original (fm1-composer): an "oh" turning slowly to "ah", formants a little low, some breath |

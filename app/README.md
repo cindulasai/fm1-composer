@@ -232,13 +232,22 @@ very busy one is made a few bars shorter, and says so), only major or minor, and
 Tested in host mode and against Studio on a computer only; it has not yet run on a real FM-1.
 
 The player shows each channel's role (LEAD, BASS, DRUMS…), its sound and M / S, with the position as
-bar:beat. There are 138 sounds: 40 from six Felucca engines plus COMPOSER's own drum kits, then SLOOP's (copied
+bar:beat. There are 175 sounds: 40 from six Felucca engines plus COMPOSER's own drum kits, then SLOOP's (copied
 unchanged): 32 synthesized kits (ids 40–71), FM6's DX7 patches (72–79), PHYS physical models (plucked strings, bells,
 bars, drum heads, sitar: 80–105), DIGITAL 4-operator FM keys and mallets (106–127) and VOICE sung vowels (128–134),
 then three recorded instruments played by SLOOP's SAMPLE engine (`engines/eng_sample.c`, IMA ADPCM): **PIANO** (a
 Steinway B grand, from VCSL), **STRINGS** (violin and viola sections) and **HORNS** (trumpet and trombone, both from
 VSCO-2 CE), ids 135–137. They are SLOOP's CC0 sample sets (`assets/samples-cc0`, each file's source in its
 `ATTRIBUTION.txt`), 59.5 KB of flash in all; a held STRINGS or HORNS note loops, a held PIANO note fades out.
+Then the **SWEET pack** (US-73, ids 138–174, `firmware/src/sweet.c`): 37 gentle, distinct sounds as presets of those
+same engines, each unlike every other sound on its engine (a test holds them to it), in tune and as loud as their
+category. 24 from [Skiff](https://github.com/illuminus5/skiff) by illuminus5 and 3 from
+[JIANT](https://github.com/juanjiant-bit/JIANT) (Juan Ignacio Antonucci), both GPL-3.0, and 10 of COMPOSER's own; where
+each comes from and what changed: `firmware/SWEET-PROVENANCE.md`. KEYS: SOFT KEYS, CATHEDRAL, VELVET EP, HARPSICHRD,
+FELT PNO; PADS: SUNSET PAD, GLASS HARP; BASS: UPRIGHT; LEADS: BONE FLUTE, HERO BRASS, WAR HORN, PAN PIPE, CLARINET;
+BELLS: NEUTRINO, LULLABY, NEON ARP, COLLIDER, DEW PLUCK, PHOTON, CHIP BELL, GRAVE BELL, ISOTOPE, SNOW BELL, TINE BOX,
+MBIRA; STRINGS: SILK STR, DARK STRS; VOICES: VOX LEAD, WHISPER, CRYPT CHR, MONK CHANT, DREAM CHR, OOH PAD, CHANT,
+TALK WAH, WARM CHOIR; FX: OCEAN.
 PHYS can play on all 8 channels at once, FM6 on 3, the sampled sounds on all 8. A piece starts each channel on its
 instrument's sound: text2midi's instrument (named in the track), else the part's General MIDI program (the pianos,
 programs 0–7, play PIANO; the strings, 40–51, STRINGS; the brass, 56–63, HORNS; an upright bass ROUND BASS, a GM
