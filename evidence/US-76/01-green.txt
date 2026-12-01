@@ -1,0 +1,2 @@
+COMMAND: cd app && FM1_LIVE=/nonexistent sh tests/mutant_gate.sh tests/song_test.c tests/gen_host.c tests/render_piece.c tools/tests/test_song.py tools/tests/test_emu.py 
+EXIT_CODE: 0
