@@ -43,7 +43,7 @@ def test_70_1_select_style_algorithm_key_length_part_roles_then_play_composes_ex
     assert "LOOP" in [t for y, t in at(log, t0 + 700, t0 + 2400) if y == UI.CHIP]   # playing in a loop
     (full, raw), = pulled(tmp_path, host_bin, flash).items()
     n = int(full.split()[1])
-    case = (7, int(mood == "MINOR"), KEYS.index(tonic), 100, 16, ["drums", "arp", "chords", "lead"], seeds(log)[n], "vary")
+    case = (7, int(mood == "MINOR"), KEYS.index(tonic), 100, 16, ["drums", "arp", "chords", "lead"], seeds(log)[n], "fm1")
     c, said = make_c(gen_host, tmp_path, case, full)
     assert c == raw, said                                                          # gen_song's, byte for byte
 
@@ -74,7 +74,7 @@ def test_70_2_twenty_presses_twenty_pieces_no_seed_twice_across_a_power_cycle(tm
     assert len(set(every)) == 20                                                    # no seed twice
     names = [t for log in (log1, log2) for ms, y, t in screen(log) if y == 4]
     assert len({n for n in names if n.split()[-1].isdigit()}) == 20, names          # 20 pieces, each its own name
-    pieces = {make_c(gen_host, tmp_path, (3, 1, 9, 130, 8, ["drums", "bass", "chords", "lead"], s, "vary"), "T 1")[0]
+    pieces = {make_c(gen_host, tmp_path, (3, 1, 9, 130, 8, ["drums", "bass", "chords", "lead"], s, "fm1"), "T 1")[0]
               for s in every}
     assert len(pieces) == 20                                                        # 20 seeds: 20 different songs
 

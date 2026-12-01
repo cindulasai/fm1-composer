@@ -5,13 +5,16 @@
  * US-70: [ARTS PROG] after OUT: each part's GEN_ART_* (comma separated) and the progression (0: the style's own), or
  * "vary": gen_vary's for the seed, as the FM-1 draws them; the line then also says "arts A,B,.. prog P".
  * US-71: GEN_HOST_PART=CH,TAKE writes instead the one-channel piece gen_part makes of the song's channel CH (0..),
- * take TAKE, in 32 KB (as the FM-1's xf_buf). */
+ * take TAKE, in 32 KB (as the FM-1's xf_buf).
+ * US-74: "fm1" in place of "vary": gen_vary's, then the piece as the FM-1 keeps it (feel.c feel_apply: the style's
+ * sounds, the feel); with GEN_HOST_PART the part felt as the FM-1 feels a new take (feel_groove, the song's length). */
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
 #include "gen.c"
+#include "feel.c"
 
 static uint8_t work[2 * GEN_WORK], out[PIECE_MAX_BYTES], part[PIECE_MAX_BYTES];
 
@@ -20,11 +23,11 @@ int main(int argc, char **argv)
     gen_opts_t o;
     const char *p;
     struct timespec t0, t1;
-    uint32_t bars = 0;
+    uint32_t bars = 0, fm1 = 0;
     int n;
     FILE *f;
     if (argc != 10 && argc != 11 && argc != 12) {
-        fprintf(stderr, "usage: gen_host STYLE MOOD KEY TEMPO BARS ROLES SEED NAME OUT [ARTS PROG | vary]\n");
+        fprintf(stderr, "usage: gen_host STYLE MOOD KEY TEMPO BARS ROLES SEED NAME OUT [ARTS PROG | vary | fm1]\n");
         return 2;
     }
     memset(&o, 0, sizeof o);
@@ -36,6 +39,7 @@ int main(int argc, char **argv)
     }
     o.name = argv[8];
     if (argc == 11) gen_vary(&o, (uint32_t)strtoul(argv[7], 0, 10));
+    fm1 = argc == 11 && !strcmp(argv[10], "fm1");
     if (argc == 12) {
         uint32_t k = 0;
         for (p = argv[10]; *p && k < GEN_MAX_PARTS; ) {
@@ -53,11 +57,13 @@ int main(int argc, char **argv)
     clock_gettime(CLOCK_MONOTONIC, &t1);
     if (n < 0) { fprintf(stderr, "gen_song: %d\n", n); return 1; }
     if (piece_check(out, (uint32_t)n) != PE_OK) { fprintf(stderr, "piece_check fails\n"); return 1; }
+    if (fm1) feel_apply(out, o.style, (uint32_t)strtoul(argv[7], 0, 10));
     if (getenv("GEN_HOST_PART")) {
         uint32_t ch = (uint32_t)strtoul(getenv("GEN_HOST_PART"), (char **)&p, 10), take = *p == ',' ? (uint32_t)strtoul(p + 1, 0, 10) : 1u;
         if (ch >= out[5]) { fprintf(stderr, "no channel %u\n", ch); return 1; }
         n = gen_part(&o, (uint32_t)strtoul(argv[7], 0, 10), bars, out + PIECE_HDR + ch * PIECE_CHREC, take, part, sizeof part);
         if (n < 0) { fprintf(stderr, "gen_part: %d\n", n); return 1; }
+        if (fm1) { feel_groove(part, (uint32_t)strtoul(argv[7], 0, 10), pc_u32(out + 12)); feel_seal(part); }
         memcpy(out, part, (size_t)n);
     }
     f = fopen(argv[9], "wb");

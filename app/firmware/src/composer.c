@@ -58,6 +58,7 @@ static void lv_apply(void);
 #include "player.c"
 #include "edit.c"
 #include "gen.c"                                /* US-65: the composer (text2midi's, in C) */
+#include "feel.c"                               /* US-74: its style's sounds and a human feel */
 #include "steps.c"
 static void lib_tidy_say(void);
 #define LIB_HOLD() player_playing()             /* (US-63) no tidying while music plays */
@@ -1316,6 +1317,7 @@ static void ns_generate(uint32_t how)
     printf("%6u ms  GEN %u %u\n", fm1_ms, count, seed);   /* (tests: which seed made it) */
 #endif
     n = gen_song_bars(&o, seed, play_buf, sizeof play_buf, &bars);
+    if (n > 0) feel_apply(play_buf, o.style, seed);   /* (US-74, decision 101: gen.c's piece, then the style's sounds, the feel) */
     if (n < 0 || piece_check(play_buf, (uint32_t)n) || player_load(play_buf)) {
         edit_blank(play_buf, ns.n, ns.role, ns.tempo_x10, ns.bars * PIECE_PPQ * 4u, "NEW");   /* (play_buf was its
                                                  * scratch: an empty piece in the player; the library is untouched) */
@@ -1434,6 +1436,7 @@ static void regen(void)
         n = gen_part(&gen_o, gen_seed, gen_bars, c, ++rg_take, x, cap);
         if (n == GEN_EEMPTY) continue;
         if (n < 0) break;
+        feel_groove(x, gen_seed, len);          /* (US-74: felt as the song is, so "the very notes playing" compares) */
         cnt = pc_u32(x + PIECE_HDR + 8);
         eo = pc_u32(x + PIECE_HDR + 12);
         e = x + eo;

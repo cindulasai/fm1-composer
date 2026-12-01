@@ -55,7 +55,7 @@ def test_67_1_saved_one_press_a_new_song_same_knobs_saved_one_kept_new_one_unsav
     assert len(got) == 1                                                            # the saved one, still there
     (full, raw), = got.items()
     assert full.startswith(a[0].rstrip("."))
-    c, _ = make_c(gen_host, tmp_path, (*CASE, seeds(log)[int(full.split()[1])], "vary"), full)
+    c, _ = make_c(gen_host, tmp_path, (*CASE, seeds(log)[int(full.split()[1])], "fm1"), full)
     assert c == raw
 
 
@@ -144,6 +144,6 @@ def test_67_4_the_new_piece_is_gen_song_of_the_knobs_and_the_seed_in_its_name(tm
     assert len(got) == 2
     for full, raw in got.items():
         assert full.startswith("TECHNO ")
-        c, _ = make_c(gen_host, tmp_path, (*CASE, seeds(log)[int(full.split()[1])], "vary"), full)
+        c, _ = make_c(gen_host, tmp_path, (*CASE, seeds(log)[int(full.split()[1])], "fm1"), full)
         assert c == raw, full                                                      # byte for byte
     assert len(set(got.values())) == 2

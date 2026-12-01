@@ -47,12 +47,13 @@ def gen_host(tmp_path_factory):
 
 def make_c(gen_host, tmp, case, name, work=None):
     """(the piece, gen_host's line), or (None, the error) when gen_song refuses; (US-70) a case of 9 adds each part's
-    articulation (GEN_ART_*) and the progression, or of 8 ends "vary" (gen_vary's, as the FM-1 draws them)"""
+    articulation (GEN_ART_*) and the progression, or of 8 ends "vary" (gen_vary's, as the FM-1 draws them) or (US-74)
+    "fm1" (gen_vary's, then the piece as the FM-1 keeps it: its style's sounds and feel, feel.c)"""
     style, mood, key, tempo, bars, roles, seed = case[:7]
     out = tmp / "c.f1p"
     args = [gen_host, style, mood, key, tempo, bars, ",".join(str(ROLES.index(x)) for x in roles), seed, name, out]
     if len(case) == 8:
-        args.append("vary")
+        args.append(case[7])
     elif len(case) == 9:
         args += [",".join(map(str, case[7])), case[8]]
     env = dict(os.environ, GEN_HOST_WORK=str(work)) if work else None

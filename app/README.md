@@ -227,7 +227,15 @@ drums) gets a new take, every other part stays note for note, and the song plays
 loops back to bar 1 (`NEW BASS FROM BAR 1`, then `NEW BASS` large on the screen); press again for another. SAVE keeps
 it. The
 composer is text2midi's own, ported to C (`firmware/src/gen.c`, SPEC decisions 93 and 97): for the same choices and seed
-it makes the same notes, byte for byte, as Studio does (`tools/tests/test_gen.py`). Limits: a song is at most 32 KB (a
+it makes the same notes, byte for byte, as Studio does (`tools/tests/test_gen.py`). Then the FM-1 gives the song its
+style's sounds and a human feel (`firmware/src/feel.c`, SPEC decision 101): each style has a small palette of sounds
+per part (LOFI: FELT PNO or VELVET EP chords, an MBIRA or BONE FLUTE lead, an UPRIGHT bass, the LO-FI kit; CINEMA:
+SILK STR, HERO BRASS, CLARINET, WARM CHOIR …), the seed picks from it (so every new song sounds a little different),
+no two parts share a sound and the lead and the chords are never the same kind (never two pianos). And it grooves:
+each note comes a few milliseconds early or late (at most 8 ms, or one tick at slow tempos; drums on the beat stay on
+it) and a little softer or louder, the beats accented, the same way every time the song plays. Only sounds and feel
+change, never which notes; PRESETS still changes any part's sound, and pieces from Studio or fm1c play exactly as
+sent. Limits: a song is at most 32 KB (a
 very busy one is made a few bars shorter, and says so), only major or minor, and no words to describe it.
 Tested in host mode and against Studio on a computer only; it has not yet run on a real FM-1.
 

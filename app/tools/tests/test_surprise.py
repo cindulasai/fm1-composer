@@ -60,7 +60,7 @@ def test_66_1_generate_plays_save_keeps_it_pull_gives_the_same_piece(tmp_path, h
     seed = seeds(log)[int(full.split()[1])]
     p = decode(raw)
     assert encode(p) == raw and len(p.channels) == 4 and all(c.notes for c in p.channels)
-    c, _ = make_c(gen_host, tmp_path, (3, 1, 9, 130, 8, ["drums", "bass", "chords", "lead"], seed, "vary"), full)
+    c, _ = make_c(gen_host, tmp_path, (3, 1, 9, 130, 8, ["drums", "bass", "chords", "lead"], seed, "fm1"), full)
     assert c == raw                                                               # the piece gen_song makes of the knobs
 
 

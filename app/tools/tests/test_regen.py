@@ -44,7 +44,7 @@ def composed(gen_host, tmp_path, log, t0, name):  # noqa: F811
     """the piece ns_generate made (gen_song with gen_vary's choices, as test_alive.py), decoded, and its case"""
     made = [m for m in foot(log, t0 + 300, t0 + 400) if m.startswith("TECHNO ")][0]   # "TECHNO A MIN 240 BPM 6 BARS"
     _, tonic, mood = made.split()[:3]
-    case = (3, int(mood == "MIN"), KEYS.index(tonic), 240, 6, ROLES, seeds(log)[int(name.split()[1])], "vary")
+    case = (3, int(mood == "MIN"), KEYS.index(tonic), 240, 6, ROLES, seeds(log)[int(name.split()[1])], "fm1")
     raw, said = make_c(gen_host, tmp_path, case, name)
     assert raw, said
     return decode(raw), case
@@ -56,7 +56,7 @@ def take_notes(gen_host, tmp_path, case, name, ch, take, length):  # noqa: F811
     out = tmp_path / "part.f1p"
     r = subprocess.run([gen_host, str(style), str(mood), str(key), str(tempo), str(bars), ",".join(str(["lead", "counter",
                         "chords", "pad", "bass", "drums", "percussion", "arp", "drone", "fx", "other"].index(x)) for x in roles),
-                        str(seed), name, str(out), "vary"], capture_output=True, text=True,
+                        str(seed), name, str(out), "fm1"], capture_output=True, text=True,
                        env=dict(os.environ, GEN_HOST_PART=f"{ch},{take}"))
     assert r.returncode == 0, r.stderr
     p = decode(out.read_bytes())
