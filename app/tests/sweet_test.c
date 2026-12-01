@@ -1,5 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* US-73: the SWEET pack (firmware/src/sweet.c): 38 sounds appended at ids 138.. (Skiff, JIANT, originals). Ids of
+/* US-75 (below, test_75_*): SWEET pack 2, 12 sounds at ids 175.. (SAMPLE VIBES, FLUTE; GRAIN, the engine new): v27's
+ * 175 kept, unique by the same rule (SET / SRC a choice), categories, renders; 8 GRAIN channels from the engine pool, its
+ * cost against PHYS's, the pool full and a block gone (never a fault). `sweet_test DIR 175` writes only those WAVs.
+ * US-73: the SWEET pack (firmware/src/sweet.c): 38 sounds appended at ids 138.. (Skiff, JIANT, originals). Ids of
  * v25's 138 kept; every new row unique on its engine (sweet_near, below); each in one category; each rendered: heard,
  * never full scale, in tune, as loud as its category. `sweet_test DIR` also writes each new sound as DIR/ID-NAME.wav
  * (a phrase, then a chord) for a listen. */
@@ -7,6 +10,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
+#include <time.h>
 #define VCHK(k) ((k) < NVOICE ? (k) : (abort(), 0u))
 #define CHCHK(c) ((c) < NPART ? (c) : (printf("FAIL channel index %u\n", (unsigned)(c)), abort(), 0u))
 #include "synth.c"
@@ -14,6 +18,7 @@
 static int fails;
 #define CHECK(c, ...) do { if (!(c)) { printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); fails++; } } while (0)
 #define NSWEET 37u
+#define SWEET_END (SWEET_FIRST + NSWEET)               /* (US-75: SWEET 2 from here) */
 #define V25_CRC 0x2a06f3c4u                            /* ids 0..137 as v25 had them (sweet_crc) */
 
 /* ---- the uniqueness rule (SPEC decision 100) ----
@@ -28,6 +33,8 @@ static const param_desc_t *edit_of(const engine_t *e, uint32_t k)
     if (e == &ENG_PHYS) return &ENG_PHYS_SLOOP.edit[k];
     if (e == &ENG_DIGITAL) return &ENG_DIGITAL_SLOOP.edit[k];
     if (e == &ENG_FORMANT) return &ENG_FORMANT_SLOOP.edit[k];
+    if (e == &ENG_SAMPLE) return &ENG_SAMPLE_SLOOP.edit[k];   /* (US-75: SET a choice) */
+    if (e == &ENG_GRAIN) return &ENG_GRAIN_SLOOP.edit[k];     /* (US-75: SRC a choice) */
     return &e->edit[k];
 }
 static double sweet_dist(const engine_t *e, const preset_t *a, const preset_t *b)
@@ -87,7 +94,7 @@ static void test_73_1_appended_at_138_old_ids_unchanged_sound_max_kept(void)
     uint32_t i, k, id = SWEET_FIRST, n = 0;
     synth_init();
     for (i = 0; i < NELEM(SWEET); i++) n += SWEET[i].n;
-    CHECK(n == NSWEET && sound_count == SWEET_FIRST + NSWEET && sound_count <= SOUND_MAX,
+    CHECK(n == NSWEET && sound_count >= SWEET_END && sound_count <= SOUND_MAX,
           "73.1 %u SWEET sounds, catalog %u of at most %u", n, sound_count, SOUND_MAX);
     CHECK(sweet_crc(SWEET_FIRST) == V25_CRC, "73.1 ids 0..137 as v25: crc %08x", sweet_crc(SWEET_FIRST));
     for (i = 0; i < NELEM(SWEET); i++)
@@ -109,7 +116,7 @@ static void test_73_2_every_new_row_unique_on_its_engine_names_unique_and_short(
 {
     uint32_t id, j;
     synth_init();
-    for (id = SWEET_FIRST; id < sound_count; id++) {
+    for (id = SWEET_FIRST; id < SWEET_END; id++) {
         double d;
         uint32_t nb = sweet_nearest(sounds[id].e, sounds[id].pr, id, &d);
         CHECK(d >= SWEET_NEAR, "73.2 %s %s near %s (%.3f < %.2f)", sound_engine(id), sound_name(id), sound_name(nb), d, SWEET_NEAR);
@@ -153,7 +160,7 @@ static void test_73_4_each_in_one_category_drums_never_reach_them(void)
     uint32_t n[CAT_N] = {0}, id, c, s;
     int32_t d;
     synth_init();
-    for (id = SWEET_FIRST; id < sound_count; id++) {
+    for (id = SWEET_FIRST; id < SWEET_END; id++) {
         CHECK(cat_of(id) < CAT_DRUMS, "73.4 %s: a pitched category", sound_name(id));
         if (cat_of(id) < CAT_N) n[cat_of(id)]++;
     }
@@ -270,7 +277,7 @@ static void test_73_5_each_new_sound_heard_never_full_scale_in_tune_as_loud_as_i
             if (lv[id] > hi[sound_cat[id]]) hi[sound_cat[id]] = lv[id];
         }
     }
-    for (id = SWEET_FIRST; id < sound_count; id++) {
+    for (id = SWEET_FIRST; id < SWEET_END; id++) {
         c = cat_of(id);
         for (k = 0; k < sizeof NOTES; k++) {
             held_t h = held(id, NOTES[k]);
@@ -292,11 +299,11 @@ static void test_73_5_each_new_sound_heard_never_full_scale_in_tune_as_loud_as_i
 }
 
 static void put32(FILE *f, uint32_t v) { fputc((int)(v & 255u), f); fputc((int)(v >> 8 & 255u), f); fputc((int)(v >> 16 & 255u), f); fputc((int)(v >> 24), f); }
-static void write_wavs(const char *dir)         /* a phrase C4 E4 G4 C5, then the C major chord held, then its release */
+static void write_wavs(const char *dir, uint32_t first)   /* a phrase C4 E4 G4 C5, then the C chord held, its release */
 {
     static const uint8_t PH[] = {60, 64, 67, 72};
     uint32_t id, k, n, f = 0;
-    for (id = SWEET_FIRST; id < sound_count; id++) {
+    for (id = first; id < sound_count; id++) {
         char path[512], nm[16];
         FILE *o;
         for (k = 0; sound_name(id)[k] && k < 15u; k++) nm[k] = sound_name(id)[k] == ' ' ? '_' : sound_name(id)[k];
@@ -322,6 +329,279 @@ static void write_wavs(const char *dir)         /* a phrase C4 E4 G4 C5, then th
     }
 }
 
+/* ======================================================================= US-75 === */
+#define NSWEET2 12u
+#define V27_CRC 0x0a8b1679u                            /* ids 0..174 as v27 had them (sweet_crc) */
+#define V27_SMP_BYTES 59546u                           /* SMP_DATA as v27 had it (PIANO, STRGS, HORNS) */
+
+static void test_75_1_appended_at_175_v27_ids_unchanged_samples_within_50_kb(void)
+{
+    uint32_t i, k, id = SWEET2_FIRST, n = 0;
+    synth_init();
+    for (i = 0; i < NELEM(SWEET2); i++) n += SWEET2[i].n;
+    CHECK(SWEET2_FIRST == SWEET_END && n == NSWEET2 && sound_count == SWEET2_FIRST + NSWEET2 && sound_count <= SOUND_MAX,
+          "75.1 %u SWEET 2 sounds from %u, catalog %u of at most %u", n, SWEET2_FIRST, sound_count, SOUND_MAX);
+    printf("75.1 ids 0..174 crc %08x\n", sweet_crc(SWEET2_FIRST));
+    CHECK(sweet_crc(SWEET2_FIRST) == V27_CRC && sweet_crc(SWEET_FIRST) == V25_CRC, "75.1 ids 0..174 as v27: crc %08x",
+          sweet_crc(SWEET2_FIRST));
+    for (i = 0; i < NELEM(SWEET2); i++)
+        for (k = 0; k < SWEET2[i].n; k++, id++)
+            CHECK(sounds[id].e == SWEET2[i].e && sounds[id].pr == &SWEET2[i].pr[k] && !sounds[id].e->oneshot,
+                  "75.1 id %u is SWEET 2 %s %s, pitched", id, SWEET2[i].e->name, SWEET2[i].pr[k].name);
+    CHECK(snd_eq(sound_name(SWEET2_FIRST - 1u), "WARM CHOIR") && snd_eq(sound_name(SWEET2_FIRST), "VIBES") &&
+          snd_eq(sound_name(SWEET2_FIRST + 1u), "FLUTE") && sounds[SWEET2_FIRST + 2u].e == &ENG_GRAIN, "75.1 WARM CHOIR 174, VIBES, FLUTE, GRAIN");
+    CHECK(ENG_SAMPLE.npresets == 3u && snd_eq(sound_name(137), "HORNS"), "75.1 SAMPLE's own presets as v27 (135-137)");
+    {                                           /* SOUND_MAX: past the catalog nothing */
+        uint32_t s0;
+        synth_sound(0, SWEET2_FIRST + 4u);
+        s0 = chs[0].sound;
+        synth_sound(0, sound_count); synth_sound(0, 191u); synth_sound(0, 254u); synth_sound(0, 255u);
+        CHECK(chs[0].sound == s0 && cat_of(sound_count) == CAT_NONE && cat_of(191u) == CAT_NONE, "75.1 ids %u..255 ignored", sound_count);
+    }
+    CHECK(SMP_NSETS == 5u && snd_eq(SMP_SETS[3].name, "VIBES") && snd_eq(SMP_SETS[4].name, "FLUTE") &&
+          SMP_SETS[0].nz == 4u && SMP_SETS[1].nz == 3u && SMP_SETS[2].nz == 4u, "75.1 the sets: v27's three first, then VIBES, FLUTE");
+    CHECK(sizeof SMP_DATA - V27_SMP_BYTES <= 50u * 1024u, "75.1 the two sets add %u B of samples (50 KB at most)",
+          (uint32_t)(sizeof SMP_DATA - V27_SMP_BYTES));
+    for (i = SMP_SETS[3].z0; i < SMP_SETS[4].z0 + SMP_SETS[4].nz; i++)
+        CHECK(SMP_ZONES[i].looped && SMP_ZONES[i].ls < SMP_ZONES[i].le && SMP_ZONES[i].le < SMP_ZONES[i].n &&
+              SMP_ZONES[i].off + (SMP_ZONES[i].n + 1u) / 2u <= sizeof SMP_DATA, "75.1 zone %u inside SMP_DATA, its loop inside it", i);
+    printf("75.1 samples: %u B (v27 %u B: +%u B), GRAIN state %u B in a %u B pool block\n", (uint32_t)sizeof SMP_DATA,
+           V27_SMP_BYTES, (uint32_t)(sizeof SMP_DATA - V27_SMP_BYTES), (uint32_t)sizeof(gr_part_t), (uint32_t)sizeof(eng_block_t));
+}
+
+static void test_75_2_every_new_row_unique_on_its_engine_names_unique_and_short(void)
+{
+    uint32_t id, j;
+    synth_init();
+    for (id = SWEET2_FIRST; id < sound_count; id++) {
+        double d;
+        uint32_t nb = sweet_nearest(sounds[id].e, sounds[id].pr, id, &d);
+        CHECK(d >= SWEET_NEAR, "75.2 %s %s near %s (%.3f < %.2f)", sound_engine(id), sound_name(id), sound_name(nb), d, SWEET_NEAR);
+        printf("75.2 %-6s %-10s nearest %-10s %.3f\n", sound_engine(id), sound_name(id), nb < sound_count ? sound_name(nb) : "-", d);
+        CHECK(strlen(sound_name(id)) <= 10u, "75.2 %s: 10 letters at most", sound_name(id));
+        for (j = 0; j < sound_count; j++)       /* (by name too: VIBES is not VIBRA BAR, FLUTE not SOFT / BONE FLUTE) */
+            CHECK(j == id || !snd_eq(sound_name(j), sound_name(id)), "75.2 %s twice (%u, %u)", sound_name(id), id, j);
+    }
+}
+
+static void test_75_3_hostile_checker_rejects_near_grain_and_sample_rows(void)
+{
+    preset_t p;
+    uint32_t haze = sound_find("GRAIN", "VIBE HAZE"), vib = sound_find("SAMPLE", "VIBES"), pno = sound_find("SAMPLE", "PIANO");
+    double d;
+    synth_init();
+    p = *sounds[haze].pr;
+    CHECK(sweet_near(&ENG_GRAIN, &p, sound_count), "75.3 an exact copy of VIBE HAZE rejected");
+    p.e[2] += 12; p.env[3] -= 10;               /* (22 steps over 13 values: 1.3 %) */
+    CHECK(sweet_near(&ENG_GRAIN, &p, sound_count) && sweet_nearest(&ENG_GRAIN, &p, sound_count, &d) == haze,
+          "75.3 VIBE HAZE a little moved rejected: VIBE HAZE's (%.3f)", d);
+    p = *sounds[haze].pr;
+    p.e[0] = 0;                                 /* (another set: a choice, counted whole) */
+    CHECK(!sweet_near(&ENG_GRAIN, &p, sound_count), "75.3 VIBE HAZE over PIANO is another sound");
+    p = *sounds[pno].pr;
+    p.e[4] -= 4; p.env[3] += 6;                 /* (PIANO's set, a little darker, longer) */
+    CHECK(sweet_near(&ENG_SAMPLE, &p, sound_count) && sweet_nearest(&ENG_SAMPLE, &p, sound_count, &d) == pno,
+          "75.3 PIANO's set as another sample sound rejected (%.3f)", d);
+    p = *sounds[vib].pr;
+    CHECK(sweet_near(&ENG_SAMPLE, &p, sound_count), "75.3 a copy of VIBES rejected");
+    CHECK(sweet_dist(&ENG_SAMPLE, sounds[vib].pr, sounds[pno].pr) >= 1.0 / 13.0, "75.3 VIBES and PIANO: other sets (SET a choice)");
+    CHECK(edit_of(&ENG_GRAIN, 0)->fmt == F_ENUM && edit_of(&ENG_SAMPLE, 0)->fmt == F_ENUM, "75.3 SRC and SET are choices");
+}
+
+/* render n frames, the peak (both sides) */
+static uint32_t render_pk(uint32_t n) { return render(n); }
+
+static double grain_cost(uint32_t id)           /* 8 channels on one sound, 2 notes each, from its first block (the index
+                                                 * being built counted): host us per 256 frames, the least of 3 runs */
+{
+    double best = 1e9;
+    uint32_t r, ch;
+    for (r = 0; r < 3u; r++) {
+        clock_t t0;
+        double us;
+        synth_init();
+        for (ch = 0; ch < NPART; ch++) { synth_sound(ch, id); synth_on(ch, 48u + ch, 100); synth_on(ch, 55u + ch, 100); }
+        t0 = clock();
+        render(FSR * 2u);
+        us = (double)(clock() - t0) / CLOCKS_PER_SEC * 1e6 / (FSR * 2.0 / 256.0);
+        if (us < best) best = us;
+    }
+    return best;
+}
+
+static void test_75_4_eight_grain_channels_from_the_pool_cost_under_phys(void)
+{
+    uint32_t id, ch, other, worst = 0, phys = sound_find("PHYS", "GLASS BOWL");
+    double wc = 0, pc;
+    for (id = SWEET2_FIRST; id < sound_count; id++) {
+        double c;
+        if (sounds[id].e != &ENG_GRAIN) continue;
+        synth_init();
+        for (ch = 0; ch < NPART; ch++) {
+            void *a;
+            synth_sound(ch, id);
+            a = eng_arena_of(&trk[ch], ENGI_GRAIN);
+            CHECK(chs[ch].e == &ENG_GRAIN && chs[ch].sound == id && a, "75.4 %s: ch %u plays GRAIN from a block", sound_name(id), ch);
+            for (other = 0; other < ch; other++) CHECK(a != eng_arena_of(&trk[other], ENGI_GRAIN), "75.4 ch %u shares a block", ch);
+        }
+        CHECK(eng_pool_used() == NPART * (uint32_t)sizeof(eng_block_t) && eng_pool_used() <= ENG_POOL_BUDGET,
+              "75.4 pool use %u of %u", eng_pool_used(), ENG_POOL_BUDGET);
+        for (ch = 0; ch < NPART; ch++) { synth_on(ch, 48u + ch, 100); synth_on(ch, 55u + ch, 100); }
+        render_pk(FSR);
+        for (ch = 0; ch < NPART; ch++) CHECK(synth_count(ch) == 2u && chlast[ch] != 0, "75.4 %s ch %u sounds (%u voices)", sound_name(id), ch, synth_count(ch));
+        if ((c = grain_cost(id)) > wc) { wc = c; worst = id; }
+    }
+    pc = grain_cost(phys);
+    printf("75.4 eight channels on GRAIN, 16 voices: worst %s %.0f us per 256 frames on this host; PHYS GLASS BOWL (v27's dearest, "
+           "every channel may play it) %.0f; pool %u B (block %u B, GRAIN's state %u B)\n", sound_name(worst), wc, pc,
+           NPART * (uint32_t)sizeof(eng_block_t), (uint32_t)sizeof(eng_block_t), (uint32_t)sizeof(gr_part_t));
+    CHECK(wc < pc && wc < 2000.0, "75.4 GRAIN dearer than PHYS: %.0f vs %.0f us", wc, pc);
+}
+
+static void test_75_5_hostile_pool_full_block_gone_wild_values_never_a_fault(void)
+{
+    static const uint8_t ROLES[NPART] = {ROLE_PAD, ROLE_LEAD, ROLE_CHORDS, ROLE_BASS, ROLE_ARP, ROLE_COUNTER, ROLE_DRONE, ROLE_FX};
+    uint32_t g = sound_find("GRAIN", "CLOUD PAD"), fm = sound_find("FM6", "TINE EP"), ph = sound_find("PHYS", "MODAL BAR");
+    uint32_t ch, pk, k;
+    /* the pool smaller than the channels: the first three GRAIN, the rest their role's default (no pool engine), all heard */
+    synth_init();
+    eng_pool_n = 3u;
+    for (ch = 0; ch < NPART; ch++) { synth_role(ch, ROLES[ch]); synth_sound(ch, g); }
+    for (ch = 0; ch < NPART; ch++) {
+        if (ch < 3u) CHECK(chs[ch].e == &ENG_GRAIN && eng_arena_of(&trk[ch], ENGI_GRAIN), "75.5 ch %u: GRAIN", ch);
+        else CHECK(chs[ch].sound == sound_default(ROLES[ch]) && eng_id(chs[ch].e) == ENG_NONE,
+                   "75.5 ch %u refused: its role's default (%s %s)", ch, sound_engine(chs[ch].sound), sound_name(chs[ch].sound));
+        synth_on(ch, 48u + ch * 3u, 100);
+    }
+    pk = render_pk(FSR);
+    for (ch = 0; ch < NPART; ch++) CHECK(synth_count(ch) >= 1u, "75.5 ch %u sounds", ch);
+    CHECK(pk > 300u, "75.5 heard: %u", pk);
+    CHECK(eng_claim(NPART, ENGI_GRAIN) == -1, "75.5 a ninth channel: refused");
+    /* the whole pool: three FM6 (its share), three PHYS, two GRAIN; a ninth claim refused, nothing taken */
+    synth_init();
+    for (ch = 0; ch < NPART; ch++) synth_sound(ch, ch < 3u ? fm : ch < 6u ? ph : g);
+    for (ch = 0; ch < NPART; ch++) CHECK(eng_id(chs[ch].e) != ENG_NONE && eng_arena_of(&trk[ch], eng_id(chs[ch].e)), "75.5 mixed ch %u", ch);
+    CHECK(eng_pool_used() == NPART * (uint32_t)sizeof(eng_block_t) && eng_claim(NPART, ENGI_GRAIN) == -1, "75.5 the full pool: %u", eng_pool_used());
+    for (ch = 0; ch < NPART; ch++) synth_on(ch, 50u + ch, 100);
+    CHECK(render_pk(FSR / 2u) > 300u, "75.5 the mixed pool heard");
+    /* a GRAIN channel whose block is gone (as if taken): its voices end, silent, and a new note starts none */
+    synth_init();
+    synth_sound(0, g);
+    synth_level(0, 127, 64);
+    synth_on(0, 60, 110); synth_on(0, 67, 110);
+    render_pk(FSR / 2u);
+    CHECK(synth_count(0) == 2u, "75.5 two GRAIN notes sound");
+    eng_pool_own[eng_blk[0] - 1u] = 0;          /* (the block no longer GRAIN's: eng_arena_of answers 0) */
+    CHECK(!eng_arena_of(&trk[0], ENGI_GRAIN), "75.5 no block");
+    render_pk(CTL * 4u);
+    CHECK(synth_count(0) == 0u, "75.5 its voices ended: %u", synth_count(0));
+    synth_on(0, 64, 110);
+    pk = render_pk(FSR / 4u);
+    CHECK(synth_count(0) == 0u, "75.5 a new note on it: silent, ended (%u voices, peak %u)", synth_count(0), pk);
+    synth_sound(0, g);                          /* picked again: a block again, heard */
+    synth_on(0, 64, 110);
+    CHECK(eng_arena_of(&trk[0], ENGI_GRAIN) && render_pk(FSR / 2u) > 300u, "75.5 picked again: GRAIN heard");
+    /* wild values on a GRAIN channel: SRC past the sets and negative, the extreme keys, every voice: no fault */
+    for (k = 0; k < 4u; k++) {
+        static const int16_t SRC[4] = {127, -1, 5, -128};
+        int32_t ceil = softclip(LIM_T);
+        start(g);
+        trk[0].p[P_E0] = SRC[k];
+        synth_on(0, 0, 127); synth_on(0, 127, 127); synth_on(0, 64, 127); synth_on(0, 1, 1);
+        pk = render_pk(FSR);
+        CHECK(pk < (uint32_t)ceil, "75.5 SRC %d, keys 0 / 127: peak %u under %d", SRC[k], pk, ceil);
+    }
+    synth_init();
+    CHECK(eng_pool_n == ENG_POOL_N && eng_pool_used() == ENG_POOL_N * 0u + eng_pool_used(), "75.5 a fresh start: the whole pool");
+}
+
+static void test_75_6_each_in_one_category_drums_never_reach_them(void)
+{
+    static const uint8_t WANT[CAT_N] = {0, 10, 0, 1, 1, 0, 0, 0, 0};   /* the new ones, KEYS .. DRUMS */
+    uint32_t n[CAT_N] = {0}, id, c, s;
+    int32_t d;
+    synth_init();
+    for (id = SWEET2_FIRST; id < sound_count; id++) {
+        CHECK(cat_of(id) < CAT_DRUMS, "75.6 %s: a pitched category", sound_name(id));
+        if (cat_of(id) < CAT_N) n[cat_of(id)]++;
+    }
+    for (c = 0; c < CAT_N; c++) CHECK(n[c] == WANT[c], "75.6 %s: %u new (want %u)", CAT_NAME[c], n[c], WANT[c]);
+    CHECK(cat_of(sound_find("SAMPLE", "VIBES")) == CAT_BELLS && cat_of(sound_find("SAMPLE", "FLUTE")) == CAT_LEADS, "75.6 VIBES BELLS, FLUTE LEADS");
+    for (s = cat_first(CAT_DRUMS), d = -60; d <= 60; d++)
+        CHECK(cat_walk(s, d) < SWEET_FIRST && sounds[cat_walk(s, d)].e->oneshot, "75.6 DRUMS + %d: a kit", d);
+    for (c = 0; c < CAT_N; c++) for (d = -9; d <= 9; d++) CHECK(cat_turn(c, d, 1) == CAT_DRUMS, "75.6 a kit channel stays in DRUMS");
+}
+
+/* struck bars (the VIBES set): their second mode, near four times the note and strong at the strike, takes the
+ * autocorrelation's peak (VIBES read +58 cents at C4); their fundamental is measured instead: the strongest component
+ * within 100 cents of the note (Goertzel, Hann window, 2-cent steps), its power averaged over four 0.4 s windows 0.3 s
+ * apart: its centre, the power-weighted mean offset in cents (a grain cloud's peak is ragged: overlapping grains of
+ * random start beat), *edge when the strongest step is at the scan's end (the component is not there) */
+static int bars(uint32_t id) { return sounds[id].pr->e[0] == 3 && (sounds[id].e == &ENG_SAMPLE || sounds[id].e == &ENG_GRAIN); }
+static double fund_cents(uint32_t a, double note, int *edge)
+{
+    const uint32_t n = FSR * 4u / 10u;
+    double best = -1, bc = 0, sw = 0, sc = 0;
+    int c;
+    for (c = -100; c <= 100; c += 2) {
+        double f = 440.0 * pow(2.0, (note - 69.0 + c / 100.0) / 12.0), w = 2 * cos(2 * M_PI * f / FSR), e = 0;
+        uint32_t i, k;
+        for (k = 0; k < 4u; k++) {
+            double s1 = 0, s2 = 0;
+            const int16_t *x = wav + a + k * (FSR * 3u / 10u);
+            for (i = 0; i < n; i++) {
+                double s0 = x[i] * (0.5 - 0.5 * cos(2 * M_PI * i / (n - 1))) + w * s1 - s2;
+                s2 = s1; s1 = s0;
+            }
+            e += s1 * s1 + s2 * s2 - w * s1 * s2;
+        }
+        if (e > best) { best = e; bc = c; }
+        sw += e; sc += e * c;
+    }
+    *edge = bc <= -100 || bc >= 100;
+    return sc / sw;
+}
+
+static void test_75_7_each_new_sound_heard_never_full_scale_in_tune_as_loud_as_its_category(void)
+{
+    static const uint8_t NOTES[] = {48, 60, 72};
+    double lo[CAT_N], hi[CAT_N], lv;
+    int32_t ceil = softclip(LIM_T);
+    uint32_t id, c, k;
+    for (c = 0; c < CAT_N; c++) lo[c] = 1e9, hi[c] = 0;
+    for (id = 0; id < SWEET2_FIRST; id++) {     /* each category's loudness span over v27's sounds, at C4 */
+        if (sounds[id].e->oneshot || sound_cat[id] >= CAT_N) continue;
+        lv = held(id, 60).loud;
+        if (lv < lo[sound_cat[id]]) lo[sound_cat[id]] = lv;
+        if (lv > hi[sound_cat[id]]) hi[sound_cat[id]] = lv;
+    }
+    for (id = SWEET2_FIRST; id < sound_count; id++) {
+        c = cat_of(id);
+        for (k = 0; k < sizeof NOTES; k++) {
+            held_t h = held(id, NOTES[k]);
+            double r, cents;
+            int oct, edge = 0;
+            uint32_t a = h.at > FSR * 15u / 100u ? h.at : FSR * 15u / 100u;
+            CHECK(h.loud > 300.0, "75.7 %s at %u heard (loudest %.0f)", sound_name(id), NOTES[k], h.loud);
+            CHECK(h.pk < (uint32_t)ceil, "75.7 %s at %u under the limiter's ceiling (peak %u of %d)", sound_name(id), NOTES[k], h.pk, ceil);
+            cents = pitch_cents(a, FSR * 4u / 10u, NOTES[k], &oct, &r);
+            if (bars(id)) {                     /* (the note + the row's PTCH: BELL BLOOM an octave up) */
+                double note = NOTES[k] + (sounds[id].e == &ENG_GRAIN ? sounds[id].pr->e[4] : 0);
+                double fc = fund_cents(a < FSR * 13u / 10u ? a : FSR * 13u / 10u, note, &edge);
+                CHECK(fabs(fc) <= 30.0 && !edge, "75.7 %s at %u: its fundamental %+.0f cents", sound_name(id), NOTES[k], fc);
+                printf("75.7 %-10s note %u: fundamental %+.0f cents (autocorrelation %+.1f, a bar's mode)\n", sound_name(id), NOTES[k], fc, cents);
+            } else
+                CHECK(fabs(cents) <= 30.0 && r > 0.5, "75.7 %s at %u in tune: %+.1f cents (octave %+d, r %.2f)", sound_name(id), NOTES[k], cents, oct, r);
+            printf("75.7 %-10s %-7s note %u: peak %5u, loudest %5.0f, %+6.1f cents (oct %+d, r %.2f)\n", sound_name(id),
+                   CAT_NAME[c], NOTES[k], h.pk, h.loud, cents > 1e8 ? 0.0 : cents, oct, r);
+        }
+        lv = held(id, 60).loud;
+        CHECK(lv >= lo[c] / M_SQRT2 && lv <= hi[c] * M_SQRT2, "75.7 %s %.0f within %s's span %.0f .. %.0f (+-3 dB)",
+              sound_name(id), lv, CAT_NAME[c], lo[c], hi[c]);
+        printf("75.7 %-10s loudness %5.0f, %s's sounds %.0f .. %.0f\n", sound_name(id), lv, CAT_NAME[c], lo[c], hi[c]);
+    }
+}
+
 int main(int argc, char **argv)
 {
     test_73_1_appended_at_138_old_ids_unchanged_sound_max_kept();
@@ -329,7 +609,14 @@ int main(int argc, char **argv)
     test_73_3_hostile_near_duplicates_rejected();
     test_73_4_each_in_one_category_drums_never_reach_them();
     test_73_5_each_new_sound_heard_never_full_scale_in_tune_as_loud_as_its_category();
-    if (argc > 1) write_wavs(argv[1]);
+    test_75_1_appended_at_175_v27_ids_unchanged_samples_within_50_kb();
+    test_75_2_every_new_row_unique_on_its_engine_names_unique_and_short();
+    test_75_3_hostile_checker_rejects_near_grain_and_sample_rows();
+    test_75_4_eight_grain_channels_from_the_pool_cost_under_phys();
+    test_75_5_hostile_pool_full_block_gone_wild_values_never_a_fault();
+    test_75_6_each_in_one_category_drums_never_reach_them();
+    test_75_7_each_new_sound_heard_never_full_scale_in_tune_as_loud_as_its_category();
+    if (argc > 1) write_wavs(argv[1], argc > 2 ? (uint32_t)atoi(argv[2]) : SWEET_FIRST);
     printf("%s (%u sounds, %u SWEET)\n", fails ? "FAILED" : "ok", sound_count, sound_count - SWEET_FIRST);
     return fails ? 1 : 0;
 }

@@ -8,7 +8,9 @@
  * engine claims one (eng_claim, from synth_sound), gives it back when it picks another sound, and is refused when none
  * is free or its engine has its share (FM6: ENG_FM6_MAX channels, US-19's measured three); synth_sound then plays the
  * channel's role default, never a pool engine (tests 19.5, 20.3). eng_arena_of answers SLOOP's engines with the
- * channel's block, or 0 (they then stay silent and end their voices).
+ * channel's block, or 0 (they then stay silent and end their voices). (US-75) GRAIN (engines/eng_grain.c, synth.c)
+ * keeps its grains and seek index in a block too (5.2 KB, under PHYS's 8.6: the pool does not grow); every channel
+ * may play it (no cap as FM6's: 8 channels on GRAIN cost less than 8 on PHYS, sweet_test 75.4).
  *
  * FM6 (engines/eng_fm6.c + fm6_core.c): what eng_fm6.c expects of SLOOP's core.h, given here; SLOOP's ENG_FM6
  * (SLOOP's engine_t layout) is compiled as it is under another name and COMPOSER's ENG_FM6 points at the same
@@ -200,7 +202,13 @@ _Static_assert(ENG_POOL_N < 255u && NPART < 255, "pool indices fit a byte");
 _Static_assert(sizeof eng_pool <= ENG_POOL_BUDGET, "the engine pool fits its RAM budget");
 
 /* the pool engine id of e, ENG_NONE for an engine that needs no block */
-static uint32_t eng_id(const engine_t *e) { return e == &ENG_FM6 ? ENGI_FM6 : e == &ENG_PHYS ? ENGI_PHYS : ENG_NONE; }
+#define ENGI_GRAIN 8u                           /* (US-75) SLOOP core.h: GRAIN's engine index (an arena owner id here) */
+static void grain_render(struct track *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m);   /* (eng_grain.c,
+                                                 * after this: ENG_GRAIN is known by its render) */
+static uint32_t eng_id(const engine_t *e)
+{
+    return e == &ENG_FM6 ? ENGI_FM6 : e == &ENG_PHYS ? ENGI_PHYS : e->render == grain_render ? ENGI_GRAIN : ENG_NONE;
+}
 
 static void eng_pool_reset(void)
 {

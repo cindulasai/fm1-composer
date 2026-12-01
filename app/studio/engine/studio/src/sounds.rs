@@ -1,7 +1,7 @@
 //! Which FM-1 sound a part plays, and its role when its track name does not say: a copy of
 //! app/tools/fm1c/sounds.py (the one table; the tests compare the bytes both make). Sound ids are the firmware's.
 
-pub const NAMES: [&str; 175] = ["STD KIT", "TIGHT KIT", "BOOM KIT", "SAW LEAD", "SOFT PAD", "SQR BASS", "PWM STR", "ACID",
+pub const NAMES: [&str; 187] = ["STD KIT", "TIGHT KIT", "BOOM KIT", "SAW LEAD", "SOFT PAD", "SQR BASS", "PWM STR", "ACID",
     "SINE KEY", "RAVE", "SUB BASS", "PLUCK", "BRASS", "WIND", "STRINGS", "BRASS",
     "ORGAN", "STRING", "RESO", "BELL", "WIRE", "FAT BASS", "ARP LEAD", "SYNC LEAD",
     "RING BELL", "CHIP CHOIR", "FULL ORGAN", "JAZZ PERC", "GOSPEL", "SOFT FLUTE", "ROCK DRIVE", "PULSE LD",
@@ -22,7 +22,8 @@ pub const NAMES: [&str; 175] = ["STD KIT", "TIGHT KIT", "BOOM KIT", "SAW LEAD", 
     "NEUTRINO", "LULLABY", "NEON ARP", "COLLIDER", "DEW PLUCK", "CATHEDRAL", "CLARINET", "PHOTON", "CHIP BELL",
     "OCEAN", "GRAVE BELL", "ISOTOPE", "VELVET EP", "SNOW BELL", "HARPSICHRD", "UPRIGHT", "TINE BOX", "FELT PNO",
     "MBIRA", "GLASS HARP", "VOX LEAD", "WHISPER", "CRYPT CHR", "MONK CHANT", "DREAM CHR", "OOH PAD", "CHANT",
-    "TALK WAH", "WARM CHOIR"];
+    "TALK WAH", "WARM CHOIR", "VIBES", "FLUTE", "CLOUD PAD", "FROZEN", "SHIMMER", "PIANO HAZE", "VIBE HAZE", "FLUTE DUST", "STR CLOUD",
+    "HORN CLOUD", "BELL BLOOM", "LOW FLUTES"];
 pub const FM6_FIRST: u8 = 72;
 pub const FM6_POOL: usize = 3;
 pub const FM6_ALT: [u8; 8] = [8, 19, 21, 12, 4, 24, 16, 11];

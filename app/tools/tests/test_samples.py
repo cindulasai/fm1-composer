@@ -104,7 +104,8 @@ def cents(src, sr, a, left, b, want, got, r=1.0):
 # ---- 35.1 ----
 def test_35_1_a_note_at_a_zones_root_renders_its_source_pitch(tmp_path):
     zs = zones()
-    assert [z[0] for z in zs] == ["PIANO"] * 4 + ["STRGS"] * 3 + ["HORNS"] * 4
+    assert [z[0] for z in zs] == ["PIANO"] * 4 + ["STRGS"] * 3 + ["HORNS"] * 4 + ["VIBES"] * 3 + ["FLUTE"] * 3
+    zs = [z for z in zs if z[0] in SETS]                       # (US-75's VIBES, FLUTE: sweet_test.c 75.7)
     notes = {sid: [] for _, sid in SETS.values()}
     for k, (name, root, _, _) in enumerate(zs):                # one note a second, each zone's root, 0.6 s long
         notes[SETS[name][1]].append((k, root))
@@ -123,7 +124,7 @@ def test_35_1_a_note_at_a_zones_root_renders_its_source_pitch(tmp_path):
 
 
 def test_35_1_a_note_between_zones_is_pitched_from_the_nearest(tmp_path):
-    zs = zones()
+    zs = [z for z in zones() if z[0] in SETS]
     cases = []                                               # (set, note, nearest root): one above, one below each root
     for (n1, r1, _, _), (n2, r2, _, _) in zip(zs, zs[1:]):
         if n1 == n2:
@@ -148,7 +149,7 @@ def test_35_1_a_note_between_zones_is_pitched_from_the_nearest(tmp_path):
 def test_35_1_held_strings_and_horns_loop_past_their_end_without_a_click(tmp_path):
     """each STRINGS / HORNS zone's root held 2.5 s (its recording is 0.2 s: ten loops and more): no step over 1/4 full
     scale while it is held, still heard at the end"""
-    zs = [z for z in zones() if z[0] != "PIANO"]
+    zs = [z for z in zones() if z[0] in ("STRGS", "HORNS")]
     by = {}
     for k, (name, root, _, _) in enumerate(zs):
         by.setdefault(SETS[name][1], []).append(Note(k * 768, root, 480, 100))
@@ -187,7 +188,7 @@ def test_35_2_the_three_sounds_in_the_catalog_and_fm1cs_table(tmp_path):
     assert names[135:138] == ["PIANO", "STRINGS", "HORNS"] == list(sounds.NAMES[135:138])   # (US-73: the SWEET pack after)
     assert (sounds.PIANO, sounds.STRINGS, sounds.HORNS) == (135, 136, 137)
     rs = (APP / "studio/engine/studio/src/sounds.rs").read_text()          # (decision 34: one table, sounds.rs a copy)
-    assert re.findall(r'"([^"]+)"', re.search(r"NAMES: \[&str; 175\] = \[(.*?)\];", rs, re.S)[1]) == list(sounds.NAMES)
+    assert re.findall(r'"([^"]+)"', re.search(r"NAMES: \[&str; 187\] = \[(.*?)\];", rs, re.S)[1]) == list(sounds.NAMES)
     gm = [int(v) for v in re.findall(r"\d+", re.search(r"const GM: \[u8; 128\] = \[(.*?)\];", rs, re.S)[1])]
     assert gm == list(sounds.GM)
 
@@ -290,7 +291,7 @@ def test_35_5_the_header_is_the_generators_output():
 def test_35_5_the_real_command_writes_the_header_from_the_cc0_wavs_only(tmp_path):
     """e2e: `python3 tools/gen_samples.py OUT.h` as the README and its usage say, run as a program (no monkeypatch):
     it writes engines/felucca_samples.h's bytes and prints its summary; every file it opens, watched by an audit hook
-    in the same run, is one of the 11 CC0 WAVs, its own Python, or the header it writes"""
+    in the same run, is one of the 17 CC0 WAVs (US-75: + VIBES 3, FLUTE 3), its own Python, or the header it writes"""
     if sys.version_info < (3, 12):
         pytest.skip("gen_samples.py's float sums give its bytes on Python >= 3.12 (sum() compensated)")
     out = tmp_path / "felucca_samples.h"
@@ -298,7 +299,7 @@ def test_35_5_the_real_command_writes_the_header_from_the_cc0_wavs_only(tmp_path
                        timeout=300)
     assert r.returncode == 0, r.stderr
     assert out.read_text() == HEADER.read_text(), "the command's header differs from engines/felucca_samples.h"
-    assert re.fullmatch(r"samples: 3 sets, 11 zones, \d+ B ADPCM\n", r.stdout), r.stdout
+    assert re.fullmatch(r"samples: 5 sets, 17 zones, \d+ B ADPCM\n", r.stdout), r.stdout
     log, out2 = tmp_path / "opened.txt", tmp_path / "audited.h"
     watch = ("import runpy, sys\n"
              "seen = open(sys.argv[1], 'w')\n"
@@ -325,9 +326,9 @@ def test_35_5_every_sample_byte_from_sloops_cc0_sets(monkeypatch):
     monkeypatch.setattr(gen_samples, "_wavs", {})
     gen_samples.build()
     wavs = sorted(CC0.glob("*/*.wav"))
-    assert sorted(set(read)) == wavs and len(wavs) == 11
-    assert {p.parent.name for p in wavs} == {"PIANO", "STRGS", "HORNS"}
-    assert sorted(p.name for p in CC0.iterdir()) == ["ATTRIBUTION.txt", "HORNS", "PIANO", "STRGS"]
+    assert sorted(set(read)) == wavs and len(wavs) == 17               # (US-75: + VIBES 3, FLUTE 3)
+    assert {p.parent.name for p in wavs} == {"PIANO", "STRGS", "HORNS", "VIBES", "FLUTE"}
+    assert sorted(p.name for p in CC0.iterdir()) == ["ATTRIBUTION.txt", "FLUTE", "HORNS", "PIANO", "STRGS", "VIBES"]
     attr = (CC0 / "ATTRIBUTION.txt").read_text()
     assert "CC0 1.0" in attr
     for p in wavs:

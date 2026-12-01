@@ -41,9 +41,11 @@ COMPOSER's mark for a moment; any button goes straight to your library.
 ## What's in this repo
 
 - **COMPOSER**: community firmware for the M-VAVE FM-1 that plays a library of up to 8-part pieces made on your
-  computer. Its synth engines, effects and drum kits come from the SLOOP firmware, reused with provenance. 175
+  computer. Its synth engines, effects and drum kits come from the SLOOP firmware, reused with provenance. 187
   sounds, the SWEET pack's 37 among them: presets from [Skiff](https://github.com/illuminus5/skiff) by illuminus5 and
-  [JIANT](https://github.com/juanjiant-bit/JIANT) by Juan Ignacio Antonucci (both GPL-3.0) and COMPOSER's own.
+  [JIANT](https://github.com/juanjiant-bit/JIANT) by Juan Ignacio Antonucci (both GPL-3.0) and COMPOSER's own; then
+  SWEET pack 2: recorded vibes and flute and ten GRAIN pads (SLOOP's granular engine; presets from Skiff, SLOOP and
+  COMPOSER's own).
 - **COMPOSER Studio**: the page above. text2midi's window and the [fm1-emu](https://github.com/joakimeriksson/fm1-emu)
   emulator side by side, joined by a virtual MIDI cable. Run it locally with `app/fm1c studio`.
 - **fm1c**: the command-line tool that converts MIDI (or has text2midi compose it), fits it to the FM-1 and pushes it

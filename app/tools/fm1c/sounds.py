@@ -6,7 +6,8 @@ name, e.g. "Piano"; by id, name, alias), else from its General MIDI program, els
 role's default (sound 255), fit.py reports it. Sound ids are the firmware's catalog (synth.c, fixed): v4's 0-39,
 SLOOP's synthesized kits 40-71, SLOOP's FM6 patches 72-79, PHYS / DIGITAL / VOICE 80-134, the sampled PIANO, STRINGS,
 HORNS 135-137 (US-35: SLOOP's SAMPLE engine; GM's pianos 0-7, strings 40-51 and brass 56-63 play them), the SWEET
-pack 138-174 (US-73: more presets of the same engines; no GM program or instrument maps to them)."""
+pack 138-174 (US-73: more presets of the same engines; no GM program or instrument maps to them), SWEET pack 2
+175-186 (US-75: the sampled VIBES and FLUTE, then the GRAIN engine's pads; no GM program or instrument maps to them)."""
 from __future__ import annotations
 
 # the catalog's names, by id (firmware/src/synth.c order; test 22.1 compares them with the firmware's own list)
@@ -31,9 +32,12 @@ NAMES = ("STD KIT", "TIGHT KIT", "BOOM KIT", "SAW LEAD", "SOFT PAD", "SQR BASS",
          "NEUTRINO", "LULLABY", "NEON ARP", "COLLIDER", "DEW PLUCK", "CATHEDRAL", "CLARINET", "PHOTON", "CHIP BELL",
          "OCEAN", "GRAVE BELL", "ISOTOPE", "VELVET EP", "SNOW BELL", "HARPSICHRD", "UPRIGHT", "TINE BOX", "FELT PNO",
          "MBIRA", "GLASS HARP", "VOX LEAD", "WHISPER", "CRYPT CHR", "MONK CHANT", "DREAM CHR", "OOH PAD", "CHANT",
-         "TALK WAH", "WARM CHOIR")
+         "TALK WAH", "WARM CHOIR",
+         "VIBES", "FLUTE", "CLOUD PAD", "FROZEN", "SHIMMER", "PIANO HAZE", "VIBE HAZE", "FLUTE DUST", "STR CLOUD",
+         "HORN CLOUD", "BELL BLOOM", "LOW FLUTES")
 PIANO, STRINGS, HORNS = 135, 136, 137           # the sampled sounds (US-35)
-SWEET_FIRST = 138                               # (US-73) the SWEET pack: 138 .. len(NAMES) - 1
+SWEET_FIRST = 138                               # (US-73) the SWEET pack: 138 .. 174
+SWEET2_FIRST = 175                              # (US-75) SWEET pack 2: 175 .. len(NAMES) - 1
 FM6_FIRST = 72
 FM6_POOL = 3                                     # sloop_glue.c ENG_POOL_N: FM6 channels at once; more play FM6_ALT
 FM6_ALT = (8, 19, 21, 12, 4, 24, 16, 11)         # FM6 72-79 -> the nearest sound of an engine without a pool

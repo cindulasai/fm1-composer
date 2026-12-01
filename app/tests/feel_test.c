@@ -3,7 +3,8 @@
  * 74.1 gen.c's piece is v26's (a CRC over 12 styles x 10 seeds) and feel changes only sounds, onsets, lengths (the
  * end kept) and velocities; 74.2 no two pitched parts on one sound, LEAD and CHORDS in different categories; 74.3
  * kits only on kit parts, never a pitched part on a kit; 74.4 the palettes name the sounds they say; 74.5 the feel's
- * bounds on real songs; 74.6 the same on hostile pieces; 74.7 the same seed the same piece, seeds vary it. */
+ * bounds on real songs; 74.6 the same on hostile pieces; 74.7 the same seed the same piece, seeds vary it.
+ * US-75 75.8: SWEET pack 2 offered where it fits (GRAIN pads in PAD slots, VIBES and FLUTE in melodic ones), picked. */
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -272,6 +273,44 @@ static void t74_7_same_seed_same_piece_seeds_vary_it(void)
     CHECK(differ >= 12u * 40u - 2u, "another seed: the same feel %u times", 12u * 40u - differ);
 }
 
+/* (US-75) SWEET pack 2 in the palettes: 12 entries in slots that were free (none moved), GRAIN only on PAD (+ DRONE),
+ * VIBES / FLUTE only on melodic slots; each drawn by some seed, never on a kit part, never shared by two parts */
+static void t75_8_palettes_offer_sweet_pack_2_where_it_fits(void)
+{
+    static const uint8_t ROLES[8] = {ROLE_LEAD, ROLE_COUNTER, ROLE_CHORDS, ROLE_PAD, ROLE_BASS, ROLE_ARP, ROLE_DRONE, ROLE_DRUMS};
+    uint8_t b[256], seen[SOUND_MAX] = {0};
+    uint32_t st, sl, k, n = 0, s, i, j;
+    for (st = 0; st < 12u; st++)
+        for (sl = 0; sl < FS_N; sl++)
+            for (k = 0; k < FEEL_PER; k++) {
+                const feel_snd_t *e = &FEEL_PAL[st][sl][k];
+                if (e->id == FEEL_NONE || e->id < 175u) continue;
+                n++;
+                CHECK(sounds[e->id].e == &ENG_GRAIN ? sl == FS_PAD : sl == FS_LEAD || sl == FS_COUNTER || sl == FS_ARP,
+                      "75.8 %s: %s in slot %u", gen_style_name(st), e->p, sl);
+                CHECK(k + 1u == FEEL_PER || FEEL_PAL[st][sl][k + 1u].id == FEEL_NONE, "75.8 %s: %s appended, not inserted", gen_style_name(st), e->p);
+            }
+    CHECK(n == 12u, "75.8 %u SWEET 2 palette entries (want 12)", n);
+    for (st = 0; st < 12u; st++)
+        for (s = 0; s < 400u; s++) {
+            bare(b, 8, ROLES);
+            feel_sounds(b, st, s * 2654435761u + 7u);
+            for (i = 0; i < 8u; i++) {
+                uint32_t id = b[PIECE_HDR + i * PIECE_CHREC + 1];
+                seen[id] = 1;
+                if (id >= 175u) CHECK(!kit_role(ROLES[i]), "75.8 a kit part on %s", sound_name(id));
+                for (j = 0; j < i; j++) CHECK(is_kit(id) || id != b[PIECE_HDR + j * PIECE_CHREC + 1], "75.8 %s twice", sound_name(id));
+            }
+        }
+    for (st = 0, n = 0; st < 12u; st++)
+        for (sl = 0; sl < FS_N; sl++)
+            for (k = 0; k < FEEL_PER; k++)
+                if (FEEL_PAL[st][sl][k].id != FEEL_NONE && FEEL_PAL[st][sl][k].id >= 175u)
+                    CHECK(seen[FEEL_PAL[st][sl][k].id], "75.8 %s never drawn", FEEL_PAL[st][sl][k].p);
+    for (k = 175u, n = 0; k < sound_count; k++) n += seen[k];
+    printf("75.8 SWEET 2 in the palettes: 12 entries, %u sounds drawn over 4,800 songs\n", n);
+}
+
 int main(void)
 {
     synth_init();
@@ -282,6 +321,7 @@ int main(void)
     t74_5_feel_bounds_on_real_songs();
     t74_6_hostile_never_negative_never_past_the_loop_off_never_before_on();
     t74_7_same_seed_same_piece_seeds_vary_it();
+    t75_8_palettes_offer_sweet_pack_2_where_it_fits();
     printf("%s\n", fails ? "FAILED" : "ok");
     return fails ? 1 : 0;
 }
