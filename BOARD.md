@@ -74,7 +74,7 @@
 | US-72 | Sound browser by category | 25 | done-self | 0 |
 | US-73 | SWEET pack | 26 | done-self | 0 |
 | US-74 | Style sounds + humanize | 27 | done-self | 0 |
-| US-75 | SWEET pack 2: GRAIN, vibes, flute | 28 | proven | 0 |
+| US-75 | SWEET pack 2: GRAIN, vibes, flute | 28 | done-self | 0 |
 
 ## Impediments
 - US-14, US-15: done-self: v3 Adversary FAILs were on criteria replaced by v4 (US-16, US-17, done); their remaining criteria (14.4 key file, 14.5 server, 15.5 emulator pin) were not re-reviewed fresh
