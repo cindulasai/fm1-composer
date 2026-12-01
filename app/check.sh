@@ -28,10 +28,11 @@ for t in tests/*_test.c; do
     "build/unit/$n" > "build/unit/$n.log" 2>&1 || { tail -n 20 "build/unit/$n.log"; exit 1; }
 done
 mkdir -p build
-if "$PY" -m pytest -q -x -rs -p no:cacheprovider tools/tests > build/pytest.log 2>&1; then
+if "$PY" -m pytest -q -x -rfEs -p no:cacheprovider tools/tests > build/pytest.log 2>&1; then
     grep '^SKIPPED' build/pytest.log || true      # (-rs: each skip says why in the CI log, e.g. 35.3 without the build)
     tail -n 2 build/pytest.log
 else
+    grep -E "^(FAILED|ERROR) |^_{5,} " build/pytest.log || true   # (the failing test by name: the tail is often only a traceback)
     tail -n 40 build/pytest.log; exit 1
 fi
 if [ ! -f build/composer.fwsc ] || [ ! -f studio/web/emu/fm1_web.wasm ]; then    # (Studio's FM-1 tests skipped)
