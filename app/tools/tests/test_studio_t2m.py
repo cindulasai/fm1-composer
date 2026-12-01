@@ -95,13 +95,27 @@ def test_16_3_takes_lock_undo_redo_reseed_as_in_text2midi(studio):
     assert track(kept, other)["notes"] == takes[1]["notes"] and kept["can_undo"]          # take 2 = the second (1-based)
 
 
+
+def heard(f):
+    """(US-82) after Play: first the transport runs (Play took), then the preview is heard. A busy CI runner can take
+    longer than 10 s to start audio (the 16.4 flake), so 30 s; a failure says which half failed."""
+    try:
+        f.wait_for_function("() => { const t = window.studioDesk.call('transport'); return t.playing && t.position > 0 }",
+                            timeout=30000)
+    except Exception as e:
+        raise AssertionError("Play did not start the transport: %r" % f.evaluate("() => window.studioDesk.call('transport')")) from e
+    try:
+        f.wait_for_function("() => window.studioDesk.level() > 0.01", timeout=30000)
+    except Exception as e:
+        raise AssertionError("transport runs but nothing heard: level %r" % f.evaluate("() => window.studioDesk.level()")) from e
+
 def test_16_4_preview_plays_and_stops(studio):
     page, _, _ = studio()
     f = frame(page)
     f.click("text=funk.classic suite 1")
     f.locator("h2", has_text="funk.classic suite 1").wait_for()
     f.click("button:has-text('Play')")
-    f.wait_for_function("() => window.studioDesk.level() > 0.01", timeout=10000)
+    heard(f)
     p1 = f.evaluate("() => window.studioDesk.call('transport')")
     assert p1["playing"]
     f.wait_for_function("p => { const t = window.studioDesk.call('transport'); return t.playing && t.position > p }",
@@ -175,7 +189,7 @@ def test_16_4_mute_silences_the_preview(studio):
     page, _, _ = studio()
     f = opened(page)
     f.click("button:has-text('Play')")
-    f.wait_for_function("() => window.studioDesk.level() > 0.01", timeout=10000)
+    heard(f)
     f.evaluate("() => window.studioInvoke('mix', { muted: [], soloed: [], looping: false })")   # nothing muted: heard
     f.wait_for_function("() => window.studioDesk.level() > 0.01", timeout=5000)
     f.evaluate("() => window.studioInvoke('mix', { muted: [true, true, true, true, true, true, true, true], soloed: [], looping: false })")

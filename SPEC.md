@@ -226,7 +226,7 @@ ui (`app/firmware/src/composer.c`, `ui.c`) — app_main/app_audio; screens LIBRA
 "16 voices" → narrowed to the measured number in README.
 
 ## Backlog
-- Flaky (open): test_studio_t2m 16.4 ('preview plays and stops', 'mute silences the preview') — the first `level() > 0.01` after Play times out in ~1 of 3 full Studio sequences, never alone or paired with one earlier file; the AudioContext is running and the audio callback fired when probed; cause not yet found
+- Flaky (mitigated 2026-12-01): test_studio_t2m 16.4 — hit CI once (e35b94a, 10 s wait for sound after Play); now `heard()`: transport runs first, then sound within 30 s, failure says which half. Reopen with its message if it recurs.
 - **User's Studio wishlist (2026-11-24, to drill into stories together before specs; user: "best of the best", production / professional quality, free, made for creators publishing AI songs):**
   - B1 Modern 2026 look for Studio (https://cindulasai.github.io/fm1-composer/): keep today's simplicity, drop the dated 1990s feel (scrollbars, controls, typography, spacing); polished, professional
   - B2 Left side becomes a light DAW: per-channel volume faders, mute/solo, pan; per-channel graphic EQ; per-channel effects; a master volume beside Play
