@@ -17,7 +17,13 @@ PIANO/00_C3_m48.wav  <-  sgossner/VCSL: Chordophones/Zithers/Grand Piano, Steinw
 PIANO/01_Gs3_m56.wav  <-  sgossner/VCSL: Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_G#3_vl3_rr1.wav (mono, cut)
 PIANO/02_E4_m64.wav  <-  sgossner/VCSL: Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_E4_vl3_rr1.wav (mono, cut)
 PIANO/03_C5_m72.wav  <-  sgossner/VCSL: Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_C5_vl3_rr1.wav (mono, cut)
+VIBES/00_F3_m53.wav  <-  sgossner/VCSL/master/Idiophones/Struck Idiophones/Vibraphone/Hard Mallets/Vibes_hard_F2_v3_rr1_Main.wav
+VIBES/01_D4_m62.wav  <-  sgossner/VCSL/master/Idiophones/Struck Idiophones/Vibraphone/Hard Mallets/Vibes_hard_C3_v3_rr1_Main.wav
+VIBES/02_B4_m71.wav  <-  sgossner/VCSL/master/Idiophones/Struck Idiophones/Vibraphone/Hard Mallets/Vibes_hard_B3_v3_rr1_Main.wav
+FLUTE/00_LDFlute_susvib_C4_v1_1.wav  <-  sgossner/VSCO-2-CE: Woodwinds/Flute/susvib/LDFlute_susvib_C4_v1_1.wav
+FLUTE/01_LDFlute_susvib_C5_v1_1.wav  <-  sgossner/VSCO-2-CE: Woodwinds/Flute/susvib/LDFlute_susvib_C5_v1_1.wav
+FLUTE/02_LDFlute_susvib_C6_v1_1.wav  <-  sgossner/VSCO-2-CE: Woodwinds/Flute/susvib/LDFlute_susvib_C6_v1_1.wav
 
 COMPOSER: SLOOP 2.8.5's assets/samples-cc0/ATTRIBUTION.txt (commit bac9c05, blob e31357650ce572c24dcdd3cbe3c3781d4244d9ab),
-the header and the lines of the three sets COMPOSER copies (PIANO, STRGS, HORNS), unchanged; SLOOP's other sets
-(BASS, VIBES, FLUTE, SCRCH, KIT) are not copied. The WAVs are SLOOP's files, byte for byte.
+the header and the lines of the sets COMPOSER copies (PIANO, STRGS, HORNS; US-75: VIBES, FLUTE), unchanged; SLOOP's
+other sets (BASS, SCRCH, KIT) are not copied. The WAVs are SLOOP's files, byte for byte.

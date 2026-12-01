@@ -1,0 +1,3 @@
+COMMAND: sh prove mutants US-75
+MUTANTS: 0 tried, 0 killed, 0 survived (of 185 candidates in US-75, lines changed since 26ebe95)
+EXIT_CODE: 0

@@ -77,16 +77,42 @@ static const engine_t ENG_SAMPLE = {
     .knob = {P_E0, P_E4, P_ATK, P_REL}, .sampled = 1,
     .note_on = sample_note_on, .render = sample_render, .amp = sample_amp,
 };
+
+/* (US-75) SLOOP's GRAIN engine (engines/eng_grain.c: grains over the same sets, decoded on demand from a seek index):
+ * compiled as it is with SLOOP's engine_t under another name, as SAMPLE. Its state (12 grains, their reverse windows,
+ * the index) is the channel's engine pool block (sloop_glue.c eng_claim: refused when the pool is full; synth_sound
+ * then plays the role's default). Its sounds are sweet.c's SW_GRAIN rows (ids 177 on); SLOOP's own GRAIN_PRESETS
+ * (SLOOP's set numbers) are not COMPOSER's sounds. */
+#define engine_t sloop_engine_t
+#define ENG_GRAIN ENG_GRAIN_SLOOP
+#include "eng_grain.c"
+#undef ENG_GRAIN
+#undef engine_t
+_Static_assert(sizeof(gr_part_t) <= sizeof(eng_block_t), "GRAIN's state fits a pool block (the pool does not grow)");
+
+static const param_desc_t *grain_desc(const struct track *t, uint32_t k)   /* EDIT k: SLOOP's descriptors */
+{
+    (void)t;
+    return k < 8u ? &ENG_GRAIN_SLOOP.edit[k] : 0;
+}
+static const engine_t ENG_GRAIN = {
+    .name = "GRAIN", .page_title = {"GRAN", "SPRY"},
+    .presets = 0, .npresets = 0,                /* (its sounds: sweet.c SW_GRAIN, not in ENGINES[]) */
+    .knob = {P_E1, P_E2, P_E3, P_E5}, .poly = GR_POLY,
+    .note_on = grain_note_on, .render = grain_render, .desc = grain_desc, .block = grain_block,
+    .mem = sizeof(gr_part_t),
+};
 #include "synth_tables.h"
 #include "piece.h"
-#include "sweet.c"                              /* (US-73) the SWEET pack: more presets of these engines, ids from 138 */
+#include "sweet.c"                              /* (US-73) the SWEET pack: more presets of these engines, ids from 138;
+                                                 * (US-75) SWEET2: VIBES, FLUTE, GRAIN from 175 */
 
 /* ---------------------------------------------------------------- the sounds --- */
 static const engine_t *const ENGINES[] = {&ENG_KIT, &ENG_ANALOG, &ENG_PHASE, &ENG_TRIO, &ENG_WHEEL, &ENG_LOFI, &ENG_NOISE,
                                           &ENG_DSYN, &ENG_FM6, &ENG_PHYS, &ENG_DIGITAL, &ENG_FORMANT,
                                           &ENG_SAMPLE};   /* (new engines go last: saved sound ids keep their meaning;
                                                  * US-35: PIANO, STRINGS, HORNS are 135-137; US-73: then sweet.c's
-                                                 * SWEET[], 138 on) */
+                                                 * SWEET[], 138 on; US-75: SWEET2[], 175 on) */
 #define SOUND_MAX 192u                          /* (a piece stores a sound in a byte, 255 = the role's default) */
 typedef struct { const engine_t *e; const preset_t *pr; } sound_t;
 static sound_t sounds[SOUND_MAX];
@@ -107,6 +133,12 @@ static void sounds_init(void)
         for (k = 0; k < SWEET[i].n && sound_count < SOUND_MAX; k++) {
             sounds[sound_count].e = SWEET[i].e;
             sounds[sound_count].pr = &SWEET[i].pr[k];
+            sound_count++;
+        }
+    for (i = 0; i < NELEM(SWEET2); i++)         /* (US-75) then SWEET pack 2: after them all again */
+        for (k = 0; k < SWEET2[i].n && sound_count < SOUND_MAX; k++) {
+            sounds[sound_count].e = SWEET2[i].e;
+            sounds[sound_count].pr = &SWEET2[i].pr[k];
             sound_count++;
         }
 }
@@ -170,6 +202,11 @@ static const sound_cat_t SOUND_CAT[] = {
     {"FM6", "SOFT PAD", CAT_PADS}, {"PHYS", "GLASS BOWL", CAT_PADS}, {"DIGITAL", "GLASS PAD", CAT_PADS},
     /* (US-73) SWEET */
     {"ANALOG", "SUNSET PAD", CAT_PADS}, {"PHYS", "GLASS HARP", CAT_PADS},
+    /* (US-75) SWEET 2 */
+    {"GRAIN", "CLOUD PAD", CAT_PADS}, {"GRAIN", "FROZEN", CAT_PADS}, {"GRAIN", "SHIMMER", CAT_PADS},
+    {"GRAIN", "PIANO HAZE", CAT_PADS}, {"GRAIN", "VIBE HAZE", CAT_PADS}, {"GRAIN", "FLUTE DUST", CAT_PADS},
+    {"GRAIN", "STR CLOUD", CAT_PADS}, {"GRAIN", "HORN CLOUD", CAT_PADS}, {"GRAIN", "BELL BLOOM", CAT_PADS},
+    {"GRAIN", "LOW FLUTES", CAT_PADS},
     /* BASS */
     {"ANALOG", "SQR BASS", CAT_BASS}, {"ANALOG", "ACID", CAT_BASS}, {"ANALOG", "SUB BASS", CAT_BASS},
     {"TRIO", "FAT BASS", CAT_BASS}, {"LOFI", "WAVE BASS", CAT_BASS}, {"FM6", "ROUND BASS", CAT_BASS},
@@ -186,6 +223,8 @@ static const sound_cat_t SOUND_CAT[] = {
     /* (US-73) SWEET */
     {"ANALOG", "BONE FLUTE", CAT_LEADS}, {"ANALOG", "HERO BRASS", CAT_LEADS}, {"ANALOG", "WAR HORN", CAT_LEADS},
     {"ANALOG", "PAN PIPE", CAT_LEADS}, {"WHEEL", "CLARINET", CAT_LEADS},
+    /* (US-75) SWEET 2 */
+    {"SAMPLE", "FLUTE", CAT_LEADS},
     /* BELLS */
     {"ANALOG", "PLUCK", CAT_BELLS}, {"PHASE", "BELL", CAT_BELLS}, {"PHASE", "WIRE", CAT_BELLS},
     {"TRIO", "RING BELL", CAT_BELLS}, {"FM6", "GLASS BELL", CAT_BELLS}, {"FM6", "WOOD BARS", CAT_BELLS},
@@ -201,6 +240,8 @@ static const sound_cat_t SOUND_CAT[] = {
     {"TRIO", "COLLIDER", CAT_BELLS}, {"TRIO", "DEW PLUCK", CAT_BELLS}, {"LOFI", "PHOTON", CAT_BELLS},
     {"LOFI", "CHIP BELL", CAT_BELLS}, {"FM6", "GRAVE BELL", CAT_BELLS}, {"FM6", "ISOTOPE", CAT_BELLS},
     {"FM6", "SNOW BELL", CAT_BELLS}, {"PHYS", "TINE BOX", CAT_BELLS}, {"PHYS", "MBIRA", CAT_BELLS},
+    /* (US-75) SWEET 2 */
+    {"SAMPLE", "VIBES", CAT_BELLS},
     /* STRINGS */
     {"ANALOG", "STRINGS", CAT_STRINGS}, {"PHASE", "STRING", CAT_STRINGS}, {"FM6", "BRASS SECT", CAT_STRINGS},
     {"FM6", "NYLON PICK", CAT_STRINGS}, {"PHYS", "STR PLUCK", CAT_STRINGS}, {"PHYS", "SITAR", CAT_STRINGS},

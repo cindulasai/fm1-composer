@@ -53,3 +53,38 @@ DTUN), each under the uniqueness rule (sweet_test.c 73.3); its four GRAIN rows (
 | original | fm1-composer | firmware/src/sweet.c | - | MBIRA | PHYS | original (fm1-composer): a kalimba, a bright tine struck hard near its end |
 | original | fm1-composer | firmware/src/sweet.c | - | GLASS HARP | PHYS | original (fm1-composer): rubbed glass rims, the modal bank bowed |
 | original | fm1-composer | firmware/src/sweet.c | - | WARM CHOIR | VOICE | original (fm1-composer): an "oh" turning slowly to "ah", formants a little low, some breath |
+
+## SWEET pack 2
+
+US-75 (SPEC decision 102): 12 sounds appended at ids 175-186 (`firmware/src/sweet.c` SWEET2[], after the SWEET pack):
+two of SLOOP's CC0 sample sets on the SAMPLE engine and ten presets of SLOOP's GRAIN engine, the engine's code copied
+too (`engines/eng_grain.c`, SLOOP 2.8.5 @ `bac9c05`, blob `1526d4ae`; GPL-3.0-only, Copyright (C) 2026 Leo Kuroshita
+(@kurogedelic), Hügelton Instruments; COMPOSER's changes marked "COMPOSER:" in it: the user sample slots cut, its seek
+index sized to COMPOSER's sets, a missing pool block ends the voice). SLOOP's GRAIN is used rather than Skiff's: it is
+the newer of the two (a held note no longer starved of grains by a fading one; a grain's rate not capped at 2) and it
+reads the same SAMPLE engine COMPOSER has (SLOOP's). The samples: SLOOP's `assets/samples-cc0/VIBES` (VCSL) and
+`FLUTE` (VSCO-2 CE), CC0 1.0, byte for byte (`assets/samples-cc0/ATTRIBUTION.txt` names each file's source); kept
+0.7 s / 0.6 s of each, looped, by `tools/gen_samples.py`. Skiff and SLOOP are credited for the licence, as
+LICENSING.md does; they are not contributors to this repository.
+
+A GRAIN row's SRC is COMPOSER's set (0 PIANO, 1 STRGS, 2 HORNS, 3 VIBES, 4 FLUTE): Skiff numbers Felucca's sets
+(0 PIANO, 2 FLUTE, 3 SAX), SLOOP its own (0 PIANO, 2 VIBES, 3 HORNS, 4 STRGS, 5 FLUTE); renumbered to the same
+recording kind (Skiff's piano is another recording than COMPOSER's VCSL grand). Kept: EDIT 1-8, ADSR, ENV -> FILTER,
+MONO; dropped: the sends, the pattern hint, Skiff's type tag. Left out on purpose, by ear (the same set, the same idea
+as a row here): SLOOP's PNO FREEZE (as FROZEN), SHIMMER (as Skiff's SHIMMER), LOFI CLOUD (as PIANO HAZE), DRONE (a dark
+horn drone, not sweet); Skiff's GLITCH, QUARK CLOUD, SCATTER (noise and glitches) and SAX DRONE (no SAX set here).
+
+| source | repo @ commit | file:line | original name | our name | engine | what changed |
+| --- | --- | --- | --- | --- | --- | --- |
+| SLOOP | [isod89/sloop-fm1](https://github.com/isod89/sloop-fm1) @ `bac9c05` | assets/samples-cc0/VIBES, tools/gen_samples.py:56 | VIBES | VIBES | SAMPLE | its tremolo (an LFO) dropped; rings as PIANO does: 0.7 s kept, its tail looped, the decay (DEC 116, SUS 0) ends it (SLOOP: a 1 s one-shot, REL 72) |
+| SLOOP | [isod89/sloop-fm1](https://github.com/isod89/sloop-fm1) @ `bac9c05` | assets/samples-cc0/FLUTE, tools/gen_samples.py:59 | LOFI FLUTE | FLUTE | SAMPLE | made clean: BITS 12 -> 0, CUT 100 -> 112; its vibrato extras dropped (the recording has its own); 0.6 s kept, looped where the wave matches; roots in the octave heard (VSCO-2's C4 = MIDI 72) |
+| Skiff | [illuminus5/skiff](https://github.com/illuminus5/skiff) @ `392c1df` | firmware/src/eng_grain.c:442 | CLOUD PAD | CLOUD PAD | GRAIN | SRC 2 (Felucca's FLUTE) -> 4 (FLUTE) |
+| Skiff | [illuminus5/skiff](https://github.com/illuminus5/skiff) @ `392c1df` | firmware/src/eng_grain.c:444 | FROZEN | FROZEN | GRAIN | as it is (SRC 0: PIANO) |
+| Skiff | [illuminus5/skiff](https://github.com/illuminus5/skiff) @ `392c1df` | firmware/src/eng_grain.c:445 | SHIMMER | SHIMMER | GRAIN | as it is (SRC 0: PIANO, +12) |
+| Skiff | [illuminus5/skiff](https://github.com/illuminus5/skiff) @ `392c1df` | firmware/src/eng_grain.c:449 | PIANO HAZE | PIANO HAZE | GRAIN | as it is (SRC 0: PIANO) |
+| SLOOP | [isod89/sloop-fm1](https://github.com/isod89/sloop-fm1) @ `bac9c05` | firmware/src/eng_grain.c:442 | VIBE HAZE | VIBE HAZE | GRAIN | SRC 2 -> 3 (VIBES) |
+| SLOOP | [isod89/sloop-fm1](https://github.com/isod89/sloop-fm1) @ `bac9c05` | firmware/src/eng_grain.c:443 | FLUTE DUST | FLUTE DUST | GRAIN | SRC 5 -> 4 (FLUTE) |
+| SLOOP | [isod89/sloop-fm1](https://github.com/isod89/sloop-fm1) @ `bac9c05` | firmware/src/eng_grain.c:445 | STR CLOUD | STR CLOUD | GRAIN | SRC 4 -> 1 (STRGS) |
+| SLOOP | [isod89/sloop-fm1](https://github.com/isod89/sloop-fm1) @ `bac9c05` | firmware/src/eng_grain.c:449 | HORN CLOUD | HORN CLOUD | GRAIN | SRC 3 -> 2 (HORNS) |
+| original | fm1-composer | firmware/src/sweet.c | - | BELL BLOOM | GRAIN | original (fm1-composer): the vibraphone's strike an octave up, short dense grains near the mallet |
+| original | fm1-composer | firmware/src/sweet.c | - | LOW FLUTES | GRAIN | original (fm1-composer): flutes an octave down, long soft grains over the breath, the top rolled off |

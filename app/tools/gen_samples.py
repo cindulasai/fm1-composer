@@ -9,11 +9,15 @@ restart exactly.
 
 COMPOSER: SLOOP 2.8.5's tools/gen_samples.py (bac9c05, blob a2affba762a497b7929400475ff134ce40fd6b34), cut down
 (firmware/SLOOP-PROVENANCE.md). Its only inputs are the CC0 sets in assets/samples-cc0 (ATTRIBUTION.txt there):
-PIANO (VCSL, a grand), STRGS and HORNS (VSCO-2 CE). Not here: gen_waves.py (the Hügelton Sample Pack, all rights
+PIANO (VCSL, a grand), STRGS and HORNS (VSCO-2 CE); (US-75) VIBES (VCSL) and FLUTE (VSCO-2 CE). Not here: gen_waves.py (the Hügelton Sample Pack, all rights
 reserved: never an input), SLOOP's other sets and its GM kit, SLICE's BREAK, the build cache. STRGS and HORNS loop
-their steady body (kind "body", COMPOSER's) so a held note sustains; SLOOP plays them as one-shot stabs.
-One SAMPLE preset is written per set (SET_PRESETS: its name and sound). A file named ..._m<n>.wav has its root
-given (MIDI note n). Pure Python (sampleio.py), no numpy: the same bytes on Python >= 3.12 (its sum()).
+their steady body (kind "body", COMPOSER's) so a held note sustains; SLOOP plays them as one-shot stabs. (US-75)
+VIBES rings as PIANO does (kind "bell", COMPOSER's: its strike, then a steady loop the envelope fades; 0.7 s kept,
+SLOOP keeps 1 s one-shot) and FLUTE loops its steady body (kind "sus" as SLOOP's, 0.6 s kept, SLOOP 0.95 s): the
+two sets in 43 KB. One SAMPLE preset is written per set (SET_PRESETS: its name and sound): v25's three in
+SMP_PRESET_TABLE (ENG_SAMPLE's own, ids 135-137), the sets after them in SMP_PRESET_TABLE2 (firmware/src/sweet.c
+appends those, ids 175 on: no older id moves). A file named ..._m<n>.wav has its root given (MIDI note n), else
+the note in its name in the octave it is heard in (VSCO-2's FLUTE: ..._C4_... sounds MIDI 72). Pure Python (sampleio.py), no numpy: the same bytes on Python >= 3.12 (its sum()).
 
     python3 tools/gen_samples.py engines/felucca_samples.h
 """
@@ -22,7 +26,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from sampleio import ima_encode, key_split, onset, peak, read_any_wav, resample  # noqa: E402
+from sampleio import (detect_hz, hz_to_midi, ima_encode, key_split, note_from_name, onset, peak,  # noqa: E402
+                      read_any_wav, resample)
 
 SRC = Path(__file__).resolve().parents[1]
 CC0 = SRC / "assets" / "samples-cc0"
@@ -30,7 +35,8 @@ TR = 22050                                   # stored sample rate
 
 # set -> kind ("piano" its attack then a steady loop that the envelope fades; "body", COMPOSER's: a stab's steady
 # body looped, the rest cut)
-CC0_SETS = [("PIANO", "piano"), ("STRGS", "body"), ("HORNS", "body")]
+CC0_SETS = [("PIANO", "piano"), ("STRGS", "body"), ("HORNS", "body"), ("VIBES", "bell"), ("FLUTE", "sus")]
+NPRESET1 = 3                                 # SMP_PRESET_TABLE: v25's sets; the rest SMP_PRESET_TABLE2 (US-75)
 
 # the preset of each set: name, {SET (filled in), TUNE, BITS, LOOP (filled in), CUT, -, DRV, -}, env, mono,
 # sends (DIST, CHORUS, DELAY, REVERB; COMPOSER plays the piece's effects, not these)
@@ -38,6 +44,10 @@ SET_PRESETS = {      # COMPOSER: the names PIANO, STRINGS, HORNS (SLOOP: GRAND P
     "PIANO": ("PIANO", [0, 0, 0, 0, 127, 0, 0, 0], (0, 110, 0, 58), 0, (0, 6, 8, 24)),
     "STRGS": ("STRINGS", [0, 0, 0, 0, 122, 0, 10, 0], (0, 127, 127, 26), 0, (0, 10, 12, 24)),
     "HORNS": ("HORNS", [0, 0, 0, 0, 120, 0, 20, 0], (0, 127, 127, 22), 0, (8, 0, 14, 18)),
+    # (US-75) SLOOP's VIBES row as it is but its tremolo (an LFO: COMPOSER plays none) and a decay that ends (the
+    # set rings as PIANO); SLOOP's LOFI FLUTE made clean (BITS 12 -> 0, CUT 100 -> 112): FLUTE
+    "VIBES": ("VIBES", [0, 0, 0, 0, 127, 0, 0, 0], (0, 116, 0, 72), 0, (0, 24, 22, 30)),
+    "FLUTE": ("FLUTE", [0, 0, 0, 0, 112, 0, 0, 0], (12, 80, 120, 60), 1, (0, 16, 26, 30)),
 }
 
 _wavs = {}
@@ -56,22 +66,34 @@ def cc0_entries(setname, kind):
     out = []
     for p in files:
         given = re.search(r"_m(\d+)\.wav$", p.name)
-        if not given:
-            raise SystemExit(f"{p}: the root note must be in the name (..._m<note>.wav)")
+        if not given and not re.search(r"_[A-G]s?\d_", p.name):
+            raise SystemExit(f"{p}: the root note must be in the name (..._m<note>.wav or ..._C4_...)")
         sr, x = wav(p)
         x = x[max(0, onset(x) - 16):]
-        root = int(given.group(1))                      # (the file says it)
+        root = int(given.group(1)) if given else note_from_name(p.name)   # (the file says it)
+        if not given:                                   # (US-75) the note named, in the octave it sounds (VSCO-2's
+            root += 12 * round((hz_to_midi(detect_hz(x, sr)) - root) / 12)   # FLUTE C4 is MIDI 72), as SLOOP votes
         x = resample(x, sr, TR)
-        keep = {"body": 1.0, "piano": 1.0}[kind]
+        keep = {"body": 1.0, "piano": 1.0, "bell": 0.7, "sus": 0.6}[kind]
         x = x[:int(keep * TR)]
         n = len(x)
-        if kind == "piano":                          # the attack, then a steady tone the envelope (DEC) fades:
+        if kind in ("piano", "bell"):                # the attack, then a steady tone the envelope (DEC) fades:
             ls, le, xf, a0 = int(0.55 * TR), n - 1, int(0.08 * TR), int(0.30 * TR)   # long notes in 1 s
+            lo, hi = int(0.45 * TR), int(0.65 * TR)
+            if kind == "bell":                       # (US-75, COMPOSER's) the same in 0.7 s: VIBES
+                xf, a0, lo, hi = int(0.06 * TR), int(0.22 * TR), int(0.32 * TR), int(0.46 * TR)
             w = int(0.02 * TR)
             env = [max(1e-6, (sum(v * v for v in x[max(0, i - w):i + w]) / (2 * w)) ** 0.5) for i in range(0, n, w)]
             ref = env[a0 // w]
             x = [v * (ref / env[min(len(env) - 1, i // w)] if i >= a0 else 1.0) for i, v in enumerate(x)]
-            ls = best_loop_start(x, le, xf, int(0.45 * TR), int(0.65 * TR))   # (the tone in phase: no dip)
+            ls = best_loop_start(x, le, xf, lo, hi)   # (the tone in phase: no dip)
+            for i in range(xf):
+                a = i / xf
+                x[le - xf + i] = x[le - xf + i] * (1 - a) + x[ls - xf + i] * a
+            loop = (ls, le)
+        elif kind == "sus":                          # (US-75) SLOOP's crossfaded sustain loop in the steady part,
+            le, xf = n - 1, int(0.06 * TR)           # its start where the wave matches (SLOOP: fixed at 0.40 s)
+            ls = best_loop_start(x, le, xf, int(0.24 * TR), int(0.34 * TR))
             for i in range(xf):
                 a = i / xf
                 x[le - xf + i] = x[le - xf + i] * (1 - a) + x[ls - xf + i] * a
@@ -158,6 +180,9 @@ class Builder:
         L.append(f"#define SMP_NSETS {len(sets)}")
         L.append("static const preset_t SMP_PRESET_TABLE[] = {")
         for i, (name, _, _) in enumerate(sets):
+            if i == NPRESET1:                        # (US-75) the sets after v25's: sweet.c appends their sounds
+                L.append("};")
+                L.append("static const preset_t SMP_PRESET_TABLE2[] = {")
             pname, e, env, mono, fx = SET_PRESETS[name]
             e = list(e)
             e[0], e[3] = i, 1

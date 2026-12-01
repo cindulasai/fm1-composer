@@ -69,13 +69,13 @@ def test_72_4_algorithm_turns_the_category_presets_the_sound_in_it_back_lands_wh
     steps = [(50, f"btn {BTN['PLAY']}"), (200, f"enc {ENC['ALGORITHM']} 1"), (400, f"enc {ENC['PRESETS']} 2"),
              (600, f"enc {ENC['ALGORITHM']} -1"), (800, f"enc {ENC['ALGORITHM']} 1"), (850, "shot")]
     (log, wav), t = library_with(tmp_path, ["br4"], steps, 3000, name="br4")
-    assert shown(log, t + 200, t + 260) == [("BELLS 1/38", "PLUCK")], cards(log, t + 200, t + 260)   # LEADS -> BELLS' first
-    assert shown(log, t + 400, t + 460) == [("BELLS 3/38", "WIRE")]
-    assert shown(log, t + 600, t + 660) == [("LEADS 1/18", "SAW LEAD")], "back: the lead's own sound"
-    assert shown(log, t + 800, t + 860) == [("BELLS 3/38", "WIRE")], "and BELLS again: where it was left"
+    assert shown(log, t + 200, t + 260) == [("BELLS 1/39", "PLUCK")], cards(log, t + 200, t + 260)   # LEADS -> BELLS' first
+    assert shown(log, t + 400, t + 460) == [("BELLS 3/39", "WIRE")]
+    assert shown(log, t + 600, t + 660) == [("LEADS 1/19", "SAW LEAD")], "back: the lead's own sound"
+    assert shown(log, t + 800, t + 860) == [("BELLS 3/39", "WIRE")], "and BELLS again: where it was left"
     assert all(cc == UI.ACC and nc == UI.TXT for _, _, cc, _, nc in cards(log)), "the category amber, the sound white"
     assert (UI.strip(0), "WIRE") in at(log, t + 800, t + 900)                 # the strip follows
-    assert not cards(log, t + 2400) and ("BELLS 3/38  WIRE") in foot(log, t + 2300), "1.5 s, then the knob bar again"
+    assert not cards(log, t + 2400) and ("BELLS 3/39  WIRE") in foot(log, t + 2300), "1.5 s, then the knob bar again"
     assert (192, "PART 1") in at(log, t + 2300) and (192, "PART 1") not in at(log, t + 810, t + 2200)
     assert not [x for y, x in at(log, t) if x.endswith("..")], "nothing cut short"
     img = shot("br4", t + 850)
@@ -124,14 +124,14 @@ def test_72_7_a_role_default_sound_255_browses_from_its_default_ids_kept_through
     steps = [(50, f"btn {BTN['PLAY']}"), (150, f"btn {BTN['PLAY']}"), (200, f"enc {ENC['PRESETS']} 1"),
              (400, f"enc {ENC['KNOB1']} 1"), (450, f"enc {ENC['PRESETS']} 1"), (700, f"btn {BTN['SAVE']}")]
     log, _ = run_host(script(tmp_path, "br7", lines + [f"{t + ms} {w}" for ms, w in steps], t + 900), env={"HOST_FLASH": flash})
-    assert shown(log, t + 200, t + 260) == [("PADS 2/8", "PWM STR")], "255: the pad's default (SOFT PAD, PADS 1/8), then on"
-    assert shown(log, t + 450, t + 510) == [("PADS 7/8", "SUNSET PAD")], "117 (GLASS PAD, PADS 6/8), then on (US-73: was its last)"
+    assert shown(log, t + 200, t + 260) == [("PADS 2/18", "PWM STR")], "255: the pad's default (SOFT PAD, PADS 1/18), then on"
+    assert shown(log, t + 450, t + 510) == [("PADS 7/18", "SUNSET PAD")], "117 (GLASS PAD, PADS 6/18), then on (US-73: was its last)"
     assert "SAVED" in foot(log, t + 700)
     log2, _ = run_host(script(tmp_path, "br7b", [f"100 btn {BTN['PLAY']}", f"300 enc {ENC['PRESETS']} 1"], 600),
                        env={"HOST_FLASH": flash})
     back = at(log2, 100, 299)
     assert (UI.strip(0), "PWM STR") in back and (UI.strip(1), "SUNSET PAD") in back, "the choices come back by id"
-    assert shown(log2, 300, 360) == [("PADS 3/8", "WIND")]
+    assert shown(log2, 300, 360) == [("PADS 3/18", "WIND")]
     fl = tmp_path / "xflash.bin"
     shutil.copy(flash, fl)
     port = f"exec:{host_bin} {fl}"
@@ -149,7 +149,7 @@ def test_72_8_hostile_keys_on_or_recording_algorithm_is_the_grid_mashing_never_l
     assert "REC 1/8 OVERDUB" in foot(log, t + 150, t + 249) and not cards(log, t + 100, t + 599), "KEYS on: REC's grid"
     assert "REC 1/16 OVERDUB" in foot(log, t + 400, t + 499), "in the count-in: REC's grid"
     assert {x for ms, y, xx, c, x in screen_raw(log) if t + 100 <= ms < t + 600 and y == UI.strip(0) and xx == 96} <= {"SAW LEAD"}
-    assert shown(log, t + 600, t + 660) == [("BELLS 1/38", "PLUCK")], "the pass over: the category again"
+    assert shown(log, t + 600, t + 660) == [("BELLS 1/39", "PLUCK")], "the pass over: the category again"
 
     cs = cats(tmp_path)
     m = members(cs)
@@ -173,7 +173,7 @@ def test_72_8_hostile_keys_on_or_recording_algorithm_is_the_grid_mashing_never_l
     assert "ERROR" not in log and not [x for y, x in at(log, t) if x.endswith("..")]
 
 
-def test_72_9_every_sound_is_shown_whole_with_its_place(tmp_path):   # (US-73: 175 now)
+def test_72_9_every_sound_is_shown_whole_with_its_place(tmp_path):   # (US-73: 175; US-75: 187 now)
     cs = cats(tmp_path)
     m = members(cs)
     steps, want, ms = [(50, f"btn {BTN['PLAY']}")], [], 200
@@ -195,5 +195,5 @@ def test_72_9_every_sound_is_shown_whole_with_its_place(tmp_path):   # (US-73: 1
     got = [g for k, g in enumerate(got) if k == 0 or g != got[k - 1]]
     drums_first = got.index(("DRUMS 1/35", "STD KIT"))           # (KNOB1 shows the drums channel's own first)
     assert got[:drums_first] + got[drums_first + 1:] == want, [g for g in got if g not in want][:5]
-    assert {n for _, n in got} == {n for _, n in cs} and len(want) == len(cs) == 175
+    assert {n for _, n in got} == {n for _, n in cs} and len(want) == len(cs) == 187
     assert not [x for y, x in at(log, t) if x.endswith("..")], "every name whole"

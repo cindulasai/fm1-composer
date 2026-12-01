@@ -74,6 +74,7 @@
 | US-72 | Sound browser by category | 25 | done-self | 0 |
 | US-73 | SWEET pack | 26 | done-self | 0 |
 | US-74 | Style sounds + humanize | 27 | done-self | 0 |
+| US-75 | SWEET pack 2: GRAIN, vibes, flute | 28 | done-self | 0 |
 | US-76 | Song mode | 29 | done-self | 0 |
 
 ## Impediments

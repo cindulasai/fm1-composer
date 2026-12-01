@@ -247,7 +247,7 @@ very busy one is made a few bars shorter, and says so), only major or minor, and
 Tested in host mode and against Studio on a computer only; it has not yet run on a real FM-1.
 
 The player shows each channel's role (LEAD, BASS, DRUMS…), its sound and M / S, with the position as
-bar:beat. There are 175 sounds: 40 from six Felucca engines plus COMPOSER's own drum kits, then SLOOP's (copied
+bar:beat. There are 187 sounds: 40 from six Felucca engines plus COMPOSER's own drum kits, then SLOOP's (copied
 unchanged): 32 synthesized kits (ids 40–71), FM6's DX7 patches (72–79), PHYS physical models (plucked strings, bells,
 bars, drum heads, sitar: 80–105), DIGITAL 4-operator FM keys and mallets (106–127) and VOICE sung vowels (128–134),
 then three recorded instruments played by SLOOP's SAMPLE engine (`engines/eng_sample.c`, IMA ADPCM): **PIANO** (a
@@ -263,7 +263,14 @@ FELT PNO; PADS: SUNSET PAD, GLASS HARP; BASS: UPRIGHT; LEADS: BONE FLUTE, HERO B
 BELLS: NEUTRINO, LULLABY, NEON ARP, COLLIDER, DEW PLUCK, PHOTON, CHIP BELL, GRAVE BELL, ISOTOPE, SNOW BELL, TINE BOX,
 MBIRA; STRINGS: SILK STR, DARK STRS; VOICES: VOX LEAD, WHISPER, CRYPT CHR, MONK CHANT, DREAM CHR, OOH PAD, CHANT,
 TALK WAH, WARM CHOIR; FX: OCEAN.
-PHYS can play on all 8 channels at once, FM6 on 3, the sampled sounds on all 8. A piece starts each channel on its
+Then **SWEET pack 2** (US-75, ids 175–186): two more of SLOOP's CC0 sets on the SAMPLE engine, **VIBES** (a
+vibraphone, VCSL; BELLS) and **FLUTE** (VSCO-2 CE; LEADS), 43 KB more of samples, and ten pads (PADS) on SLOOP's
+**GRAIN** engine (`engines/eng_grain.c`: clouds of short grains read from those same sets): CLOUD PAD, FROZEN, SHIMMER,
+PIANO HAZE (from Skiff), VIBE HAZE, FLUTE DUST, STR CLOUD, HORN CLOUD (from SLOOP), BELL BLOOM and LOW FLUTES
+(COMPOSER's own). Each unlike the others on its engine, in tune and as loud as its category (tests hold them to it);
+the rows' sources in `firmware/SWEET-PROVENANCE.md`. Some style palettes offer them (US-74: LOFI, CINEMA, BOSSA…).
+PHYS and GRAIN can play on all 8 channels at once (GRAIN's state is a block of the engine pool, as PHYS's; 8 channels
+on GRAIN cost less than 8 on PHYS), FM6 on 3, the sampled sounds on all 8. A piece starts each channel on its
 instrument's sound: text2midi's instrument (named in the track), else the part's General MIDI program (the pianos,
 programs 0–7, play PIANO; the strings, 40–51, STRINGS; the brass, 56–63, HORNS; an upright bass ROUND BASS, a GM
 drum kit one of the kits; the one table is `tools/fm1c/sounds.py`). A part with neither starts on its role's default
@@ -434,8 +441,8 @@ GPL-3.0-only, see `../LICENSING.md`. COMPOSER is built on these:
 - Felucca (Leo Kuroshita, Hügelton Instruments)
 - SLOOP (isod89): its engines, effects and voice code, copied (GPL-3.0); the SAMPLE engine `engines/eng_sample.c`
   and its generator `tools/gen_samples.py` with them
-- The PIANO, STRINGS and HORNS samples: SLOOP's CC0 sets from Versilian Studios' VCSL and VSCO-2 CE (CC0 1.0,
-  public domain), `assets/samples-cc0/ATTRIBUTION.txt`
+- The PIANO, STRINGS, HORNS, VIBES and FLUTE samples: SLOOP's CC0 sets from Versilian Studios' VCSL and VSCO-2 CE
+  (CC0 1.0, public domain), `assets/samples-cc0/ATTRIBUTION.txt`; SLOOP's GRAIN engine `engines/eng_grain.c`
 - Felucca-Engines (MIT)
 - fm1-emu (Joakim Eriksson, MIT): used for testing, and Studio's FM-1 on the page
 - text2midi (the composer crates in `studio/engine`, copied unchanged; see `studio/engine/PROVENANCE.md`)

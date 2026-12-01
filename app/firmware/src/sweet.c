@@ -99,3 +99,33 @@ static const sweet_t SWEET[] = {               /* (the ids' order: never insert,
     {&ENG_FORMANT, SW_VOICE, NELEM(SW_VOICE)},
 };
 #define SWEET_FIRST 138u                        /* the first SWEET id: every sound before it as v25 had it */
+
+/* (US-75, SPEC decision 102) SWEET pack 2: two more sample sets and SLOOP's GRAIN engine (synth.c, eng_grain.c).
+ * SAMPLE: VIBES (VCSL) and FLUTE (VSCO-2 CE), SLOOP's CC0 sets (assets/samples-cc0, tools/gen_samples.py writes their
+ * rows: SMP_PRESET_TABLE2). GRAIN: four rows from Skiff by illuminus5 (GPL-3.0, from Felucca), four from SLOOP (GPL-3.0-only,
+ * Leo Kuroshita, Hügelton Instruments), two original (fm1-composer); each row's source, original name and what changed
+ * in firmware/SWEET-PROVENANCE.md. SRC is COMPOSER's set: 0 PIANO, 1 STRGS, 2 HORNS, 3 VIBES, 4 FLUTE (the sources
+ * number their own sets otherwise: renumbered). Kept: EDIT 1-8, ADSR, ENV -> FILTER, MONO; dropped: sends, pattern,
+ * tags, as SWEET. Left out on purpose (near a row here by ear: the same set, the same idea): SLOOP's PNO FREEZE (as
+ * FROZEN), SHIMMER (as Skiff's SHIMMER), LOFI CLOUD (as PIANO HAZE), DRONE (a dark horn drone, not sweet). */
+static const preset_t SW_GRAIN[] = {
+    /* name, {SRC, POS, SIZE, DENS, PTCH, SPRD, RAND, TONE}, {A D S R}, fenv, mono */
+    /* Skiff firmware/src/eng_grain.c */
+    {"CLOUD PAD", {4, 50, 92, 88, 0, 40, 14, 100}, {70, 90, 120, 90}, 0, 0},     /* (Skiff SRC 2: its FLUTE) */
+    {"FROZEN", {0, 40, 108, 72, 0, 0, 10, 92}, {50, 100, 127, 100}, 0, 0},
+    {"SHIMMER", {0, 30, 70, 100, 12, 30, 24, 110}, {30, 90, 110, 90}, 0, 0},
+    {"PIANO HAZE", {0, 20, 100, 80, 0, 50, 20, 90}, {70, 90, 120, 100}, 0, 0},
+    /* SLOOP firmware/src/eng_grain.c */
+    {"VIBE HAZE", {3, 30, 100, 90, 0, 25, 10, 90}, {50, 100, 120, 95}, 0, 0},    /* (SLOOP SRC 2) */
+    {"FLUTE DUST", {4, 50, 108, 72, 0, 10, 10, 85}, {50, 100, 127, 100}, 0, 0},  /* (SLOOP SRC 5) */
+    {"STR CLOUD", {1, 40, 100, 90, 0, 30, 12, 80}, {70, 100, 120, 95}, 0, 0},    /* (SLOOP SRC 4) */
+    {"HORN CLOUD", {2, 30, 100, 90, 0, 30, 15, 90}, {70, 100, 120, 95}, 0, 0},   /* (SLOOP SRC 3) */
+    /* original (fm1-composer): a vibraphone's strike an octave up, short dense grains near the mallet: a blooming bell pad */
+    {"BELL BLOOM", {3, 12, 80, 104, 12, 18, 6, 104}, {40, 100, 118, 96}, 0, 0},
+    /* original (fm1-composer): flutes an octave down, long soft grains over the breath, the top rolled off */
+    {"LOW FLUTES", {4, 45, 116, 96, -12, 28, 8, 70}, {80, 100, 124, 100}, 0, 0},
+};
+static const sweet_t SWEET2[] = {              /* (the ids' order: never insert, only append) */
+    {&ENG_SAMPLE, SMP_PRESET_TABLE2, NELEM(SMP_PRESET_TABLE2)}, {&ENG_GRAIN, SW_GRAIN, NELEM(SW_GRAIN)},
+};
+#define SWEET2_FIRST 175u                       /* the first SWEET 2 id: every sound before it as v27 had it */

@@ -173,9 +173,9 @@ static void test_4_3_role_defaults(void)
     }
     CHECK(sound_default(ROLE_DRUMS) == find("KIT", "STD KIT"), "drums get the kit");
     CHECK(sound_default(200) == sound_default(ROLE_OTHER), "unknown role: other's sound");
-    CHECK(sound_count == 80u + ENG_PHYS.npresets + ENG_DIGITAL.npresets + ENG_FORMANT.npresets + ENG_SAMPLE.npresets + 37u &&
+    CHECK(sound_count == 80u + ENG_PHYS.npresets + ENG_DIGITAL.npresets + ENG_FORMANT.npresets + ENG_SAMPLE.npresets + 37u + 12u &&
           sound_count <= SOUND_MAX, "catalog size %u", sound_count);   /* v4's 40, SLOOP's 32 kits, FM6, PHYS, DIGITAL, VOICE, SAMPLE,
-                                                 * US-73's SWEET 37 */
+                                                 * US-73's SWEET 37, US-75's SWEET 2 12 */
     CHECK(snd_eq(sound_name(sound_count), "?") && snd_eq(sound_engine(9999), "?"), "out of range names");
 }
 
@@ -1259,7 +1259,7 @@ static void test_35_1_the_three_sets_and_their_zones(void)
     uint32_t k, note, i;
     synth_init();
     CHECK(sampled_id(0) == 135u && sampled_id(1) == 136u && sampled_id(2) == 137u, "35.2 PIANO STRINGS HORNS are 135-137");
-    CHECK(SMP_NSETS == 3 && NELEM(SMP_ZONES) == 11u, "35.1 3 sets, 11 zones");
+    CHECK(SMP_NSETS == 5 && NELEM(SMP_ZONES) == 17u, "35.1 5 sets, 17 zones");   /* (US-75: + VIBES 3, FLUTE 3 after them) */
     for (k = 0; k < 3u; k++) {
         const smp_set_t *set = &SMP_SETS[k];
         CHECK(sounds[sampled_id(k)].pr->e[0] == (int8_t)k && sounds[sampled_id(k)].pr->e[3] == 1, "35.1 %s: SET, LOOP",
@@ -1455,11 +1455,12 @@ static void test_35_4_sixteen_sampled_voices_steal_cleanly(void)
 /* ---- US-72: the sound browser (synth.c SOUND_CAT, cat_*) ---- */
 static void test_72_1_every_sound_in_exactly_one_category_kits_only_in_drums(void)
 {
-    static const uint32_t WANT[CAT_N] = {21, 8, 11, 18, 38, 19, 15, 10, 35};   /* KEYS .. DRUMS (US-73: + SWEET's 37) */
+    static const uint32_t WANT[CAT_N] = {21, 18, 11, 19, 39, 19, 15, 10, 35};   /* KEYS .. DRUMS (US-73: + SWEET's 37;
+                                                 * US-75: + SWEET 2's 12, PADS 10, LEADS 1, BELLS 1) */
     uint8_t hits[SOUND_MAX] = {0};
     uint32_t i, s, c;
     synth_init();
-    CHECK(sound_count == 175u && NELEM(SOUND_CAT) == sound_count, "72.1 175 sounds, one table row each: %u / %u",
+    CHECK(sound_count == 187u && NELEM(SOUND_CAT) == sound_count, "72.1 187 sounds, one table row each: %u / %u",
           sound_count, (uint32_t)NELEM(SOUND_CAT));
     CHECK(CAT_N <= 9u, "72.1 nine categories at most");
     for (i = 0; i < NELEM(SOUND_CAT); i++) {
