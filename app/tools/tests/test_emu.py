@@ -331,7 +331,7 @@ def test_76_11_the_real_firmware_seq_then_play_composes_a_song_its_chip_says_son
 def test_77_13_the_real_firmware_sel_knob1_morphs_density_said_large_still_heard(tmp_path):
     """US-77: on the CI-built firmware: SAVE, PLAY composes and plays; SEL held + KNOB1 two detents up: `DENSITY 5/5`
     large and amber where the position is, the song composed again (gen_morph) and still heard on the USB audio"""
-    keys = "1600:SAVE,1650:SAVE^,1900:PLAY,1950:PLAY^,4000:SEL,4050:e2:2,4150:SEL^"
+    keys = "1600:SAVE,1650:SAVE^,1900:PLAY,1950:PLAY^,4000:SCL,4050:e2:2,4150:SCL^"
     report, lcd, s = emu(tmp_path, 5000, keys=keys, wav=True)
     amber = sum(1 for y in range(28, 56) for x in range(4, 236)
                 if tuple(lcd[(y * 240 + x) * 3:(y * 240 + x) * 3 + 3]) == (255 >> 3, 176 >> 2, 32 >> 3))
