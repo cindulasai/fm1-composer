@@ -29,6 +29,23 @@
                                                  * once a phrase, in the UI loop, never in the audio interrupt) */
 #endif
 
+/* ---- (US-88) TUNE BY EAR: each personality's constants, in one place ----
+ * every: bars between moves (a move lands on the next phrase line after it); chap: moves between chapters;
+ * fav: the chapter it turns to first (when the style has it); w: how much each move is wanted (0 never, 1 rare, 7 a lot;
+ * a part or move heard just before is wanted less, evolve.c ev_choose). Changing a number changes the moves: the 88.2
+ * digest (tests/evolve_test.c) then says so, and EV_DIGEST is recorded again once the change is heard and kept. */
+enum { CH_WARM, CH_DREAMY, CH_ELECTRIC, CH_CINEMATIC, CH_BRIGHT, CH_N };
+typedef struct { uint8_t every, chap, fav, w[EK_N]; } ev_tune_t;
+static const ev_tune_t EV_TUNE[EP_N] = {
+    /*                         - SEQ INV RET AUG DIM FRG ORN HOM CAL EXT VOI BOR DUP DDN SYN HLF DBL ACC FIL RES THN BLD LFT PHS SND CHP */
+    /*AUTO*/   {8, 6, CH_N,         {0, 3,  2,  1,  2,  2,  2,  2,  0,  5,  4,  3,  1,  3,  2,  2,  2,  2,  2,  3,  2,  2,  3,  1,  1,  5,  0}},
+    /*GROW*/   {8, 6, CH_BRIGHT,    {0, 4,  2,  1,  1,  2,  1,  2,  0,  7,  6,  3,  1,  5,  0,  1,  0,  4,  3,  4,  2,  0,  6,  2,  0,  5,  0}},
+    /*DREAM*/  {8, 5, CH_DREAMY,    {0, 2,  2,  2,  7,  0,  1,  1,  0,  5,  3,  3,  1,  0,  5,  0,  3,  0,  0,  0,  3,  3,  2,  0,  1,  6,  0}},
+    /*REMIX*/  {4, 8, CH_ELECTRIC,  {0, 2,  1,  1,  0,  5,  7,  0,  0,  2,  1,  1,  0,  5,  2,  4,  4,  4,  3,  5,  2,  4,  4,  1,  0,  4,  0}},
+    /*JAZZ*/   {8, 6, CH_WARM,      {0, 3,  2,  2,  1,  2,  1,  6,  0,  6,  6,  4,  3,  1,  1,  6,  1,  1,  3,  2,  2,  1,  1,  0,  0,  4,  0}},
+    /*CINEMA*/ {8, 5, CH_CINEMATIC, {0, 3,  3,  1,  5,  0,  1,  1,  0,  4,  4,  4,  2,  1,  2,  0,  3,  0,  0,  2,  2,  2,  4,  2,  0,  7,  0}},
+    /*MINIMAL*/{12, 5, CH_DREAMY,   {0, 2,  1,  2,  1,  1,  5,  0,  0,  2,  1,  2,  0,  1,  4,  2,  1,  1,  1,  0,  2,  3,  3,  0,  6,  3,  0}}};
+
 #define EVP(r, f, b, a, g, l, e, p) {r, (uint8_t)((f) | (g) << 4), (uint8_t)((b) | (a) << 4), l}
 #include "evolve_prof.h"
 #undef EVP
@@ -73,7 +90,6 @@ static const uint16_t EV_ADJ[EV_F_N] = {
     1u << EV_F_FX, 1u << EV_F_DRUMS};
 
 /* chapters: palettes the parts migrate to, each a family preference (0..3) and a brightness */
-enum { CH_WARM, CH_DREAMY, CH_ELECTRIC, CH_CINEMATIC, CH_BRIGHT, CH_N };
 static const char *const EV_CHAP_NAME[CH_N] = {"WARM", "DREAMY", "ELECTRIC", "CINEMATIC", "BRIGHT"};
 static const uint8_t EV_CHAP_FAM[CH_N][EV_F_N] = {
     {3, 3, 1, 2, 2, 1, 0, 1, 0, 2}, {1, 2, 3, 1, 0, 2, 1, 3, 0, 2}, {0, 2, 1, 0, 0, 1, 3, 2, 0, 2},
@@ -96,30 +112,18 @@ static const uint8_t EV_REL[EV_NSTYLE][3] = {   /* POP ROCK HOUSE TECHNO TRAP BO
     {14, 16, 11}, {7, 0, 11}, {3, 0, 13}, {2, 13, 16}, {5, 14, 12}, {6, 8, 7}, {5, 8, 12}, {15, 14, 8}, {10, 14, 6},
     {15, 7, 10}, {8, 6, 9}, {12, 0, 8}, {11, 6, 10}, {3, 2, 12}, {5, 8, 0}, {7, 9, 10}, {0, 3, 17}, {16, 3, 0}};
 
-/* personalities: how much each move is wanted (0: never), bars between moves, moves between chapters */
+/* personalities: their names, (their numbers: EV_TUNE at the top) */
 static const char *const EV_PERS_NAME[EP_N] = {"AUTO", "GROW", "DREAM", "REMIX", "JAZZ", "CINEMA", "MINIMAL"};
-static const uint8_t EV_W[EP_N][EK_N] = {
-    /*        - SEQ INV RET AUG DIM FRG ORN HOM CAL EXT VOI BOR DUP DDN SYN HLF DBL ACC FIL RES THN BLD LFT PHS SND CHP */
-    /*AUTO*/ {0, 3,  2,  1,  2,  2,  2,  2,  0,  5,  4,  3,  1,  3,  2,  2,  2,  2,  2,  3,  2,  2,  3,  1,  1,  5,  0},
-    /*GROW*/ {0, 4,  2,  1,  1,  2,  1,  2,  0,  7,  6,  3,  1,  5,  0,  1,  0,  4,  3,  4,  2,  0,  6,  2,  0,  5,  0},
-    /*DREAM*/{0, 2,  2,  2,  7,  0,  1,  1,  0,  5,  3,  3,  1,  0,  5,  0,  3,  0,  0,  0,  3,  3,  2,  0,  1,  6,  0},
-    /*REMIX*/{0, 2,  1,  1,  0,  5,  7,  0,  0,  2,  1,  1,  0,  5,  2,  4,  4,  4,  3,  5,  2,  4,  4,  1,  0,  4,  0},
-    /*JAZZ*/ {0, 3,  2,  2,  1,  2,  1,  6,  0,  6,  6,  4,  3,  1,  1,  6,  1,  1,  3,  2,  2,  1,  1,  0,  0,  4,  0},
-    /*CINEMA*/{0, 3, 3,  1,  5,  0,  1,  1,  0,  4,  4,  4,  2,  1,  2,  0,  3,  0,  0,  2,  2,  2,  4,  2,  0,  7,  0},
-    /*MINIM*/{0, 2,  1,  2,  1,  1,  5,  0,  0,  2,  1,  2,  0,  1,  4,  2,  1,  1,  1,  0,  2,  3,  3,  0,  6,  3,  0}};
-static const uint8_t EV_EVERY[EP_N] = {8, 8, 8, 4, 8, 8, 12};
-static const uint8_t EV_CHAP_EVERY[EP_N] = {6, 6, 5, 8, 6, 5, 5};
 static const uint8_t EV_AUTO_ORDER[6] = {EP_GROW, EP_DREAM, EP_JAZZ, EP_CINEMA, EP_REMIX, EP_MINIMAL};
 static const int8_t EV_PERS_FAM[EP_N][EV_F_N] = {   /* a personality's taste in families, added to the chapter's */
     {0}, {0}, {0, 0, 2, 0, 0, 1, 0, 2, 0, 0}, {0, 1, 0, 0, 0, 0, 2, 0, 0, 0}, {1, 2, 1, 0, 2, 0, 0, 0, 0, 0},
     {0, 0, 0, 3, 2, 2, 0, 0, 0, 0}, {0, 1, 2, 0, 0, 0, 1, 0, 0, 0}};
-static const uint8_t EV_PERS_CHAP[EP_N] = {CH_N, CH_BRIGHT, CH_DREAMY, CH_ELECTRIC, CH_WARM, CH_CINEMATIC, CH_DREAMY};
 /* the chapter after chapter c-1: the style's next, the personality's favourite first when the style has it */
 static uint32_t ev_chap_of(const ev_t *e, uint32_t c)
 {
     uint32_t off = 0, i, id;
     if (e->style >= EV_NSTYLE) return c % CH_N;
-    for (i = 1; i < 4u; i++) if (EV_CHAP[e->style][i] == EV_PERS_CHAP[e->cur]) { off = i - 1u; break; }
+    for (i = 1; i < 4u; i++) if (EV_CHAP[e->style][i] == EV_TUNE[e->cur].fav) { off = i - 1u; break; }
     id = EV_CHAP[e->style][c ? (c + off) % 4u : 0u];
     if (c && id == e->chap_id) id = EV_CHAP[e->style][(c + off + 1u) % 4u];
     return id;
@@ -304,7 +308,7 @@ void ev_set_pers(ev_t *e, uint32_t pers)
 {
     e->pers = (uint8_t)(pers < EP_N ? pers : EP_AUTO);
     e->cur = e->pers == EP_AUTO ? EV_AUTO_ORDER[(e->chapter / 2u) % 6u] : e->pers;
-    e->every = EV_EVERY[e->cur];
+    e->every = EV_TUNE[e->cur].every;
 }
 
 void ev_begin(ev_t *e, const uint8_t *b, uint32_t style, uint32_t pers, const uint8_t *snd)
@@ -1021,7 +1025,7 @@ static uint32_t ev_ok(const ev_t *e, const ev_ctx_t *x, uint32_t k, uint32_t ch)
                          (e->lift ? e->lift_moves >= 4u : e->chapter >= 2u && e->chapter >= e->lift_chap + 3u);
     case EK_PHASE: return !kit && ch != e->mel && (r == ROLE_ARP || r == ROLE_COUNTER || r == ROLE_CHORDS || r == ROLE_PAD) && e->len >= EV_BAR;
     case EK_SOUND: return !(nopitch) && e->snd[ch] < EV_NPROF && r < ROLE_COUNT && EV_SND_ROLE[r];
-    case EK_CHAPTER: return ch == 0 && e->chap_moves >= EV_CHAP_EVERY[e->cur];
+    case EK_CHAPTER: return ch == 0 && e->chap_moves >= EV_TUNE[e->cur].chap;
     default: return 0;
     }
 }
@@ -1066,7 +1070,7 @@ static void ev_choose(ev_t *e, const ev_ctx_t *x, const uint32_t *fail)
         for (ch = 0; ch < 8u; ch++) {
             uint32_t w = 0;
             if (ch < e->nch && k != EK_CHAPTER && !(fail[ch] >> k & 1u) && ev_ok(e, x, k, ch)) {
-                w = EV_W[e->cur][k] * 4u;
+                w = EV_TUNE[e->cur].w[k] * 4u;
                 if (k == EK_SOUND && e->migrate) w = w * 3u / 2u;
                 if (k == EK_RESTORE) w = w * (e->moves > 12u ? 2u : 1u) / 2u;
                 if (ch == e->last_ch && e->nch > 1u) w /= 4u;
@@ -1074,7 +1078,7 @@ static void ev_choose(ev_t *e, const ev_ctx_t *x, const uint32_t *fail)
                 if (ev_recent(e, ev_hkey(k, ch, 0)))    /* (heard lately: rarely again; */
                     w = k == EK_RETRO || k == EK_INV ? 0u : w / 8u;   /* backwards twice is the song undone) */
                 if (k == EK_HOME) w = 3u;
-                if (!w && EV_W[e->cur][k] && !((k == EK_RETRO || k == EK_INV) && ev_recent(e, ev_hkey(k, ch, 0)))) w = 1u;   /* (rare, never gone) */
+                if (!w && EV_TUNE[e->cur].w[k] && !((k == EK_RETRO || k == EK_INV) && ev_recent(e, ev_hkey(k, ch, 0)))) w = 1u;   /* (rare, never gone) */
             }
             wt[k][ch] = w;
         }
