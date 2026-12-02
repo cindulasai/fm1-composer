@@ -16,7 +16,11 @@
  *   pitch twice on one tick, only while it fits cap.
  * Removing, shortening, lengthening a last chord to the end and scaling velocities (1..127, SLIDE kept) never break a
  * piece: every onset stays where it was (< the end), every end <= the end, time order kept, gaps over 65535 ticks kept
- * as rests. Pure: the piece's bytes only, RAM 0 (a plan of the sections on the stack). */
+ * as rests. Pure: the piece's bytes only, RAM 0 (a plan of the sections on the stack).
+ * song_lift (US-83, decision 110): the classic pop key change: from the last CHORUS (not the song's first section) to
+ * the end, every pitched part one semitone up (kits never; pitches over 127 kept); only for the styles that sing a
+ * song form (POP, ROCK, CINEMA, RNB, SYNTHWV, CHIP), not the loop / groove / modal ones (HOUSE, TECHNO, TRAP,
+ * BOOMBAP, LOFI, FUNK, JAZZ, REGGAE, BOSSA, AMBIENT, DNB, AFRO). Pitches only: the bytes' layout is unchanged. */
 #include <stdint.h>
 #include "piece.h"
 
@@ -215,6 +219,29 @@ static void song_fills(uint8_t *b, const song_plan_t *p, uint32_t seed, uint32_t
                 song_insert(b, ch, T - PIECE_PPQ + k * (PIECE_PPQ / 4u), pick, PIECE_PPQ / 8u, 72u + 14u * k, cap);
         if (crash) song_insert(b, ch, T, 49u, len - T < PIECE_PPQ ? len - T : PIECE_PPQ, 110u, cap);
     }
+}
+
+#define SONG_LIFTS (1u << 0 | 1u << 1 | 1u << 11 | 1u << 14 | 1u << 16 | 1u << 17)   /* gen.c's styles: POP ROCK CINEMA RNB SYNTHWV CHIP */
+/* (after song_arc) the last CHORUS of s on, a semitone up in b, by style; sealed */
+static void song_lift(uint8_t *b, const uint8_t *s, uint32_t style)
+{
+    song_plan_t p;
+    uint32_t ch, j, at = 0, len;
+    song_plan(s, &p);
+    for (j = 1; j < p.n; j++) if (p.kind[j] == SK_CHORUS) at = p.start[j];
+    if (style >= 32u || !(SONG_LIFTS >> style & 1u) || !at) return;
+    for (ch = 0; ch < b[5] && ch < PIECE_MAX_CH; ch++) {
+        uint8_t *c = b + PIECE_HDR + ch * PIECE_CHREC, *ev = b + sg_u32(c + 12);
+        uint32_t t = 0;
+        if (sg_drum(c)) continue;
+        for (j = 0; j < sg_u32(c + 8); j++) {
+            uint8_t *e = ev + j * PIECE_EV;
+            t += sg_u16(e);
+            if (t >= at && e[4] != PIECE_REST && e[4] < 127u) e[4]++;
+        }
+    }
+    len = sg_u32(b + 40);
+    sg_w32(b + len - 4u, piece_crc32(b, len - 4u));
 }
 
 /* (composer.c: a SONG just composed, or a new take of one of its parts; gen_host "song") the arc on b by the sections

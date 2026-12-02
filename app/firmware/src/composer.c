@@ -14,6 +14,8 @@
  * tempo for this piece; HOME goes back to the library (and stops). Holding SEL: OCT+ adds a channel, OCT- removes the
  * selected one once PLAY says yes (US-39). A piece with sections: the keys above F4 (F#4..G5)
  * launch section 1..14 (OCT+ 15..24), at the next bar line; SEQ loops the playing section.
+ * PERFORM (US-83): with KEYS off the black keys F#3 G#3 A#3 (held) FILL, BREAK, BUILD (let go: the DROP), C#4 / D#4 the
+ * key -1 / +1 semitone at the next bar line; live only, never saved; a stop clears them.
  * KEYS (US-24, live.c): ARP turns it on / off: the 27 keys then play the selected channel's sound in the piece's key
  * (OCT- / OCT+ move them, ENV cycles the auto-chords, KNOB3 the scale, KNOB4 the root). MIDI IN (USB or the jack)
  * plays on any screen but LIBRARY, as sent.
@@ -55,6 +57,7 @@ static void lv_apply(void);
 #define PL_SWITCH() lv_apply()
 #define PL_MIDI midi_send                       /* (US-69) MIDI out of the playing piece: the USB ring (platform.c) */
 #define PL_MIDI_ROOM() midi_out_room()
+#define PL_DARK(mask, cut) fx_dark(mask, cut)   /* (US-83) BREAK / BUILD: the parts' FILTER */
 #include "player.c"
 #include "edit.c"
 #include "gen.c"                                /* US-65: the composer (text2midi's, in C) */
@@ -115,6 +118,8 @@ static void mo_turn(int32_t dd, int32_t dc, int32_t dg);
 static void mo_poll(void);
 static void mo_reset(void) { mo_d = mo_ad = 2; mo_c = mo_ac = mo_g = mo_ag = mo_due = 0; }
 static void mo_opts(gen_opts_t *o, uint32_t d, uint32_t c);
+static void pf_reset(void);                     /* (US-83) PERFORM: the pads off, the key 0 */
+static void ed_fit(void);                       /* (US-83) EDIT opens where the notes are */
 /* EDIT: the cursor's tick, grid (index into GRID), the keys' octave, the next new note, unsaved edits, HOME armed */
 static const uint16_t GRID[4] = {12, 24, 48, 96};
 static uint32_t ed_tick, ed_gi = 1, ed_len = 24, ed_vel = 100, edited, discard, preview;
@@ -570,6 +575,7 @@ static void piece_opened(uint32_t id)
     rg_cancel();                                /* (US-71: a new take of the piece before: gone with it) */
     mo_reset();                                 /* (US-77: a morph waiting: gone with it) */
     br_forget();                                /* (US-72: the browser's places were that piece's) */
+    pf_reset();                                 /* (US-83: the pads, the key: that piece's performance) */
     pf = id != 0xFFFFFFFFu ? pref_find(id) : 0;
     post(SC_ALL_OFF, 0, 0, 0);
     for (ch = 0; ch < PIECE_MAX_CH; ch++) {      /* (piece_view: unused channels are OTHER, default sound, volume 0) */
@@ -820,6 +826,77 @@ static void sel_let_go(void)
     if (status == sel_g) set_status(sel_prev);
 }
 
+/* US-83 (decision 110) PERFORM: in PLAYER with KEYS off, the black keys below the section keys (unused there) play
+ * the piece live, never written to it (player.c does it): F#3 FILL, G#3 BREAK, A#3 BUILD (held: on from the next 1/16;
+ * let go: off at the next bar line; BUILD's end is the DROP), C#4 / D#4 the key -1 / +1 (at the next bar line,
+ * -6..+6, kits never moved). Said large in the position's place while held (`FILL`, `BREAK`, `BUILD 2/4`, `DROP!`
+ * for a beat, `KEY +2  D MAJ` 1 s). Stopped, another piece: all off, the key 0 */
+static const uint8_t PF_KEY[5] = {1, 3, 5, 8, 10};   /* F#3 G#3 A#3 C#4 D#4: fm1_in.notes bits */
+#define PF_HINT "BLACK KEYS: FILL BREAK BUILD  KEY - +"
+#define PF_HINT_MS 4000u                        /* a playing piece's plain line ("PLAYING", the song's) this long: the hint */
+static uint32_t pf_sn, pf_st, pf_hint;
+static char ns_msg[40];                         /* (NEW SONG's line for a song composed, below) */
+static int pf_plain(const char *s)              /* a line that says nothing to act on */
+{
+    const char *p = "PLAYING";
+    uint32_t i;
+    if (s == ns_msg || !s[0]) return 1;
+    for (i = 0; p[i] && s[i] == p[i]; i++) {}
+    return !p[i] && !s[i];
+}
+static int32_t pf_key;
+static uint32_t pf_kbig, pf_dbig, pf_drops;
+static char pf_txt[24], pf_ktxt[24], pf_said[24];
+static void pf_reset(void) { pf_key = 0; player_key(0); player_pads(0); pf_kbig = pf_dbig = 0; pf_drops = pl_drops; }
+static uint32_t pf_held(void)                   /* the pads held, as player.c's bits (FILL only with a drums part) */
+{
+    uint32_t k, b = 0;
+    for (k = 0; k < 3u; k++) if (fm1_in.notes >> PF_KEY[k] & 1u) b |= 1u << k;
+    return pl_drum == PL_NONE ? b & ~(uint32_t)PP_FILL : b;
+}
+static void pf_input(uint32_t keys)
+{
+    uint32_t k;
+    for (k = 0; k < 5u; k++) {
+        int32_t want;
+        if (!(keys >> PF_KEY[k] & 1u)) continue;
+        if (!player_playing()) { set_status("PLAY FIRST: BLACK KEYS PERFORM"); continue; }
+        if (k == 0u && pl_drum == PL_NONE) { set_status("NO DRUMS"); continue; }
+        if (k < 3u) { player_pad_tap(k); continue; }
+        want = pf_key + (k == 3u ? -1 : 1);
+        pf_key = clampi(want, -6, 6);
+        player_key(pf_key);
+        if (gen_made) ui_fmt(pf_ktxt, sizeof pf_ktxt, "KEY %s%u  %s %s", pf_key > 0 ? "+" : pf_key < 0 ? "-" : "",
+                             (uint32_t)(pf_key < 0 ? -pf_key : pf_key), NS_KEY[(uint32_t)((int32_t)gen_o.key + 12 + pf_key) % 12u],
+                             gen_o.mood ? "MIN" : "MAJ");
+        else ui_fmt(pf_ktxt, sizeof pf_ktxt, "KEY %s%u", pf_key > 0 ? "+" : pf_key < 0 ? "-" : "", (uint32_t)(pf_key < 0 ? -pf_key : pf_key));
+        pf_kbig = (fm1_ms + 1000u) | 1u;
+        set_status(want > 6 ? "KEY +6 IS THE HIGHEST" : want < -6 ? "KEY -6 IS THE LOWEST" : "KEY CHANGES AT THE NEXT BAR");
+    }
+}
+/* (main loop) what the position's place says for the pads and the key now (0: nothing); a change redraws it */
+static const char *pf_big(uint32_t playing)
+{
+    uint32_t v = pl_ppv, i;
+    const char *t = 0;
+    if (pl_drops != pf_drops) { pf_drops = pl_drops; pf_dbig = (fm1_ms + 600000u / (tempo_x10 ? tempo_x10 : 1200u)) | 1u; }
+    if (pf_dbig && (int32_t)(fm1_ms - pf_dbig) >= 0) pf_dbig = 0;
+    if (pf_kbig && (int32_t)(fm1_ms - pf_kbig) >= 0) pf_kbig = 0;
+    if (!playing) t = 0;
+    else if (pf_dbig) t = "DROP!";
+    else if (v & PP_BUILD) { ui_fmt(pf_txt, sizeof pf_txt, "BUILD %u/4", (v >> 8 & 3u) + 1u); t = pf_txt; }
+    else if (v & PP_FILL) t = "FILL";
+    else if (v & PP_BREAK) t = "BREAK";
+    else if (pf_kbig) t = pf_ktxt;
+    for (i = 0; t && t[i] && t[i] == pf_said[i]; i++) {}
+    if (t ? t[i] != pf_said[i] : pf_said[0] != 0) {
+        for (i = 0; t && t[i] && i + 1u < sizeof pf_said; i++) pf_said[i] = t[i];
+        pf_said[i] = 0;
+        dirty |= D_POS;
+    }
+    return t;
+}
+
 static void player_input(uint32_t pressed, uint32_t keys)
 {
     int32_t d;
@@ -863,6 +940,7 @@ static void player_input(uint32_t pressed, uint32_t keys)
         rg_settle();
         if (player_playing()) ed_tick = player_pos() - player_pos() % (16u * g);
         ed_tick -= ed_tick % g;
+        ed_fit();                               /* (US-83) at the channel's notes */
         scr = 2;
         dirty = D_ALL;
         lk_keys_off();
@@ -946,6 +1024,7 @@ static void player_input(uint32_t pressed, uint32_t keys)
         lk_keys(fm1_in.notes, keys, sel);
         return;
     }
+    pf_input(keys);                             /* (US-83) the black keys perform */
     if ((pressed & (1u << BTN_OCT_DOWN | 1u << BTN_OCT_UP)) && pl_v.nsect > SECT_KEYS) {
         spage = pressed & 1u << BTN_OCT_UP ? 1u : 0u;
         set_status(spage ? "KEYS: SECTIONS 15-24" : "KEYS: SECTIONS 1-14");
@@ -1005,6 +1084,31 @@ static uint32_t cell_notes(piece_note_t *out)
 }
 
 static uint32_t ed_low(void) { return (uint32_t)(53 + 12 * ed_octs); }   /* F3 key's pitch */
+
+/* (US-83) EDIT opens where the notes are: the octave (OCT -3..+3) whose 27 rows hold the most of the channel's notes
+ * in the cursor's bar, else of the whole channel (a kit: its kick, snare, hats); a tie keeps the octave shown, else
+ * the one nearest 0; no notes: as it was */
+static void ed_fit(void)
+{
+    uint32_t all[7] = {0}, bar[7] = {0}, b0 = ed_tick - ed_tick % (4u * PIECE_PPQ), nb = 0, o, m = 0, best = 7;
+    const uint32_t *u;
+    piece_cur_t c;
+    piece_note_t n;
+    if (sel >= pl_v.nch) return;
+    piece_cursor(&pl_v.ch[sel], &c);
+    while (piece_next(&c, &n)) {
+        uint32_t in = n.tick >= b0 && n.tick < b0 + 4u * PIECE_PPQ;
+        nb += in;
+        for (o = 0; o < 7u; o++)
+            if (n.pitch + 36u >= 53u + 12u * o && n.pitch + 36u < 53u + 12u * o + ROLL_KEYS) { all[o]++; bar[o] += in; }
+    }
+    u = nb ? bar : all;
+    for (o = 0; o < 7u; o++) if (u[o] > m) m = u[o];
+    if (!m || u[ed_octs + 3] == m) return;
+    for (o = 0; o < 7u; o++)
+        if (u[o] == m && (best == 7u || (o > 3u ? o - 3u : 3u - o) < (best > 3u ? best - 3u : 3u - best))) best = o;
+    ed_octs = (int32_t)best - 3;
+}
 
 static void previews_end(void)                  /* EDIT, STEPS: a preview ends with its key */
 {
@@ -1359,7 +1463,11 @@ static void ns_generate(uint32_t how)
 #endif
     n = gen_song_bars(&o, seed, play_buf, sizeof play_buf, &bars);
     if (n > 0) feel_apply(play_buf, o.style, seed);   /* (US-74, decision 101: gen.c's piece, then the style's sounds, the feel) */
-    if (n > 0 && ns.song) { song_arc(play_buf, play_buf, seed, sizeof play_buf); n = (int)pc_u32(play_buf + 40); }   /* (US-76) */
+    if (n > 0 && ns.song) {                     /* (US-76) the arc; (US-83) the last chorus a semitone up */
+        song_arc(play_buf, play_buf, seed, sizeof play_buf);
+        song_lift(play_buf, play_buf, o.style);
+        n = (int)pc_u32(play_buf + 40);
+    }
     if (n < 0 || piece_check(play_buf, (uint32_t)n) || player_load(play_buf)) {
         edit_blank(play_buf, ns.n, ns.role, ns.tempo_x10, ns.bars * PIECE_PPQ * 4u, "NEW");   /* (play_buf was its
                                                  * scratch: an empty piece in the player; the library is untouched) */
@@ -1484,7 +1592,8 @@ static void regen(void)
         if (n == GEN_EEMPTY) continue;
         if (n < 0) break;
         feel_groove(x, gen_seed, len);          /* (US-74: felt as the song is, so "the very notes playing" compares) */
-        if (gen_form) song_arc(x, play_buf, gen_seed, cap);   /* (US-76: the song's arc on the take too) */
+        if (gen_form) { song_arc(x, play_buf, gen_seed, cap); song_lift(x, play_buf, gen_o.style); }   /* (US-76, US-83: the song's
+                                                 * arc and lift on the take too) */
         cnt = pc_u32(x + PIECE_HDR + 8);
         eo = pc_u32(x + PIECE_HDR + 12);
         e = x + eo;
@@ -1587,7 +1696,7 @@ static void mo_poll(void)                       /* (main loop) the turns settled
     if (n == GEN_EFULL || n == GEN_ESPACE) { set_status("TOO MANY NOTES TO MORPH"); mo_back(); return; }
     if (n > 0) {
         feel_apply(x, o.style, gen_seed);       /* (as ns_generate: the style's sounds, the feel; a SONG's arc) */
-        if (gen_form) song_arc(x, x, gen_seed, cap);
+        if (gen_form) { song_arc(x, x, gen_seed, cap); song_lift(x, x, o.style); }
         n = (int)pc_u32(x + 40);
     }
     if (n > 0 && x[5] != pl_v.nch) n = GEN_EARG;   /* (a channel added or gone here: not this song's parts) */
@@ -1802,6 +1911,7 @@ static void library_input(uint32_t pressed, uint32_t keys)
 static void app_main(void)
 {
     uint32_t last_pos = 0xFFFFFFFFu, last_beat = 0xFFFFFFFFu, was_playing = 0, held = 0, last_sect = 0;
+    const char *pfb = 0;
     synth_init();
     lib_mount();
     if (blob_load(0, &prefs, sizeof prefs) || prefs.magic != PREF_MAGIC) prefs_reset();
@@ -1898,6 +2008,13 @@ static void app_main(void)
             set_on = 0; set_take = SET_NONE; pl_loop = 1; long_nx_len = 0;
             if (done && !save_pending && !lv_unsaved) { set_status("SET DONE"); was_playing = 0; }
         }
+        if (was_playing && !playing) pf_reset();   /* (US-83) a stop: the pads off, the key back to 0 */
+        player_pads(scr == 1u && !lk.on && playing ? pf_held() : 0u);
+        if (status_n != pf_sn) { pf_sn = status_n; pf_st = fm1_ms; }   /* (US-83) the black keys shown on a playing piece */
+        {                                       /* (PLAYER's footer only: the status itself stays for the other screens) */
+            uint32_t h = scr == 1u && playing && !lk.on && !rc.mode && fm1_ms - pf_st >= PF_HINT_MS && pf_plain(status);
+            if (h != pf_hint) { pf_hint = h; dirty |= D_FOOT; }
+        }
         if (was_playing && !playing) {
             if (save_pending || lv_unsaved) { save_pending = 0; save_all(); }
             else if (scr) set_status("STOPPED");
@@ -1934,6 +2051,7 @@ static void app_main(void)
             if (scr == 1u && sh != sel_was) dirty |= D_FOOT;
             sel_was = sh;
         }
+        pfb = scr == 1u ? pf_big(playing) : 0;  /* (US-83) the pads / the key, large while they last */
         if (dirty && !splash_on) {
             idle_ok = 1;
             if (scr == 0) UI_TIMED("LIBRARY", ui_library(dirty, cur, &top, lib_msg, devprefs.midi_out));   /* (US-68: host mode times it) */
@@ -1974,10 +2092,10 @@ static void app_main(void)
                     ui_fmt(k3, sizeof k3, "%s", VM_NAME[piece_mode(play_buf, sel)]);
                     ui_fmt(k4, sizeof k4, "%u", (uint32_t)ch_rec(sel)[PIECE_CH_GLIDE]);
                 }
-                ui_player_t p = {title, status, pl_v.nch, sel, mute, solo, tempo_x10, player_pos(), role, snd,
+                ui_player_t p = {title, pf_hint ? PF_HINT : status, pl_v.nch, sel, mute, solo, tempo_x10, player_pos(), role, snd,
                                  &pl_v, player_section(), player_queued(), sloop, rc.mode, player_playing(), k3l, k3, k4l, k4,
                                  long_id != LONG_NONE ? "PLAY ONLY" : 0, gen_made && !lk.on ? "ENV AGAIN" : 0,
-                                 gen_made ? pl_loop ? 1u : gen_form ? 2u : 0u : 0u, rg_big ? rg_msg : 0, br_big ? br_cat : 0,
+                                 gen_made ? pl_loop ? 1u : gen_form ? 2u : 0u : 0u, pfb ? pfb : rg_big ? rg_msg : 0, br_big ? br_cat : 0,
                                  k1l, k1, k2l, k2};
                 ui_player(dirty, &p);
             }

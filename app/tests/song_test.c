@@ -4,7 +4,7 @@
  * note's onset and pitch; 76.2 the rules per section on real songs; 76.3 hostile pieces never break (piece_check,
  * nothing at or past the end, 65535-tick gaps, the cap); 76.4 fills into each CHORUS from the drums' own pitches, none
  * without drums, none past the cap; 76.5 one section, no sections table: only the ending; 76.6 the same seed the same
- * piece. */
+ * piece. US-83 (decision 110) 83.7: song_lift, the last CHORUS on a semitone up, pitched parts only, by style. */
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -366,6 +366,68 @@ static void t76_6_same_seed_same_piece(void)
     printf("76.6 %u same\n", same);
 }
 
+/* 83.7 song_lift on real SONGs (18 styles x 2 role sets x 2 seeds, 32 bars): POP ROCK CINEMA RNB SYNTHWV CHIP: every
+ * pitched note from the last CHORUS on is one semitone up (127 stays), every other byte as song_arc made it (onsets,
+ * lengths, velocities, kits); the other styles, a song with no CHORUS after its first section and a piece with no
+ * sections table: byte for byte unchanged; the CRC sealed */
+static void t83_7_last_chorus_lifts_a_semitone_by_style(void)
+{
+    static uint8_t lifted[PIECE_MAX_BYTES + 64];
+    static const uint8_t SETS2[2] = {0, 1};
+    uint32_t st, k, q, up = 0, same = 0;
+    for (st = 0; st < gen_nstyles(); st++)
+        for (q = 0; q < 2u; q++)
+            for (k = 0; k < 2u; k++) {
+                int n = mksong(st, 777u + k * 31u, SETS2[q], 32, out);
+                uint32_t len, ch, j, at = 0, lifts = (SONG_LIFTS >> st & 1u) != 0, moved = 0;
+                song_plan_t p;
+                piece_view_t v;
+                if (n <= 0) continue;
+                memcpy(arced, out, (size_t)n);
+                song_arc(arced, arced, 777u + k, PIECE_MAX_BYTES);
+                len = pc_u32(arced + 40);
+                memcpy(lifted, arced, len);
+                song_lift(lifted, lifted, st);
+                CHECK(pc_u32(lifted + 40) == len && piece_check(lifted, len) == PE_OK, "%s: lifted piece broken", gen_style_name(st));
+                song_plan(arced, &p);
+                for (j = 1; j < p.n; j++) if (p.kind[j] == SK_CHORUS) at = p.start[j];
+                piece_view(arced, &v);
+                for (ch = 0; ch < v.nch; ch++) {
+                    const uint8_t *c = arced + PIECE_HDR + ch * PIECE_CHREC, *a = arced + pc_u32(c + 12), *b = lifted + pc_u32(c + 12);
+                    uint32_t t = 0, kit = c[0] == ROLE_DRUMS || c[0] == ROLE_PERC;
+                    for (j = 0; j < pc_u32(c + 8); j++) {
+                        const uint8_t *ea = a + j * PIECE_EV, *eb = b + j * PIECE_EV;
+                        uint32_t want = ea[4];
+                        t += pc_u16(ea);
+                        if (lifts && at && !kit && t >= at && ea[4] != PIECE_REST && ea[4] < 127u) want = ea[4] + 1u;
+                        CHECK(!memcmp(ea, eb, 4) && ea[5] == eb[5] && eb[4] == want, "%s ch %u note %u: %u -> %u, want %u",
+                              gen_style_name(st), ch, j, ea[4], eb[4], want);
+                        moved += eb[4] != ea[4];
+                        if (kit) CHECK(eb[4] == ea[4], "%s: a kit moved", gen_style_name(st));
+                    }
+                }
+                CHECK(!memcmp(arced, lifted, PIECE_HDR + v.nch * PIECE_CHREC), "%s: the header changed", gen_style_name(st));
+                if (lifts && at) { CHECK(moved > 0, "%s: nothing lifted", gen_style_name(st)); up++; }
+                else { CHECK(!memcmp(arced, lifted, len), "%s: changed but should not lift", gen_style_name(st)); same++; }
+            }
+    {   /* POP by a plan with no sections table (s a v1 piece): unchanged */
+        static uint8_t v1[PIECE_MAX_BYTES + 64];
+        int n = mksong(0, 777u, 0, 32, out);
+        uint32_t len;
+        CHECK(n > 0, "POP song");
+        song_arc(out, out, 777u, PIECE_MAX_BYTES);
+        len = pc_u32(out + 40);
+        memcpy(v1, out, len); v1[4] = 1u;
+        memcpy(lifted, out, len);
+        song_lift(lifted, v1, 0);
+        CHECK(!memcmp(lifted, out, len), "no sections table: lifted");
+        song_lift(lifted, out, 99u);
+        CHECK(!memcmp(lifted, out, len), "style 99: lifted");
+    }
+    printf("83.7 %u lifted, %u unchanged\n", up, same);
+    CHECK(up >= 20u && same >= 40u, "coverage: %u lifted, %u unchanged", up, same);
+}
+
 int main(void)
 {
     synth_init();
@@ -375,6 +437,7 @@ int main(void)
     t76_4_fills_from_the_drums_none_without();
     t76_5_one_section_and_none();
     t76_6_same_seed_same_piece();
+    t83_7_last_chorus_lifts_a_semitone_by_style();
     printf("%s\n", fails ? "FAILED" : "ok");
     return fails ? 1 : 0;
 }

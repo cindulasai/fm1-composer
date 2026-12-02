@@ -136,6 +136,11 @@ python3 -m http.server -d site 8000 # then open http://127.0.0.1:8000/
 | | keys F#4 to G5 (a piece with sections) | launch section 1 to 14: it starts at the next bar line (or where the playing section ends); stopped, it plays from that section; the playhead shows the section and the bar:beat in it (`VERSE1 3:2`), the strip under the channels lists them (playing amber, next white) |
 | | OCT+ / OCT- (more than 14 sections) | the keys launch sections 15 to 24 / 1 to 14 |
 | | SEQ | section loop on / off: the playing section repeats |
+| | hold F#3 (black key, KEYS off) | **FILL** (US-83): the drums play a roll (snare, then toms, getting busier) for as long as you hold it; let go: a crash on the next bar's first beat. `FILL` shows large. A piece without a DRUMS part: `NO DRUMS`, nothing changes |
+| | hold G#3 | **BREAK**: only the drums (kick and hats) and the bass play, darker; let go: everything comes back on the next bar, your mutes as they were. `BREAK` shows large |
+| | hold A#3 | **BUILD**: a snare roll that speeds up bar by bar (quarters, eighths, sixteenths, thirty-seconds), the kick drops out, the sound opens up; `BUILD 2/4` shows large. Let go: the **DROP** on the next bar: everything back with a crash and a bar of extra punch (`DROP!`) |
+| | C#4 / D#4 | **KEY** down / up one semitone (−6 to +6), from the next bar; the drums never move. `KEY +2  D MAJ` shows large for a second (a song composed here names its key; any other piece: `KEY +2`) |
+| | (the black keys) | live only: nothing is written to the piece (SAVE keeps it as it was), STOP puts everything back (key 0). The footer reminds you on a playing piece: `BLACK KEYS: FILL BREAK BUILD  KEY - +`. With KEYS on they are KEYS' keys, as before |
 | | ARP | KEYS on / off: the 27 note keys play the selected channel's sound over the piece (instead of muting and launching), in the piece's key: text2midi's (from the brief, carried in the piece), else guessed from its notes. The white keys walk the scale, C4 = the root; the black keys are silent. The footer says it: `KEYS D DOR` |
 | | OCT- / OCT+ (KEYS on) | the keys an octave down / up, 3 at most |
 | | ENV (KEYS on) | auto-chords: off, TRIAD, 7TH, 9TH, SUS4, POWER (SLOOP's): a white key plays its degree's chord, up to 4 notes, voiced nearest the last one; the black keys, held before the white key, change it (SLOOP's CHORD+): F# minor / major third, G# + 7th, A# sus4, C# + 9th, D# inverted |
@@ -147,7 +152,7 @@ python3 -m http.server -d site 8000 # then open http://127.0.0.1:8000/
 | any but LIBRARY | MIDI IN (USB or the jack) | notes play as sent (no scale): MIDI channel 1 to 8 on channel 1 to 8 in its sound (a channel the piece does not have: the selected one), other MIDI channels on the selected one. Live notes (keys and MIDI) take at most 4 of the 16 voices; while one sounds the piece keeps to 12 and never cuts it. A note-off lost to a full MIDI buffer ends every MIDI note (as SLOOP 2.8.3); leaving the piece ends them too |
 | | SAVE | keeps the sounds, mutes and tempo for this piece (when stopped; while playing it saves at the stop) |
 | | HOME | stops and goes back to the library |
-| | EDIT | opens the selected channel in EDIT |
+| | EDIT | opens the selected channel in EDIT, at the octave that shows its notes (US-83: the drums' kick, snare and hats at once) |
 | | FX | opens the selected channel's effects |
 | | LFO | opens STEPS, from the playing section's start |
 | | REC | records live play into the selected channel: a bar of clicks first (playing: the next whole bar, or this one from its line; stopped: one bar at the tempo, then it plays from the start), the footer counting `REC IN 4` .. `REC IN 1`, then `RECORDING 1/16 OVERDUB` and a red REC by the playhead. Each note played on that channel (the keys with KEYS on, or MIDI IN that plays on it) goes into the piece where you heard it: SLOOP's latency compensation takes the key-to-ear delay (512 samples) back, then the grid snaps it (or not). It keeps its velocity and the length you held it. REC again, PLAY (stop), or leaving the PLAYER ends the pass (`REC OFF: 4 NOTES`). Recording past the end wraps with the loop. A full piece (32 KB) or a pass of more than 640 changes stops it, keeps what fits and says so (`PIECE FULL: 7 NOTES KEPT`). A pass is one undo (FX in EDIT or STEPS; only the last pass is kept). SAVE keeps it, as an edit |
@@ -232,7 +237,9 @@ energy arc over its sections (`firmware/src/song.c`): a sparse intro (no melody,
 without the counter-melody, choruses a little louder with a short drum fill into each (and a crash, when the kit has
 one), a half-time bridge with the bass held, and an outro that fades and lets its last chord ring to the end. It
 plays through once (the chip says `SONG`), the last notes ring out, and it stops; GLO's new take of a part gets the
-same arc and comes in at once (a song never comes round to bar 1), ENV makes another SONG. Longer lengths (24 bars and
+same arc and comes in at once (a song never comes round to bar 1), ENV makes another SONG. A POP, ROCK, CINEMA,
+RNB, SYNTHWV or CHIP SONG lifts its last chorus a semitone, the classic pop key change (US-83; the loop and groove
+styles stay in their key). Longer lengths (24 bars and
 up) give each section room to breathe. Want the whole song to change while it plays? Hold SEL and twist: KNOB1 is
 DENSITY (busier drums and chords, a quicker arp, more melody notes, or sparser), KNOB2 CHORDS (a new chord
 progression in the same key, the drums untouched), PRESETS GROOVE (a new bass line and melody). The setting shows

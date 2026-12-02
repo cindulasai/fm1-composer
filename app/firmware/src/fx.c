@@ -356,6 +356,12 @@ static const uint8_t FX_MAX[FX_N] = {127, 127, 127, 127, 10, 127};
 static uint8_t fxp[NPART][FX_N];
 static fxtrack_t fxt[NPART];
 static djf_t fxf[NPART];
+static uint8_t fx_pcap[NPART];                  /* (US-83) a pad's FILTER cap, 127 - cut (0: none; player.c's PL_DARK, the interrupt) */
+static void fx_dark(uint32_t mask, uint32_t cut)
+{
+    uint32_t ch;
+    for (ch = 0; ch < NPART; ch++) fx_pcap[ch] = (uint8_t)((mask >> ch & 1u) && cut < 127u ? 127u - cut : 0u);
+}
 
 /* each role's starting effects: REVERB, DELAY, CHORUS (FILTER open, RESO 0, DRIVE 0) */
 static const uint8_t FX_ROLE[ROLE_COUNT][3] = {
@@ -390,6 +396,7 @@ static void fx_reset(void)
     __builtin_memset(fxp, 0, sizeof fxp);
     __builtin_memset(fxt, 0, sizeof fxt);
     __builtin_memset(fxf, 0, sizeof fxf);
+    __builtin_memset(fx_pcap, 0, sizeof fx_pcap);
     for (ch = 0; ch < NPART; ch++) fxp[ch][FX_CUT] = 127;
     __builtin_memset(&lim_dac, 0, sizeof lim_dac);
     lim_dac.env = LIM_T, lim_dac.g = 32768;
@@ -401,7 +408,8 @@ static void fx_reset(void)
 static void fx_channel(uint32_t ch, int32_t *b, uint32_t n)
 {
     const uint8_t *p = fxp[ch];
-    int32_t v = p[FX_CUT] >= 127u ? 0 : -(int32_t)((127u - p[FX_CUT]) * 64u / 127u);   /* SLOOP's FILT: -64 .. 0 */
+    uint32_t cut = p[FX_CUT] < 127u - fx_pcap[ch] ? p[FX_CUT] : 127u - fx_pcap[ch];   /* (US-83: a pad's cap) */
+    int32_t v = cut >= 127u ? 0 : -(int32_t)((127u - cut) * 64u / 127u);   /* SLOOP's FILT: -64 .. 0 */
     tsvf_t fc;
     fxt[ch].p[P_DIST] = p[FX_DRIVE];
     track_dist(&fxt[ch], b, n);

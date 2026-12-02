@@ -65,7 +65,7 @@ int main(int argc, char **argv)
     if (n < 0) { fprintf(stderr, "gen_song: %d\n", n); return 1; }
     if (piece_check(out, (uint32_t)n) != PE_OK) { fprintf(stderr, "piece_check fails\n"); return 1; }
     if (fm1) feel_apply(out, o.style, (uint32_t)strtoul(argv[7], 0, 10));
-    if (song) { song_arc(out, out, (uint32_t)strtoul(argv[7], 0, 10), sizeof out); n = (int)pc_u32(out + 40); }
+    if (song) { song_arc(out, out, (uint32_t)strtoul(argv[7], 0, 10), sizeof out); song_lift(out, out, o.style); n = (int)pc_u32(out + 40); }
     if (getenv("GEN_HOST_MORPH")) {
         uint32_t d = (uint32_t)strtoul(getenv("GEN_HOST_MORPH"), (char **)&p, 10), c = 0, g = 0, seed = (uint32_t)strtoul(argv[7], 0, 10);
         gen_opts_t v = o;
@@ -77,7 +77,7 @@ int main(int argc, char **argv)
         if (n == GEN_EFULL) { fprintf(stderr, "full\n"); return 3; }
         if (n < 0) { fprintf(stderr, "gen_morph: %d\n", n); return 1; }
         if (fm1) feel_apply(part, o.style, seed);
-        if (song) { song_arc(part, part, seed, GEN_WORK); n = (int)pc_u32(part + 40); }
+        if (song) { song_arc(part, part, seed, GEN_WORK); song_lift(part, part, o.style); n = (int)pc_u32(part + 40); }
         memcpy(out, part, (size_t)n);
     } else if (getenv("GEN_HOST_PART")) {
         uint32_t ch = (uint32_t)strtoul(getenv("GEN_HOST_PART"), (char **)&p, 10), take = *p == ',' ? (uint32_t)strtoul(p + 1, 0, 10) : 1u;
@@ -85,7 +85,7 @@ int main(int argc, char **argv)
         n = gen_part(&o, (uint32_t)strtoul(argv[7], 0, 10), bars, out + PIECE_HDR + ch * PIECE_CHREC, take, part, sizeof part);
         if (n < 0) { fprintf(stderr, "gen_part: %d\n", n); return 1; }
         if (fm1) { feel_groove(part, (uint32_t)strtoul(argv[7], 0, 10), pc_u32(out + 12)); feel_seal(part); }
-        if (song) { song_arc(part, out, (uint32_t)strtoul(argv[7], 0, 10), sizeof part); n = (int)pc_u32(part + 40); }
+        if (song) { song_arc(part, out, (uint32_t)strtoul(argv[7], 0, 10), sizeof part); song_lift(part, out, o.style); n = (int)pc_u32(part + 40); }
         memcpy(out, part, (size_t)n);
     }
     f = fopen(argv[9], "wb");
