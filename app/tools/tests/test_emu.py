@@ -469,11 +469,11 @@ def fx_all_up(t):
         nonlocal at
         emu_k.append(f"{at}:e{enc}:{d}")
         host_k.append(f"{at} enc {enc} {d}")      # (127: host mode takes a turn as a signed byte)
-        at += 8 * abs(d) + 150   # (150 ms: at full load, every effect on 8 parts, the UI may take its turns >40 ms late)
+        at += 8 * abs(d) + 300   # (300 ms: at full load, every effect on 8 parts, the UI may take its turns late; 150 missed one, 1 run in 3)
 
     def fx():
         nonlocal at
-        emu_k += [f"{at}:{BTN_FX}", f"{at + 50}:{BTN_FX}^"]
+        emu_k.extend([f"{at}:{BTN_FX}", f"{at + 50}:{BTN_FX}^"])
         host_k.append(f"{at} btn 2")
         at += 200
 
