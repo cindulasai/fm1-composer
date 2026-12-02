@@ -137,7 +137,7 @@ python3 -m http.server -d site 8000 # then open http://127.0.0.1:8000/
 | | keys F#4 to G5 (a piece with sections) | launch section 1 to 14: it starts at the next bar line (or where the playing section ends); stopped, it plays from that section; the playhead shows the section and the bar:beat in it (`VERSE1 3:2`), the strip under the channels lists them (playing amber, next white) |
 | | OCT+ / OCT- (more than 14 sections) | the keys launch sections 15 to 24 / 1 to 14 |
 | | SEQ | section loop on / off: the playing section repeats |
-| | hold SEQ (0.6 s) | **EVOLVE** on / off (US-87) for the playing piece: it grows from itself, one change at a time (`EVOLVE ON`; off: `EVOLVE OFF: THE SONG AS IT WAS`). The chip says `EVOLVE`, `EVOLVING GROW` shows where the position was, each change is said in the footer |
+| | hold SEQ (0.6 s) | **EVOLVE** on / off (US-87) for the playing piece: it grows from itself, one change at a time (`EVOLVE ON`; off: `EVOLVE OFF: THE SONG AS IT WAS`). The header says `EVOLVE`, the personality and the chapter; each change is said on a card where the position was (US-88: see EVOLVE below) |
 | | KNOB4 (EVOLVE on) | the personality: AUTO, GROW, DREAM, REMIX, JAZZ, CINEMA, MINIMAL (the knob bar shows `EVOLVE`; the glide stays as it was) |
 | | hold F#3 (black key, KEYS off) | **FILL** (US-83): the drums play a roll (snare, then toms, getting busier) for as long as you hold it; let go: a crash on the next bar's first beat. `FILL` shows large. A piece without a DRUMS part: `NO DRUMS`, nothing changes |
 | | hold G#3 | **BREAK**: only the drums (kick and hats) and the bass play, darker; let go: everything comes back on the next bar, your mutes as they were. `BREAK` shows large |
@@ -153,7 +153,7 @@ python3 -m http.server -d site 8000 # then open http://127.0.0.1:8000/
 | | SEL held + KNOB3 / KNOB4 | **ENERGY** (−50 to +50: every note plays softer / harder) / **SWING** (0 to 100: every channel swings at least this much, on top of its own); shown at the bottom (`ENERGY +20`, `SWING 60`), heard at once. A performance setting: SAVE keeps the piece as it was, and opening another piece starts again from 0 |
 | | KNOB3 / KNOB4 (KEYS on) | the scale (SLOOP's 16: CHR MAJ MIN DOR MIX PEN MPEN HARM PHRY LYD LOC MEL BLUES WHOLE DIMHW DIMWH, then CHROMATIC: every key as it is) / the root |
 | any but LIBRARY | MIDI IN (USB or the jack) | notes play as sent (no scale): MIDI channel 1 to 8 on channel 1 to 8 in its sound (a channel the piece does not have: the selected one), other MIDI channels on the selected one. Live notes (keys and MIDI) take at most 4 of the 16 voices; while one sounds the piece keeps to 12 and never cuts it. A note-off lost to a full MIDI buffer ends every MIDI note (as SLOOP 2.8.3); leaving the piece ends them too |
-| | SAVE | keeps the sounds, mutes and tempo for this piece (when stopped; while playing it saves at the stop) |
+| | SAVE | keeps the sounds, mutes and tempo for this piece (when stopped; while playing it saves at the stop). While EVOLVE runs: keeps this moment as a new piece, `<song> EVO 1` (US-88) |
 | | HOME | stops and goes back to the library |
 | | EDIT | opens the selected channel in EDIT, at the octave that shows its notes (US-83: the drums' kick, snare and hats at once) |
 | | FX | opens the selected channel's effects |
@@ -324,13 +324,28 @@ grow a 7th or a 9th, open to a sus chord or borrow a chord; the drums go half-ti
 melody or fill each phrase; a part steps out and comes back; one part moves to a related sound (`UPRIGHT TAKES THE
 BASS`), matched in loudness, from the style's own palettes (a LOFI song never turns into a chiptune). Every few changes
 a new chapter begins (`CHAPTER 2: DREAMY`) and the sounds drift toward its palette. The melody comes home to your theme
-regularly, and a key lift always returns. Each change is said in the footer as it happens.
+regularly, and a key lift always returns.
+
+The screen shows what it is doing (US-88). The header: `EVOLVE`, the personality at work (`GROW`, amber) and the
+chapter (`WARM`). Where the position was, each change appears on a card for 4 seconds, in two large lines (`BASS
+ECHOES` / `THE MELODY`), with a bar in the part's colour; that part's row lights up in its colour for a moment, and a
+sound change shows on its row as `SOFT FLUTE -> FLUTE`. Then the card says what comes: `NEXT IN 4 BARS` and the part
+(`BASS`, in its colour); in the bar before a change it names the part that change is for. The footer says what to
+press: `SAVE KEEPS THIS · HOLD SEQ STOP` (KNOB4's personality is on the knob bar).
+
+SAVE while it evolves keeps this moment as a new piece in the library: `POP 12 EVO 1` (the next free number for that
+song; saving `POP 12 EVO 1` while it evolves gives `POP 12 EVO 2`), with the notes, sounds and levels as they sound
+now; your song stays as it was and EVOLVE goes on. The footer says `SAVED POP 12 EVO 1`, or `LIBRARY FULL: DELETE A
+SONG` (then nothing is written). Saving writes to flash while the music plays: if the library has to clear a used
+sector first, the sound can stop for a moment (about 50 ms).
 
 KNOB4 picks how it grows: GROW (builds up), DREAM (slower, softer, stretched), REMIX (twice as often, chopped, the
 drums in and out, with a build and a drop), JAZZ (extended chords, ornaments, syncopation), CINEMA (big sound changes,
 strings and brass), MINIMAL (rarely, phasing parts), or AUTO (the default: it moves through them, a new one every two
-chapters). STOP gives you the song back exactly as it was: nothing is written to the library while it evolves (a very
-long piece, over 12 KB, or one interrupted by a new take, keeps what it grew into as a new unsaved piece).
+chapters). STOP gives you the song back exactly as it was: nothing is written to the library while it evolves unless you SAVE
+(a very long piece, over 12 KB, or one interrupted by a new take, keeps what it grew into as a new unsaved piece).
+How each personality moves (how often, which changes it likes, how long a chapter lasts) is one table at the top of
+`firmware/src/evolve.c` (`EV_TUNE`), so it can be tuned by ear.
 
 To be clear about what this is: EVOLVE is rule-based musical development (classic composing techniques: sequence,
 inversion, retrograde, augmentation, call and response, reharmonisation, re-orchestration), chosen by a deterministic

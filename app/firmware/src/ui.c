@@ -518,6 +518,9 @@ typedef struct {
  * position and the sections are (y 28..78): the last move on a lifted card for 4 s, two large lines split where they
  * balance (`BASS ECHOES` / `THE MELODY`), a bar in the part's colour; then `NEXT IN 4 BARS` and the part next, in its
  * colour. Each is drawn again only when what it shows changed (a beat's D_POS draws nothing new) */
+#ifndef EV_NI
+#define EV_NI                                   /* (evolve.c's: one copy, the smallest code; nothing without it) */
+#endif
 static EV_NI uint16_t ui_mix(uint16_t a, uint32_t k)  /* k/16 of colour a over C_BG */
 {
     uint32_t r = ((a >> 11) * k + (C_BG >> 11) * (16u - k)) / 16u, g = ((a >> 5 & 63u) * k + (C_BG >> 5 & 63u) * (16u - k)) / 16u,

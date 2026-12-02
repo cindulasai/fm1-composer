@@ -365,7 +365,7 @@ def test_87_12_the_real_firmware_evolves_a_pop_song_six_minutes_never_silent_fla
 
 
 @emu_only
-def test_88_9_the_real_firmware_shows_evolves_thinking_as_host_mode_draws_it(tmp_path):
+def test_88_8_the_real_firmware_shows_evolves_thinking_as_host_mode_draws_it(tmp_path):
     """US-88: on the CI-built firmware, POP evolving (SAVE, SEQ twice, PLAY): at 10.5 s the move card (`DRUMS DOUBLE
     UP`, the drums lit), at 16 s NEXT IN n BARS and its part: the header (chip, personality, chapter), the card or NEXT
     IN, the parts and the footer, pixel for pixel as host mode draws them after the same steps"""
