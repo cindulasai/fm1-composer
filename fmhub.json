@@ -1,8 +1,11 @@
 {
-  "what": "A library player for whole songs: up to 8 parts each with its own synth sound (SLOOP's engines), drums from 32 kits, effects, sections you launch live, a piano roll, steps and recording. Write a piece from a sentence in COMPOSER Studio, or turn any MIDI file into one, and send it over USB.",
+  "what": "Compose whole songs on the FM-1: pick one of 18 styles and a length, and it writes drums, bass, chords, lead and more, as a loop or a full song with intro, chorus and outro. Morph it while it plays, ask for a new take, let it sing. 192 sounds. COMPOSER Studio in the browser writes more.",
   "author": "cindulasai",
-  "kinds": ["groove"],
+  "kinds": [
+    "groove"
+  ],
   "play": "https://cindulasai.github.io/fm1-composer/",
   "image": "docs/card.png",
-  "sounds": "CC0: SLOOP's PIANO, STRGS and HORNS sets (VCSL; VSCO-2 CE, Versilian Studios), app/assets/samples-cc0/ATTRIBUTION.txt"
+  "color": "#FFA500",
+  "sounds": "CC0: Versilian Studios' VCSL (PIANO, VIBES) and VSCO-2 CE (STRGS, HORNS, FLUTE) recordings, from SLOOP's CC0 sets; each file's source in app/assets/samples-cc0/ATTRIBUTION.txt. Drums, synths and singing voices are made in code"
 }

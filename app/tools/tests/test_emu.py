@@ -457,3 +457,4 @@ from test_voices import test_30_7_strict_timing_densest_piece_4_mono_glide_chann
 from test_unison import test_60_4_strict_timing_densest_piece_every_channel_unison  # noqa: E402,F401  (run here by tests/emu_e2e.sh)
 from test_live_send import test_34_6_strict_timing_live_switch_on_the_densest_piece  # noqa: E402,F401  (run here by tests/emu_e2e.sh)
 from test_release import test_61_2_oct_minus_at_power_on_is_the_usb_rescue_answering_as_fm1_000  # noqa: E402,F401  (run here by tests/emu_e2e.sh)
+from test_hub import test_86_7_strict_timing_densest_piece_all_singing_or_all_grain  # noqa: E402,F401  (run here by tests/emu_e2e.sh)
