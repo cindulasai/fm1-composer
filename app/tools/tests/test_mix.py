@@ -157,3 +157,33 @@ def test_89_8_hostile_knobs_spun_on_every_page_and_channel_a_one_channel_piece(t
                           (300, f"enc {ENC['SELECT']} 3"), (400, f"btn {BTN['FX']}"), (500, f"btn {BTN['FX']}"), (600, f"btn {BTN['FX']}")], 900)
     assert fx_page(log1, t1 + 300, t1 + 399)[:2] == ("FX 1 LEAD", "MIX")
     assert [fx_page(log1, t1 + a, t1 + a + 99)[1] for a in (400, 500, 600)] == ["EFFECTS", "FILTER", "MIX"]
+
+
+def test_89_10_each_page_header_knob_names_values_and_footer_as_drawn(tmp_path):
+    """FX on an 8-channel piece, FX FX FX: each page's header `MIX · 1 LEAD` / `EFFECTS · 1 LEAD` / `FILTER · 1 LEAD`
+    with `1/3`..`3/3`, its knob names above amber values and `KNOB1`.. under them (FILTER: 2), the footer
+    `FX NEXT PAGE · SELECT CHANNEL` in white on every page; SELECT: `MIX · 2 BASS`"""
+    from test_ui import piece
+    steps = [(50, f"btn {BTN['PLAY']}"), (200, f"btn {BTN['FX']}"), (300, f"btn {BTN['FX']}"), (400, f"btn {BTN['FX']}"),
+             (500, f"btn {BTN['FX']}"), (600, f"enc {ENC['SELECT']} 1")]
+    log, _, t = session(tmp_path, "mix10", [piece("all8")], steps, 800)
+    rows = [(int(m[1]), int(m[2]), int(m[3]), int(m[4], 16), m[5])
+            for m in re.finditer(r"^ *(\d+) ms  SCREEN (\d+) (\d+) ([0-9A-F]{4}) ?(.*)$", log, re.M)]
+    want = [("MIX", "1/3", ["VOLUME", "PAN", "BASS", "TREBLE"]), ("EFFECTS", "2/3", ["SPACE", "ECHO", "WIDTH", "DRIVE"]),
+            ("FILTER", "3/3", ["CUTOFF", "RESONANCE"]), ("MIX", "1/3", ["VOLUME", "PAN", "BASS", "TREBLE"])]
+    for i, (page, right, names) in enumerate(want):
+        a, b = t + 200 + 100 * i, t + 299 + 100 * i
+        txt = [r for r in rows if a <= r[0] <= b]
+        heads = [x for ms, y, xx, c, x in txt if x.startswith(page + " ·")]
+        assert heads and heads[-1] == f"{page} · 1 LEAD", (page, heads)
+        assert right in [x for *_, x in txt]
+        lab = [x for ms, y, xx, c, x in txt if y == UI.FX_LAB][-len(names):]
+        assert lab == names, (page, lab)
+        val = [c for ms, y, xx, c, x in txt if y == UI.FX_VAL][-len(names):]
+        assert len(val) == len(names) and all(c == UI.ACC for c in val), (page, val)
+        kn = [x for ms, y, xx, c, x in txt if y == UI.FX_KNOB][-len(names):]
+        assert kn == [f"KNOB{k + 1}" for k in range(len(names))], (page, kn)
+        foot = [(x, c) for ms, y, xx, c, x in txt if y == UI.FOOT]
+        assert foot and foot[-1][0] == "FX NEXT PAGE · SELECT CHANNEL" and foot[-1][1] == UI.TXT, (page, foot)      # (C_TXT: near-white)
+    sel = [x for ms, y, xx, c, x in rows if t + 600 <= ms and x.startswith("MIX ·")]
+    assert sel and sel[-1] == "MIX · 2 BASS", sel

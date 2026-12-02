@@ -403,6 +403,38 @@ static void test_89_9_hostile_spun_knobs_no_click(void)
     CHECK(spun < 2 * calm + 2000, "89.9 a click: step %d vs %d", spun, calm);
 }
 
+/* 89.2 old pieces sound as before: BASS / TREBLE at 0 dB leave a channel's audio untouched, bit for bit, even right
+ * after they were turned (fx_eq not run, its state reset), and a later turn starts exactly as on a channel never turned */
+static void eq_blocks(uint32_t ch, int32_t (*b)[CTL], uint32_t nb, uint32_t seed)
+{
+    for (uint32_t j = 0; j < nb; j++)
+        for (uint32_t k = 0; k < CTL; k++) b[j][k] = (int32_t)((seed + j * CTL + k) * 2654435761u >> 16) % 40000 - 20000;
+    (void)ch;
+}
+static void test_89_2_eq_at_zero_untouched_and_reset(void)
+{
+    static int32_t x[10][CTL], y[10][CTL], z[3][CTL], zc[3][CTL];
+    uint32_t ch = 5, j;
+    int same = 1;
+    fx_reset();                                             /* A: a channel never turned: +6 / -6 dB on 10 blocks */
+    eq_blocks(ch, x, 10, 1);
+    fxp[ch][FX_BASS] = 6, fxp[ch][FX_TREB] = (uint8_t)(int8_t)-6;
+    for (j = 0; j < 10u; j++) fx_eq(ch, x[j], CTL);
+    fx_reset();                                             /* B: +12 / -12 for 5 blocks, 0 for 3, then A's turn */
+    fxp[ch][FX_BASS] = 12, fxp[ch][FX_TREB] = (uint8_t)(int8_t)-12;
+    eq_blocks(ch, y, 5, 99);
+    for (j = 0; j < 5u; j++) fx_eq(ch, y[j], CTL);
+    fxp[ch][FX_BASS] = 0, fxp[ch][FX_TREB] = 0;
+    eq_blocks(ch, z, 3, 7);
+    memcpy(zc, z, sizeof z);
+    for (j = 0; j < 3u; j++) fx_eq(ch, z[j], CTL);
+    CHECK(!memcmp(z, zc, sizeof z), "89.2 at 0 dB, just after a turn: untouched");
+    fxp[ch][FX_BASS] = 6, fxp[ch][FX_TREB] = (uint8_t)(int8_t)-6;
+    eq_blocks(ch, y, 10, 1);
+    for (j = 0; j < 10u; j++) fx_eq(ch, y[j], CTL), same &= !memcmp(x[j], y[j], sizeof x[j]);
+    CHECK(same, "89.2 a turn after 0 dB starts as on a channel never turned");
+}
+
 int main(void)
 {
     test_18_1_reverb_tail_and_dry_path();
@@ -417,6 +449,7 @@ int main(void)
     test_35_stop_fades_the_reverb_return();
     test_18_9_cost_with_every_effect();
     test_89_1_shelves_at_100_1k_8k();
+    test_89_2_eq_at_zero_untouched_and_reset();
     test_89_3_cost_of_eight_eqs();
     test_89_9_hostile_spun_knobs_no_click();
     printf(fails ? "FAILED\n" : "ok\n");
