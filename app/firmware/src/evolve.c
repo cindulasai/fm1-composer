@@ -24,6 +24,10 @@
 #include <stdint.h>
 #include "piece.h"
 #include "evolve.h"
+#ifdef __clang__
+#pragma clang attribute push (__attribute__((minsize)), apply_to = function)   /* (US-88: the smallest code; it runs
+                                                 * once a phrase, in the UI loop, never in the audio interrupt) */
+#endif
 
 #define EVP(r, f, b, a, g, l, e, p) {r, (uint8_t)((f) | (g) << 4), (uint8_t)((b) | (a) << 4), l}
 #include "evolve_prof.h"
@@ -32,7 +36,12 @@
 #define EV_BAR (4u * PIECE_PPQ)
 #define EV_CB 64u                               /* chord masks kept for bars 0..63 (bar % 64 past it) */
 #define EV_MAXN 4096u
-#define EV_NI __attribute__((noinline))       /* (US-88: one copy, called, is smaller than many inlined) */
+#ifdef __clang__                                /* (US-88) one copy, called, is smaller than many inlined; the
+                                                 * composer's EVOLVE hooks the smallest code too */
+#define EV_NI __attribute__((noinline, minsize))
+#else
+#define EV_NI __attribute__((noinline))
+#endif
 enum { EV_RB = 1, EV_RC = 2, EV_RL = 4, EV_RP = 8, EV_RA = 16, EV_RCO = 32, EV_RPE = 64, EV_RD = 128 };
 typedef struct { uint32_t t; uint16_t d; uint8_t p, v; } ev_note_t;
 
@@ -1204,3 +1213,6 @@ void ev_view(const ev_t *e, uint32_t bars_since, ev_view_t *v)
     v->next = e->next_label;
     v->bars_to_next = bars_since < e->every ? e->every - bars_since : 0u;
 }
+#ifdef __clang__
+#pragma clang attribute pop
+#endif
