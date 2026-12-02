@@ -28,7 +28,9 @@ static void lcd_sync(void) {}
 #define DINGHY_HOST                             /* (the canvas in plain memory, as host mode has it) */
 #include "gfx.c"                                /* the real canvas and fonts (Inter, ui_font.h) */
 #undef DINGHY_HOST
-static const uint8_t FX_MAX[6] = {127, 127, 127, 127, 10, 127};   /* (fx.c's: the FX bars; not drawn here) */
+enum { FX_REV, FX_DLY, FX_CHO, FX_CUT, FX_RESO, FX_DRIVE, FX_BASS, FX_TREB, FX_N };   /* (fx.c's: the FX page; not drawn here) */
+static const uint8_t FX_MAX[FX_N] = {127, 127, 127, 127, 10, 127, 0, 0};
+#define FX_EQ_DB 12
 static uint32_t lib_count(void) { return 0; }
 static const lib_entry_t *lib_entry(uint32_t i) { (void)i; return 0; }
 static uint32_t lib_free(void) { return 0; }

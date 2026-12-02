@@ -50,7 +50,10 @@ static uint32_t groove_ok(const uint8_t *b, const uint8_t *a, uint32_t len, cons
         const uint8_t *cb = b + PIECE_HDR + i * PIECE_CHREC, *ca = a + PIECE_HDR + i * PIECE_CHREC;
         const uint8_t *eb = b + pc_u32(cb + 12), *ea = a + pc_u32(ca + 12);
         uint32_t tb = 0, ta = 0, pta = 0, ptb = 0, pp = 0, peb = 0, pea = 0, any = 0, drum = kit_role(cb[0]) || cb[4] == 9u;
-        CHECK(!memcmp(ca, cb, 1) && !memcmp(ca + 2, cb + 2, PIECE_CHREC - 2), "%s ch %u: the record changed past its sound", what, i);
+        CHECK(!memcmp(ca, cb, 1) && !memcmp(ca + 4, cb + 4, PIECE_CHREC - 4), "%s ch %u: the record changed past its sound, volume, pan", what, i);
+        CHECK((ca[2] == cb[2] && ca[3] == cb[3]) || (ca[2] == MIX_LV[ca[0] < ROLE_COUNT ? ca[0] : ROLE_OTHER][0] && ca[3] == MIX_LV[ca[0] < ROLE_COUNT ? ca[0] : ROLE_OTHER][1]),
+              "%s ch %u: (US-89) AUTO-MIX's volume %u / pan %u for its role", what, i, ca[2], ca[3]);   /* (US-89: the mix
+                                                 * fields changed by AUTO-MIX; the notes as before, below) */
         for (j = 0; j < pc_u32(cb + 8); j++, eb += PIECE_EV, ea += PIECE_EV) {
             uint32_t eob, eoa, va = ea[5] & 127u, vb = eb[5] & 127u;
             tb += pc_u16(eb); ta += pc_u16(ea);

@@ -201,8 +201,9 @@ static int ed_chan(uint8_t *b, uint32_t ch, uint32_t at, uint32_t v, int log)
         ed_seal(b);
         return ED_OK;
     }
-    if (at != PIECE_CH_STEPS && at != PIECE_CH_SWING && at != PIECE_CH_GLIDE) return ED_ARG;
-    if (v > (at == PIECE_CH_STEPS ? PIECE_MAX_STEPS : at == PIECE_CH_SWING ? PIECE_MAX_SWING : PIECE_MAX_GLIDE)) return ED_ARG;
+    if (at != PIECE_CH_STEPS && at != PIECE_CH_SWING && at != PIECE_CH_GLIDE && at != PIECE_CH_VOL && at != PIECE_CH_PAN) return ED_ARG;
+    if (v > (at == PIECE_CH_STEPS ? PIECE_MAX_STEPS : at == PIECE_CH_SWING ? PIECE_MAX_SWING : 127u)) return ED_ARG;   /* (glide,
+                                                 * US-89 volume, pan: 0..127) */
     if (log) ed_push(EO_CHAN, ch, at, ed_rec(b, ch)[at], 0, 0);
     ed_rec(b, ch)[at] = (uint8_t)v;
     ed_seal(b);

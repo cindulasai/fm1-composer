@@ -531,10 +531,31 @@ static void feel_seal(uint8_t *b)               /* the CRC again */
     fl_w32(b + len - 4u, piece_crc32(b, len - 4u));
 }
 
-/* (composer.c, a song just composed; gen_host "fm1") its style's sounds and its feel, sealed */
+/* US-89 (SPEC decision 114) AUTO-MIX, levels: each composed part's volume and pan by its role (pan 64 = centre; L15
+ * = 45, R20 = 89, R10 = 77, L20 = 38: L50 .. R50 on MIX's PAN), so a new song is not flat: the bass, drums and lead
+ * centred and in front, the chords and percussion left, the counter-melody and arp right, the pads under them. The
+ * effects half (SPACE, ECHO, WIDTH, BASS, TREBLE by role and style) is composer.c's mix_fx. The piece's notes and
+ * sounds untouched; its CRC is left to feel_seal */
+static const uint8_t MIX_LV[ROLE_COUNT][2] = {
+    [ROLE_LEAD] = {100, 64}, [ROLE_COUNTER] = {88, 89}, [ROLE_CHORDS] = {86, 45}, [ROLE_PAD] = {78, 64},
+    [ROLE_BASS] = {100, 64}, [ROLE_DRUMS] = {100, 64}, [ROLE_PERC] = {88, 38}, [ROLE_ARP] = {84, 77},
+    [ROLE_DRONE] = {78, 64}, [ROLE_FX] = {84, 64}, [ROLE_OTHER] = {92, 64},
+};
+static void mix_levels(uint8_t *b)
+{
+    uint32_t i;
+    for (i = 0; i < b[5] && i < PIECE_MAX_CH; i++) {
+        uint8_t *c = b + PIECE_HDR + i * PIECE_CHREC;
+        const uint8_t *m = MIX_LV[c[0] < ROLE_COUNT ? c[0] : ROLE_OTHER];
+        c[2] = m[0], c[3] = m[1];
+    }
+}
+
+/* (composer.c, a song just composed; gen_host "fm1") its style's sounds and its feel, (US-89) its AUTO-MIX levels, sealed */
 static void feel_apply(uint8_t *b, uint32_t style, uint32_t seed)
 {
     feel_sounds(b, style, seed);
     feel_groove(b, seed, pc_u32(b + 12));
+    mix_levels(b);
     feel_seal(b);
 }

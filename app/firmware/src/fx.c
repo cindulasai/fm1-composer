@@ -351,11 +351,14 @@ static void tflt_run(djf_t *f, const tsvf_t *c, int32_t *b, uint32_t n, uint32_t
 #undef track_t
 
 /* ---------------------------------------------------------------- COMPOSER: the channels' effects --- */
-enum { FX_REV, FX_DLY, FX_CHO, FX_CUT, FX_RESO, FX_DRIVE, FX_N };
-static const uint8_t FX_MAX[FX_N] = {127, 127, 127, 127, 10, 127};
+enum { FX_REV, FX_DLY, FX_CHO, FX_CUT, FX_RESO, FX_DRIVE, FX_BASS, FX_TREB, FX_N };   /* (US-89) BASS, TREBLE: dB as int8 */
+static const uint8_t FX_MAX[FX_N] = {127, 127, 127, 127, 10, 127, 0, 0};
+#define FX_EQ_DB 12                             /* (US-89) BASS / TREBLE: -12 .. +12 dB, a dB a step */
 static uint8_t fxp[NPART][FX_N];
 static fxtrack_t fxt[NPART];
 static djf_t fxf[NPART];
+typedef struct { int32_t x1, x2, m1, m2, y1, y2; } eq_t;   /* (US-89) BASS / TREBLE: in, between the shelves, out: the last two */
+static eq_t fxeq[NPART];
 static uint8_t fx_pcap[NPART];                  /* (US-83) a pad's FILTER cap, 127 - cut (0: none; player.c's PL_DARK, the interrupt) */
 static void fx_dark(uint32_t mask, uint32_t cut)
 {
@@ -372,9 +375,16 @@ static const uint8_t FX_ROLE[ROLE_COUNT][3] = {
 static void fx_defaults(uint32_t role, uint8_t *v)
 {
     const uint8_t *r = FX_ROLE[role < ROLE_COUNT ? role : ROLE_OTHER];
-    v[FX_REV] = r[0], v[FX_DLY] = r[1], v[FX_CHO] = r[2], v[FX_CUT] = 127, v[FX_RESO] = 0, v[FX_DRIVE] = 0;
+    v[FX_REV] = r[0], v[FX_DLY] = r[1], v[FX_CHO] = r[2], v[FX_CUT] = 127, v[FX_RESO] = 0, v[FX_DRIVE] = 0, v[FX_BASS] = v[FX_TREB] = 0;
 }
-static uint32_t fx_clamp(uint32_t par, uint32_t v) { return par < FX_N ? (v > FX_MAX[par] ? FX_MAX[par] : v) : 0u; }
+static uint32_t fx_clamp(uint32_t par, uint32_t v)
+{
+    if (par == FX_BASS || par == FX_TREB) {     /* (US-89) a signed dB in a byte, clamped to +-12 */
+        int32_t d = (int8_t)(uint8_t)v;
+        return (uint8_t)(int8_t)(d < -FX_EQ_DB ? -FX_EQ_DB : d > FX_EQ_DB ? FX_EQ_DB : d);
+    }
+    return par < FX_N ? (v > FX_MAX[par] ? FX_MAX[par] : v) : 0u;
+}
 
 /* stop: the buses' return fades out over one block, then every line is cleared (silence at once, as the voices) */
 static uint8_t fx_kill;
@@ -397,11 +407,71 @@ static void fx_reset(void)
     __builtin_memset(fxt, 0, sizeof fxt);
     __builtin_memset(fxf, 0, sizeof fxf);
     __builtin_memset(fx_pcap, 0, sizeof fx_pcap);
+    __builtin_memset(fxeq, 0, sizeof fxeq);     /* (US-89) */
     for (ch = 0; ch < NPART; ch++) fxp[ch][FX_CUT] = 127;
     __builtin_memset(&lim_dac, 0, sizeof lim_dac);
     lim_dac.env = LIM_T, lim_dac.g = 32768;
     fx_kill = 0;
     fx_tempo_x10 = 1200;
+}
+
+/* US-89 (SPEC decision 114) BASS / TREBLE: per channel a low shelf at 200 Hz and a high shelf at 3 kHz (RBJ's audio EQ
+ * cookbook, S = 1: at 100 Hz / 8 kHz within 1 dB of the knob's gain, 1 kHz within 0.2 dB), -12 .. +12 dB a dB a
+ * step; coefficients b0 b1 b2 a1 a2 in Q28, made by tools/eq_table.py (FS 44100). Direct form I, 64-bit sums: after
+ * DRIVE and FILTER, before the volume, pan and sends. A shelf at 0 dB is not run (the signal bit for bit as before);
+ * a silent channel's state rests at 0 */
+static const int32_t EQ_LO[2 * FX_EQ_DB + 1][5] = {
+    {264652041, -521754075, 257208224, -521595796, 253583088}, {264976112, -522172285, 257308745, -522028860, 253992826},
+    {265297735, -522578682, 257400284, -522449663, 254391582}, {265617165, -522973568, 257482907, -522858551, 254779631},
+    {265934658, -523357232, 257556673, -523255861, 255157246}, {266250469, -523729959, 257621637, -523641918, 255524690},
+    {266564853, -524092022, 257677844, -524017041, 255882222}, {266878065, -524443689, 257725335, -524381539, 256230094},
+    {267190359, -524785217, 257764145, -524735710, 256568556}, {267501990, -525116859, 257794302, -525079848, 256897847},
+    {267813212, -525438856, 257815827, -525414235, 257218205}, {268124282, -525751444, 257828736, -525739146, 257529860},
+    {268435456, -526054851, 257833039, -526054851, 257833039}, {268746991, -526349297, 257828739, -526361609, 258127961},
+    {269059145, -526634994, 257815832, -526659673, 258414842}, {269372179, -526912149, 257794309, -526949289, 258693892},
+    {269686355, -527180958, 257764155, -527230696, 258965316}, {270001935, -527441614, 257725348, -527504127, 259229314},
+    {270319186, -527694299, 257677860, -527769806, 259486083}, {270638374, -527939191, 257621656, -528027954, 259735811},
+    {270959772, -528176459, 257556696, -528278783, 259978687}, {271283651, -528406264, 257482933, -528522501, 260214891},
+    {271610288, -528628764, 257400314, -528759309, 260444601}, {271939962, -528844105, 257308779, -528989402, 260667988},
+    {272272958, -529052430, 257208263, -529212972, 260885223}
+};
+static const int32_t EQ_HI[2 * FX_EQ_DB + 1][5] = {
+    {83002854, -98463222, 35887038, -422435831, 174427044}, {91489346, -110429469, 40442963, -419214598, 172281982},
+    {100855692, -123784457, 45560514, -415908887, 170105179}, {111193142, -138683770, 51306277, -412516954, 167897147},
+    {122602287, -155299811, 57754390, -409037056, 165658465}, {135193992, -173823559, 64987358, -405467452, 163389787},
+    {149090412, -194466476, 73096949, -401806408, 161091836}, {164426109, -217462614, 82185182, -398052196, 158765417},
+    {181349270, -243070916, 92365409, -394203104, 156411411}, {200023044, -271577747, 103763508, -390257435, 154030784},
+    {220626993, -303299661, 116519194, -386213513, 151624584}, {243358692, -338586425, 130787451, -382069688, 149193949},
+    {268435456, -377824339, 146740106, -377824339, 146740106}, {296096242, -421439852, 164567559, -373475879, 144264372},
+    {326603708, -469903519, 184480665, -369022763, 141768161}, {360246463, -523734319, 206712801, -364463489, 139252979},
+    {397341516, -583504360, 231522125, -359796607, 136720432}, {438236935, -649844015, 259194038, -355020722, 134172224},
+    {483314742, -723447503, 290043873, -350134503, 131610159}, {532994056, -805078976, 324419830, -345136686, 129036141},
+    {587734502, -895579124, 362706169, -340026085, 126452176}, {648039915, -995872362, 405326682, -334801593, 123860372},
+    {714462343, -1106974622, 452748481, -329462191, 121262936}, {787606395, -1230001815, 505486096, -324006958, 118662178},
+    {868133935, -1366178989, 564105943, -318435074, 116060508}
+};
+static int32_t eq_q28(const int32_t *c, int32_t x, int32_t x1, int32_t x2, int32_t y1, int32_t y2)
+{
+    int64_t a = (int64_t)c[0] * x + (int64_t)c[1] * x1 + (int64_t)c[2] * x2 - (int64_t)c[3] * y1 - (int64_t)c[4] * y2;
+    return (int32_t)((a + (1 << 27)) >> 28);
+}
+static void fx_eq(uint32_t ch, int32_t *b, uint32_t n)
+{
+    int32_t lo = (int8_t)fxp[ch][FX_BASS], hi = (int8_t)fxp[ch][FX_TREB];
+    const int32_t *cl = EQ_LO[lo + FX_EQ_DB], *ch2 = EQ_HI[hi + FX_EQ_DB];
+    eq_t *q = &fxeq[ch];
+    uint32_t i;
+    if (!n || (!lo && !hi)) {                   /* (off, or the channel silent: as before; the state at rest) */
+        if (q->x1 | q->x2 | q->m1 | q->m2 | q->y1 | q->y2) __builtin_memset(q, 0, sizeof *q);
+        return;
+    }
+    for (i = 0; i < n; i++) {
+        int32_t x = clamp(b[i], -(1 << 22), 1 << 22);
+        int32_t m = lo ? eq_q28(cl, x, q->x1, q->x2, q->m1, q->m2) : x;
+        int32_t y = hi ? eq_q28(ch2, m, q->m1, q->m2, q->y1, q->y2) : m;
+        q->x2 = q->x1, q->x1 = x, q->m2 = q->m1, q->m1 = m, q->y2 = q->y1, q->y1 = y;
+        b[i] = y;
+    }
 }
 
 /* a channel's signal through DRIVE then FILTER (SLOOP's order: DIST, then the track FILTER) */
