@@ -447,36 +447,45 @@ def test_7_3_default_port_is_the_fm1s_usb_name(monkeypatch):
 
 
 ENC_SELECT, ENC_KNOB1, ENC_KNOB2 = 0, 2, 3                  # fm1-emu's matrix encoders (FM-1 order: platform.c)
+BTN_FX = "FX"
 
 
 def fx_all_up(t):
-    """encoder turns (emulator FM1_BENCH_KEYS, host lines) setting REVERB, DELAY, CHORUS, DRIVE to 127 on all 8
-    channels from the FX screen; each turn played out before the next (fm1-emu moves a contact every 2 ms: a detent
-    takes 8 ms, so 128 detents ~1 s, and a SELECT turned earlier would move the row under KNOB1's last detents)"""
-    emu_k, host_k, at, row = [], [], t, 0
+    """(US-89: the pages) encoder turns and FX presses (emulator FM1_BENCH_KEYS, host lines) setting, on all 8 channels
+    from the FX screen, BASS and TREBLE to +12 (MIX: KNOB3, KNOB4; both shelves running), then SPACE, ECHO, WIDTH, DRIVE
+    to 127 (EFFECTS: KNOB1..4), FX twice back to MIX, SELECT the next; the last channel left on EFFECTS. Each turn
+    played out before the next (fm1-emu moves a contact every 2 ms: a detent takes 8 ms, so 128 detents ~1 s)"""
+    emu_k, host_k, at = [], [], t
+
+    def turn(enc, d):
+        nonlocal at
+        emu_k.append(f"{at}:e{enc}:{d}")
+        host_k.append(f"{at} enc {enc} {d}")      # (127: host mode takes a turn as a signed byte)
+        at += 8 * abs(d) + 150   # (150 ms: at full load, every effect on 8 parts, the UI may take its turns >40 ms late)
+
+    def fx():
+        nonlocal at
+        emu_k += [f"{at}:{BTN_FX}", f"{at + 50}:{BTN_FX}^"]
+        host_k.append(f"{at} btn 2")
+        at += 200
+
     for ch in range(8):
-        for want in (0, 1, 2, 5):                                 # REVERB, DELAY, CHORUS, DRIVE
-            if want != row:
-                emu_k.append(f"{at}:e{ENC_SELECT}:{want - row}")
-                host_k.append(f"{at} enc 0 {want - row}")
-                at += 8 * abs(want - row) + 150
-                row = want
-            emu_k.append(f"{at}:e{ENC_KNOB1}:127")
-            host_k.append(f"{at} enc 2 127")         # (127: host mode takes a turn as a signed byte)
-            at += 8 * 127 + 150   # (150 ms: at full load, every effect on 8 parts, the UI may take its turns >40 ms late)
-        emu_k.append(f"{at}:e{ENC_SELECT}:{-row}")
-        host_k.append(f"{at} enc 0 {-row}")
-        at += 8 * row + 150
-        emu_k.append(f"{at}:e{ENC_KNOB2}:1")
-        host_k.append(f"{at} enc 3 1")
-        row, at = 0, at + 50
+        turn(4, 12)
+        turn(5, 12)
+        fx()
+        for enc in (2, 3, 4, 5):
+            turn(enc, 127)
+        if ch < 7:
+            fx()
+            fx()
+            turn(ENC_SELECT, 1)
     return emu_k, host_k, at
 
 
 @emu_only
 def test_18_9_strict_timing_densest_piece_every_effect(tmp_path):
-    """the densest piece with REVERB, DELAY, CHORUS and DRIVE at 127 on all 8 channels: no empty audio half; the FX
-    screen at the end is host mode's, pixel for pixel (every value really set)"""
+    """the densest piece with SPACE, ECHO, WIDTH, DRIVE at 127 and (US-89) BASS, TREBLE at +12 on all 8 channels: no
+    empty audio half; the EFFECTS page at the end is host mode's, pixel for pixel (every value really set)"""
     d = dense()
     usb, t = usb_script([d], gap=60)
     emu_k, _, at = fx_all_up(t + 600)
@@ -494,10 +503,31 @@ def test_18_9_strict_timing_densest_piece_every_effect(tmp_path):
     p = tmp_path / "fxref.txt"
     p.write_text("\n".join(lines) + "\n")
     log, _ = run_host(p)
-    rows = {UI.fx(k): k for k in (0, 1, 2, 5)}                           # REVERB, DELAY, CHORUS, DRIVE
-    last = {rows[int(m[1])]: m[2] for m in re.finditer(r"SCREEN (\d+) \d+ [0-9A-F]{4} (\d+)$", log, re.M) if int(m[1]) in rows}
-    assert last == {0: "127", 1: "127", 2: "127", 5: "127"}, f"host: REVERB, DELAY, CHORUS, DRIVE at 127: {last}"
-    assert lcd == rgb565(APP / f"build/host/fxref-{h2 + 500}.ppm"), "the emulator's FX screen: every effect at 127"
+    from test_fx import fx_page
+    head, page, v = fx_page(log, h2 - 2000)
+    assert (head, page) == ("FX 8 FX", "EFFECTS") and [v[k] for k in ("SPACE", "ECHO", "WIDTH", "DRIVE")] == [127] * 4, (head, v)
+    assert lcd == rgb565(APP / f"build/host/fxref-{h2 + 500}.ppm"), "the emulator's EFFECTS page: every effect at 127"
+
+
+@emu_only
+def test_89_4_the_real_firmware_mix_volume_down_quieter_pan_left_right_quieter(tmp_path):
+    """US-89: a one-channel held saw pushed over USB, PLAY, FX (MIX): KNOB2 50 detents left (PAN L50): the right side of
+    the USB audio far quieter; KNOB2 back to C, KNOB1 60 down (VOLUME 40): both sides quieter; FX FX: the FILTER page"""
+    from test_mix import held
+    usb, t = usb_script([held("lvl", 1)])
+    keys = [f"{t + 300}:PLAY", f"{t + 350}:PLAY^", f"{t + 800}:FX", f"{t + 850}:FX^", f"{t + 2000}:e{ENC_KNOB2}:-50",
+            f"{t + 4000}:e{ENC_KNOB2}:50", f"{t + 5000}:e{ENC_KNOB1}:-60", f"{t + 7000}:FX", f"{t + 7050}:FX^", f"{t + 7200}:FX",
+            f"{t + 7250}:FX^"]
+    report, lcd, s = emu(tmp_path, t + 7800, usb=usb, keys=",".join(keys), wav=True)
+    w, r = s[-int(7.8 * 44100) * 2:], 44100                          # (from the push's end)
+    def side(a, b, k):
+        seg = w[int(a * r) * 2 + k:int(b * r) * 2:2]
+        return (sum(x * x for x in seg) / max(1, len(seg))) ** 0.5
+    l0, r0 = side(1.0, 1.9, 0), side(1.0, 1.9, 1)
+    l1, r1 = side(3.0, 3.9, 0), side(3.0, 3.9, 1)
+    l2, r2 = side(6.0, 6.9, 0), side(6.0, 6.9, 1)
+    assert r1 < 0.5 * r0 and l1 > 0.9 * l0, (l0, r0, l1, r1)
+    assert l2 < 0.75 * l0 and r2 < 0.75 * r0, (l0, r0, l2, r2)
 
 
 def dense_sections():

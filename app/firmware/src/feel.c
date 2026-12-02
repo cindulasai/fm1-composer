@@ -556,6 +556,8 @@ static void feel_apply(uint8_t *b, uint32_t style, uint32_t seed)
 {
     feel_sounds(b, style, seed);
     feel_groove(b, seed, pc_u32(b + 12));
+#ifndef FEEL_NO_MIX                             /* (US-89 tests: the piece as v38 made it, to compare its notes) */
     mix_levels(b);
+#endif
     feel_seal(b);
 }

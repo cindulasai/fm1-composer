@@ -144,7 +144,7 @@ python3 -m http.server -d site 8000 # then open http://127.0.0.1:8000/
 | | (the black keys) | live only: nothing is written to the piece (SAVE keeps it as it was), STOP puts everything back (key 0). The footer reminds you on a playing piece: `BLACK KEYS: FILL BREAK BUILD  KEY - +`. With KEYS on they are KEYS' keys, as before |
 | | ARP | KEYS on / off: the 27 note keys play the selected channel's sound over the piece (instead of muting and launching), in the piece's key: text2midi's (from the brief, carried in the piece), else guessed from its notes. The white keys walk the scale, C4 = the root; the black keys are silent. The footer says it: `KEYS D DOR` |
 | | OCT- / OCT+ (KEYS on) | the keys an octave down / up, 3 at most |
-| | ENV (KEYS on) | auto-chords: off, TRIAD, 7TH, 9TH, SUS4, POWER (SLOOP's): a white key plays its degree's chord, up to 4 notes, voiced nearest the last one; the black keys, held before the white key, change it (SLOOP's CHORD+): F# minor / major third, G# + 7th, A# sus4, C# + 9th, D# inverted |
+| | ENV (KEYS on) | auto-chords: off, FOLLOW, TRIAD, 7TH, 9TH, SUS4, POWER (SLOOP's): a white key plays its degree's chord, up to 4 notes, voiced nearest the last one; the black keys, held before the white key, change it (SLOOP's CHORD+): F# minor / major third, G# + 7th, A# sus4, C# + 9th, D# inverted. **FOLLOW** (US-84) plays along on the chord the song is playing now (read from its CHORDS / PAD parts): the white keys walk that chord's notes up from C4, the black keys play the scale note between, and when the chord changes the keys change with it (a held note keeps sounding). It shows large where the position is: `FOLLOW · Am7`; a piece with no chord part: `FOLLOW: SCALE` (the keys play the scale) |
 | | ENV (KEYS off, a song composed here) | AGAIN: another song from the same NEW SONG choices, a new seed, opened playing (unsaved: asks first, ENV again makes it, any other button keeps this one; US-67) |
 | | KNOB3 / KNOB4 (KEYS off) | the selected channel's voice mode, AUTO / POLY / MONO / LEGATO (AUTO: what its sound brings, SLOOP's; MONO retriggers one voice, LEGATO glides between overlapping notes without retriggering; then UNISON, four detuned voices on one note; MONO, LEGATO and UNISON each come plain, LO and HI: which held note sounds, the last, the lowest or the highest) / its glide, 0 to 127 (0: none; a SLIDE still glides). The footer says it: `VOICE 2 AUTO LEGATO GLIDE 36` (AUTO and the mode the sound plays), `VOICE 1 MONO GLIDE 40`, `VOICE 3 UNI LO GLIDE 0`. SAVE keeps them with the piece |
 | | SEL held + KNOB1 / KNOB2 / PRESETS (a song composed here) | **MORPH** the whole song while it plays (US-77): **DENSITY** (1/5 to 5/5, 3/5 as composed: sparser / busier drums, chord rhythm, arp and melody), **CHORDS** (1/N as composed, then the mood's other progressions, flowing on across sections; the drums stay note for note), **GROOVE** (1/8 as composed, then a new bass line and melody). `DENSITY 4/5` shows large where the position is; the turns settle, then the song is composed again and comes in from bar 1 when it loops, no stop (stopped, a section looping or a SONG: at once; `DENSITY 4/5 FROM BAR 1`, then `PLAYING`). Back to the setting as composed: the very notes it had. Unsaved, as a new take (SAVE keeps it, HOME asks); `TOO MANY NOTES TO MORPH` when a long busy song does not fit 32 KB twice (it plays on as it was); any other piece: `MORPH: ONLY FOR SONGS MADE HERE`. While SEL is held on a song composed here the knob bar reads `DENSITY` `CHORDS` `ENERGY` `SWING` with their settings, and the footer `PRESETS: GROOVE 1/8` (US-78) |
@@ -160,11 +160,11 @@ python3 -m http.server -d site 8000 # then open http://127.0.0.1:8000/
 | | GLO (a song composed here) | NEW TAKE: the selected part (KNOB1) gets new notes, every other part stays note for note; heard from bar 1 when the song loops, no stop (stopped: at once). `NEW BASS` (its role) shows large where the position is; each press another take. Unsaved, as an edit (SAVE keeps it). During a REC pass or its count-in GLO stays REC's mode (US-71) |
 | | GLO (any other piece) | REC's mode: OVERDUB (the notes there stay) / REPLACE (the channel's notes are cleared just ahead of the playhead while recording: each lap replaces the last) |
 | | ALGORITHM (KEYS on, or during a REC pass or its count-in) | REC's grid: OFF (the tick it was heard at), 1/32, 1/16 (the default), 1/8, 1/4 |
-| FX | SELECT | picks the row: REVERB, DELAY, CHORUS, FILTER, RESO, DRIVE |
-| | KNOB1 | sets it (0 to 127; RESO 0 to 10), heard at once |
-| | KNOB2 | the next / previous channel |
-| | PLAY / SAVE | as in PLAYER (SAVE keeps the effects with the piece) |
-| | HOME (or FX) | back to PLAYER |
+| FX | FX | the next page of 4 knobs (US-89): **MIX** (VOLUME, PAN, BASS, TREBLE), **EFFECTS** (SPACE, ECHO, WIDTH, DRIVE), **FILTER** (CUTOFF, RESONANCE), then MIX again. The header says where you are: `MIX · 2 BASS` (page, channel, role), `1/3` |
+| | SELECT | the next / previous channel, on the same page |
+| | KNOB1..KNOB4 | the knob under each value, heard at once: VOLUME 0 to 127; PAN L50 .. C .. R50; BASS / TREBLE -12 to +12 dB (a shelf below about 200 Hz / above about 3 kHz); SPACE (reverb), ECHO (delay), WIDTH (chorus), DRIVE, CUTOFF 0 to 127; RESONANCE 0 to 10. The footer says `FX NEXT PAGE · SELECT CHANNEL` |
+| | PLAY / SAVE | as in PLAYER (SAVE keeps the mix with the piece: VOLUME and PAN in the piece itself, the rest with its effects). A very long piece: VOLUME / PAN are heard but not kept (`TOO LONG TO EDIT: HEARD, NOT KEPT`) |
+| | HOME (or LFO) | back to PLAYER |
 | EDIT | SELECT | moves the cursor one grid step |
 | | a note key | adds that note at the cursor (you hear it), or removes it if it is already there |
 | | KNOB1 | grid: 1/32, 1/16, 1/8, 1/4 |
@@ -189,7 +189,7 @@ python3 -m http.server -d site 8000 # then open http://127.0.0.1:8000/
 | | SAVE | as in EDIT: the piece, with its loop lengths and swing |
 | | HOME (or LFO) | back to PLAYER |
 
-![COMPOSER's screens: the start screen, LIBRARY, the player, FX, STEPS and the piano roll](docs/fm1-screens.png)
+![COMPOSER's screens: the start screen, LIBRARY, the player, FX's MIX page, STEPS and the piano roll](docs/fm1-screens.png)
 
 At power-on COMPOSER shows its mark (four parts in their roles' colours on a tile), its name and its version for
 1.2 s; any button, key or knob, or a piece arriving over USB / MIDI, goes straight to LIBRARY.
@@ -223,7 +223,10 @@ the key and mood, KNOB3 to the length (the screen shows it in bars and minutes a
 PLAY. Each control's name is on the screen beside what it sets. GLO (SURPRISE) picks the style, key, mood and tempo
 for you. The song opens in PLAYER and plays in a loop until you stop it (the chip says `LOOP`), named after its style
 and its number (`TECHNO 17`); the footer says what was made (`TECHNO A MIN 130 BPM 16 BARS`), or `CUT TO 40 BARS: 32 KB
-IS FULL` when a very long, busy song had to be shorter. Every PLAY, GLO and ENV makes a song never made before: each
+IS FULL` when a very long, busy song had to be shorter. Each part comes already mixed (AUTO-MIX, US-89): its volume,
+pan, reverb, echo, chorus and bass / treble set for its role (the bass and drums centred and dry, the chords a little
+left, the pads wide and roomy) and its style (CINEMA and AMBIENT roomier, TECHNO, DNB and TRAP drier); FX shows and
+changes every value. Every PLAY, GLO and ENV makes a song never made before: each
 takes a fresh seed (a count kept in flash, so not even after switching off and on), and the seed also varies the
 song within its style (how each part is phrased, legato or staccato, and its chord progression). It is not saved until
 you press SAVE (HOME asks first, as for any edit); press PLAY or GLO again on NEW SONG for another, or ENV (AGAIN,

@@ -1,0 +1,159 @@
+"""US-89: MIX on the FM-1 (host mode). FX opens the selected channel's MIX page (KNOB1 VOLUME, KNOB2 PAN, KNOB3 BASS,
+KNOB4 TREBLE), FX again EFFECTS (SPACE ECHO WIDTH DRIVE), again FILTER (CUTOFF RESONANCE), again MIX; SELECT the
+channel, the page kept; HOME / LFO back to PLAYER; every knob heard at once; SAVE keeps them with the piece (VOLUME /
+PAN in its channel record, the rest in blob 1). A composed song gets AUTO-MIX (feel.c mix_levels, composer.c mix_fx).
+The shelves, the cost and the knobs spun in the synth: tests/fx_test.c (89.1, 89.3, 89.9); blob 1's packing and v38's
+blob made over: tests/prefs_test.c (89.7)."""
+import re, subprocess
+from pathlib import Path
+from conftest import APP, UI, run_host, wav_frames
+from test_ui import push, script
+from test_fx import fx_page
+from test_new_song import run
+from fm1c.piece import Piece, Channel, Note, encode, decode
+from test_gen import gen_host  # noqa: F401  (a fixture)
+
+BTN = {"FX": 2, "SEL": 3, "LFO": 5, "HOME": 8, "SAVE": 9, "PLAY": 12, "REC": 13}
+ENC = {"SELECT": 0, "KNOB1": 2, "KNOB2": 3, "KNOB3": 4, "KNOB4": 5}
+# AUTO-MIX as composer.c / feel.c set it, by role: (VOLUME, PAN shown, SPACE, ECHO, WIDTH, BASS, TREBLE) before the style
+AUTO = {"LEAD": (100, "C", 28, 20, 0, 0, 0), "COUNTER": (88, "R20", 30, 12, 10, 0, 0), "CHORDS": (86, "L15", 40, 0, 24, 0, 0),
+        "PAD": (78, "C", 66, 0, 40, -3, 0), "BASS": (100, "C", 8, 0, 0, 0, -3), "DRUMS": (100, "C", 0, 0, 0, 0, 0),
+        "PERC": (88, "L20", 16, 0, 0, 0, 0), "ARP": (84, "R10", 28, 40, 0, 0, 0)}
+
+
+def held(name, chans=1, vol=100, pan=64):
+    """a piece of saw leads holding a note each 2 bars long, looped (an even level to measure)"""
+    cs = [Channel("lead", [Note(0, 57 + 7 * c, 768, 100)], vol=vol if c == 0 else 100, pan=pan if c == 0 else 64) for c in range(chans)]
+    return encode(Piece(name, 1200, 768, cs))
+
+
+def lr(wav, a, b):
+    f = wav_frames(wav)
+    l, r = f[int(a * 44.1) * 2:int(b * 44.1) * 2:2], f[int(a * 44.1) * 2 + 1:int(b * 44.1) * 2:2]
+    return (sum(x * x for x in l) / len(l)) ** 0.5, (sum(x * x for x in r) / len(r)) ** 0.5
+
+
+def session(tmp_path, name, pieces, steps, end, flash=None):
+    lines, t = [], 100
+    for p in pieces:
+        l, t = push(t, p)
+        lines += l
+    lines += [f"{t + ms} {w}" for ms, w in steps]
+    log, wav = run_host(script(tmp_path, name, lines, t + end), env={"HOST_FLASH": str(flash)} if flash else None)
+    return log, wav, t
+
+
+def test_89_4_mix_page_volume_quieter_pan_left_filter_page_select_save_reload(tmp_path):
+    """MIX: KNOB1 -60 makes channel 1 quieter in the audio (at once), KNOB2 to L50 leaves the right side far quieter;
+    FX FX shows FILTER; SELECT (one channel) stays on it with FILTER kept (another channel: test_fx 18.6, 89.8); HOME back; SAVE after a stop, power off, on: the
+    same VOLUME, PAN, BASS, TREBLE, SPACE, CUTOFF come back"""
+    flash = tmp_path / "f.bin"
+    steps = [(50, f"btn {BTN['PLAY']}"), (900, f"btn {BTN['FX']}"), (1500, f"enc {ENC['KNOB2']} -50"),
+             (2500, f"enc {ENC['KNOB1']} -60"), (3200, f"enc {ENC['KNOB3']} 5"), (3250, f"enc {ENC['KNOB4']} -4"),
+             (3300, f"btn {BTN['FX']}"), (3350, f"enc {ENC['KNOB1']} 17"), (3400, f"btn {BTN['FX']}"), (3450, f"enc {ENC['KNOB1']} -27"),
+             (3500, f"enc {ENC['SELECT']} 1"), (3600, f"btn {BTN['HOME']}"), (3700, f"btn {BTN['PLAY']}"), (3900, f"btn {BTN['SAVE']}")]
+    log, wav, t = session(tmp_path, "mix4", [held("lvl", 1)], steps, 4500, flash)
+    head, page, v = fx_page(log, t + 900, t + 1499)
+    assert (head, page) == ("FX 1 LEAD", "MIX") and v["VOLUME"] == 100 and v["PAN"] == "C"
+    l0, r0 = lr(wav, t + 1000, t + 1450)
+    assert fx_page(log, t + 1500, t + 2499)[2]["PAN"] == "L50"
+    l1, r1 = lr(wav, t + 1600, t + 2450)
+    assert r1 < 0.5 * r0 and l1 > 0.9 * l0, (l0, r0, l1, r1)               # hard left: the right side far quieter
+    assert fx_page(log, t + 2500, t + 3199)[2]["VOLUME"] == 40
+    l2, r2 = lr(wav, t + 2600, t + 3150)
+    assert l2 < 0.6 * l1, (l1, l2)                                          # quieter, at once
+    assert fx_page(log, t + 3400, t + 3449)[1] == "FILTER"
+    assert fx_page(log, t + 3500, t + 3599)[:2] == ("FX 1 LEAD", "FILTER"), "SELECT on a 1-channel piece: channel 1, FILTER kept"
+    assert (UI.FOOT, "FX NEXT PAGE · SELECT CHANNEL") in [(y, x) for ms, y, x in
+                                                               [(int(m[1]), int(m[2]), m[3]) for m in re.finditer(r"^ *(\d+) ms  SCREEN (\d+) \d+ [0-9A-F]{4} (.*)$", log, re.M)]
+                                                               if t + 3500 <= ms < t + 3600]
+    assert "blob 1 saved" in log
+    s = [f"100 btn {BTN['PLAY']}", f"400 btn {BTN['FX']}", f"450 btn {BTN['FX']}", f"500 btn {BTN['FX']}"]
+    log2, _ = run_host(script(tmp_path, "mix4b", s, 900), env={"HOST_FLASH": str(flash)})
+    head, page, v = fx_page(log2, 400)
+    assert head == "FX 1 LEAD" and (v["VOLUME"], v["PAN"], v["BASS"], v["TREBLE"], v["SPACE"], v["CUTOFF"]) == (40, "L50", 5, -4, 30 + 17, 100), v   # (SPACE: LEAD's 30, +17)
+
+
+def test_89_5_pushed_pieces_keep_their_volume_pan_and_no_eq(tmp_path):
+    """a Studio / fm1c piece with channel 1 at volume 70, pan 20: MIX shows 70 and L34, BASS / TREBLE 0; played, its
+    audio is the very samples of the same piece with the FX screen never opened (opening it changes nothing)"""
+    p = held("std", 1, 70, 20)
+    log, wav, t = session(tmp_path, "mix5", [p], [(50, f"btn {BTN['PLAY']}"), (300, f"btn {BTN['FX']}")], 1500)
+    head, page, v = fx_page(log, t + 300)
+    assert (v["VOLUME"], v["PAN"], v["BASS"], v["TREBLE"]) == (70, "L34", 0, 0), v
+    _, wav0, _ = session(tmp_path, "mix5ref", [p], [(50, f"btn {BTN['PLAY']}")], 1500)
+    assert wav_frames(wav) == wav_frames(wav0)
+
+
+def test_89_6_auto_mix_on_a_composed_pop_and_cinema_by_role_and_style_no_clip(tmp_path, gen_host):
+    """NEW SONG with 8 parts, PLAY composes POP: each channel's MIX and EFFECTS pages show AUTO-MIX for its role (the
+    pan, volume, SPACE, ECHO, WIDTH, BASS, TREBLE table); CINEMA the same with more SPACE; neither clips (no sample at
+    full scale); gen_host "fm1" writes the same volume / pan, and its notes are byte for byte the piece without
+    AUTO-MIX (only the channel records' volume / pan and the CRC differ)"""
+    for style, sel, extra in (("POP", 0, 0), ("CINEMA", 11, 20)):
+        steps = [(0, f"btn {BTN['SAVE']}"), (50, f"enc {ENC['SELECT']} {sel}"), (100, f"enc {ENC['KNOB1']} 4"), (300, f"btn {BTN['PLAY']}"),
+                 (3000, f"btn {BTN['FX']}")]
+        for ch in range(8):
+            steps += [(3050 + 100 * ch, f"btn {BTN['FX']}"), (3080 + 100 * ch, f"btn {BTN['FX']}"), (3090 + 100 * ch, f"btn {BTN['FX']}"),
+                      (3099 + 100 * ch, f"enc {ENC['SELECT']} 1")]
+        log, t0 = run(tmp_path, f"mix6{style}", steps, 9000)
+        seen = 0
+        for ch in range(8):
+            head, _, v = fx_page(log, t0 + 3000 + 100 * ch, t0 + 3098 + 100 * ch)
+            role = head.split()[-1]
+            if role not in AUTO:
+                continue
+            vol, pan, sp, ec, wd, bs, tr = AUTO[role]
+            if role not in ("DRUMS", "BASS"):
+                sp, ec = sp + extra, ec + (8 if ec and extra else 0)
+            elif extra:
+                sp += 8
+            assert (v["VOLUME"], v["PAN"], v["SPACE"], v["ECHO"], v["WIDTH"], v["BASS"], v["TREBLE"]) == (vol, pan, sp, ec, wd, bs, tr), (style, head, v)
+            seen += 1
+        assert seen >= 6, seen
+        f = wav_frames(APP / f"build/host/mix6{style}.wav")
+        assert max(abs(x) for x in f) < 32767 and sum(abs(x) > 3000 for x in f) > 1000, style   # heard, never at full scale
+    exe = Path(gen_host).parent / "gen_host_nomix"
+    r = subprocess.run(["cc", "-O2", "-Wall", "-Werror", "-Wno-unused-function", "-DFEEL_NO_MIX", "-Ifirmware/src", "-Ifirmware/gen",
+                        "-o", str(exe), "tests/gen_host.c"], cwd=APP, capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    for style in (0, 11, 3, 12):
+        a, b = tmp_path / "a.f1p", tmp_path / "b.f1p"
+        for exe_, out in ((gen_host, a), (str(exe), b)):
+            subprocess.run([exe_, str(style), "0", "2", "110", "16", "5,4,2,0,3,7,1,6", "891", "M", str(out), "fm1"], check=True, capture_output=True)
+        pa, pb = decode(a.read_bytes()), decode(b.read_bytes())
+        assert [(c.role, c.notes, c.sound) for c in pa.channels] == [(c.role, c.notes, c.sound) for c in pb.channels], "notes unchanged"
+        assert all((c.vol, c.pan) == (100, 64) for c in pb.channels)
+        want = {"lead": (100, 64), "counter": (88, 89), "chords": (86, 45), "pad": (78, 64), "bass": (100, 64), "drums": (100, 64),
+                "percussion": (88, 38), "arp": (84, 77)}
+        assert all((c.vol, c.pan) == want[c.role] for c in pa.channels), [(c.role, c.vol, c.pan) for c in pa.channels]
+        x, y = bytearray(a.read_bytes()), bytearray(b.read_bytes())
+        for i in range(x[5]):
+            x[48 + 16 * i + 2:48 + 16 * i + 4] = y[48 + 16 * i + 2:48 + 16 * i + 4]
+        assert x[:-4] == y[:-4], "only volume / pan (and the CRC) differ"
+
+
+def test_89_8_hostile_knobs_spun_on_every_page_and_channel_a_one_channel_piece(tmp_path):
+    """8 channels playing: every knob of every page turned +-127 every 5 ms on each channel, FX and SELECT between:
+    no fault (a sanitized build), every value shown within its range; a 1-channel piece: SELECT stays on channel 1,
+    all three pages open"""
+    steps, t = [(50, f"btn {BTN['PLAY']}"), (200, f"btn {BTN['FX']}")], 210
+    for ch in range(8):
+        for page in range(3):
+            for k in range(4):
+                for d in (127, -127, 127, 60):
+                    steps.append((t, f"enc {ENC['KNOB' + str(k + 1)]} {d}"))
+                    t += 5
+            steps.append((t, f"btn {BTN['FX']}"))
+            t += 5
+        steps.append((t, f"enc {ENC['SELECT']} 1"))
+        t += 5
+    from test_ui import piece
+    log, wav, t0 = session(tmp_path, "mix8", [piece("all8")], steps + [(t + 100, f"btn {BTN['SAVE']}")], t + 1500)
+    for m in re.finditer(r"SCREEN 122 \d+ [0-9A-F]{4} (\S+)$", log, re.M):
+        x = m[1]
+        assert x == "C" or re.fullmatch(r"[LR]([1-9]|[1-4]\d|50)", x) or (x.lstrip("+-").isdigit() and -12 <= int(x) <= 127), x
+    log1, _, t1 = session(tmp_path, "mix8b", [held("one", 1)], [(50, f"btn {BTN['PLAY']}"), (200, f"btn {BTN['FX']}"),
+                          (300, f"enc {ENC['SELECT']} 3"), (400, f"btn {BTN['FX']}"), (500, f"btn {BTN['FX']}"), (600, f"btn {BTN['FX']}")], 900)
+    assert fx_page(log1, t1 + 300, t1 + 399)[:2] == ("FX 1 LEAD", "MIX")
+    assert [fx_page(log1, t1 + a, t1 + a + 99)[1] for a in (400, 500, 600)] == ["EFFECTS", "FILTER", "MIX"]
