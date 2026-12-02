@@ -661,26 +661,31 @@ static void ui_fx(uint32_t dirty, const ui_fx_t *f)
         u_end();
     }
     if (dirty & (D_ALL | D_HEAD | D_STRIPS)) {
-        int32_t cw = (int32_t)(240u / nk);
-        u_begin(0, 88, 240, 128, C_BG);
-        cv_rect(8, 0, 224, 1, C_LINE2);
-        for (k = 0; k < nk; k++) {
-            int32_t x = (int32_t)k * cw, bar, bw = cw - 16, bx = x + 8;
-            int mid;
-            fx_cell(f, pg, k, b, sizeof b, &bar, &mid);
-            if (k) cv_rect(x, 10, 1, 108, C_CARD);
-            u_text(x + 2, 12, cw - 4, text_w(&UI_S, FX_KNOB_NAME[pg][k]) > cw - 4 ? &UI_XS : &UI_S, FX_KNOB_NAME[pg][k], C_TXT, 1);
-            u_text(x + 2, 40, cw - 4, &UI_L, b, C_ACC, 1);
-            cv_rrect(bx, 86, bw, 6, 3, C_CARD);
-            if (mid) {                          /* (from the middle: left / cut, right / boost) */
-                int32_t c = bx + bw / 2, e = c + bar * (bw / 2) / 1000;
-                cv_rect(c - 1, 82, 2, 14, C_SUB);
-                if (e != c) cv_rrect(e < c ? e : c, 86, (e < c ? c - e : e - c) + 1, 6, 3, role_c(r));
-            } else if (bar > 0) cv_rrect(bx, 86, 6 + (bw - 6) * bar / 1000, 6, 3, role_c(r));
-            ui_fmt(b, sizeof b, "KNOB%u", k + 1u);
-            u_text(x + 2, 100, cw - 4, &UI_XS, b, C_SUB, 1);
+        int32_t cw = (int32_t)(240u / nk), half;
+        for (half = 0; half < 2; half++) {      /* (two strips: a canvas is at most 64 rows) */
+            u_begin(0, half ? 152u : 88u, 240, 64, C_BG);
+            if (!half) cv_rect(8, 0, 224, 1, C_LINE2);
+            for (k = 0; k < nk; k++) {
+                int32_t x = (int32_t)k * cw, bar, bw = cw - 16, bx = x + 8;
+                int mid;
+                fx_cell(f, pg, k, b, sizeof b, &bar, &mid);
+                if (k) cv_rect(x, half ? 0 : 10, 1, half ? 40 : 54, C_CARD);
+                if (!half) {
+                    u_text(x + 2, 12, cw - 4, text_w(&UI_S, FX_KNOB_NAME[pg][k]) > cw - 4 ? &UI_XS : &UI_S, FX_KNOB_NAME[pg][k], C_TXT, 1);
+                    u_text(x + 2, 34, cw - 4, &UI_L, b, C_ACC, 1);
+                    continue;
+                }
+                cv_rrect(bx, 8, bw, 6, 3, C_LIFT);
+                if (mid) {                      /* (from the middle: left / cut, right / boost) */
+                    int32_t c = bx + bw / 2, e = c + bar * (bw / 2) / 1000;
+                    if (e != c) cv_rrect(e < c ? e : c, 8, (e < c ? c - e : e - c) + 1, 6, 3, role_c(r));
+                    cv_rect(c - 1, 4, 2, 14, C_TXT);
+                } else if (bar > 0) cv_rrect(bx, 8, 6 + (bw - 6) * bar / 1000, 6, 3, role_c(r));
+                ui_fmt(b, sizeof b, "KNOB%u", k + 1u);
+                u_text(x + 2, 24, cw - 4, &UI_XS, b, C_SUB, 1);
+            }
+            u_end();
         }
-        u_end();
     }
     if (dirty & (D_ALL | D_FOOT)) u_foot(f->status && f->status[0] ? f->status : UI_FX_HINT, C_TXT);
 }
