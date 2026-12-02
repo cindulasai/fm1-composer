@@ -114,6 +114,8 @@ def problems(d, root=ROOT):
 
 
 def card():
+    if not (ROOT / "fmhub.json").exists():                  # (prove's mutation copy holds app/ and PROVE_COPY only)
+        pytest.skip("no fmhub.json beside app/: a copy of app/ alone, not the repository")
     return json.loads((ROOT / "fmhub.json").read_text())
 
 
