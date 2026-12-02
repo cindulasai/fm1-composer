@@ -394,9 +394,17 @@ def test_82_13_the_real_firmware_rec_six_notes_play_the_lead_states_them_heard(t
     on = []
     for m in re.finditer(r"\[\s*(\d+) ms\] usb in:\s+([0-9a-f ]+)", report):
         b = bytes.fromhex(m[2].replace(" ", ""))
-        for k in range(0, len(b) - 3, 4):
-            if b[k] & 15 == 9 and b[k + 1] == 0x92 and b[k + 3]:
-                on.append((int(m[1]), b[k + 2]))
+        k = 0                                                  # (fm1-live logs raw MIDI bytes: `92 3c 64`, `f8`)
+        while k < len(b):
+            st = b[k]
+            if st & 0xF0 in (0x80, 0x90, 0xA0, 0xB0, 0xE0) and k + 2 < len(b):
+                if st == 0x92 and b[k + 2]:
+                    on.append((int(m[1]), b[k + 1]))
+                k += 3
+            elif st & 0xF0 in (0xC0, 0xD0):
+                k += 2
+            else:
+                k += 1
     assert on, "no lead notes on USB MIDI"
     bar = 60000 * 4 / 116
     first = [p % 12 for ms, p in on if ms - on[0][0] < bar - 30]
