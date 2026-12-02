@@ -365,6 +365,24 @@ def test_87_12_the_real_firmware_evolves_a_pop_song_six_minutes_never_silent_fla
 
 
 @emu_only
+def test_88_9_the_real_firmware_shows_evolves_thinking_as_host_mode_draws_it(tmp_path):
+    """US-88: on the CI-built firmware, POP evolving (SAVE, SEQ twice, PLAY): at 10.5 s the move card (`DRUMS DOUBLE
+    UP`, the drums lit), at 16 s NEXT IN n BARS and its part: the header (chip, personality, chapter), the card or NEXT
+    IN, the parts and the footer, pixel for pixel as host mode draws them after the same steps"""
+    keys = "1600:SAVE,1650:SAVE^,1800:SEQ,1820:SEQ^,1850:SEQ,1870:SEQ^,1900:PLAY,1950:PLAY^"
+    p = tmp_path / "evo88.txt"
+    p.write_text("1600 btn 9\n1800 btn 11\n1850 btn 11\n1900 btn 12\n10500 shot\n16000 shot\n16100 end\n")
+    log = run_host(p)[0]
+    assert re.search(r"^ *\d+ ms  EVOLVE 1 \d+ \d+ DRUMS DOUBLE UP ", log, re.M), "host mode: the first move"
+    box = [(y * 240 + x) * 3 for y in list(range(0, 132)) + list(range(222, 238)) for x in range(0, 240)]
+    for ms in (10500, 16000):
+        (tmp_path / str(ms)).mkdir()
+        _, lcd, _ = emu(tmp_path / str(ms), ms, keys=keys)
+        ref = rgb565(APP / f"build/host/evo88-{ms}.ppm")
+        assert all(lcd[i:i + 3] == ref[i:i + 3] for i in box), f"the screen at {ms} ms, as host mode"
+
+
+@emu_only
 def test_83_11_the_real_firmware_build_rises_then_drops_louder(tmp_path):
     """US-83: on the CI-built firmware: SAVE, PLAY composes POP and plays; A#3 (BUILD) held ~2 bars, then let go: the
     USB audio rises across the build (the snare roll speeding up, the FILTER opening), then the DROP's downbeat is

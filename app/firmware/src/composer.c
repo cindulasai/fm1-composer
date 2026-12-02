@@ -1875,7 +1875,7 @@ static EV_NI void ev_apply(void)                      /* (at the bar line) the m
         edit_forget();
     }
     ev_osnd = 255;
-    ev_card = fm1_ms | 1u;                      /* (US-88) said on the card from now */
+    ev_card = fm1_ms + !fm1_ms;                 /* (US-88) said on the card from now (0: none) */
     if (ev_mv.snd != EV_NONE && ch < pl_v.nch) {   /* (a sound move, or a chapter's first) */
         uint8_t *r = play_buf + PIECE_HDR + ch * PIECE_CHREC;
         ev_osnd = snd[ch];                      /* (US-88) OLD -> NEW on its row */
