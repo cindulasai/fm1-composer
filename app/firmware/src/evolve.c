@@ -103,6 +103,17 @@ static const uint8_t EV_AUTO_ORDER[6] = {EP_GROW, EP_DREAM, EP_JAZZ, EP_CINEMA, 
 static const int8_t EV_PERS_FAM[EP_N][EV_F_N] = {   /* a personality's taste in families, added to the chapter's */
     {0}, {0}, {0, 0, 2, 0, 0, 1, 0, 2, 0, 0}, {0, 1, 0, 0, 0, 0, 2, 0, 0, 0}, {1, 2, 1, 0, 2, 0, 0, 0, 0, 0},
     {0, 0, 0, 3, 2, 2, 0, 0, 0, 0}, {0, 1, 2, 0, 0, 0, 1, 0, 0, 0}};
+static const uint8_t EV_PERS_CHAP[EP_N] = {CH_N, CH_BRIGHT, CH_DREAMY, CH_ELECTRIC, CH_WARM, CH_CINEMATIC, CH_DREAMY};
+/* the chapter after chapter c-1: the style's next, the personality's favourite first when the style has it */
+static uint32_t ev_chap_of(const ev_t *e, uint32_t c)
+{
+    uint32_t off = 0, i, id;
+    if (e->style >= EV_NSTYLE) return c % CH_N;
+    for (i = 1; i < 4u; i++) if (EV_CHAP[e->style][i] == EV_PERS_CHAP[e->cur]) { off = i - 1u; break; }
+    id = EV_CHAP[e->style][c ? (c + off) % 4u : 0u];
+    if (c && id == e->chap_id) id = EV_CHAP[e->style][(c + off + 1u) % 4u];
+    return id;
+}
 static const uint8_t EV_SND_ROLE[ROLE_COUNT] = {EV_RL, EV_RCO, EV_RC, EV_RP, EV_RB, EV_RD, EV_RPE, EV_RA, EV_RP, 0, 0};
 static const char *const EV_ROLE_WORD[ROLE_COUNT] = {"LEAD", "COUNTER", "CHORDS", "PAD", "BASS", "DRUMS", "PERC", "ARP",
                                                      "DRONE", "FX", "PART"};
@@ -298,6 +309,7 @@ void ev_begin(ev_t *e, const uint8_t *b, uint32_t style, uint32_t pers, const ui
     e->fits = fits;
     piece_view(b, &v);
     e->style = (uint8_t)(style < EV_NSTYLE ? style : EV_NONE);
+    e->chap_id = e->style < EV_NSTYLE ? EV_CHAP[e->style][0] : CH_WARM;
     e->nch = v.nch;
     e->len = v.len_ticks;
     e->mel = e->chords = e->drums = EV_NONE;
@@ -615,6 +627,10 @@ static int ev_x_call(ev_ctx_t *x, uint32_t ch, ev_note_t *n, uint32_t c, uint32_
     for (i = base; i < c; i++) n[i].p = (uint8_t)ev_fold(e, ch, ev_snap(e, (int32_t)n[i].p + shift));
     c = ev_norm(n, c, x->len);
     ev_leaps(x, ch, n, c, 9u);
+    for (i = 0; i < c; i++) {                   /* (never more than an octave out of its register) */
+        while ((int32_t)n[i].p < (int32_t)e->lo[ch] - 12 && n[i].p + 12u <= 127u) n[i].p = (uint8_t)(n[i].p + 12u);
+        while ((int32_t)n[i].p > (int32_t)e->hi[ch] + 12 && n[i].p >= 12u) n[i].p = (uint8_t)(n[i].p - 12u);
+    }
     return (int)c;
 }
 
@@ -905,7 +921,7 @@ static uint32_t ev_level(uint32_t vol, int32_t db)   /* the channel level that s
 }
 static uint32_t ev_pick(ev_t *e, uint32_t ch, uint32_t *vol)   /* a neighbour of the part's sound (EV_NONE: none) */
 {
-    uint32_t s = e->snd[ch], rb, f, b, s2, best = EV_NONE, bs = 0, chap = e->style < EV_NSTYLE ? EV_CHAP[e->style][e->chapter % 4u] : e->chapter % CH_N;
+    uint32_t s = e->snd[ch], rb, f, b, s2, best = EV_NONE, bs = 0, chap = e->chap_id;
     uint32_t kit = ev_kit(e, ch), other_cat = 255, j;
     if (s >= EV_NPROF || e->role[ch] >= ROLE_COUNT || !(rb = EV_SND_ROLE[e->role[ch]])) return EV_NONE;
     f = ev_fam(s); b = ev_bri(s);
@@ -982,7 +998,7 @@ static void ev_label(const ev_t *e, uint32_t k, uint32_t ch, int32_t prm, uint32
         break;
     case EK_CHAPTER: {
         char nb[4] = {0};
-        uint32_t c = e->chapter + 1u, chap = e->style < EV_NSTYLE ? EV_CHAP[e->style][c % 4u] : c % CH_N;
+        uint32_t c = e->chapter + 1u, chap = ev_chap_of(e, c);
         nb[0] = (char)('0' + (c + 1u) / 10u % 10u); nb[1] = (char)('0' + (c + 1u) % 10u);
         ev_say(d, "CHAPTER ", nb[0] == '0' ? nb + 1 : nb, ": ");
         ev_say(d + __builtin_strlen(d), EV_CHAP_NAME[chap], 0, 0);
@@ -1024,7 +1040,7 @@ static uint32_t ev_hkey(uint32_t k, uint32_t ch, int32_t prm) { return k | ch <<
 static int ev_recent(const ev_t *e, uint32_t key)
 {
     uint32_t i;
-    for (i = 1; i <= 8u; i++) if (e->hist[(e->hpos + EV_HIST - i) % EV_HIST] == key) return 1;
+    for (i = 1; i <= 8u; i++) if ((e->hist[(e->hpos + EV_HIST - i) % EV_HIST] & 255u) == (key & 255u)) return 1;   /* (any param) */
     return 0;
 }
 static int32_t ev_param(ev_t *e, const ev_ctx_t *x, uint32_t k, uint32_t ch)
@@ -1066,8 +1082,10 @@ static void ev_choose(ev_t *e, const ev_ctx_t *x, const uint32_t *fail)
                 if (k == EK_RESTORE) w = w * (e->moves > 12u ? 2u : 1u) / 2u;
                 if (ch == e->last_ch && e->nch > 1u) w /= 4u;
                 if (k == e->last_kind) w /= 4u;
-                if (ev_recent(e, ev_hkey(k, ch, 0)) || ev_recent(e, ev_hkey(k, ch, 1))) w /= 3u;
+                if (ev_recent(e, ev_hkey(k, ch, 0)))    /* (heard lately: rarely again; */
+                    w = k == EK_RETRO || k == EK_INV ? 0u : w / 8u;   /* backwards twice is the song undone) */
                 if (k == EK_HOME) w = 3u;
+                if (!w && EV_W[e->cur][k] && !((k == EK_RETRO || k == EK_INV) && ev_recent(e, ev_hkey(k, ch, 0)))) w = 1u;   /* (rare, never gone) */
             }
             wt[k][ch] = w;
         }
@@ -1139,13 +1157,14 @@ int ev_make(ev_t *e, const uint8_t *cur, const uint8_t *orig, uint32_t olen, uin
             uint32_t j, order[8], no = 0;
             for (j = 0; j < e->nch; j++) if (e->role[j] == ROLE_PAD || e->role[j] == ROLE_CHORDS) order[no++] = j;
             for (j = 0; j < e->nch; j++) if (!(e->role[j] == ROLE_PAD || e->role[j] == ROLE_CHORDS) && j != e->mel) order[no++] = j;
-            e->chapter++;                       /* (the new chapter's palette: what the part is picked for) */
+            uint32_t was = e->chap_id;
+            e->chap_id = (uint8_t)ev_chap_of(e, e->chapter + 1u);   /* (the new chapter's palette: what the part is picked for) */
             for (j = 0; j < no && snd == EV_NONE; j++) {
                 if (!ev_ok(e, &x, EK_SOUND, order[j])) continue;
                 snd = ev_pick(e, order[j], &vol);
                 if (snd != EV_NONE) { ch = order[j]; x.ch = (uint8_t)ch; }
             }
-            e->chapter--;
+            e->chap_id = (uint8_t)was;
             n = 0; changed = 1;
             break;
         }
@@ -1165,6 +1184,7 @@ int ev_make(ev_t *e, const uint8_t *cur, const uint8_t *orig, uint32_t olen, uin
                 if (e->lift) e->lift_chap = e->chapter;
             } else e->lift_moves++;
             if (k == EK_CHAPTER) {
+                e->chap_id = (uint8_t)ev_chap_of(e, e->chapter + 1u);
                 e->chapter++; e->chap_moves = 0; e->migrate = 2;
                 if (e->pers == EP_AUTO && e->chapter % 2u == 0) ev_set_pers(e, EP_AUTO);
             } else e->chap_moves++;
@@ -1195,7 +1215,7 @@ int ev_make(ev_t *e, const uint8_t *cur, const uint8_t *orig, uint32_t olen, uin
 }
 
 const char *ev_pers_name(uint32_t p) { return p < EP_N ? EV_PERS_NAME[p] : "?"; }
-const char *ev_chapter_name(const ev_t *e) { return EV_CHAP_NAME[e->style < EV_NSTYLE ? EV_CHAP[e->style][e->chapter % 4u] : e->chapter % CH_N]; }
+const char *ev_chapter_name(const ev_t *e) { return EV_CHAP_NAME[e->chap_id % CH_N]; }
 void ev_view(const ev_t *e, uint32_t bars_since, ev_view_t *v)
 {
     v->pers = EV_PERS_NAME[e->cur];

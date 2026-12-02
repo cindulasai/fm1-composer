@@ -339,6 +339,31 @@ def test_77_13_the_real_firmware_sel_knob1_morphs_density_said_large_still_heard
     assert rms(s, len(s) // 2 - 22050) > 300, "the song plays on"
 
 
+@emu_only
+def test_87_12_the_real_firmware_evolves_a_pop_song_six_minutes_never_silent_flash_untouched(tmp_path):
+    """US-87: on the CI-built firmware: SAVE, SEQ twice (EVOLVE), PLAY composes POP and it evolves for 6 minutes: the
+    USB audio never quiet for 2 s; the footer and the chip at the end as host mode draws them after the same steps
+    (the same moves: host mode logs them: >= 6, >= 2 sound moves, >= 1 chapter); no flash write after the compose"""
+    keys = "1600:SAVE,1650:SAVE^,1800:SEQ,1820:SEQ^,1850:SEQ,1870:SEQ^,1900:PLAY,1950:PLAY^"
+    f0, f1 = tmp_path / "a.bin", tmp_path / "b.bin"
+    (tmp_path / "a").mkdir()
+    r0, _, _ = emu(tmp_path / "a", 10000, keys=keys, flash=f0)
+    report, lcd, s = emu(tmp_path, 362000, keys=keys, wav=True, flash=f1)
+    ops = [re.search(r"flash: (\d+) erases / programs", r) for r in (r0, report)]
+    assert ops[0] and ops[1] and ops[0][1] == ops[1][1], (ops, report[-500:])     # nothing written while it evolves
+    win = 22050
+    quiet = [rms(s, a, a + win) < 30 for a in range(44100 * 3, len(s) // 2 - win, win)]
+    assert not any(all(quiet[i:i + 4]) for i in range(len(quiet))), "never quiet for 2 s"
+    p = tmp_path / "evo.txt"
+    p.write_text("1600 btn 9\n1800 btn 11\n1850 btn 11\n1900 btn 12\n362000 shot\n362100 end\n")
+    log = run_host(p)[0]
+    mv = re.findall(r"^ *\d+ ms  EVOLVE \d+ (\d+) \d+ ", log, re.M)
+    assert len(mv) >= 6 and mv.count("25") >= 2 and "26" in mv, mv
+    ref = rgb565(APP / "build/host/evo-362000.ppm")
+    box = [(y * 240 + x) * 3 for y in list(range(2, 22)) + list(range(222, 238)) for x in range(0, 240)]
+    assert all(lcd[i:i + 3] == ref[i:i + 3] for i in box), "the chip (EVOLVE) and the last move said, as host mode"
+
+
 def test_9_5_missing_emulator_or_firmware_is_a_visible_skip(tmp_path):
     sh = APP / "tests/emu_e2e.sh"
     r = subprocess.run(["sh", str(sh)], env={**os.environ, "FM1_LIVE": str(tmp_path / "none")}, capture_output=True, text=True)

@@ -123,7 +123,7 @@ static void mo_opts(gen_opts_t *o, uint32_t d, uint32_t c);
 #define EV_HOLD_MS 600u
 static ev_t ev;
 static ev_move_t ev_mv;
-static uint32_t ev_on, ev_run, ev_pk, ev_bar, ev_since, ev_prep, ev_due, ev_pbar, ev_olen, ev_none, ev_seq_t, ev_seq_used, ev_loop0, ev_ring0;
+static uint32_t ev_pos, ev_on, ev_run, ev_pk, ev_bar, ev_since, ev_prep, ev_due, ev_pbar, ev_olen, ev_none, ev_seq_t, ev_seq_used, ev_loop0, ev_ring0;
 static int ev_len;
 static uint8_t ev_snd0[PIECE_MAX_CH], ev_vol0[PIECE_MAX_CH];
 static char ev_head[24];
@@ -966,7 +966,7 @@ static void player_input(uint32_t pressed, uint32_t keys)
                                                  * when let go; held EV_HOLD_MS, EVOLVE on / off */
     if (ev_seq_t) {
         if (!(fm1_in.buttons >> BTN_SEQ & 1u)) { if (!ev_seq_used) seq_toggle(); ev_seq_t = 0; }
-        else if (!ev_seq_used && fm1_ms - ev_seq_t >= EV_HOLD_MS) { ev_seq_used = 1; ev_toggle(); }
+        else if (!ev_seq_used && fm1_ms - (ev_seq_t & ~1u) >= EV_HOLD_MS) { ev_seq_used = 1; ev_toggle(); }
     }
     if (lk.on) {                                /* KEYS: the keys play, nothing else */
         lk_keys(fm1_in.notes, keys, sel);
@@ -1735,6 +1735,7 @@ static void ev_turn(int32_t d)                  /* KNOB4: AUTO, GROW, DREAM, REM
     static char b[32];
     ev_pk = (uint32_t)(((int32_t)ev_pk + d) % (int32_t)EP_N + (int32_t)EP_N) % EP_N;
     ev_set_pers(&ev, ev_pk);
+    if (ev_run && !ev_prep) ev_plan(&ev, play_buf);   /* (the next move: the new personality's) */
     ui_fmt(b, sizeof b, "EVOLVE: %s", ev_pers_name(ev_pk));
     set_status(b);
     if (ev_run) ev_say_head();
@@ -1776,12 +1777,13 @@ static void ev_poll(void)                       /* (main loop) */
     if (rc.mode || pl_nx || rg_wait || mo_due) return;
     pos = player_pos();
     b = pos / bar;
-    if (b != ev_bar) { ev_bar = b; ev_since++; }
+    if (b != ev_bar || pos < ev_pos) { ev_bar = b; ev_since++; }   /* (a section looped round: a bar too) */
+    ev_pos = pos;
     pb = (pl_v.len_ticks + bar - 1u) / bar;
     ph = pb >= 4u && pb % 4u == 0 ? 4u : pb % 2u == 0 ? 2u : pb;
     if (!ev_prep) {                             /* the bar before a phrase boundary, enough bars since the last move */
         uint32_t nb = b + 1u >= pb ? 0u : b + 1u;
-        if (ev_since + 1u < ev.every || nb % ph) return;
+        if (ev_since + 1u < ev.every || (nb % ph && !sloop)) return;   /* (a section looping: its every round) */
         for (ch = 0; ch < pl_v.nch; ch++) ev.snd[ch] = snd[ch];   /* (PRESETS turned meanwhile: as heard) */
         ev_len = ev_make(&ev, play_buf, ev_olen ? xf_buf + sizeof xf_buf - ev_olen : 0, ev_olen, xf_buf, sizeof xf_buf - ev_olen, &ev_mv);
         if (ev_len < 0) {
