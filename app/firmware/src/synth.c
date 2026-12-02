@@ -302,6 +302,45 @@ static void cats_init(void)                     /* each sound's category from th
             sound_cat[s] = SOUND_CAT[i].c;
 }
 
+/* (US-86, SPEC decision 111) the loudness pass: a sound's level trim, Q15 (32768 = as it was), applied after the
+ * channel's DRIVE / FILTER as part of its volume (the dry mix and the sends): its timbre and its id untouched. Each sound
+ * held at C4, velocity 100, 3 s (a kit: its kick, snare and closed hat), the loudest 50 ms RMS; one more than 3 dB off
+ * its category's median (DRUMS: the kits') is trimmed to 2.5 dB off it. Rows by id (ids never move), the engine and
+ * preset named so sweet_test 86.4 holds each row to its sound; a sound not listed plays at 32768, bit for bit as before */
+typedef struct { uint8_t id; uint32_t g; const char *e, *p; } sound_trim_t;
+static const sound_trim_t SOUND_TRIM[] = {
+    {0, 79515, "KIT", "STD KIT"}, {1, 103622, "KIT", "TIGHT KIT"}, {2, 65381, "KIT", "BOOM KIT"},
+    {4, 24714, "ANALOG", "SOFT PAD"}, {5, 23198, "ANALOG", "SQR BASS"}, {6, 25583, "ANALOG", "PWM STR"},
+    {7, 26943, "ANALOG", "ACID"}, {8, 28870, "ANALOG", "SINE KEY"}, {13, 18748, "ANALOG", "WIND"},
+    {14, 28213, "ANALOG", "STRINGS"}, {15, 27571, "PHASE", "BRASS"}, {16, 18640, "PHASE", "ORGAN"},
+    {17, 23198, "PHASE", "STRING"}, {18, 43197, "PHASE", "RESO"}, {20, 20675, "PHASE", "WIRE"},
+    {24, 49596, "TRIO", "RING BELL"}, {25, 35314, "TRIO", "CHIP CHOIR"}, {29, 49029, "WHEEL", "SOFT FLUTE"},
+    {34, 53759, "LOFI", "WAVE LEAD"}, {36, 46553, "NOISE", "WIND"}, {37, 47092, "NOISE", "RAIN"},
+    {39, 42949, "NOISE", "METAL"}, {78, 41252, "FM6", "DRAWBARS"}, {79, 34710, "FM6", "NYLON PICK"},
+    {82, 37192, "PHYS", "STR PLUCK"}, {83, 43197, "PHYS", "BOWED MTL"}, {86, 26789, "PHYS", "MEMB TOMS"},
+    {87, 13504, "PHYS", "SITAR"}, {88, 28213, "PHYS", "PHYS HARP"}, {91, 45232, "PHYS", "MUTED GTR"},
+    {92, 44203, "PHYS", "PLUCK BASS"}, {94, 39396, "PHYS", "BANJO"}, {95, 95598, "PHYS", "CELLO BOW"},
+    {96, 16235, "PHYS", "TANPURA"}, {101, 28540, "PHYS", "STEEL PAN"}, {102, 40313, "PHYS", "WOOD BLOCK"},
+    {105, 27099, "PHYS", "TIMPANI"}, {117, 29037, "DIGITAL", "GLASS PAD"}, {128, 27099, "VOICE", "CHOIR AAH"},
+    {130, 20795, "VOICE", "TALKBOX"}, {131, 19745, "VOICE", "WOW BASS"}, {132, 61017, "VOICE", "HARMONICA"},
+    {133, 19184, "VOICE", "ROBOT"}, {136, 26943, "SAMPLE", "STRINGS"}, {138, 28213, "ANALOG", "SILK STR"},
+    {139, 24431, "ANALOG", "SUNSET PAD"}, {145, 19973, "PHASE", "SOFT KEYS"}, {146, 17396, "PHASE", "NEUTRINO"},
+    {147, 30231, "PHASE", "LULLABY"}, {148, 26029, "TRIO", "NEON ARP"}, {150, 28870, "TRIO", "DEW PLUCK"},
+    {151, 47364, "WHEEL", "CATHEDRAL"}, {155, 51045, "NOISE", "OCEAN"}, {164, 27571, "PHYS", "MBIRA"},
+    {167, 43949, "VOICE", "WHISPER"}, {169, 17904, "VOICE", "MONK CHANT"}, {172, 22801, "VOICE", "CHANT"},
+    {175, 22670, "SAMPLE", "VIBES"}, {187, 22282, "VOICE", "SINGER EN"}, {188, 39170, "VOICE", "SCAT EN"},
+};
+#ifndef SOUND_TRIM_OFF
+#define SOUND_TRIM_OFF 0                        /* (a host test defines it as a variable: 1 renders every sound as v34) */
+#endif
+static uint32_t sound_trim(uint32_t id)
+{
+    uint32_t i;
+    if (SOUND_TRIM_OFF) return 32768u;
+    for (i = 0; i < NELEM(SOUND_TRIM); i++) if (SOUND_TRIM[i].id == id) return SOUND_TRIM[i].g;
+    return 32768u;
+}
+
 static uint32_t cat_of(uint32_t id) { return id < sound_count && id < SOUND_MAX ? sound_cat[id] : CAT_NONE; }   /* (US-80: the catalog full) */
 static uint32_t cat_size(uint32_t c)
 {
@@ -355,6 +394,7 @@ typedef struct {
     int32_t gl, gr;                             /* Q15 gains: volume x pan */
     uint8_t vol, pan, cap;
     uint8_t uni;                                /* (US-60) UNISON's voices: UNI_VOICES or the engine's fewer */
+    uint32_t trim;                              /* (US-86) the sound's level trim, Q15 (sound_trim) */
 } chan_t;
 #define UNI_VOICES 4u                           /* (US-60, SPEC decision 89) four parts in UNISON fill the 16 voices */
 #define UNI_DETUNE 40                           /* SLOOP params.c P_DETUNE's default: about +-12 cents at the ends */
@@ -373,6 +413,10 @@ static void chan_gains(chan_t *c)
 {
     c->gl = (int32_t)VOL_Q15[c->vol] * PAN_L[c->pan] >> 15;
     c->gr = (int32_t)VOL_Q15[c->vol] * PAN_R[c->pan] >> 15;
+    if (c->trim && c->trim != 32768u) {         /* (US-86: untrimmed sounds, or none set yet, keep v34's gains exactly) */
+        c->gl = (int32_t)((int64_t)c->gl * c->trim >> 15);
+        c->gr = (int32_t)((int64_t)c->gr * c->trim >> 15);
+    }
 }
 
 /* the channel's voice cap and its mode as played: VM_POLY is v8's (the preset's MONO a one-voice cap), AUTO what
@@ -416,6 +460,8 @@ static void synth_sound(uint32_t ch, uint32_t id)
     c->sound = id;
     c->e = sounds[id].e;
     c->pr = sounds[id].pr;
+    c->trim = sound_trim(id);                   /* (US-86) its level trim, in the gains at once */
+    chan_gains(c);
     dk[ch] = chlast[ch];                        /* (US-35) the notes it cuts fade out (0 when it was silent) */
     for (k = 0; k < NVOICE; k++) vlast[ch][k] = 0;
     __builtin_memset(t, 0, sizeof *t);
@@ -1029,6 +1075,7 @@ static void synth_render(int32_t *out, uint32_t n)
         {
             const uint8_t *p = fxp[ch];
             int32_t cg = p[FX_CHO] * 258, dg = p[FX_DLY] * 258, rg = p[FX_REV] * 258, vg = VOL_Q15[c->vol];
+            if (c->trim && c->trim != 32768u) vg = (int32_t)((int64_t)vg * c->trim >> 15);   /* (US-86) the sends too */
             for (i = 0; i < n; i++) {
                 int64_t x = (int64_t)buf[i] * vg >> 15;   /* (the sends: mulq15 stays in 32 bits) */
                 int32_t xs = (int32_t)(x < -65535 ? -65535 : x > 65535 ? 65535 : x);

@@ -1,5 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* US-80 (test_80_*): the singing voices, 5 sounds at ids 187..191 (engines/eng_sing.c, JIANT's VOICE words): v32's ids
+/* US-86 (test_86_*): the loudness pass: every sound within 3 dB of its category's median (drums: by kit), by a level
+ * trim alone (synth.c SOUND_TRIM): ids and rows (sweet_crc) unchanged, with the trims off every sound renders as v34 bit
+ * for bit, a trimmed sound is its old render scaled; melodic sounds under the limiter at C2 / C6 velocity 127 but the
+ * listed exceptions.
+ * US-80 (test_80_*): the singing voices, 5 sounds at ids 187..191 (engines/eng_sing.c, JIANT's VOICE words): v32's ids
  * and renders kept bit for bit, unique, VOICES, heard and in tune, each note the next syllable of its words, eight
  * channels singing against PHYS's cost, the pool full / a block gone / wild values. `sweet_test DIR 187`: their WAVs.
  * US-75 (below, test_75_*): SWEET pack 2, 12 sounds at ids 175.. (SAMPLE VIBES, FLUTE; GRAIN, the engine new): v27's
@@ -16,6 +20,8 @@
 #include <time.h>
 #define VCHK(k) ((k) < NVOICE ? (k) : (abort(), 0u))
 #define CHCHK(c) ((c) < NPART ? (c) : (printf("FAIL channel index %u\n", (unsigned)(c)), abort(), 0u))
+static int trim_off;                            /* (US-86) 1: the level trims off, every sound as v34 rendered it */
+#define SOUND_TRIM_OFF trim_off
 #include "synth.c"
 
 static int fails;
@@ -613,7 +619,10 @@ static void test_75_7_each_new_sound_heard_never_full_scale_in_tune_as_loud_as_i
 #define SING_END (SWEET3_FIRST + NSING)
 #define V32_CRC 0x38ea821du                            /* ids 0..186 as v32 had them (sweet_crc) */
 #define V32_RENDER 0xef621c53u                         /* every sound 0..186 rendered (render_crc) as v32 rendered it */
-#define V32_VOICE 0xdd4bfa95u                          /* VOICE's own 16 (ENG_FORMANT: 128..134, 166..174) as v32 */
+#define V32_VOICE 0xdd4bfa95u                          /* VOICE's own 16 (ENG_FORMANT: 128..134, 166..174) as v32;
+                                                         * since US-86 with the level trims off */
+#define V38_RENDER 0x21d8b09eu                         /* (US-86) the same with the level trims: levels changed, ids and
+                                                         * rows (sweet_crc) unchanged; trims off it is V32_RENDER */
 
 /* sound id alone on channel 0: two notes 0.4 s, then a third 0.3 s; the CRC of every output block */
 static uint32_t render_crc(uint32_t id)
@@ -658,13 +667,17 @@ static void test_80_2_every_v32_sound_renders_bit_for_bit_voice_noise_untouched(
 {
     uint32_t id, all = 0xFFFFFFFFu, vo = 0xFFFFFFFFu, nv = 0, ch;
     int32_t out[2 * CTL];
+    trim_off = 1;                               /* (US-86) the level trims off: every sound exactly as v32 rendered it */
     for (id = 0; id < SWEET3_FIRST; id++) {
         uint32_t c = render_crc(id);
         all = crc_add(all, &c, 4);
         if (sounds[id].e == &ENG_FORMANT) { vo = crc_add(vo, &c, 4); nv++; }
     }
-    CHECK(~vo == V32_VOICE && nv == 16u, "80.2 VOICE's %u sounds render as v32: %08x", nv, ~vo);
-    CHECK(~all == V32_RENDER, "80.2 every sound 0..186 renders as v32: %08x", ~all);
+    trim_off = 0;
+    CHECK(~vo == V32_VOICE && nv == 16u, "80.2 VOICE's %u sounds render as v32 (US-86: trims off): %08x", nv, ~vo);
+    CHECK(~all == V32_RENDER, "80.2 / 86.4 every sound 0..186 with the level trims off renders as v32: %08x", ~all);
+    for (id = 0, all = 0xFFFFFFFFu; id < SWEET3_FIRST; id++) { uint32_t c = render_crc(id); all = crc_add(all, &c, 4); }
+    CHECK(~all == V38_RENDER, "80.2 every sound 0..186 renders as v38 (US-86's level trims; after the pass above): %08x", ~all);
     synth_init();                               /* the singers keep their own noise: VOICE's never moves */
     for (ch = 0; ch < NPART; ch++) { synth_sound(ch, SWEET3_FIRST + ch % NSING); synth_on(ch, 50u + ch, 100); }
     for (id = 0; id < 200u; id++) { memset(out, 0, sizeof out); synth_render(out, CTL); }
@@ -943,6 +956,149 @@ static void test_80_8_hostile_pool_full_block_gone_eight_voices_wild_values_empt
     }
 }
 
+/* ---- US-86: the loudness pass ---- */
+/* a sound's loudness in dB (20 log10 of the loudest 50 ms RMS): pitched, C4 velocity 100 held 3 s (a slow pad has
+ * swelled by then); a kit, its kick, snare and closed hat (36 38 42) at velocity 100, 0.5 s each, their power mean */
+static double level_db(uint32_t id)
+{
+    static const uint8_t KIT[3] = {36, 38, 42};
+    double s = 0, x;
+    uint32_t k, n = sounds[id].e->oneshot ? 3u : 1u, len = sounds[id].e->oneshot ? FSR / 2u : FSR * 3u, w;
+    for (k = 0; k < n; k++) {
+        start(id);
+        synth_on(0, sounds[id].e->oneshot ? KIT[k] : 60u, 100);
+        render(len);
+        for (w = 0, x = 0; w + WIN <= len; w += WIN) if (rms_of(w, WIN) > x) x = rms_of(w, WIN);
+        s += x * x;
+    }
+    return 10.0 * log10(s / n + 1e-9);
+}
+static int cmp_d(const void *a, const void *b) { double x = *(const double *)a, y = *(const double *)b; return (x > y) - (x < y); }
+static double median_of(double *v, uint32_t n) { qsort(v, n, sizeof *v, cmp_d); return n & 1u ? v[n / 2] : (v[n / 2 - 1] + v[n / 2]) / 2; }
+static double lv86[SOUND_MAX], lv86_off[SOUND_MAX];
+
+static void test_86_4_each_trim_names_its_sound_ids_and_rows_unchanged(void)
+{
+    uint32_t i, last = 0;
+    synth_init();
+    CHECK(sweet_crc(SWEET3_FIRST) == V32_CRC && sweet_crc(SWEET2_FIRST) == V27_CRC && sweet_crc(SWEET_FIRST) == V25_CRC,
+          "86.4 ids and rows 0..186 as v32 (the pass changed levels only): crc %08x", sweet_crc(SWEET3_FIRST));
+    CHECK(NELEM(SOUND_TRIM) > 0u && NELEM(SOUND_TRIM) < SOUND_MAX, "86.4 %u trims", (unsigned)NELEM(SOUND_TRIM));
+    for (i = 0; i < NELEM(SOUND_TRIM); i++) {
+        const sound_trim_t *t = &SOUND_TRIM[i];
+        CHECK(sound_find(t->e, t->p) == t->id, "86.4 trim row %u: id %u is %s %s (found %u)", i, t->id, t->e, t->p, sound_find(t->e, t->p));
+        CHECK(i == 0u || t->id > last, "86.4 trim rows by id, each once (%u after %u)", t->id, last);
+        CHECK(t->g != 32768u && t->g >= 32768u / 4u && t->g <= 32768u * 4u, "86.4 %s trim %u: a change, within +-12 dB", t->p, t->g);
+        last = t->id;
+    }
+    CHECK(sound_trim(SOUND_MAX) == 32768u && sound_trim(255u) == 32768u && sound_trim(3u) == 32768u,
+          "86.4 an id not listed (SAW LEAD, past the catalog): as it was");
+}
+
+static void test_86_3_every_sound_within_3_db_of_its_category_median_drums_by_kit(void)
+{
+    double v[SOUND_MAX], med[CAT_N], lo, hi;
+    uint32_t id, c, n, out = 0, out_off = 0;
+    synth_init();
+    for (id = 0; id < sound_count; id++) { lv86[id] = level_db(id); }
+    trim_off = 1;
+    for (id = 0; id < sound_count; id++) { lv86_off[id] = level_db(id); }
+    trim_off = 0;
+    for (c = 0; c < CAT_N; c++) {
+        double so = -1e9, lo_off = 1e9, hi_off = -1e9, med_off;
+        for (id = n = 0; id < sound_count; id++) if (cat_of(id) == c) v[n++] = lv86_off[id];
+        CHECK(n > 0u, "86.3 %s has sounds", CAT_NAME[c]);
+        if (!n) continue;
+        med_off = median_of(v, n);
+        for (id = n = 0; id < sound_count; id++) if (cat_of(id) == c) v[n++] = lv86[id];
+        med[c] = median_of(v, n);
+        lo = 1e9, hi = -1e9;
+        for (id = 0; id < sound_count; id++) {
+            if (cat_of(id) != c) continue;
+            if (lv86[id] < lo) lo = lv86[id];
+            if (lv86[id] > hi) hi = lv86[id];
+            if (lv86_off[id] < lo_off) lo_off = lv86_off[id];
+            if (lv86_off[id] > hi_off) hi_off = lv86_off[id];
+            out_off += fabs(lv86_off[id] - med_off) > 3.0;
+            CHECK(fabs(lv86[id] - med[c]) <= 3.0, "86.3 %s %.1f dB within 3 dB of %s's median %.1f", sound_name(id), lv86[id], CAT_NAME[c], med[c]);
+            out += fabs(lv86[id] - med[c]) > 3.0;
+            (void)so;
+        }
+        printf("86.3 %-7s %2u sounds, median %.1f dB: spread %.1f dB (v34 %.1f dB, median %.1f)\n", CAT_NAME[c], n, med[c], hi - lo,
+               hi_off - lo_off, med_off);
+    }
+    printf("86.3 outside +-3 dB of their category's median: %u (v34: %u)\n", out, out_off);
+}
+
+static void test_86_4_a_trimmed_sound_is_its_old_render_scaled(void)
+{
+    uint32_t i, k;
+    for (i = 0; i < NELEM(SOUND_TRIM); i++) {   /* quiet (volume 60: never near the limiter), C4 or the kit's snare */
+        static int16_t a[FSR / 2u];
+        uint32_t id = SOUND_TRIM[i].id, note = sounds[id].e->oneshot ? 38u : 60u;
+        double g = SOUND_TRIM[i].g / 32768.0, sa = 0, sb = 0, top = 0, worst = 0, wa, wb;
+        uint32_t w;
+        trim_off = 1;
+        synth_init(); synth_sound(0, id); synth_level(0, 60, 64); synth_on(0, note, 100); render(FSR / 2u);
+        memcpy(a, wav, sizeof a);
+        trim_off = 0;
+        synth_init(); synth_sound(0, id); synth_level(0, 60, 64); synth_on(0, note, 100); render(FSR / 2u);
+        for (k = 0; k < FSR / 2u; k++) { sa += (double)a[k] * a[k]; sb += (double)wav[k] * wav[k]; }
+        for (w = 0; w + WIN <= FSR / 2u; w += WIN) {     /* its shape: each 50 ms as the old one's x g */
+            for (k = 0, wa = wb = 0; k < WIN; k++) { wa += (double)a[w + k] * a[w + k]; wb += (double)wav[w + k] * wav[w + k]; }
+            if (wa > top) top = wa;
+        }
+        for (w = 0; w + WIN <= FSR / 2u; w += WIN) {
+            for (k = 0, wa = wb = 0; k < WIN; k++) { wa += (double)a[w + k] * a[w + k]; wb += (double)wav[w + k] * wav[w + k]; }
+            if (wa > top * 1e-2 && fabs(10 * log10(wb / wa) - 20 * log10(g)) > worst) worst = fabs(10 * log10(wb / wa) - 20 * log10(g));
+        }
+        CHECK(sa > 0 && fabs(10 * log10(sb / sa) - 20 * log10(g)) < 0.5 && worst < 2.0,
+              "86.4 %s: its old render x %.2f (gain %.2f, the worst 50 ms %.2f dB off)", sound_name(id), g, sa > 0 ? sqrt(sb / sa) : 0, worst);
+    }
+    printf("86.4 %u trimmed sounds: each its old render scaled (gain within 0.5 dB, every 50 ms within 20 dB of its loudest within 2 dB: a noise source runs on, SOFT FLUTE's breath)\n", (unsigned)NELEM(SOUND_TRIM));
+}
+
+/* melodic sounds at C2 and C6, velocity 127, volume 127: under the limiter (99 % of its ceiling) but these, whose level
+ * at C4 is in its band while the key's ends ring hotter by the engine's own design: PHYS plucked / struck / bowed models
+ * (the excitation and string resonance rise toward C6, the low strings ring at C2), VOICE formants (a formant meets the
+ * fundamental at C6), ACID (its resonant filter at full velocity), CHIP CHOIR (TRIO's sync at C6). Trimming them further
+ * would put C4 out of its band; the look-ahead limiter takes the peak (no clipping) */
+static const char *const LIM_OK[] = {"ACID", "CHIP CHOIR", "STR PLUCK", "BOWED MTL", "PHYS HARP", "NYLON GTR", "STEEL GTR",
+    "MUTED GTR", "PLUCK BASS", "KOTO", "BANJO", "CELLO BOW", "CHIMES", "STEEL PAN", "SOUL OOH", "HARMONICA", "HARPSICHRD",
+    "UPRIGHT", "TINE BOX", "GLASS HARP", "VOX LEAD", "WHISPER", "OOH PAD", "TALK WAH", "SCAT EN", "UTA JA", "WORD CHOIR",
+    "OOH AH"};
+static void test_86_5_hostile_c2_c6_velocity_127_under_the_limiter_but_the_listed(void)
+{
+    int32_t ceil = softclip(LIM_T);
+    uint32_t id, k, hot = 0, n = 0, pk;
+    int ok;
+    for (id = 0; id < sound_count; id++) {
+        if (sounds[id].e->oneshot) continue;
+        for (k = 0, ok = 0; k < NELEM(LIM_OK); k++) ok |= snd_eq(sound_name(id), LIM_OK[k]);
+        start(id); synth_on(0, 60, 100); pk = render(FSR);
+        CHECK(pk < (uint32_t)ceil * 99u / 100u, "86.5 %s at C4 velocity 100: peak %u under the limiter (%d)", sound_name(id), pk, ceil);
+        for (k = 0; k < 2u; k++) {
+            start(id); synth_on(0, k ? 84u : 36u, 127); pk = render(FSR * 3u / 2u);
+            n++;
+            if (pk >= (uint32_t)ceil * 99u / 100u) {
+                hot++;
+                CHECK(ok, "86.5 %s at %s velocity 127 meets the limiter (peak %u of %d), not an allowed exception", sound_name(id),
+                      k ? "C6" : "C2", pk, ceil);
+            }
+        }
+    }
+    printf("86.5 %u melodic renders at C2 / C6 velocity 127: %u meet the limiter, all of %u allowed exceptions\n", n, hot,
+           (unsigned)NELEM(LIM_OK));
+    synth_init();                               /* a sound changed many times, the level set again: the trim once */
+    for (k = 0; k < 50u; k++) { synth_sound(0, k % 2u ? 87u : 0u); synth_level(0, 100, 64); }
+    CHECK(chs[0].trim == sound_trim(87u) && chs[0].gl == (int32_t)((int64_t)(VOL_Q15[100] * PAN_L[64] >> 15) * sound_trim(87u) >> 15),
+          "86.5 SITAR after 50 changes: its trim once (gain %d)", chs[0].gl);
+    synth_sound(0, 3u); synth_level(0, 100, 64);
+    CHECK(chs[0].trim == 32768u && chs[0].gl == VOL_Q15[100] * PAN_L[64] >> 15, "86.5 SAW LEAD: v34's gain exactly");
+    synth_sound(0, 200u);
+    CHECK(chs[0].sound == 3u && chs[0].trim == 32768u, "86.5 id 200 ignored: SAW LEAD's trim kept");
+}
+
 int main(int argc, char **argv)
 {
     test_80_2_every_v32_sound_renders_bit_for_bit_voice_noise_untouched();   /* (first: renders from a fresh start, as v32's) */
@@ -965,6 +1121,10 @@ int main(int argc, char **argv)
     test_80_6_each_note_sings_the_next_syllable_of_its_words_read_as_jiant_reads_them();
     test_80_7_eight_singing_channels_cost_under_phys_flash_and_ram();
     test_80_8_hostile_pool_full_block_gone_eight_voices_wild_values_empty_lyric();
+    test_86_4_each_trim_names_its_sound_ids_and_rows_unchanged();
+    test_86_3_every_sound_within_3_db_of_its_category_median_drums_by_kit();
+    test_86_4_a_trimmed_sound_is_its_old_render_scaled();
+    test_86_5_hostile_c2_c6_velocity_127_under_the_limiter_but_the_listed();
     if (argc > 1) write_wavs(argv[1], argc > 2 ? (uint32_t)atoi(argv[2]) : SWEET_FIRST);
     printf("%s (%u sounds, %u SWEET)\n", fails ? "FAILED" : "ok", sound_count, sound_count - SWEET_FIRST);
     return fails ? 1 : 0;
