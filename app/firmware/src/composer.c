@@ -156,11 +156,13 @@ static void lib_tidy_say(void)                  /* (US-63) LIBRARY's footer whil
 
 /* MIDI IN: notes on the piece's channels (live.c), as long as the synth's queue has room for what one may post (so a
  * call from a redraw never waits); a lost note message (the main loop only): every MIDI note ends */
+static void ic_midi(uint32_t st, uint32_t d1, uint32_t d2);
 static void midi_in(int main_loop)
 {
     uint8_t st, d1, d2;
     while (sq_w - sq_r <= 32u - 2u && midi_get(&st, &d1, &d2))
         if (scr && scr != 5u) lk_midi(st, d1, d2, sel, pl_v.nch);   /* (not in LIBRARY or NEW SONG: no piece open) */
+        else if (scr == 5u) ic_midi(st, d1, d2);                /* (US-82: NEW SONG, your idea being played) */
     if (main_loop && midi_in_lost) {
         midi_in_lost = 0;
         lk_midi_off();
@@ -1273,7 +1275,11 @@ static uint32_t gs_take(uint32_t *n, uint32_t style)   /* (style: gen's + 1, kep
     *n = gs_n++;
     return gs_mix(*n + gs.salt);
 }
-static void ns_hint(void) { set_status(ns.style ? "PLAY COMPOSES  GLO SURPRISE" : "PLAY MAKES IT  HOME CANCELS"); }
+static gen_idea_t idea;                         /* (US-82) the idea set on NEW SONG (n 0: none; never kept in flash) */
+static void ns_hint(void)
+{
+    set_status(!ns.style ? "PLAY MAKES IT  HOME CANCELS" : idea.n ? "GLO SURPRISE \xC2\xB7 WITH YOUR IDEA" : "PLAY \xC2\xB7 REC YOUR IDEA \xC2\xB7 GLO SURPRISE");
+}
 static void newsong_open(void)
 {
     uint32_t i;
@@ -1343,6 +1349,7 @@ static void ns_generate(uint32_t how)
     for (i = 0; i < ns.n; i++) o.role[i] = ns.role[i];
     o.work = xf_buf;
     o.work_len = sizeof xf_buf;
+    o.idea = idea.n ? &idea : 0;                /* (US-82) your idea: the lead states it (morph, takes, AGAIN keep it) */
     if (mac_e || mac_s) { mac_e = 0; mac_s = 0; player_macros(0, 0); }
     player_stop();
     while (player_playing()) platform_poll();
@@ -1612,9 +1619,177 @@ static void mo_poll(void)                       /* (main loop) the turns settled
     dirty |= D_POS;
 }
 
-static void newsong_input(uint32_t pressed)
+/* US-82 (decision 109) NEW SONG, a style picked: REC, your idea. A bar of clicks at the tempo shown (live.c's count-in,
+ * the player stopped), then up to 2 bars played on the note keys (F3 .. G5, as they are) or MIDI IN, heard on the
+ * style's lead sound, each note on a 1/16 grid as it starts (32 notes at most); REC again (or any button) ends it
+ * sooner. No note: nothing changes. Else the key it was played in sets ALGORITHM's (gen_idea_key), `YOUR IDEA` large
+ * a moment, then its line in amber; PLAY / GLO / ENV then compose on it (gen.c: the lead states it). REC held 1 s
+ * (or EMPTY) clears it. Played in the main loop (rc_clock, the audio interrupt's tick): nothing in the audio path */
+enum { IC_OFF, IC_COUNT, IC_ON };
+#define IC_STEP (PIECE_PPQ / 4u)                /* a 16th, in rc_clock's ticks */
+#define IC_HOLD_MS 1000u
+#define IC_BIG_MS 2500u
+static gen_idea_t ic_got;                       /* the idea being played */
+static uint8_t ic_h[12];                        /* the notes played but not kept (a chord's lower ones): for its key */
+static uint8_t ic_bass;                         /* the lowest note of the last step played (the last chord's bass) */
+static struct { uint32_t mode, t0, hold, held, keys, tempo, beat, big; char line[12]; } ic;
+static uint32_t ic_steps(uint32_t at)           /* rc_clock at to the idea's 16ths, rounded (before its start: 0) */
+{
+    int32_t tk = (int32_t)(at - ic.t0) + (int32_t)IC_STEP / 2;
+    return tk < 0 ? 0u : (uint32_t)tk / IC_STEP;
+}
+static void ic_close(gen_inote_t *v, uint32_t end)
+{
+    uint32_t e = end > GEN_IDEA_STEPS ? GEN_IDEA_STEPS : end;
+    v->len = (uint8_t)(e > v->step ? e - v->step : 1u);
+}
+static void ic_on(uint32_t p, uint32_t vel)
+{
+    uint32_t st;
+    if (!ic.mode || p > 127u) return;
+    if (!vel) vel = 1u;
+    post(SC_LIVE_ON, 0, p, vel);                /* (heard: channel 1, the style's lead sound) */
+    if ((int32_t)(rc_clock - ic.t0) < -(int32_t)IC_STEP / 2) return;   /* (the count-in) */
+    st = ic_steps(rc_clock);
+    if (st >= GEN_IDEA_STEPS) return;
+    if (!ic_got.n || ic_got.v[ic_got.n - 1u].step != st || p < ic_bass) ic_bass = (uint8_t)p;
+    if (ic_got.n && ic_got.v[ic_got.n - 1u].step == st) {   /* one note a 16th: the highest (a chord: its top, the tune) */
+        gen_inote_t *v = &ic_got.v[ic_got.n - 1u];
+        uint32_t lo = p > v->pitch ? v->pitch : p;
+        if (ic_h[lo % 12u] < 240u) ic_h[lo % 12u] += 3u;
+        if (p > v->pitch) { v->pitch = (uint8_t)p; v->len = 0; }
+        return;
+    }
+    if (ic_got.n >= GEN_IDEA_MAX) return;
+    ic_got.v[ic_got.n++] = (gen_inote_t){(uint8_t)p, (uint8_t)st, 0, (uint8_t)(vel > 127u ? 127u : vel)};
+    dirty |= D_POS;
+}
+static void ic_off(uint32_t p)
+{
+    uint32_t i;
+    if (!ic.mode) return;
+    post(SC_LIVE_OFF, 0, p, 0);
+    for (i = ic_got.n; i-- > 0;)
+        if (ic_got.v[i].pitch == p && !ic_got.v[i].len) { ic_close(&ic_got.v[i], ic_steps(rc_clock)); break; }
+}
+static void ic_midi(uint32_t st, uint32_t d1, uint32_t d2)
+{
+    if ((st & 0xF0u) == 0x90u && d2) ic_on(d1 & 127u, d2);
+    else if ((st & 0xF0u) == 0x80u || (st & 0xF0u) == 0x90u) ic_off(d1 & 127u);
+}
+static void ic_line(void)                       /* "7 NOTES" (the key is ALGORITHM's line, and beside it) */
+{
+    ui_fmt(ic.line, sizeof ic.line, "%u NOTE%s", (uint32_t)idea.n, idea.n == 1u ? "" : "S");
+}
+static void ic_stop(void)                       /* over: the clicks stop, notes still held end, the tempo and channel 1 back */
+{
+    uint32_t i;
+    rc_counting = 0;
+    for (i = 0; i < ic_got.n; i++)
+        if (!ic_got.v[i].len) { post(SC_LIVE_OFF, 0, ic_got.v[i].pitch, 0); ic_close(&ic_got.v[i], GEN_IDEA_STEPS); }
+    ic.mode = IC_OFF;
+    ic.hold = 0;
+    set_tempo(ic.tempo);
+    if (pl_v.nch) chan_synth(0);
+    dirty = D_ALL;
+}
+static void ic_done(void)                       /* the idea played: kept, its key set; or nothing (no note) */
+{
+    uint32_t i;
+    ic_stop();
+    if (!ic_got.n) { set_status("NO NOTES: REC TO TRY AGAIN"); return; }
+    if (ic_bass != ic_got.v[ic_got.n - 1u].pitch) ic_h[ic_bass % 12u] += 6u;   /* (the last chord's bass, as a last note's) */
+    ns.km = gen_idea_key(&ic_got, ic_h, ns.km); /* (every note, a chord's lower ones too) */
+    ic_got.key = (uint8_t)(ns.km / 2u);
+    ic_got.mood = (uint8_t)(ns.km & 1u);
+    idea = ic_got;
+    ic_line();
+    ic.big = (fm1_ms + IC_BIG_MS) | 1u;
+    set_status("PLAY BUILDS ON IT \xC2\xB7 HOLD REC CLEARS");
+#ifdef DINGHY_HOST
+    printf("%6u ms  IDEA %u key %u mood %u:", fm1_ms, (uint32_t)idea.n, (uint32_t)idea.key, (uint32_t)idea.mood);
+    for (i = 0; i < idea.n; i++) printf(" %u@%u+%u", (uint32_t)idea.v[i].pitch, (uint32_t)idea.v[i].step, (uint32_t)idea.v[i].len);
+    printf("\n");
+#endif
+}
+static void ic_arm(void)                        /* REC: the count-in (the player stopped, its tempo the one shown) */
+{
+    player_stop();
+    while (player_playing()) platform_poll();
+    lk_midi_off();
+    __builtin_memset(&ic_got, 0, sizeof ic_got);
+    __builtin_memset(ic_h, 0, sizeof ic_h);
+    ic.tempo = pl_tempo;
+    set_tempo(ns.tempo_x10);
+    post(SC_SOUND, 0, FEEL_PAL[ns.style - 1u][FS_LEAD][0].id, ROLE_LEAD + 1u);
+    post(SC_LEVEL, 0, 110, 64);
+    ic.t0 = rc_clock + RC_BAR;
+    rc_go = ic.t0;
+    rc_next = rc_clock;
+    rc_counting = 1;
+    ic.mode = IC_COUNT;
+    ic.beat = 4u;
+    set_status("PLAY YOUR IDEA  4");
+    ic.big = 0;
+    ic.hold = 1;
+    ic.held = fm1_ms;
+    ic.keys = fm1_in.notes;
+    dirty = D_ALL;
+}
+/* (main loop, NEW SONG) the idea being played: the count-in, then the keys, the end */
+static void ic_poll(uint32_t pressed, uint32_t keys)
+{
+    uint32_t k, up = ic.keys & ~fm1_in.notes, bit;
+    if (ic.hold && !(fm1_in.buttons >> BTN_REC & 1u)) ic.hold = 0;
+    if (ic.hold && fm1_ms - ic.held >= IC_HOLD_MS) {   /* REC held: the idea cleared, nothing kept */
+        ic_got.n = 0;
+        ic_stop();
+        idea.n = 0;
+        set_status("IDEA CLEARED");
+        return;
+    }
+    for (k = 0; k < 27u; k++) {                 /* the note keys: F3 .. G5, as they are (a tap shorter than a pass: on, off) */
+        bit = 1u << k;
+        if (keys & bit) ic_on(53u + k, 100u);
+        if ((up & bit) || ((keys & bit) && !(fm1_in.notes & bit))) ic_off(53u + k);
+    }
+    ic.keys = fm1_in.notes;
+    if (ic.mode == IC_COUNT) {
+        int32_t left = (int32_t)(rc_go - rc_clock);
+        if (left <= 0) {
+            ic.mode = IC_ON;
+            ic.beat = 0;
+            rc_counting = 0;
+            set_status("PLAY UP TO 2 BARS \xC2\xB7 REC ENDS IT");
+            dirty |= D_ALL;
+        } else if (rc_beats((uint32_t)left) != ic.beat) {
+            static const char *const CT[4] = {"PLAY YOUR IDEA  4 3 2 1", "PLAY YOUR IDEA  4 3 2", "PLAY YOUR IDEA  4 3", "PLAY YOUR IDEA  4"};
+            ic.beat = rc_beats((uint32_t)left);
+            set_status(CT[ic.beat - 1u]);
+            dirty |= D_POS;
+        }
+    } else if (ic.mode == IC_ON && (int32_t)(rc_clock - ic.t0) >= (int32_t)(2u * RC_BAR)) {
+        ic_done();
+        return;
+    } else if (ic.mode == IC_ON && (rc_clock - ic.t0) / RC_BAR != ic.beat) {
+        ic.beat = (rc_clock - ic.t0) / RC_BAR;  /* (the bar: 0, 1) */
+        dirty |= D_POS;
+    }
+    if (pressed) ic_done();                     /* REC again, or any button: what was played is kept */
+}
+
+static void newsong_input(uint32_t pressed, uint32_t keys)
 {
     int32_t d;
+    if (ic.mode) {                              /* (US-82) your idea being played: the knobs wait */
+        static const uint8_t ENCS[7] = {ENC_KNOB1, ENC_KNOB2, ENC_KNOB3, ENC_KNOB4, ENC_SELECT, ENC_ALGORITHM, ENC_PRESETS};
+        for (d = 0; d < 7; d++) (void)fm1_enc_take(ENCS[d]);
+        ic_poll(pressed, keys);
+        return;
+    }
+    if (ic.big && (int32_t)(fm1_ms - ic.big) >= 0) { ic.big = 0; dirty = D_ALL; ns_hint(); }   /* (YOUR IDEA said long enough) */
+    if ((pressed & 1u << BTN_REC) && !ns.style) { set_status("PICK A STYLE, THEN REC"); pressed &= ~(1u << BTN_REC); }
+    if (pressed & 1u << BTN_REC) { ic_arm(); return; }
     if ((d = fm1_enc_take(ENC_KNOB1)) != 0) {
         ns.n = (uint32_t)clampi((int32_t)ns.n + d, 1, (int32_t)PIECE_MAX_CH);
         if (ns.sel >= ns.n) ns.sel = ns.n - 1u;
@@ -1642,6 +1817,7 @@ static void newsong_input(uint32_t pressed)
         if (ns.bars < ns_min_bars()) ns.bars = ns_min_bars();
         ns_style_name();
         ns_hint();
+        if (!st && idea.n) { idea.n = 0; set_status("IDEA CLEARED"); }   /* (US-82: EMPTY has no lead to state it) */
         dirty |= D_HEAD | D_LIST;
     }
     if ((d = fm1_enc_take(ENC_ALGORITHM)) != 0) {   /* the key and mood: C MAJ, C MIN, C# MAJ .. B MIN */
@@ -1862,7 +2038,7 @@ static void app_main(void)
         if (scr == 0) {
             library_input(pressed, keys);
         } else if (scr == 5u) {
-            newsong_input(pressed);
+            newsong_input(pressed, keys);
         } else {
             if (scr == 2) {
                 if (pressed & 1u << BTN_HOME) { scr = 1; dirty = D_ALL; tl_on = 0; edit_tools_end(); }
@@ -1937,7 +2113,12 @@ static void app_main(void)
         if (dirty && !splash_on) {
             idle_ok = 1;
             if (scr == 0) UI_TIMED("LIBRARY", ui_library(dirty, cur, &top, lib_msg, devprefs.midi_out));   /* (US-68: host mode times it) */
-            else if (scr == 5u) { ns.status = status; ui_newsong(dirty, &ns); }
+            else if (scr == 5u) {
+                ns.status = status;
+                ns.ic = ic.mode; ns.ic_bar = ic.beat; ns.big = ic.big != 0;   /* (US-82: your idea) */
+                ns.cap = &ic_got; ns.idea = idea.n ? &idea : 0; ns.idea_line = ic.line;
+                ui_newsong(dirty, &ns);
+            }
             else if (scr == 2) {
                 piece_note_t cn[16];
                 uint32_t n = cell_notes(cn);

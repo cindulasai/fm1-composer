@@ -339,6 +339,30 @@ def test_77_13_the_real_firmware_sel_knob1_morphs_density_said_large_still_heard
     assert rms(s, len(s) // 2 - 22050) > 300, "the song plays on"
 
 
+@emu_only
+def test_82_13_the_real_firmware_rec_six_notes_play_the_lead_states_them_heard(tmp_path):
+    """US-82: on the CI-built firmware: LIBRARY REC (MIDI OUT on), SAVE (NEW SONG, POP 116), REC: a bar of clicks, then
+    C4 E4 G4 E4 D4 C4 on eighths on the note keys; after 2 bars PLAY composes on the idea: the lead's notes going out
+    on USB MIDI (part 3, channel 3) in the bar of its first one hold C E G E D C in order, and the song is heard"""
+    t, keys = 2000 + 2069 + 30, ["1600:REC", "1650:REC^", "1800:SAVE", "1850:SAVE^", "2000:REC", "2050:REC^"]
+    for i, n in enumerate(["C4", "E4", "G4", "E4", "D4", "C4"]):
+        keys += [f"{t + i * 259}:{n}", f"{t + i * 259 + 150}:{n}^"]
+    keys += ["8600:PLAY", "8650:PLAY^"]
+    report, lcd, s = emu(tmp_path, 13200, keys=",".join(keys), wav=True)
+    on = []
+    for m in re.finditer(r"\[\s*(\d+) ms\] usb in:\s+([0-9a-f ]+)", report):
+        b = bytes.fromhex(m[2].replace(" ", ""))
+        for k in range(0, len(b) - 3, 4):
+            if b[k] & 15 == 9 and b[k + 1] == 0x92 and b[k + 3]:
+                on.append((int(m[1]), b[k + 2]))
+    assert on, "no lead notes on USB MIDI"
+    bar = 60000 * 4 / 116
+    first = [p % 12 for ms, p in on if ms - on[0][0] < bar - 30]
+    it = iter(first)
+    assert all(w in it for w in [0, 4, 7, 4, 2, 0]), first
+    assert rms(s, len(s) // 2 - 22050) > 300, "the song, heard"
+
+
 def test_9_5_missing_emulator_or_firmware_is_a_visible_skip(tmp_path):
     sh = APP / "tests/emu_e2e.sh"
     r = subprocess.run(["sh", str(sh)], env={**os.environ, "FM1_LIVE": str(tmp_path / "none")}, capture_output=True, text=True)

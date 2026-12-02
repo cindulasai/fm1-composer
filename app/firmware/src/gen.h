@@ -20,6 +20,8 @@
 
 enum { GEN_MAJ, GEN_MIN };
 enum { GEN_ART_NORMAL, GEN_ART_LEGATO, GEN_ART_STACCATO, GEN_NART };
+#include "idea.h"                              /* (US-82) gen_idea_t */
+
 enum { GEN_EARG = -1, GEN_ESPACE = -2, GEN_EFULL = -3, GEN_EEMPTY = -4, GEN_ENOPART = -5 };
 
 typedef struct {
@@ -41,6 +43,9 @@ typedef struct {
                                                  * lead's note lengths and rests move busier (+) or sparser (-) */
     uint8_t flow;                               /* (US-77) MORPH's CHORDS: 1 = the progression flows on from one section
                                                  * into the next (0: each section starts it again, as text2midi) */
+    const gen_idea_t *idea;                     /* (US-82) 0 (or no notes): text2midi's own; else the lead (or the first
+                                                 * melodic part) states it at the start of each of its sections but a
+                                                 * bridge / break, then varies and answers it; every other part as 0 */
 } gen_opts_t;
 
 /* A piece (.f1p, piece_check passes, at most min(cap, 32 KB)) composed from o and seed into buf; its length, or
@@ -77,5 +82,11 @@ int gen_morph(const gen_opts_t *o, uint32_t seed, uint32_t bars, uint32_t groove
  * sections, o->flow, where text2midi starts it again in each) */
 uint32_t gen_morph_nchords(const gen_opts_t *o);
 void gen_morph_chords(gen_opts_t *o, uint32_t k);
+
+/* (US-82) the key an idea was played in, as key * 2 + mood (NEW SONG's km): its notes' pitch classes, weighted by
+ * length (and extra[12], when given: the weight of notes played but not kept, a chord's lower notes), against each
+ * major / minor scale, the tonic and its fifth weighing more, the last note's bass on the tonic more still; a tie with
+ * km (the key set now) keeps km. No notes: km */
+uint32_t gen_idea_key(const gen_idea_t *d, const uint8_t *extra, uint32_t km);
 
 #endif
