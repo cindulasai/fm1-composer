@@ -12,7 +12,9 @@
  * song's arc (by the song's sections), as the FM-1's GLO in a SONG.
  * US-77: GEN_HOST_MORPH=D,C,G writes instead the song MORPH makes of it on the FM-1 (DENSITY D 0..4, 2 as composed;
  * CHORDS step C; GROOVE G): gen_morph in one 32 KB buffer, then as "fm1" / "song" (feel_apply, song_arc); "full" when
- * it does not fit (exit 3). */
+ * it does not fit (exit 3).
+ * US-82: GEN_HOST_IDEA="KEY,MOOD:P@S+L,P@S+L,.." composes on that idea (as the host log's IDEA line: pitch, step, length;
+ * velocity 100), as the FM-1 does after NEW SONG's REC. */
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -23,6 +25,7 @@
 #include "song.c"
 
 static uint8_t work[2 * GEN_WORK], out[PIECE_MAX_BYTES], part[PIECE_MAX_BYTES];
+static gen_idea_t idea;
 
 int main(int argc, char **argv)
 {
@@ -54,6 +57,20 @@ int main(int argc, char **argv)
             if (*p == ',') p++;
         }
         o.prog = (uint8_t)atoi(argv[11]);
+    }
+    if ((p = getenv("GEN_HOST_IDEA")) != 0) {
+        idea.key = (uint8_t)strtoul(p, (char **)&p, 10);
+        if (*p == ',') idea.mood = (uint8_t)strtoul(p + 1, (char **)&p, 10);
+        if (*p == ':') p++;
+        while (*p && idea.n < GEN_IDEA_MAX) {
+            gen_inote_t *v = &idea.v[idea.n++];
+            v->pitch = (uint8_t)strtoul(p, (char **)&p, 10);
+            if (*p == '@') v->step = (uint8_t)strtoul(p + 1, (char **)&p, 10);
+            if (*p == '+') v->len = (uint8_t)strtoul(p + 1, (char **)&p, 10);
+            v->vel = 100;
+            if (*p == ',' || *p == ' ') p++;
+        }
+        o.idea = &idea;
     }
     o.work = work;
     o.work_len = GEN_WORK;

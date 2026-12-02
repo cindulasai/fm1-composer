@@ -81,6 +81,8 @@
 | US-79 | New styles | 32 | done-self | 0 |
 | US-80 | Singing voices | 33 | done-self | 0 |
 | US-81 | Style wrap + singer preview | 34 | done-self | 0 |
+| US-82 | Compose around my idea | 35 | done-self | 0 |
+| US-86 | Ready for the Firmware Hub | 38 | done-self | 0 |
 | US-83 | Perform live | 36 | done-self | 0 |
 
 ## Impediments

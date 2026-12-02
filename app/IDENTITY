@@ -1,5 +1,6 @@
 # COMPOSER's package identity base: the ONE place to change it (tools/build.py reads the one line below).
-# Dev builds answer as this + 00, release X.Y as this + X + Y (FM-1_90100 and --release 0.3: FM-1_9010003).
-# FM-1_ then digits, at most 18 characters here (the package holds 20). Check the full identity with The Firmware
-# Hub's "Is my identity free?" before changing it (RELEASE.md, "A unique FM-1_ identity").
-FM-1_95
+# Dev builds answer as this + 00, release X.Y as this + X + Y (FM-1_92667 and --release 1.0.0-rc1: FM-1_9266710).
+# FM-1_ then digits, at most 18 characters here (the package holds 20). US-86: 9 then 2667 ("COMP" on a phone's keys),
+# checked free against The Firmware Hub's catalogue of 2026-12-02 (tools/tests/fixtures/hub_ids.json, test_86_1):
+# no listed firmware's identity starts with it and none of their patterns matches base + any two digits.
+FM-1_92667

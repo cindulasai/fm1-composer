@@ -138,6 +138,7 @@ def test_55_4_each_part_keeps_its_roles_colour_on_every_screen(tmp_path):
 def text_w(font, s):
     h = (APP / "firmware/gen/ui_font.h").read_text()
     adv = [int(v) for v in re.search(rf"{font}_ADV\[\d+\] = \{{([^}}]*)\}}", h)[1].replace("\n", " ").split(",") if v.strip()]
+    s = s.replace("\\xC2\\xB7", "  ").replace("\u00b7", "  ")   # (US-82: the middle dot, two spaces wide, gfx.c ch_adv)
     return sum(adv[(ord(c) if 32 <= ord(c) <= 126 else 63) - 32] for c in s)
 
 

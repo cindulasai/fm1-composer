@@ -4,6 +4,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+static int trim_off;                            /* (US-86) 1: the level trims off, each sound as v34 */
+#define SOUND_TRIM_OFF trim_off
 #include "synth.c"
 
 static uint32_t now;                            /* the frame the current block starts at */
@@ -575,7 +577,10 @@ static uint32_t v8_render(void)
 #define V8_CRC 0x0001CCB7u                      /* recorded with v8's synth (before US-30) */
 static void test_30_1_a_v8_piece_renders_bit_identical(void)
 {
-    uint32_t crc = v8_render();
+    uint32_t crc;
+    trim_off = 1;                               /* (US-86: the level trims off; with them only levels differ, sweet_test 86.4) */
+    crc = v8_render();
+    trim_off = 0;
     printf("30.1 v8 piece render %08X\n", crc);
     CHECK(crc == V8_CRC, "a piece without mode bytes renders as v8: %08X, recorded %08X", crc, V8_CRC);
     for (crc = 0; crc < 8; crc++) CHECK(pl_v.ch[crc].mode == VM_POLY && pl_v.ch[crc].glide == 0, "v8 channel %u: POLY", crc);
@@ -889,7 +894,9 @@ static void test_60_4_hostile_unknown_modes_and_8_unison_parts(void)
     CHECK(over == 0 && cut == 0, "8 UNISON parts at full density: over budget %u blocks, held notes cut %u", over, cut);
     crc2 = uni_render(&over, &cut);
     CHECK(crc == crc2, "the same piece twice: the same voices (%08X %08X)", crc, crc2);
-    CHECK(v8_render() == V8_CRC, "a v8 piece still renders as recorded");
+    trim_off = 1;
+    CHECK(v8_render() == V8_CRC, "a v8 piece still renders as recorded (US-86: level trims off)");
+    trim_off = 0;
     printf("60.4 unknown modes read POLY; 8 UNISON parts: never past %u voices, no held note cut, deterministic (%08X)\n",
            VOICE_BUDGET, crc);
 }

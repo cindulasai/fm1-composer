@@ -119,6 +119,7 @@ python3 -m http.server -d site 8000 # then open http://127.0.0.1:8000/
 | | ALGORITHM | moves a page (four pieces) at a time, stopping at the first and the last |
 | | PLAY | opens the piece and plays it |
 | | SAVE | NEW SONG: a set-up screen for an empty piece. KNOB1 the channels (1 to 8, default 4: DRUMS, BASS, CHORDS, LEAD), KNOB4 picks one, PRESETS its role (its sound: the role's own, changed in PLAYER as in any piece), KNOB2 the tempo (40 to 240 BPM, default 120), KNOB3 the length (1 to 64 bars, default 8). PLAY makes it, saved at once as `NEW 1` (`NEW 2`… when the name is taken), and opens it in PLAYER: fill it with STEPS, REC or EDIT. HOME cancels: nothing is made. A full library says `LIBRARY FULL` and makes nothing. SELECT is the STYLE, round in a ring both ways (one left of POP is EMPTY, one right of EMPTY is POP): EMPTY (the above), or one of 18 styles to compose a song on the FM-1 (below): ALGORITHM then picks the key and mood (C MAJ … B MIN), PLAY composes it and GLO (SURPRISE) picks the style, key, mood and tempo too. SEQ: LOOP (the song plays round until stopped) or SONG (an intro, verses, choruses, a bridge and an outro with a build: it plays through once, rings out and stops), shown beside the length, kept with the style (US-76) |
+| | SAVE, then REC (a style picked) | YOUR IDEA (US-82): a bar of clicks at the tempo shown (`PLAY YOUR IDEA  4 3 2 1`, the beat large), then play up to 2 bars on the note keys (or a keyboard on MIDI IN), heard on the style's lead sound, the notes appearing as dots (`BAR 1`, `BAR 2` large, the chip red). It stops after 2 bars, or sooner at REC (or any button). Then `YOUR IDEA` with `7 NOTES · A MINOR` large: the key you played in is set as ALGORITHM's (turn ALGORITHM to change it). PLAY, GLO (SURPRISE) and, in PLAYER, ENV (AGAIN) compose songs whose melody starts each verse and chorus with your idea, then varies and answers it; the other parts are composed as without it. In PLAYER, GLO's new take of the melody states it again with new answers; a MORPH keeps it. REC again: play it again (no notes: nothing changes, `NO NOTES: REC TO TRY AGAIN`). Hold REC 1 s, or turn to EMPTY: `IDEA CLEARED`. The idea lasts until then or a power cycle (a saved song keeps its notes). NEW SONG's footer says what PLAY, REC and GLO do (`PLAY · REC YOUR IDEA · GLO SURPRISE`; with an idea `GLO SURPRISE · WITH YOUR IDEA`, and `YOUR IDEA  HOLD REC CLEARS` above the knobs) |
 | | ARP | adds the selected piece to the **setlist** (up to 16; the same piece may come more than once): `SET 3: name` |
 | | SEQ | plays the setlist: each piece takes over at the end of the one before, with no gap (`SET 2/3 name`); the last plays once, then `SET DONE`. STOP, HOME or a piece pushed meanwhile ends it; SEQ again starts from the top. Kept across power-off; a piece deleted from the library leaves the set |
 | | GLO | clears the setlist (`SET CLEARED`) |
@@ -240,7 +241,10 @@ plays through once (the chip says `SONG`), the last notes ring out, and it stops
 same arc and comes in at once (a song never comes round to bar 1), ENV makes another SONG. A POP, ROCK, CINEMA,
 RNB, SYNTHWV or CHIP SONG lifts its last chorus a semitone, the classic pop key change (US-83; the loop and groove
 styles stay in their key). Longer lengths (24 bars and
-up) give each section room to breathe. Want the whole song to change while it plays? Hold SEL and twist: KNOB1 is
+up) give each section room to breathe. Have a tune in your head? On NEW SONG press REC, wait for the four clicks and
+play it on the keys (up to 2 bars): the FM-1 finds its key, then PLAY builds the song on it, the melody opening each
+verse and chorus with your notes, transposed into the song's key and range, and answering them; hold REC to clear it.
+Want the whole song to change while it plays? Hold SEL and twist: KNOB1 is
 DENSITY (busier drums and chords, a quicker arp, more melody notes, or sparser), KNOB2 CHORDS (a new chord
 progression in the same key, the drums untouched), PRESETS GROOVE (a new bass line and melody). The setting shows
 large (`DENSITY 5/5`); once you stop turning, the FM-1 composes the song again with it and switches when the song
@@ -402,15 +406,17 @@ Felucca's / SLOOP's installer, needs the `mido` and `python-rtmidi` from Quick s
 (Web MIDI) for [The Firmware Hub](https://thefirmwarehub.com).
 
 **The package.** CI builds `composer.fwsc` on every push to main (GitHub Actions, artifact `composer-fwsc`):
-`gh run download -n composer-fwsc -D build`. It answers the updater as `FM-1_9500` (the base in `app/IDENTITY`
+`gh run download -n composer-fwsc -D build`. It answers the updater as `FM-1_9266700` (the base in `app/IDENTITY`
 plus `00`) and calls itself version 0.0, a development build. A tag `vX.Y` makes a GitHub release with
-`composer.fwsc` (identity: the base plus `XY`), but none has been made and there is no Hub listing yet, so the Hub
-cannot install COMPOSER for you.
+`composer.fwsc` (identity: the base plus `XY`; `v1.0.0-rc1`: `FM-1_9266710`), built and signed by The Firmware Hub's
+shared workflow (`.github/workflows/release.yml`, US-86), but none has been made and there is no Hub listing yet, so
+the Hub cannot install COMPOSER for you. The first release's notes: `../docs/RELEASE-1.0.0-rc1.md`.
 
-**The identity (for the release).** It lives in one place: the last line of `app/IDENTITY` (today `FM-1_95`).
-Before a release, check the full identity (that base plus the two version digits) with The Firmware Hub's "Is my
-identity free?", change only that line, and confirm with `python3 tools/build.py --release X.Y --print-identity`.
-Then push a tag `vX.Y` on a green commit: CI builds that release and publishes it (RELEASE.md).
+**The identity (for the release).** It lives in one place: the last line of `app/IDENTITY` (today `FM-1_92667`:
+9, then 2667, "COMP" on a phone's keys). US-86 checked every identity it makes (dev and every release X.Y) against The
+Firmware Hub's catalogue of 2026-12-02 (`tools/tests/fixtures/hub_ids.json`, `test_hub.py` test_86_1): no listed
+firmware answers as one of them. Confirm with `python3 tools/build.py --release X.Y --print-identity`, then push a tag
+`vX.Y` on a green commit: CI builds that release and publishes it (RELEASE.md).
 
 **Before you install.** Save your work from the firmware you are on, with that firmware's own backup. COMPOSER keeps
 its library in flash 0x97000-0xDFFFF, where Felucca, SLOOP and the firmwares built on them keep their projects:
@@ -424,7 +430,7 @@ COMPOSER does not read their data (it starts with an empty LIBRARY), and its fir
 ```
 
 The installer asks the running firmware to start the package's update loader, feeds the loader the package, then
-waits for the restart and checks that the package's identity (`FM-1_9500`) answers. If the install is cut off, the FM-1 stays in update mode:
+waits for the restart and checks that the package's identity (`FM-1_9266700`) answers. If the install is cut off, the FM-1 stays in update mode:
 run the same command again and it finishes.
 
 **First checks, in this order.**
@@ -458,7 +464,7 @@ none tried with COMPOSER on hardware):
 - If the running COMPOSER is not found by them: the OCT- rescue, then install from the rescue (the Hub: "Stuck
   FM-1: hold OCT- while switching it on, then install again").
 
-COMPOSER answers the updater's identity query while running (`FM-1_9500`, tested in fm1-emu) and starts an update
+COMPOSER answers the updater's identity query while running (`FM-1_9266700`, tested in fm1-emu) and starts an update
 with the same code as Felucca's (`ota.c`); the update itself has never been run.
 
 ## Credits and licence
