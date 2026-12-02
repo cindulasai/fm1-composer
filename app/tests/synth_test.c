@@ -9,6 +9,8 @@
 #include <math.h>
 #define VCHK(k) ((k) < NVOICE ? (k) : (abort(), 0u))   /* every voice index in range */
 #define CHCHK(c) ((c) < NPART ? (c) : (printf("FAIL channel index %u\n", (unsigned)(c)), abort(), 0u))
+static int trim_off;                            /* (US-86) 1: the level trims off, each sound as recorded */
+#define SOUND_TRIM_OFF trim_off
 #include "synth.c"
 
 static int fails;
@@ -627,6 +629,8 @@ static void test_21_2_composer_kits_keep_ids_and_render_bit_identical(void)
     static const struct { const char *name; uint32_t crc; } V4[3] = {
         {"STD KIT", 0x889EF25Eu}, {"TIGHT KIT", 0x4DA0AA79u}, {"BOOM KIT", 0x0BDDD56Bu}};
     uint32_t k;
+    trim_off = 1;                               /* (US-86: the kits' level trims off: the engine's render as recorded; the
+                                                 * trim is a gain after it, sweet_test 86.4 shows only that changed) */
     synth_init();
     for (k = 0; k < 3; k++) {
         uint32_t crc;
@@ -634,6 +638,7 @@ static void test_21_2_composer_kits_keep_ids_and_render_bit_identical(void)
         crc = kit_crc(k);
         CHECK(crc == V4[k].crc, "%s renders as before the SLOOP kits: %08X, then %08X", V4[k].name, crc, V4[k].crc);
     }
+    trim_off = 0;
     CHECK(sound_find("ANALOG", "SAW LEAD") == 3 && sound_find("NOISE", "RAIN") < 40, "the other sounds keep their ids");
     printf("21.2 STD / TIGHT / BOOM KIT: ids 0..2, renders bit-identical to before the SLOOP kits\n");
 }
@@ -1041,7 +1046,10 @@ static uint32_t us20_crc(const engine_t *e)
 #define GOLD_VOICE 0xC214EE94u
 static void test_20_1_sloop_engines_bit_for_bit(void)
 {
-    uint32_t p = us20_crc(&ENG_PHYS), d = us20_crc(&ENG_DIGITAL), v = us20_crc(&ENG_FORMANT);
+    uint32_t p, d, v;
+    trim_off = 1;                               /* (US-86: the level trims off: SLOOP's arithmetic as copied) */
+    p = us20_crc(&ENG_PHYS), d = us20_crc(&ENG_DIGITAL), v = us20_crc(&ENG_FORMANT);
+    trim_off = 0;
     printf("20.1 SLOOP's PHYS %08X DIGITAL %08X VOICE %08X\n", p, d, v);
     CHECK(p == GOLD_PHYS, "PHYS renders %08X, recorded %08X", p, GOLD_PHYS);
     CHECK(d == GOLD_DIGITAL, "DIGITAL renders %08X, recorded %08X", d, GOLD_DIGITAL);

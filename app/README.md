@@ -118,7 +118,8 @@ python3 -m http.server -d site 8000 # then open http://127.0.0.1:8000/
 | LIBRARY | SELECT | moves through the pieces, newest first, one at a time |
 | | ALGORITHM | moves a page (four pieces) at a time, stopping at the first and the last |
 | | PLAY | opens the piece and plays it |
-| | SAVE | NEW SONG: a set-up screen for an empty piece. KNOB1 the channels (1 to 8, default 4: DRUMS, BASS, CHORDS, LEAD), KNOB4 picks one, PRESETS its role (its sound: the role's own, changed in PLAYER as in any piece), KNOB2 the tempo (40 to 240 BPM, default 120), KNOB3 the length (1 to 64 bars, default 8). PLAY makes it, saved at once as `NEW 1` (`NEW 2`… when the name is taken), and opens it in PLAYER: fill it with STEPS, REC or EDIT. HOME cancels: nothing is made. A full library says `LIBRARY FULL` and makes nothing. SELECT is the STYLE, round in a ring both ways (one left of POP is EMPTY, one right of EMPTY is POP): EMPTY (the above), or one of 18 styles to compose a song on the FM-1 (below): ALGORITHM then picks the key and mood (C MAJ … B MIN), PLAY composes it and GLO (SURPRISE) picks the style, key, mood and tempo too. SEQ: LOOP (the song plays round until stopped) or SONG (an intro, verses, choruses, a bridge and an outro with a build: it plays through once, rings out and stops), shown beside the length, kept with the style (US-76) |
+| | SAVE | NEW SONG: a set-up screen for an empty piece. KNOB1 the channels (1 to 8, default 4: DRUMS, BASS, CHORDS, LEAD), KNOB4 picks one, PRESETS its role (its sound: the role's own, changed in PLAYER as in any piece), KNOB2 the tempo (40 to 240 BPM, default 120), KNOB3 the length (1 to 64 bars, default 8). PLAY makes it, saved at once as `NEW 1` (`NEW 2`… when the name is taken), and opens it in PLAYER: fill it with STEPS, REC or EDIT. HOME cancels: nothing is made. A full library says `LIBRARY FULL` and makes nothing. SELECT is the STYLE, round in a ring both ways (one left of POP is EMPTY, one right of EMPTY is POP): EMPTY (the above), or one of 18 styles to compose a song on the FM-1 (below): ALGORITHM then picks the key and mood (C MAJ … B MIN), PLAY composes it and GLO (SURPRISE) picks the style, key, mood and tempo too. SEQ: LOOP (the song plays round until stopped), SONG (an intro, verses, choruses, a bridge and an outro with a build: it plays through once, rings out and stops) or EVOLVE (the song plays forever and grows from itself: see EVOLVE below), shown beside the length, kept with the style (US-76, US-87) |
+| | SAVE, then REC (a style picked) | YOUR IDEA (US-82): a bar of clicks at the tempo shown (`PLAY YOUR IDEA  4 3 2 1`, the beat large), then play up to 2 bars on the note keys (or a keyboard on MIDI IN), heard on the style's lead sound, the notes appearing as dots (`BAR 1`, `BAR 2` large, the chip red). It stops after 2 bars, or sooner at REC (or any button). Then `YOUR IDEA` with `7 NOTES · A MINOR` large: the key you played in is set as ALGORITHM's (turn ALGORITHM to change it). PLAY, GLO (SURPRISE) and, in PLAYER, ENV (AGAIN) compose songs whose melody starts each verse and chorus with your idea, then varies and answers it; the other parts are composed as without it. In PLAYER, GLO's new take of the melody states it again with new answers; a MORPH keeps it. REC again: play it again (no notes: nothing changes, `NO NOTES: REC TO TRY AGAIN`). Hold REC 1 s, or turn to EMPTY: `IDEA CLEARED`. The idea lasts until then or a power cycle (a saved song keeps its notes). NEW SONG's footer says what PLAY, REC and GLO do (`PLAY · REC YOUR IDEA · GLO SURPRISE`; with an idea `GLO SURPRISE · WITH YOUR IDEA`, and `YOUR IDEA  HOLD REC CLEARS` above the knobs) |
 | | ARP | adds the selected piece to the **setlist** (up to 16; the same piece may come more than once): `SET 3: name` |
 | | SEQ | plays the setlist: each piece takes over at the end of the one before, with no gap (`SET 2/3 name`); the last plays once, then `SET DONE`. STOP, HOME or a piece pushed meanwhile ends it; SEQ again starts from the top. Kept across power-off; a piece deleted from the library leaves the set |
 | | GLO | clears the setlist (`SET CLEARED`) |
@@ -136,6 +137,13 @@ python3 -m http.server -d site 8000 # then open http://127.0.0.1:8000/
 | | keys F#4 to G5 (a piece with sections) | launch section 1 to 14: it starts at the next bar line (or where the playing section ends); stopped, it plays from that section; the playhead shows the section and the bar:beat in it (`VERSE1 3:2`), the strip under the channels lists them (playing amber, next white) |
 | | OCT+ / OCT- (more than 14 sections) | the keys launch sections 15 to 24 / 1 to 14 |
 | | SEQ | section loop on / off: the playing section repeats |
+| | hold SEQ (0.6 s) | **EVOLVE** on / off (US-87) for the playing piece: it grows from itself, one change at a time (`EVOLVE ON`; off: `EVOLVE OFF: THE SONG AS IT WAS`). The chip says `EVOLVE`, `EVOLVING GROW` shows where the position was, each change is said in the footer |
+| | KNOB4 (EVOLVE on) | the personality: AUTO, GROW, DREAM, REMIX, JAZZ, CINEMA, MINIMAL (the knob bar shows `EVOLVE`; the glide stays as it was) |
+| | hold F#3 (black key, KEYS off) | **FILL** (US-83): the drums play a roll (snare, then toms, getting busier) for as long as you hold it; let go: a crash on the next bar's first beat. `FILL` shows large. A piece without a DRUMS part: `NO DRUMS`, nothing changes |
+| | hold G#3 | **BREAK**: only the drums (kick and hats) and the bass play, darker; let go: everything comes back on the next bar, your mutes as they were. `BREAK` shows large |
+| | hold A#3 | **BUILD**: a snare roll that speeds up bar by bar (quarters, eighths, sixteenths, thirty-seconds), the kick drops out, the sound opens up; `BUILD 2/4` shows large. Let go: the **DROP** on the next bar: everything back with a crash and a bar of extra punch (`DROP!`) |
+| | C#4 / D#4 | **KEY** down / up one semitone (−6 to +6), from the next bar; the drums never move. `KEY +2  D MAJ` shows large for a second (a song composed here names its key; any other piece: `KEY +2`) |
+| | (the black keys) | live only: nothing is written to the piece (SAVE keeps it as it was), STOP puts everything back (key 0). The footer reminds you on a playing piece: `BLACK KEYS: FILL BREAK BUILD  KEY - +`. With KEYS on they are KEYS' keys, as before |
 | | ARP | KEYS on / off: the 27 note keys play the selected channel's sound over the piece (instead of muting and launching), in the piece's key: text2midi's (from the brief, carried in the piece), else guessed from its notes. The white keys walk the scale, C4 = the root; the black keys are silent. The footer says it: `KEYS D DOR` |
 | | OCT- / OCT+ (KEYS on) | the keys an octave down / up, 3 at most |
 | | ENV (KEYS on) | auto-chords: off, TRIAD, 7TH, 9TH, SUS4, POWER (SLOOP's): a white key plays its degree's chord, up to 4 notes, voiced nearest the last one; the black keys, held before the white key, change it (SLOOP's CHORD+): F# minor / major third, G# + 7th, A# sus4, C# + 9th, D# inverted |
@@ -147,7 +155,7 @@ python3 -m http.server -d site 8000 # then open http://127.0.0.1:8000/
 | any but LIBRARY | MIDI IN (USB or the jack) | notes play as sent (no scale): MIDI channel 1 to 8 on channel 1 to 8 in its sound (a channel the piece does not have: the selected one), other MIDI channels on the selected one. Live notes (keys and MIDI) take at most 4 of the 16 voices; while one sounds the piece keeps to 12 and never cuts it. A note-off lost to a full MIDI buffer ends every MIDI note (as SLOOP 2.8.3); leaving the piece ends them too |
 | | SAVE | keeps the sounds, mutes and tempo for this piece (when stopped; while playing it saves at the stop) |
 | | HOME | stops and goes back to the library |
-| | EDIT | opens the selected channel in EDIT |
+| | EDIT | opens the selected channel in EDIT, at the octave that shows its notes (US-83: the drums' kick, snare and hats at once) |
 | | FX | opens the selected channel's effects |
 | | LFO | opens STEPS, from the playing section's start |
 | | REC | records live play into the selected channel: a bar of clicks first (playing: the next whole bar, or this one from its line; stopped: one bar at the tempo, then it plays from the start), the footer counting `REC IN 4` .. `REC IN 1`, then `RECORDING 1/16 OVERDUB` and a red REC by the playhead. Each note played on that channel (the keys with KEYS on, or MIDI IN that plays on it) goes into the piece where you heard it: SLOOP's latency compensation takes the key-to-ear delay (512 samples) back, then the grid snaps it (or not). It keeps its velocity and the length you held it. REC again, PLAY (stop), or leaving the PLAYER ends the pass (`REC OFF: 4 NOTES`). Recording past the end wraps with the loop. A full piece (32 KB) or a pass of more than 640 changes stops it, keeps what fits and says so (`PIECE FULL: 7 NOTES KEPT`). A pass is one undo (FX in EDIT or STEPS; only the last pass is kept). SAVE keeps it, as an edit |
@@ -232,8 +240,13 @@ energy arc over its sections (`firmware/src/song.c`): a sparse intro (no melody,
 without the counter-melody, choruses a little louder with a short drum fill into each (and a crash, when the kit has
 one), a half-time bridge with the bass held, and an outro that fades and lets its last chord ring to the end. It
 plays through once (the chip says `SONG`), the last notes ring out, and it stops; GLO's new take of a part gets the
-same arc and comes in at once (a song never comes round to bar 1), ENV makes another SONG. Longer lengths (24 bars and
-up) give each section room to breathe. Want the whole song to change while it plays? Hold SEL and twist: KNOB1 is
+same arc and comes in at once (a song never comes round to bar 1), ENV makes another SONG. A POP, ROCK, CINEMA,
+RNB, SYNTHWV or CHIP SONG lifts its last chorus a semitone, the classic pop key change (US-83; the loop and groove
+styles stay in their key). Longer lengths (24 bars and
+up) give each section room to breathe. Have a tune in your head? On NEW SONG press REC, wait for the four clicks and
+play it on the keys (up to 2 bars): the FM-1 finds its key, then PLAY builds the song on it, the melody opening each
+verse and chorus with your notes, transposed into the song's key and range, and answering them; hold REC to clear it.
+Want the whole song to change while it plays? Hold SEL and twist: KNOB1 is
 DENSITY (busier drums and chords, a quicker arp, more melody notes, or sparser), KNOB2 CHORDS (a new chord
 progression in the same key, the drums untouched), PRESETS GROOVE (a new bass line and melody). The setting shows
 large (`DENSITY 5/5`); once you stop turning, the FM-1 composes the song again with it and switches when the song
@@ -300,6 +313,29 @@ Every channel has SLOOP's effects: sends to a shared reverb (SLOOP's feedback de
 the tempo (1/8 note) and a chorus, plus a low-pass FILTER with RESO and DRIVE (SLOOP's DIST). After them, SLOOP's
 look-ahead limiter keeps a loud mix clean. Each role starts with fitting effects (a pad wet, the bass and drums dry);
 the code is SLOOP's own, copied (`firmware/SLOOP-PROVENANCE.md`).
+
+## EVOLVE
+
+Press SEQ on NEW SONG until the ring says `EVOLVE` (LOOP, SONG, EVOLVE), or hold SEQ for a moment on any piece
+playing in PLAYER. The song then never ends and never plays the same way twice, but it stays itself: the song you
+composed is the only seed. Every few bars, always at the start of a phrase, one thing changes: the melody is turned
+upside down, played backwards, stretched, chopped or ornamented; the bass or the counter-melody echoes it; the chords
+grow a 7th or a 9th, open to a sus chord or borrow a chord; the drums go half-time, double their hats, follow the
+melody or fill each phrase; a part steps out and comes back; one part moves to a related sound (`UPRIGHT TAKES THE
+BASS`), matched in loudness, from the style's own palettes (a LOFI song never turns into a chiptune). Every few changes
+a new chapter begins (`CHAPTER 2: DREAMY`) and the sounds drift toward its palette. The melody comes home to your theme
+regularly, and a key lift always returns. Each change is said in the footer as it happens.
+
+KNOB4 picks how it grows: GROW (builds up), DREAM (slower, softer, stretched), REMIX (twice as often, chopped, the
+drums in and out, with a build and a drop), JAZZ (extended chords, ornaments, syncopation), CINEMA (big sound changes,
+strings and brass), MINIMAL (rarely, phasing parts), or AUTO (the default: it moves through them, a new one every two
+chapters). STOP gives you the song back exactly as it was: nothing is written to the library while it evolves (a very
+long piece, over 12 KB, or one interrupted by a new take, keeps what it grew into as a new unsaved piece).
+
+To be clear about what this is: EVOLVE is rule-based musical development (classic composing techniques: sequence,
+inversion, retrograde, augmentation, call and response, reharmonisation, re-orchestration), chosen by a deterministic
+walker seeded from your song's notes. There is no AI and no machine learning in the FM-1; the same song evolves the
+same way every time. Code: `firmware/src/evolve.c`.
 
 ## fm1c
 
@@ -395,15 +431,17 @@ Felucca's / SLOOP's installer, needs the `mido` and `python-rtmidi` from Quick s
 (Web MIDI) for [The Firmware Hub](https://thefirmwarehub.com).
 
 **The package.** CI builds `composer.fwsc` on every push to main (GitHub Actions, artifact `composer-fwsc`):
-`gh run download -n composer-fwsc -D build`. It answers the updater as `FM-1_9500` (the base in `app/IDENTITY`
+`gh run download -n composer-fwsc -D build`. It answers the updater as `FM-1_9266700` (the base in `app/IDENTITY`
 plus `00`) and calls itself version 0.0, a development build. A tag `vX.Y` makes a GitHub release with
-`composer.fwsc` (identity: the base plus `XY`), but none has been made and there is no Hub listing yet, so the Hub
-cannot install COMPOSER for you.
+`composer.fwsc` (identity: the base plus `XY`; `v1.0.0-rc1`: `FM-1_9266710`), built and signed by The Firmware Hub's
+shared workflow (`.github/workflows/release.yml`, US-86), but none has been made and there is no Hub listing yet, so
+the Hub cannot install COMPOSER for you. The first release's notes: `../docs/RELEASE-1.0.0-rc1.md`.
 
-**The identity (for the release).** It lives in one place: the last line of `app/IDENTITY` (today `FM-1_95`).
-Before a release, check the full identity (that base plus the two version digits) with The Firmware Hub's "Is my
-identity free?", change only that line, and confirm with `python3 tools/build.py --release X.Y --print-identity`.
-Then push a tag `vX.Y` on a green commit: CI builds that release and publishes it (RELEASE.md).
+**The identity (for the release).** It lives in one place: the last line of `app/IDENTITY` (today `FM-1_92667`:
+9, then 2667, "COMP" on a phone's keys). US-86 checked every identity it makes (dev and every release X.Y) against The
+Firmware Hub's catalogue of 2026-12-02 (`tools/tests/fixtures/hub_ids.json`, `test_hub.py` test_86_1): no listed
+firmware answers as one of them. Confirm with `python3 tools/build.py --release X.Y --print-identity`, then push a tag
+`vX.Y` on a green commit: CI builds that release and publishes it (RELEASE.md).
 
 **Before you install.** Save your work from the firmware you are on, with that firmware's own backup. COMPOSER keeps
 its library in flash 0x97000-0xDFFFF, where Felucca, SLOOP and the firmwares built on them keep their projects:
@@ -417,7 +455,7 @@ COMPOSER does not read their data (it starts with an empty LIBRARY), and its fir
 ```
 
 The installer asks the running firmware to start the package's update loader, feeds the loader the package, then
-waits for the restart and checks that the package's identity (`FM-1_9500`) answers. If the install is cut off, the FM-1 stays in update mode:
+waits for the restart and checks that the package's identity (`FM-1_9266700`) answers. If the install is cut off, the FM-1 stays in update mode:
 run the same command again and it finishes.
 
 **First checks, in this order.**
@@ -451,7 +489,7 @@ none tried with COMPOSER on hardware):
 - If the running COMPOSER is not found by them: the OCT- rescue, then install from the rescue (the Hub: "Stuck
   FM-1: hold OCT- while switching it on, then install again").
 
-COMPOSER answers the updater's identity query while running (`FM-1_9500`, tested in fm1-emu) and starts an update
+COMPOSER answers the updater's identity query while running (`FM-1_9266700`, tested in fm1-emu) and starts an update
 with the same code as Felucca's (`ota.c`); the update itself has never been run.
 
 ## Credits and licence

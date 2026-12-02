@@ -1012,6 +1012,7 @@ static void sing(singer_t *g, int32_t start, int32_t dur, int32_t pitch, int32_t
     nl_push(g->l, start, dur, pitch, vel);
     g->last = pitch;
 }
+static void phrase_rest(singer_t *g, const sec_t *s, int32_t at, int32_t cadence, int32_t end, int lastp, rng_t *r);
 static void phrase(singer_t *g, const sec_t *s, int32_t start, int32_t end, const cellm_t *idea, int lastp, rng_t *r)
 {
     int32_t cadence = g_max(end - 2 * G_BEAT, start), at = start, opening = sys_pitch(idea->deg[0]), first = 0;
@@ -1033,6 +1034,11 @@ static void phrase(singer_t *g, const sec_t *s, int32_t start, int32_t end, cons
         sing(g, at, dur, pitch, st ? 98 : 84);
         at += dur;
     }
+    phrase_rest(g, s, at, cadence, end, lastp, r);
+}
+/* the phrase from at on: the composer's own notes to the cadence, then its note (melody.rs) */
+static void phrase_rest(singer_t *g, const sec_t *s, int32_t at, int32_t cadence, int32_t end, int lastp, rng_t *r)
+{
     while (at < cadence) {
         uint32_t pick = rng_below(r, 1000);     /* duration (busy 0.5: an eighth below 450, a half above 875) */
         uint32_t e8 = (uint32_t)(450 + 100 * P.energy), h2 = (uint32_t)(875 + 50 * P.energy);   /* (US-77: busier, sparser) */
@@ -1045,6 +1051,94 @@ static void phrase(singer_t *g, const sec_t *s, int32_t start, int32_t end, cons
     }
     sing(g, cadence, g_min(G_BEAT, end - cadence), chord_tone(g, cadence, g->last, r, lastp), 98);
 }
+/* (US-82, decision 109) the player's idea (gen_opts_t.idea), stated by one track: the lead, else the first melodic part */
+static const gen_idea_t *g_idea;                /* 0: none, text2midi's own */
+static uint32_t g_idea_ti = GEN_MAX_PARTS;      /* the track stating it */
+static const uint8_t G_ISCALE[2][7] = {{0, 2, 4, 5, 7, 9, 11}, {0, 2, 3, 5, 7, 8, 10}};
+static int16_t g_uc[GEN_IDEA_MAX];              /* its notes in the song: cents, in the track's range */
+static uint32_t idea_track(void)
+{
+    static const uint8_t PREF[7] = {ROLE_LEAD, ROLE_COUNTER, ROLE_OTHER, ROLE_ARP, ROLE_CHORDS, ROLE_PAD, ROLE_DRONE};
+    uint32_t k, ti;
+    for (k = 0; k < 7u; k++) for (ti = 0; ti < P.ntr; ti++) if (P.tr[ti].role == PREF[k]) return ti;
+    return GEN_MAX_PARTS;
+}
+static int idea_section(const sec_t *s) { return !g_has(frm(s)->id, "bridge") && !g_has(frm(s)->id, "break"); }
+/* its notes as the song's: degree for degree from the key it was played in to the song's key and mode (a note off
+ * that scale as far above the degree below it), then whole octaves so its middle sits mid-range, a note still
+ * outside the range (low .. top) folded in */
+static void idea_place(const trk_t *t, int32_t top)
+{
+    const gen_idea_t *d = g_idea;
+    int32_t lo = 0x7FFFFFFF, hi = -0x7FFFFFFF, sh, c;
+    uint32_t i, k;
+    for (i = 0; i < d->n; i++) {
+        int32_t rel = (int32_t)d->v[i].pitch - (int32_t)d->key, pc = g_mod(rel, 12);
+        for (k = 6; G_ISCALE[d->mood][k] > pc; k--) {}
+        c = g_div(rel, 12) * G_OCT + (T2M_SYS[P.sys].steps[k] + pc - G_ISCALE[d->mood][k]) * 100;
+        g_uc[i] = (int16_t)c;
+        lo = g_min(lo, c);
+        hi = g_max(hi, c);
+    }
+    sh = g_div(center(t) - (lo + hi) / 2 + G_OCT / 2, G_OCT) * G_OCT;
+    for (i = 0; i < d->n; i++) {
+        c = g_uc[i] + sh;
+        while (c > top && c - G_OCT >= t->low) c -= G_OCT;
+        while (c < t->low && c + G_OCT <= top) c += G_OCT;
+        g_uc[i] = (int16_t)c;
+    }
+}
+/* a note of the idea on a strong beat (1, 3) that clashes with the chord (not one of its tones and a semitone from one,
+ * or off the scale): the nearest chord tone in the range (a tie: the lower) */
+static int32_t idea_fit(const singer_t *g, const sec_t *s, int32_t at, int32_t c)
+{
+    int32_t cls[6], best = c, bd = -1;
+    uint32_t n, i;
+    int clash = g_abs(sys_pitch(nearest_degree(c)) - c) != 0;
+    trk_t w = g->w;
+    if (!strong_at(s, at)) return c;
+    n = classes_at(g->si, at, cls);
+    for (i = 0; i < n; i++) {
+        int32_t ap = g_mod(c - cls[i], G_OCT);
+        if (ap == 0) return c;
+        if (ap == 100 || ap == G_OCT - 100) clash = 1;
+    }
+    if (!clash) return c;
+    w.high = g->top;
+    for (i = 0; i < n; i++) {
+        int32_t p;
+        if (place(&w, cls[i], c, &p) && (bd < 0 || g_abs(p - c) < bd || (g_abs(p - c) == bd && p < best))) { best = p; bd = g_abs(p - c); }
+    }
+    return best;
+}
+/* a phrase on the idea: op 0 stated as played, 1 a scale step up, 2 a syncopated take (every other note a 16th
+ * later), 3 its first half answered by the composer; from: the idea's step it starts at (a section shorter than the
+ * idea states the next bar of it each time). Then the composer's own notes and cadence when there is room */
+static void idea_phrase(singer_t *g, const sec_t *s, int32_t start, int32_t end, uint32_t op, uint32_t from, int lastp, rng_t *r)
+{
+    const gen_idea_t *d = g_idea;
+    const int32_t q = G_BEAT / 4;
+    int32_t cadence = g_max(end - 2 * G_BEAT, start), at = start;
+    uint32_t i, n = op == 3u ? (d->n + 1u) / 2u : d->n;
+    for (i = 0; i < n; i++) {
+        int32_t on, len = d->v[i].len * q, c = g_uc[i];
+        if (d->v[i].step < from) continue;
+        on = start + (int32_t)(d->v[i].step - from) * q;
+        if (op == 2u && (i & 1u) && len > q && (i + 1u >= d->n || d->v[i + 1u].step > d->v[i].step + 1u)) { on += q; len -= q; }
+        if (on >= end) break;
+        if (op == 1u) {
+            int32_t dg = nearest_degree(c);
+            c += sys_pitch(dg + 1) - sys_pitch(dg);
+            if (c > g->top && c - G_OCT >= g->w.low) c -= G_OCT;
+        }
+        len = g_min(len, end - on);
+        c = idea_fit(g, s, on, c);
+        sing(g, on, len, c, strong_at(s, on) ? 96 : 84);
+        at = g_max(at, on + len);
+    }
+    if (at <= cadence) phrase_rest(g, s, at, cadence, end, lastp, r);
+}
+
 static void develop(const cellm_t *c, uint32_t op, cellm_t *o)
 {
     uint32_t i;
@@ -1066,6 +1160,8 @@ static void lead(uint32_t ti, uint32_t si, nl_t *out)
     rng_t r;
     int32_t start = s->start, len = (s->bars >= 4 && s->bars % 4 == 0 ? 4 : 2) * G_BAR, middle;
     uint32_t idx = 0, i;
+    int user = g_idea && ti == g_idea_ti && idea_section(s);   /* (US-82) the player's idea */
+    uint32_t from = 0;
     rng_init(&r, P.seed, t->id, "", frm(s)->id);
     motif(ti, &idea);
     g.w = *t;
@@ -1075,10 +1171,19 @@ static void lead(uint32_t ti, uint32_t si, nl_t *out)
     g.si = si;
     g.l = out;
     g.npeak = 0;
+    if (user) {
+        uint32_t bars = g_idea->v[g_idea->n - 1u].step >= GEN_IDEA_STEPS / 2u ? 2u : 1u, k, before = 0;
+        idea_place(t, t->high);
+        for (k = 0; k < si; k++) before += (P.sec[k].active >> ti & 1u) && idea_section(&P.sec[k]);
+        if ((uint32_t)(s->end - s->start) < bars * G_BAR) from = before % bars * (GEN_IDEA_STEPS / 2u);
+    }
     while (start < s->end) {
         int32_t end = g_min(start + len, s->end);
-        develop(&idea, idx % 4, &dev);
-        phrase(&g, s, start, end, &dev, end >= s->end, &r);
+        if (user) idea_phrase(&g, s, start, end, idx ? rng_below(&r, 4) : 0u, idx ? 0u : from, end >= s->end, &r);
+        else {
+            develop(&idea, idx % 4, &dev);
+            phrase(&g, s, start, end, &dev, end >= s->end, &r);
+        }
         start = end;
         idx++;
     }
@@ -1273,6 +1378,7 @@ static int write_cell(uint32_t ti, uint32_t si, nl_t *l, uint8_t *scratch_end)
 {
     const trk_t *t = &P.tr[ti];
     uint32_t j;
+    if (ti == g_idea_ti && t->role != ROLE_LEAD) { lead(ti, si, l); return l->err ? GEN_EFULL : 0; }   /* (US-82) */
     switch (t->role) {
     case ROLE_DRUMS: case ROLE_PERC: drums(ti, si, l); break;
     case ROLE_BASS: {                           /* the first drum part's kicks in this section */
@@ -1314,15 +1420,15 @@ static int write_cell(uint32_t ti, uint32_t si, nl_t *l, uint8_t *scratch_end)
     return l->err ? GEN_EFULL : 0;
 }
 
-static int compose(uint8_t *scratch, uint8_t *scratch_end)
+/* the tracks in mask, each into the score after what is there (its sections one after another) */
+static int compose_tracks(uint32_t mask, uint8_t *scratch, uint8_t *scratch_end)
 {
-    static const uint8_t ORDER[10] = {ROLE_DRUMS, ROLE_PERC, ROLE_BASS, ROLE_CHORDS, ROLE_PAD, ROLE_DRONE, ROLE_LEAD,
-                                      ROLE_COUNTER, ROLE_ARP, ROLE_FX};
+    static const uint8_t ORDER[11] = {ROLE_DRUMS, ROLE_PERC, ROLE_BASS, ROLE_CHORDS, ROLE_PAD, ROLE_DRONE, ROLE_LEAD,
+                                      ROLE_COUNTER, ROLE_ARP, ROLE_FX, ROLE_OTHER};
     uint32_t o, ti, si, i;
-    A_n = 0;
-    for (o = 0; o < 10; o++)
+    for (o = 0; o < (g_idea ? 11u : 10u); o++)  /* (US-82: OTHER only when it states an idea) */
         for (ti = 0; ti < P.ntr; ti++) {
-            if (P.tr[ti].role != ORDER[o]) continue;
+            if (P.tr[ti].role != ORDER[o] || !(mask >> ti & 1u)) continue;
             for (si = 0; si < P.nsec; si++) {
                 nl_t l;
                 int e;
@@ -1344,6 +1450,7 @@ static int compose(uint8_t *scratch, uint8_t *scratch_end)
         }
     return 0;
 }
+static int compose(uint8_t *scratch, uint8_t *scratch_end) { A_n = 0; return compose_tracks(0xFFu, scratch, scratch_end); }
 
 /* -------------------------------------------------------------------------------------- critic.rs polish */
 static int pitched(uint32_t role) { return !(role == ROLE_DRUMS || role == ROLE_PERC || role == ROLE_FX); }
@@ -1405,13 +1512,14 @@ static int lead_doubled(uint32_t si, const gn_t *l)   /* some other pitched part
     }
     return 0;
 }
+static uint32_t g_pmask = 0xFFu;               /* (US-82) the tracks polish looks at and moves */
 static void polish(uint8_t *flags, uint32_t flen)
 {
     uint32_t pass, ti, si, i;
     for (pass = 0; pass < 3; pass++) {
         uint32_t out = 0, good = 0, total = 0, leads = 0, dbl = 0;
         int need_out, need_agree, need_reg;
-        for (ti = 0; ti < P.ntr; ti++)
+        for (ti = 0; ti < P.ntr; ti++) if (g_pmask >> ti & 1u)
             for (si = 0; si < P.nsec; si++) {
                 const cell_t *c = &P.cell[ti][si];
                 const trk_t *t = &P.tr[ti];
@@ -1432,7 +1540,7 @@ static void polish(uint8_t *flags, uint32_t flen)
         need_reg = leads && 20u * dbl > 3u * leads;           /* doubled / leads > 0.15 */
         if (!need_out && !need_agree && !need_reg) return;
         if (need_reg)                           /* doublings, before anything moves */
-            for (ti = 0; ti < P.ntr; ti++)
+            for (ti = 0; ti < P.ntr; ti++) if (g_pmask >> ti & 1u)
                 for (si = 0; si < P.nsec; si++) {
                     const cell_t *c = &P.cell[ti][si];
                     for (i = 0; i < c->n && c->off + i < 8u * flen; i++) {
@@ -1443,7 +1551,7 @@ static void polish(uint8_t *flags, uint32_t flen)
                         flags[k / 8] = (uint8_t)(d ? flags[k / 8] | 1u << (k % 8) : flags[k / 8] & ~(1u << (k % 8)));
                     }
                 }
-        for (ti = 0; ti < P.ntr; ti++)          /* the moves, each from the note's own pitch */
+        for (ti = 0; ti < P.ntr; ti++) if (g_pmask >> ti & 1u)          /* the moves, each from the note's own pitch */
             for (si = 0; si < P.nsec; si++) {
                 const cell_t *c = &P.cell[ti][si];
                 const trk_t *t = &P.tr[ti];
@@ -1461,12 +1569,15 @@ static void polish(uint8_t *flags, uint32_t flen)
                         if (sp) { int32_t tone = nearest_in(sp, n.cents); if (g_abs(tone - n.cents) <= g_abs(sc - n.cents)) to = tone; }
                         moved = 1;
                     }
-                    if (t->role == ROLE_LEAD && is_strong(n.start) && sp && !near_class(n.cents, sp)) { to = nearest_in(sp, n.cents); moved = 1; }
+                    if (t->role == ROLE_LEAD && g_pmask == 0xFFu && is_strong(n.start) && sp && !near_class(n.cents, sp)) {
+                        to = nearest_in(sp, n.cents);   /* (US-82: not over an idea: idea_fit placed its strong beats) */
+                        moved = 1;
+                    }
                     if (moved) { n.cents = (int16_t)fit_range(to, t); a_put(ti, si, c->off + i, &n); }
                 }
             }
         if (need_reg)                           /* a part sounding the lead's own pitch steps out of the way */
-            for (ti = 0; ti < P.ntr; ti++)
+            for (ti = 0; ti < P.ntr; ti++) if (g_pmask >> ti & 1u)
                 for (si = 0; si < P.nsec; si++) {
                     const cell_t *c = &P.cell[ti][si];
                     const trk_t *t = &P.tr[ti];
@@ -1480,7 +1591,7 @@ static void polish(uint8_t *flags, uint32_t flen)
                         a_put(ti, si, k, &n);
                     }
                 }
-        for (ti = 0; ti < P.ntr; ti++)          /* trim_overlaps (no note crosses a section's end) */
+        for (ti = 0; ti < P.ntr; ti++) if (g_pmask >> ti & 1u)          /* trim_overlaps (no note crosses a section's end) */
             for (si = 0; si < P.nsec; si++) {
                 cell_t *c = &P.cell[ti][si];
                 uint32_t k, w = 0;
@@ -1762,6 +1873,31 @@ static int write_piece(const char *name, uint8_t *buf, uint32_t limit, uint8_t *
 }
 
 /* --------------------------------------------------------------------------------------------------- gen.h */
+/* (US-82) gen.h */
+uint32_t gen_idea_key(const gen_idea_t *d, const uint8_t *extra, uint32_t km)
+{
+    int32_t h[12] = {0}, best = 0;
+    uint32_t i, k, pc, last = 0, lastp = 0, laststep = 0, out = km;
+    if (!d || !d->n || d->n > GEN_IDEA_MAX) return km;
+    for (i = 0; i < d->n; i++) {
+        h[d->v[i].pitch % 12u] += 2 + (d->v[i].len < 8u ? d->v[i].len : 8) / 2;
+        if (!i || d->v[i].step > laststep || (d->v[i].step == laststep && d->v[i].pitch < lastp)) { laststep = d->v[i].step; lastp = d->v[i].pitch; }
+    }
+    for (pc = 0; extra && pc < 12u; pc++) h[pc] += extra[pc];
+    last = lastp % 12u;
+    for (k = 0; k < 24u; k++) {                 /* key * 2 + mood: C MAJ, C MIN .. B MIN */
+        uint32_t tonic = k / 2u, mood = k & 1u;
+        int32_t s = 2 * h[tonic] + h[(tonic + 7u) % 12u] + (last == tonic ? 6 : 0);
+        for (pc = 0; pc < 12u; pc++) {
+            uint32_t rel = (pc + 12u - tonic) % 12u, j, in = 0;
+            for (j = 0; j < 7u; j++) in |= G_ISCALE[mood][j] == rel;
+            s += in ? 2 * h[pc] : mood && rel == 11u ? 0 : -3 * h[pc];   /* (minor: its leading note neither) */
+        }
+        if (!k || s > best || (s == best && k == km)) { best = s; out = k; }
+    }
+    return out;
+}
+
 uint32_t gen_nstyles(void) { return T2M_NSTYLE; }
 const char *gen_style_name(uint32_t s) { return s < T2M_NSTYLE ? T2M_STYLE[s].name : 0; }
 uint32_t gen_style_tempo(uint32_t s) { return s < T2M_NSTYLE ? T2M_STYLE[s].tdef : 120u; }
@@ -1832,6 +1968,8 @@ static int gen_once(const gen_opts_t *o, uint32_t seed, uint8_t *buf, uint32_t c
     g_nsalt = 0;
     g_cut = 0;
     resolve(o, bars);
+    g_idea = o->idea && o->idea->n ? o->idea : 0;   /* (US-82) */
+    g_idea_ti = g_idea ? idea_track() : GEN_MAX_PARTS;
     if (groove) {                               /* (US-77) MORPH's GROOVE: a new bass line and lead */
         uint32_t ti;
         for (ti = 0; ti < P.ntr; ti++) if (P.tr[ti].role == ROLE_BASS || P.tr[ti].role == ROLE_LEAD) g_salt_ids[g_nsalt++] = P.tr[ti].id;
@@ -1850,10 +1988,30 @@ static int gen_once(const gen_opts_t *o, uint32_t seed, uint8_t *buf, uint32_t c
     S = (span_t *)(void *)base;
     scratch = base + G_MAXSPAN * sizeof(span_t);
     if ((e = timeline(o->mood)) != 0) return e;
-    if ((e = compose(scratch, end)) != 0) return e;
-    if ((uint32_t)(end - scratch) < A_n / 8u + 1u) return GEN_ESPACE;
-    __builtin_memset(scratch, 0, A_n / 8u + 1u);
-    polish(scratch, A_n / 8u + 1u);
+    {                                           /* (US-82) the song as without the idea first, so every part that does
+                                                 * not follow the lead is note for note that song's; then the idea's
+                                                 * track and the counters (they answer the lead) again, polished alone */
+        const gen_idea_t *gi = g_idea;
+        uint32_t iti = g_idea_ti, mask = 0, ti;
+        g_idea = 0;
+        g_idea_ti = GEN_MAX_PARTS;
+        if ((e = compose(scratch, end)) != 0) return e;
+        if ((uint32_t)(end - scratch) < A_n / 8u + 1u) return GEN_ESPACE;
+        __builtin_memset(scratch, 0, A_n / 8u + 1u);
+        polish(scratch, A_n / 8u + 1u);
+        g_idea = gi;
+        g_idea_ti = iti;
+        for (ti = 0; gi && ti < P.ntr; ti++) if (ti == iti || P.tr[ti].role == ROLE_COUNTER) mask |= 1u << ti;
+        if (g_only < GEN_MAX_PARTS) mask &= 1u << g_only;
+        if (mask) {
+            if ((e = compose_tracks(mask, scratch, end)) != 0) return e;
+            if ((uint32_t)(end - scratch) < A_n / 8u + 1u) return GEN_ESPACE;
+            __builtin_memset(scratch, 0, A_n / 8u + 1u);
+            g_pmask = mask;
+            polish(scratch, A_n / 8u + 1u);
+            g_pmask = 0xFFu;
+        }
+    }
     return write_piece(name, buf, cap < PIECE_MAX_BYTES ? cap : PIECE_MAX_BYTES, base, (uint32_t)(end - base));
 }
 
@@ -1866,6 +2024,14 @@ static int g_valid(const gen_opts_t *o)        /* the options' fields in range: 
     for (i = 0; i < o->parts; i++) if (o->role[i] >= ROLE_COUNT || o->art[i] >= GEN_NART) return GEN_EARG;
     if (o->prog > sizeof T2M_PROG / sizeof T2M_PROG[0]) return GEN_EARG;
     if (o->energy < -GEN_MAX_ENERGY || o->energy > GEN_MAX_ENERGY || o->flow > 1u) return GEN_EARG;
+    if (o->idea && o->idea->n) {                /* (US-82) */
+        const gen_idea_t *d = o->idea;
+        if (d->n > GEN_IDEA_MAX || d->key > 11u || d->mood > GEN_MIN) return GEN_EARG;
+        for (i = 0; i < d->n; i++)
+            if (d->v[i].step >= GEN_IDEA_STEPS || d->v[i].len < 1u || d->v[i].len > GEN_IDEA_STEPS || d->v[i].pitch > 127u ||
+                d->v[i].vel > 127u || (i && d->v[i].step < d->v[i - 1u].step))
+                return GEN_EARG;
+    }
     return 0;
 }
 

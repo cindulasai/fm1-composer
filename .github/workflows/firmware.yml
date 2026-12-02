@@ -3,6 +3,8 @@
 # main, after a green gate, and only once the repo is public (decision 42; private: the pages job is skipped).
 # A GitHub release only from a pushed tag vX.Y (US-62): the release job, after the same build and gate, checks the
 # tag, builds with --release X.Y and publishes composer.fwsc with its SHA-256. Ordinary pushes never release.
+# US-86: release.yml builds the same tag with the Hub's signed workflow (zvenson/fm1-build@v1) and publishes first; then
+# this job only writes the title and notes on that release (its composer.fwsc, attested, is never replaced).
 name: firmware
 on:
   push:
@@ -145,5 +147,14 @@ jobs:
             echo "Source at this release: https://github.com/$REPO/tree/$TAG"
           } > notes.md
           PRE=""; case "$VERSION" in 0.*|*-*) PRE="--prerelease";; esac
-          gh release create "$TAG" dist/composer.fwsc dist/composer.fwsc.sha256 --repo "$REPO" --verify-tag \
-              --title "COMPOSER $VERSION" --notes-file notes.md $PRE
+          if gh release download "$TAG" --repo "$REPO" -p composer.fwsc -D signed 2>/dev/null; then
+            # US-86: release.yml (the Hub's zvenson/fm1-build@v1) published the signed composer.fwsc first: it stays as
+            # it is (the Hub compares its SHA-256 with the attested one); only the title and the notes are written here
+            SIGNED=$(sha256sum signed/composer.fwsc | cut -d' ' -f1)
+            sed -i "s/^SHA-256 of composer.fwsc: .*/SHA-256 of composer.fwsc (built and signed by zvenson\/fm1-build@v1): \`$SIGNED\`/" notes.md
+            [ "$SIGNED" = "$SHA" ] && echo "This job's own build of the tag is byte for byte the same." >> notes.md
+            gh release edit "$TAG" --repo "$REPO" --title "COMPOSER $VERSION" --notes-file notes.md $PRE
+          else                  # (no signed release: this job's build, unsigned, as before US-86)
+            gh release create "$TAG" dist/composer.fwsc dist/composer.fwsc.sha256 --repo "$REPO" --verify-tag \
+                --title "COMPOSER $VERSION" --notes-file notes.md $PRE
+          fi

@@ -1,0 +1,3 @@
+COMMAND: sh prove mutants US-86
+MUTANTS: 0 tried, 0 killed, 0 survived (of 10 candidates in US-86, lines changed since db7bc90)
+EXIT_CODE: 0

@@ -364,6 +364,72 @@ def test_87_12_the_real_firmware_evolves_a_pop_song_six_minutes_never_silent_fla
     assert all(lcd[i:i + 3] == ref[i:i + 3] for i in box), "the chip (EVOLVE) and the last move said, as host mode"
 
 
+@emu_only
+def test_83_11_the_real_firmware_build_rises_then_drops_louder(tmp_path):
+    """US-83: on the CI-built firmware: SAVE, PLAY composes POP and plays; A#3 (BUILD) held ~2 bars, then let go: the
+    USB audio rises across the build (the snare roll speeding up, the FILTER opening), then the DROP's downbeat is
+    louder than the build's start; `DROP!` / `BUILD n/4` amber, large, where the position is"""
+    keys = "1600:SAVE,1650:SAVE^,1900:PLAY,1950:PLAY^,4000:A#3,8600:A#3^"
+    report, lcd, s = emu(tmp_path, 8000, keys=keys)               # (held: BUILD n/4 on screen)
+    amber = sum(1 for y in range(28, 56) for x in range(4, 236)
+                if tuple(lcd[(y * 240 + x) * 3:(y * 240 + x) * 3 + 3]) == (255 >> 3, 176 >> 2, 32 >> 3))
+    assert amber > 200, ("BUILD n/4, amber, large", amber)
+    report, lcd, s = emu(tmp_path, 12000, keys=keys, wav=True)
+    r, w = 44100, s[-12 * 44100 * 2:]                                # (12 s from about the boot)
+    early, late = rms(w, int(4.1 * r), int(5.0 * r)), rms(w, int(7.4 * r), int(8.5 * r))
+    drop = max(rms(w, int(t * r), int((t + 0.25) * r)) for t in [8.6 + 0.05 * k for k in range(50)])
+    assert late > 1.1 * early > 0 and drop > 1.1 * early, (early, late, drop)
+
+
+@emu_only
+def test_83_11_the_real_firmware_key_up_moves_the_bass_a_semitone(tmp_path):
+    """US-83: a bass-only piece pushed over USB, PLAY, D#4 (KEY +1): its A2 (110 Hz) sounds a semitone higher from
+    the next bar on the USB audio (autocorrelation, as host mode's test_perform)"""
+    from test_perform import BASS, f0
+    usb, t = usb_script([BASS])
+    keys = f"{t + 300}:PLAY,{t + 350}:PLAY^,{t + 2600}:D#4,{t + 2650}:D#4^"
+    report, lcd, s = emu(tmp_path, t + 7000, usb=usb, keys=keys, wav=True)
+    w = s[-int(6.5 * 44100) * 2:]                                    # (the last 6.5 s: from about the PLAY)
+    lo = [f0(w, a, a + 0.3) for a in (0.6, 1.0, 2.6)]
+    hi = [f0(w, a, a + 0.3) for a in (4.6, 5.0)]
+    assert all(100 < x < 120 for x in lo) and all(1.04 < x / lo[0] < 1.08 for x in hi), (lo, hi)
+
+
+@emu_only
+def test_83_11_the_real_firmware_edit_opens_at_the_drums_notes(tmp_path):
+    """US-83: SAVE, PLAY composes POP, PLAY stops, EDIT on its DRUMS (channel 1): the kick, snare, hats are on the
+    roll at once (OCT -2), no OCT press: the drums' colour fills cells"""
+    keys = "1600:SAVE,1650:SAVE^,1900:PLAY,1950:PLAY^,3500:PLAY,3550:PLAY^,3800:EDIT,3850:EDIT^"
+    report, lcd, s = emu(tmp_path, 4300, keys=keys)
+    red = sum(1 for y in range(26, 26 + 27 * 6) for x in range(24, 24 + 16 * 13)
+              if tuple(lcd[(y * 240 + x) * 3:(y * 240 + x) * 3 + 3]) == (255 >> 3, 93 >> 2, 115 >> 3))
+    assert red > 60, red
+
+
+@emu_only
+def test_82_13_the_real_firmware_rec_six_notes_play_the_lead_states_them_heard(tmp_path):
+    """US-82: on the CI-built firmware: LIBRARY REC (MIDI OUT on), SAVE (NEW SONG, POP 116), REC: a bar of clicks, then
+    C4 E4 G4 E4 D4 C4 on eighths on the note keys; after 2 bars PLAY composes on the idea: the lead's notes going out
+    on USB MIDI (part 3, channel 3) in the bar of its first one hold C E G E D C in order, and the song is heard"""
+    t, keys = 2000 + 2069 + 30, ["1600:REC", "1650:REC^", "1800:SAVE", "1850:SAVE^", "2000:REC", "2050:REC^"]
+    for i, n in enumerate(["C4", "E4", "G4", "E4", "D4", "C4"]):
+        keys += [f"{t + i * 259}:{n}", f"{t + i * 259 + 150}:{n}^"]
+    keys += ["8600:PLAY", "8650:PLAY^"]
+    report, lcd, s = emu(tmp_path, 13200, keys=",".join(keys), wav=True)
+    on = []
+    for m in re.finditer(r"\[\s*(\d+) ms\] usb in:\s+([0-9a-f ]+)", report):
+        b = bytes.fromhex(m[2].replace(" ", ""))
+        for k in range(0, len(b) - 3, 4):
+            if b[k] & 15 == 9 and b[k + 1] == 0x92 and b[k + 3]:
+                on.append((int(m[1]), b[k + 2]))
+    assert on, "no lead notes on USB MIDI"
+    bar = 60000 * 4 / 116
+    first = [p % 12 for ms, p in on if ms - on[0][0] < bar - 30]
+    it = iter(first)
+    assert all(w in it for w in [0, 4, 7, 4, 2, 0]), first
+    assert rms(s, len(s) // 2 - 22050) > 300, "the song, heard"
+
+
 def test_9_5_missing_emulator_or_firmware_is_a_visible_skip(tmp_path):
     sh = APP / "tests/emu_e2e.sh"
     r = subprocess.run(["sh", str(sh)], env={**os.environ, "FM1_LIVE": str(tmp_path / "none")}, capture_output=True, text=True)
@@ -482,3 +548,4 @@ from test_voices import test_30_7_strict_timing_densest_piece_4_mono_glide_chann
 from test_unison import test_60_4_strict_timing_densest_piece_every_channel_unison  # noqa: E402,F401  (run here by tests/emu_e2e.sh)
 from test_live_send import test_34_6_strict_timing_live_switch_on_the_densest_piece  # noqa: E402,F401  (run here by tests/emu_e2e.sh)
 from test_release import test_61_2_oct_minus_at_power_on_is_the_usb_rescue_answering_as_fm1_000  # noqa: E402,F401  (run here by tests/emu_e2e.sh)
+from test_hub import test_86_7_strict_timing_densest_piece_all_singing_or_all_grain  # noqa: E402,F401  (run here by tests/emu_e2e.sh)

@@ -7,7 +7,7 @@
   tools/build.py [--release X.Y] --print-identity      the identity only (no toolchain needed)
   tools/build.py --tag-version vX.Y                   a release tag's version (CI's release job), or a clear error
 
-The package identity comes from ONE place, app/IDENTITY (its one line: the base, e.g. FM-1_95), or --identity BASE.
+The package identity comes from ONE place, app/IDENTITY (its one line: the base, e.g. FM-1_92667), or --identity BASE.
 A release X.Y appends two digits, X then Y (base FM-1_90100, --release 0.3: FM-1_9010003); a dev build appends 00
 (so --release 0.0 is refused). Refused: a base that is not FM-1_ and digits, an identity longer than the package
 holds (fm1pkg_make.PRODUCT_MAX, 20 characters), or one of all zeros (FM-1_000 is the USB rescue's).
@@ -79,9 +79,9 @@ def identity_base(path=IDENTITY_FILE):
     try:
         lines = [ln.strip() for ln in path.read_text().splitlines() if ln.strip() and not ln.strip().startswith("#")]
     except OSError as e:
-        raise SystemExit(f"{path}: {e.strerror}; it holds the package identity's base (e.g. FM-1_95)")
+        raise SystemExit(f"{path}: {e.strerror}; it holds the package identity's base (e.g. FM-1_92667)")
     if len(lines) != 1:
-        raise SystemExit(f"{path}: needs exactly one line, the package identity's base (e.g. FM-1_95), found {len(lines)}")
+        raise SystemExit(f"{path}: needs exactly one line, the package identity's base (e.g. FM-1_92667), found {len(lines)}")
     return lines[0]
 
 

@@ -1,0 +1,28 @@
+# US-86 (SPEC decision 111): the release The Firmware Hub signs. On a pushed tag vX.Y, the Hub's shared workflow
+# zvenson/fm1-build@v1 (the only one the Hub trusts) checks out this commit, installs JieLi's toolchain and the AC79 SDK
+# (the same download and tag as firmware.yml), runs the build line below, attests dist/composer.fwsc (GitHub build
+# provenance: the Hub's "Built from source on GitHub" key) and publishes it as the tag's release. firmware.yml's release
+# job, after the full gate, writes the release notes on that release (or, if this run made none, publishes its own
+# unsigned build as before). The tag is checked by tools/build.py --tag-version before anything is built.
+name: release
+on:
+  push:
+    tags: ['v*']
+jobs:
+  build:
+    uses: zvenson/fm1-build/.github/workflows/build.yml@v1
+    permissions:
+      contents: write        # the release
+      id-token: write        # the signing certificate
+      attestations: write    # the attestation
+    with:
+      build: >-
+        V=$(python3 app/tools/build.py --tag-version "$GITHUB_REF_NAME") &&
+        sh app/build.sh --release "$V" &&
+        mkdir -p dist && cp "app/build/composer-$V.fwsc" dist/composer.fwsc
+      packages: dist/composer.fwsc
+      test: >-
+        V=$(python3 app/tools/build.py --tag-version "$GITHUB_REF_NAME") &&
+        P=$(python3 -c 'import sys; sys.path.insert(0, "app/tools"); import fm1_install as f;
+        print(f.product_of(open("dist/composer.fwsc", "rb").read()))') &&
+        echo "package identity $P" && test "$P" = "$(python3 app/tools/build.py --release "$V" --print-identity)"

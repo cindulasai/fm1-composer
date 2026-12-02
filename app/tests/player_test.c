@@ -4,6 +4,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+static int trim_off;                            /* (US-86) 1: the level trims off, each sound as v34 */
+#define SOUND_TRIM_OFF trim_off
 #include "synth.c"
 
 static uint32_t now;                            /* the frame the current block starts at */
@@ -575,7 +577,10 @@ static uint32_t v8_render(void)
 #define V8_CRC 0x0001CCB7u                      /* recorded with v8's synth (before US-30) */
 static void test_30_1_a_v8_piece_renders_bit_identical(void)
 {
-    uint32_t crc = v8_render();
+    uint32_t crc;
+    trim_off = 1;                               /* (US-86: the level trims off; with them only levels differ, sweet_test 86.4) */
+    crc = v8_render();
+    trim_off = 0;
     printf("30.1 v8 piece render %08X\n", crc);
     CHECK(crc == V8_CRC, "a piece without mode bytes renders as v8: %08X, recorded %08X", crc, V8_CRC);
     for (crc = 0; crc < 8; crc++) CHECK(pl_v.ch[crc].mode == VM_POLY && pl_v.ch[crc].glide == 0, "v8 channel %u: POLY", crc);
@@ -889,7 +894,9 @@ static void test_60_4_hostile_unknown_modes_and_8_unison_parts(void)
     CHECK(over == 0 && cut == 0, "8 UNISON parts at full density: over budget %u blocks, held notes cut %u", over, cut);
     crc2 = uni_render(&over, &cut);
     CHECK(crc == crc2, "the same piece twice: the same voices (%08X %08X)", crc, crc2);
-    CHECK(v8_render() == V8_CRC, "a v8 piece still renders as recorded");
+    trim_off = 1;
+    CHECK(v8_render() == V8_CRC, "a v8 piece still renders as recorded (US-86: level trims off)");
+    trim_off = 0;
     printf("60.4 unknown modes read POLY; 8 UNISON parts: never past %u voices, no held note cut, deterministic (%08X)\n",
            VOICE_BUDGET, crc);
 }
@@ -1335,8 +1342,82 @@ static void test_69_4_a_full_ring_drops_counted_and_every_note_still_ends(void)
     mo_cap = 1u << 30;
 }
 
+/* US-83 (decision 110) 83.12: performing in player.c. Drums (ch 0: kick 36 on beats, snare 38 on 2 + 4, hats 42 on
+ * 8ths), bass (ch 1: 40 on beats), pad (ch 2: 60 on bars), 4 bars at 120 BPM (a bar 88200 frames), looping.
+ * player_key(+2) mid bar 1: pitched notes +2 from bar 2's downbeat, drums never, notes sounding end at their pitch;
+ * BREAK: the pad silent, the drums kick + hats, its mute bit untouched; FILL: a roll of 16ths on the drums (snare,
+ * toms), the kick only of its own, a crash on the downbeat after it is let go; BUILD: no kick, 1/4 snares in its first
+ * bar, then 1/8, the DROP's crash and +25 % velocity for a bar; a stop clears it all (pads, key) */
+static uint32_t ons_in(uint32_t ch, uint32_t f0, uint32_t f1, uint32_t pitch)
+{
+    uint32_t i, n = 0;                          /* (a note sounds within a block before its exact frame) */
+    for (i = 0; i < nrec; i++) if (rec[i].on && rec[i].ch == ch && rec[i].frame + CTL >= f0 && rec[i].frame + CTL < f1 && (pitch == 999u || rec[i].pitch == pitch)) n++;
+    return n;
+}
+static void test_83_12_pads_and_key_in_the_player(void)
+{
+    static tn_t d[200], b[20], pd[8];
+    const tn_t *nl[3] = {d, b, pd};
+    uint32_t cnt[3] = {0, 0, 0}, i, n, BAR = 88200u, E = 256u, k, offs_ok = 1;
+    for (i = 0; i < 16; i++) { d[cnt[0]++] = (tn_t){i * 96, 20, 36, 100}; if (i % 2) d[cnt[0]++] = (tn_t){i * 96, 20, 38, 100}; }
+    for (i = 0; i < 32; i++) d[cnt[0]++] = (tn_t){i * 48, 10, 42, 80};
+    {   /* (time order: kick / snare / hat per tick) */
+        uint32_t a, c;
+        for (a = 0; a < cnt[0]; a++) for (c = a + 1; c < cnt[0]; c++)
+            if (d[c].tick < d[a].tick || (d[c].tick == d[a].tick && d[c].pitch < d[a].pitch)) { tn_t t = d[a]; d[a] = d[c]; d[c] = t; }
+    }
+    for (i = 0; i < 16; i++) b[cnt[1]++] = (tn_t){i * 96, 90, 40, 100};
+    for (i = 0; i < 4; i++) pd[cnt[2]++] = (tn_t){i * 384, 380, 60, 100};
+    reset();
+    n = build(1200, 4 * 384, 3, nl, cnt);
+    pb[PIECE_HDR] = ROLE_DRUMS; pb[PIECE_HDR + PIECE_CHREC] = ROLE_BASS;
+    put32(pb + n - 4, piece_crc32(pb, n - 4));
+    CHECK(piece_check(pb, n) == PE_OK && player_load(pb) == 0, "83.12 piece");
+    CHECK(pl_drum == 0u && pl_kits == 1u && pl_bmask == 4u, "83.12 drums %u kits %x break %x", pl_drum, pl_kits, pl_bmask);
+    player_play();                              /* (each change E = 256 frames before a bar line: taken there) */
+    play_frames(BAR / 2);
+    player_key(2);
+    play_frames(2 * BAR - E - BAR / 2);                                 /* to the end of bar 2 */
+    CHECK(ons_in(1, 0, BAR, 40) == 4 && ons_in(1, BAR, 2 * BAR - E, 42) == 4 && ons_in(1, BAR, 2 * BAR - E, 40) == 0, "83.12 bass +2 from bar 2");
+    CHECK(ons_in(2, BAR, 2 * BAR - E, 62) == 1 && ons_in(0, BAR, 2 * BAR - E, 36) == 4 && ons_in(0, BAR, 2 * BAR - E, 38) == 2, "83.12 pad +2, drums kept");
+    for (i = 0; i < nrec; i++)                                          /* every note ends at the pitch it began */
+        if (rec[i].on) {
+            for (k = i + 1; k < nrec && !(!rec[k].on && rec[k].ch == rec[i].ch && rec[k].pitch == rec[i].pitch); k++) {}
+            if (k == nrec && rec[i].frame < BAR) offs_ok = 0;
+        }
+    CHECK(offs_ok, "83.12 a note sounding at the key change ends at its own pitch");
+    player_key(0);
+    player_pads(PP_BREAK);                                              /* bar 3: BREAK */
+    play_frames(BAR);
+    CHECK(ons_in(2, 2 * BAR + BAR / 8, 3 * BAR - E, 999) == 0 && ons_in(1, 2 * BAR + BAR / 8, 3 * BAR - E, 40) >= 3, "83.12 break: pad out, bass on, the key back");
+    CHECK(ons_in(0, 2 * BAR + BAR / 8, 3 * BAR - E, 38) == 0 && ons_in(0, 2 * BAR + BAR / 8, 3 * BAR - E, 42) >= 6, "83.12 break: hats, no snare");
+    CHECK(pl_mute == 0u, "83.12 break leaves the mutes");
+    player_pads(PP_FILL);                                               /* bar 4 (BREAK let go: off at its downbeat) */
+    play_frames(BAR);
+    CHECK(ons_in(2, 3 * BAR - E, 3 * BAR + 100, 60) == 1, "83.12 the pad back on the downbeat");
+    for (i = 0, k = 0; i < 5u; i++) k += ons_in(0, 3 * BAR + 2000, 4 * BAR - E, (const uint32_t[]){38, 50, 48, 45, 43}[i]);
+    CHECK(k >= 12u && ons_in(0, 3 * BAR + 2000, 4 * BAR - E, 42) == 0, "83.12 fill: a roll (%u), no hats", k);
+    player_pads(PP_BUILD);                                              /* loops to bar 1: FILL let go, BUILD on */
+    play_frames(BAR);
+    CHECK(ons_in(0, 4 * BAR - E, 4 * BAR + 200, 49) == 1, "83.12 fill: the crash on the downbeat");
+    CHECK(ons_in(0, 4 * BAR + 2000, 5 * BAR - E, 36) == 0 && ons_in(0, 4 * BAR - E, 5 * BAR - E, 38) == 4, "83.12 build bar 1: 1/4 snares, no kick");
+    play_frames(BAR);
+    CHECK(ons_in(0, 5 * BAR - E, 6 * BAR - E, 38) == 8, "83.12 build bar 2: 1/8 snares");
+    player_pads(0);
+    play_frames(BAR);
+    CHECK(ons_in(0, 6 * BAR - E, 6 * BAR + 200, 49) == 1 && pl_drops == 1u, "83.12 the DROP's crash");
+    CHECK(pl_accl > 0u, "83.12 the DROP's bar of energy");
+    player_key(3); player_pads(PP_BUILD | PP_BREAK); player_pad_tap(0);
+    play_frames(BAR + BAR / 4);
+    player_stop();
+    play_frames(CTL);
+    CHECK(pl_pp == 0u && pl_xp == 0 && pl_accl == 0u && pl_cut == 127u && pl_ppv == 0u, "83.12 a stop clears it all");
+    player_key(0); player_pads(0);
+}
+
 int main(void)
 {
+    test_83_12_pads_and_key_in_the_player();
     test_69_4_a_full_ring_drops_counted_and_every_note_still_ends();
     test_64_4_a_stream_whose_reader_fails_stops_cleanly();
     test_48_1_streamed_plays_the_same_note_calls_as_from_ram();

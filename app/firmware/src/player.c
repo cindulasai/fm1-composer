@@ -77,6 +77,9 @@
 #ifndef POOL
 #define POOL
 #endif
+#ifndef PL_DARK
+#define PL_DARK(mask, cut)                      /* (US-83) the parts' FILTER capped at cut (127: as set) */
+#endif
 #ifndef PL_TRACE
 #define PL_TRACE(ch, pitch, vel)                /* (host e2e: each note-on into the log) */
 #endif
@@ -147,6 +150,17 @@ static volatile uint32_t pl_gone;               /* (US-64) the stream cannot be 
 static volatile uint32_t pl_mo;
 static uint32_t pl_mo_on, pl_mo_used, pl_mo_ano, pl_mo_clk;
 static uint8_t pl_moch[PIECE_MAX_CH];
+/* (US-83) performing: the pads held, presses so far each, the key wanted (the main loop writes); the pads on, a press
+ * taken, the key on, BUILD's ticks and bar lines, FILL's 16ths, the DROP's accent ticks left, the FILTER cap (the
+ * interrupt's); the first drums part, the kit parts, the parts BREAK silences; what the main loop reads */
+enum { PP_FILL = 1, PP_BREAK = 2, PP_BUILD = 4 };
+static volatile uint32_t pl_pheld, pl_ptap[3];
+static volatile int32_t pl_xpw;
+static uint32_t pl_pseen[3], pl_pp, pl_bt, pl_bbar, pl_ft, pl_accl, pl_cut = 127u, pl_kits, pl_bmask;
+static int32_t pl_xp;
+static uint8_t pl_drum = PL_NONE;
+static volatile uint32_t pl_ppv, pl_drops;
+static volatile int32_t pl_xpv;
 
 /* ---- SLOOP firmware/src/seq.c @ bac9c05, unchanged ---- */
 /* units an odd step starts late: the track's + the global SWING (MPC: 0 = 50 %, 100 = 75 %) */
@@ -168,6 +182,14 @@ static void pl_mo_map(void)
     for (ch = 0; ch < PIECE_MAX_CH; ch++) {
         pl_moch[ch] = (uint8_t)ch;
         if (!drums && ch < pl_v.nch && pl_v.ch[ch].role == ROLE_DRUMS) { pl_moch[ch] = 9u; drums = 1; }
+    }
+    pl_drum = PL_NONE;                          /* (US-83) the parts the pads and the key act on */
+    pl_kits = pl_bmask = 0;
+    for (ch = 0; ch < pl_v.nch; ch++) {
+        uint32_t r = pl_v.ch[ch].role;
+        if (r == ROLE_DRUMS || r == ROLE_PERC) pl_kits |= 1u << ch;
+        if (r == ROLE_DRUMS && pl_drum == PL_NONE) pl_drum = (uint8_t)ch;
+        if (r != ROLE_DRUMS && r != ROLE_BASS) pl_bmask |= 1u << ch;
     }
 }
 static void pl_mo_note(uint32_t ch, uint32_t pitch, uint32_t vel)   /* vel 0: a note off */
@@ -532,7 +554,7 @@ static void pl_seek(uint32_t t)                 /* (just started, at tick 0) ski
 /* (US-45) ENERGY: vel x (100 + e) / 100, rounded, 1..127; e = 0: the piece's own */
 static uint32_t pl_vel(uint32_t vel)
 {
-    int32_t e = pl_energy, v;
+    int32_t e = pl_energy + (pl_accl ? 25 : 0), v;     /* (US-83: the DROP's bar) */
     if (!e) return vel;
     v = ((int32_t)vel * (100 + e) + 50) / 100;
     return (uint32_t)(v < 1 ? 1 : v > 127 ? 127 : v);
@@ -585,6 +607,83 @@ static void pl_swung(void)
     }
 }
 
+/* (US-83) a piece's note pitch as heard: moved by the key, but a kit's */
+static uint32_t pl_pitch(uint32_t ch, uint32_t p)
+{
+    int32_t v = (int32_t)p + pl_xp;
+    if (!pl_xp || (pl_kits >> ch & 1u)) return p;
+    return (uint32_t)(v < 0 ? 0 : v > 127 ? 127 : v);
+}
+/* (US-83) the drums' own notes under a pad: BUILD hats and cymbals only, FILL the kick only, BREAK kick + hats */
+static uint32_t pl_pkeep(uint32_t ch, uint32_t p)
+{
+    uint32_t kick = p == 35u || p == 36u, hat = p == 42u || p == 44u || p == 46u, snare = p >= 37u && p <= 40u;
+    uint32_t tom = p == 41u || p == 43u || p == 45u || p == 47u || p == 48u || p == 50u;
+    if (!pl_pp || ch != pl_drum) return 1;
+    if (pl_pp & PP_BUILD) return !kick && !snare && !tom;
+    if (pl_pp & PP_FILL) return kick;
+    return kick || hat;
+}
+static const uint8_t PL_FILLP[16] = {38, 38, 38, 38, 38, 38, 38, 38, 50, 50, 48, 48, 45, 45, 43, 43};   /* snare, toms down */
+#define PL_BUILDT (4u * PL_BAR)                 /* BUILD's rise: 4 bars */
+/* (US-83, the interrupt, each tick before its notes) the pads on their grid, their notes, the FILTER, the key */
+static void pl_perform(void)
+{
+    uint32_t held = pl_pheld, on = 0, k, cut = 127u, d = pl_drum;
+    int dok = d != PL_NONE && pl_audible(d, pl_mute_on, pl_solo_on);
+    for (k = 0; k < 3u; k++) if ((held >> k & 1u) || pl_ptap[k] != pl_pseen[k]) on |= 1u << k;
+    if (pl_accl) pl_accl--;
+    if (pl_tick % PL_BAR == 0u) {               /* the bar line: the key; pads let go end (FILL, BUILD: a crash) */
+        uint32_t off = pl_pp & ~on;
+        pl_xp = pl_xpw < -6 ? -6 : pl_xpw > 6 ? 6 : pl_xpw;
+        pl_pp &= ~off;
+        if (off & PP_BREAK) {                   /* (the parts come back on this downbeat, not a block later) */
+            pl_mute_on &= ~pl_bmask | pl_mute;
+            pl_solo_on |= pl_solo & pl_bmask;
+        }
+        if (off & PP_BUILD) { pl_accl = PL_BAR; pl_drops++; }   /* the DROP */
+        if ((off & (PP_FILL | PP_BUILD)) && dok) pl_on(d, 49u, 116u, pl_tick + PIECE_PPQ, 0u);
+        if (pl_pp & PP_BUILD) pl_bbar++;
+    }
+    if (pl_tick % PL_STEPT == 0u) {             /* the 1/16 grid: pads pressed start */
+        uint32_t nw = on & ~pl_pp;
+        for (k = 0; k < 3u; k++) pl_pseen[k] = pl_ptap[k];
+        if (nw & PP_FILL) pl_ft = 0;
+        if (nw & PP_BUILD) pl_bt = pl_bbar = 0;
+        pl_pp |= nw;
+    }
+    if (pl_pp & PP_BUILD) {
+        uint32_t iv = 4u * PL_STEPT >> (pl_bbar < 3u ? pl_bbar : 3u), r = pl_bt < PL_BUILDT ? pl_bt : PL_BUILDT;
+        if (dok && pl_tick % iv == 0u) pl_on(d, 38u, 60u + r * 60u / PL_BUILDT, pl_tick + iv / 2u, 0u);
+        cut = 30u + r * 97u / PL_BUILDT;
+        pl_bt++;
+    } else if (pl_pp & PP_FILL) {
+        if (pl_tick % PL_STEPT == 0u) {
+            k = pl_ft++;
+            if (dok && (k >= 4u || !(k & 1u))) pl_on(d, PL_FILLP[k % 16u], 72u + 42u * (k < 15u ? k : 15u) / 15u, pl_tick + PL_STEPT / 2u, 0u);
+        }
+    }
+    if ((pl_pp & PP_BREAK) && !(pl_pp & PP_BUILD)) cut = 48u;
+    if (cut != pl_cut) { pl_cut = cut; PL_DARK(~pl_kits & 0xFFu, cut); }
+    pl_ppv = pl_pp | (pl_bbar < 3u ? pl_bbar : 3u) << 8;
+    pl_xpv = pl_xp;
+}
+/* (US-83) stopped: every pad off, the key back, the FILTER open; presses made meanwhile forgotten */
+static void pl_perform_clear(void)
+{
+    uint32_t k;
+    pl_pp = pl_accl = 0;
+    pl_xp = 0;
+    for (k = 0; k < 3u; k++) pl_pseen[k] = pl_ptap[k];
+    if (pl_cut != 127u) { pl_cut = 127u; PL_DARK(0xFFu, 127u); }
+    pl_ppv = 0;
+    pl_xpv = 0;
+}
+/* (US-83, main loop) the pads held (PP_* bits), a pad pressed (0 FILL, 1 BREAK, 2 BUILD), the key wanted */
+static void player_pads(uint32_t held) { pl_pheld = held & 7u; }
+static void player_pad_tap(uint32_t k) { if (k < 3u) pl_ptap[k]++; }
+static void player_key(int32_t k) { pl_xpw = k < -6 ? -6 : k > 6 ? 6 : k; }
+
 static void pl_due(uint32_t ch);
 static void pl_events(void)
 {
@@ -617,16 +716,16 @@ static void pl_due(uint32_t ch)
     while (pl_has[ch] == 1u && ((t = pl_next[ch].tick + (uint32_t)pl_off[ch]) == pl_tick || (pl_rd && t < pl_tick))) {
         const piece_note_t *n = &pl_next[ch];
         if (t != pl_tick && !pl_jmp[ch]) pl_late++;
-        if (pl_audible(ch, pl_mute_on, pl_solo_on)) {
-            uint32_t d = pl_swing(ch);
+        if (pl_audible(ch, pl_mute_on, pl_solo_on) && pl_pkeep(ch, n->pitch)) {
+            uint32_t d = pl_swing(ch), pt = pl_pitch(ch, n->pitch);
             if (d && pl_nsw < PL_SWQ) {
                 pl_swn_t *q = &pl_swq[pl_nsw++];
                 q->tick = pl_tick + d / PL_TICK_UNITS;
                 q->acc = d % PL_TICK_UNITS;
                 q->end = pl_tick + n->dur;
-                q->ch = (uint8_t)ch; q->pitch = n->pitch; q->vel = n->vel; q->slide = n->slide;
+                q->ch = (uint8_t)ch; q->pitch = (uint8_t)pt; q->vel = n->vel; q->slide = n->slide;
             } else {
-                pl_on(ch, n->pitch, n->vel, pl_tick + n->dur, n->slide);
+                pl_on(ch, pt, n->vel, pl_tick + n->dur, n->slide);
             }
         }
         pl_has[ch] = (uint8_t)pl_get(ch, &pl_cur[ch], &pl_next[ch]);
@@ -693,6 +792,11 @@ static void player_tick(uint32_t nframes)
 {
     uint32_t ch, mute = pl_mute, solo = pl_solo, want = pl_want_run, mo = pl_mo;
     if (!pl_loaded || pl_hold) return;
+    if (pl_pp & PP_BREAK) {                     /* (US-83) BREAK: but drums and bass silent, the mutes kept as set */
+        mute |= pl_bmask;
+        solo &= ~pl_bmask;
+        if (pl_solo && !solo) mute = 0xFFu;
+    }
     if (mo != pl_mo_on) {                       /* (US-69) MIDI out turned on, or off (what it sent: let go) */
         if (!mo) pl_mo_all();
         else if (pl_running && PL_MIDI(0xFAu, 0u, 0u)) { pl_mo_clk = 0; PL_MIDI(0xF8u, 0u, 0u); }   /* (on while playing) */
@@ -721,6 +825,7 @@ static void player_tick(uint32_t nframes)
         if (pl_running) {                       /* stop: silence at once, back to the start; a launch is forgotten */
             pl_qdone = pl_q >> 8;
             pl_release_all();
+            pl_perform_clear();
             PL_HUSH();
             if (pl_mo_on) { PL_MIDI(0xFCu, 0u, 0u); pl_mo_all(); }   /* (US-69) stop, every channel let go */
             pl_rewind(0);
@@ -737,6 +842,7 @@ static void player_tick(uint32_t nframes)
         if (player_queued() != PL_NONE) { pl_qdone = pl_q >> 8; pl_jump(pl_q & 255u, 0); }   /* launched while stopped */
         else if (pl_start) pl_seek(pl_start);
         pl_pos = pl_tick;
+        pl_perform();
         pl_events();                            /* the first tick sounds at once */
     }
     pl_acc += pl_tempo * PIECE_PPQ * nframes;
@@ -744,7 +850,7 @@ static void player_tick(uint32_t nframes)
         pl_acc -= PL_TICK_UNITS;
         pl_tick++;
         if (pl_mo_on && ++pl_mo_clk >= PIECE_PPQ / 24u) { pl_mo_clk = 0; PL_MIDI(0xF8u, 0u, 0u); }   /* (US-69) 24 a quarter */
-        if (pl_nx && ((pl_tick % PL_BAR == 0u && !pl_nx_end) || pl_tick >= pl_v.len_ticks)) { pl_swap(); pl_events(); continue; }
+        if (pl_nx && ((pl_tick % PL_BAR == 0u && !pl_nx_end) || pl_tick >= pl_v.len_ticks)) { pl_swap(); pl_perform(); pl_events(); continue; }
         /* (unless a launch or a section loop jumped) the end: loop (keeping the part of a tick already counted), or stop */
         if (!(pl_v.nsect && pl_section_edge()) && pl_tick >= pl_v.len_ticks) {
             uint32_t acc = pl_acc;
@@ -752,6 +858,7 @@ static void player_tick(uint32_t nframes)
             pl_rewind(!pl_v.nsect && pl_loop);
             pl_acc = acc;
             if (!pl_loop) {
+                pl_perform_clear();
                 if (!pl_ring) PL_HUSH();
                 if (pl_mo_on) { PL_MIDI(0xFCu, 0u, 0u); pl_mo_all(); }
                 pl_want_run = 0;
@@ -760,6 +867,7 @@ static void player_tick(uint32_t nframes)
                 return;
             }
         }
+        pl_perform();
         pl_events();
     }
     if (pl_rd)                                  /* (streamed) a window that came: its waiting notes, now */

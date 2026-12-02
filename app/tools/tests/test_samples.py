@@ -246,9 +246,9 @@ def test_35_2_a_piece_without_those_instruments_renders_as_in_v10(tmp_path):
     piece, _ = fit(str(make_midi(tmp_path / "v10.mid", parts)))
     assert not {c.sound for c in piece.channels} & {135, 136, 137}
     exe, f1p, out = tmp_path / "render_piece", tmp_path / "v10.f1p", tmp_path / "v10.wav"
-    subprocess.run(["cc", "-O1", "-Wno-unused-function", f"-I{APP}/firmware/src", f"-I{APP}/engines", "-o", str(exe),
-                    str(APP / "tests/render_piece.c"), "-lm"], check=True)
-    f1p.write_bytes(encode(piece))
+    subprocess.run(["cc", "-O1", "-Wno-unused-function", "-DSOUND_TRIM_OFF=1", f"-I{APP}/firmware/src", f"-I{APP}/engines",
+                    "-o", str(exe), str(APP / "tests/render_piece.c"), "-lm"], check=True)   # (US-86: its level trims
+    f1p.write_bytes(encode(piece))                           # off: the sounds' code as v10's; trims: sweet_test 86.4)
     subprocess.run([str(exe), str(f1p), str(out), "4"], capture_output=True, text=True, check=True)
     crc = zlib.crc32(out.read_bytes())
     print(f"35.2 v10 piece render {crc:08X}")

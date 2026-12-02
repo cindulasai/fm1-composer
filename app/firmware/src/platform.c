@@ -82,9 +82,10 @@ static void fm1_led_key_glow(uint32_t id, int on)   /* as fm1_led_key, the dim l
 #endif
 #ifndef FELUCCA_ID
 #if BOARD_SMK37
-#define FELUCCA_ID SMK_MODEL "_990"             /* SMK-37 Pro_99N (Elite, MKE-P37: SMK_MODEL), tools/build.py */
+#define FELUCCA_ID SMK_MODEL "_9266700"         /* (a build without tools/build.py) the dev identity, as build.py */
 #else
-#define FELUCCA_ID "FM-1_990"                   /* package identity: 99N = Dinghy build N (tools/build.py) */
+#define FELUCCA_ID "FM-1_9266700"               /* (a build without tools/build.py) COMPOSER's dev identity: app/IDENTITY
+                                                 * + 00, as tools/build.py passes it (US-86: no longer Dinghy's 99N) */
 #endif
 #endif
 #ifndef APP_VER

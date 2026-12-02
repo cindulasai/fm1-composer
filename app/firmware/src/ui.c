@@ -102,8 +102,8 @@ static void u_text(int32_t x, int32_t y, int32_t w, const felucca_font_t *f, con
     if (tw > w) {                               /* too long: as much as fits, then ".." */
         uint32_t n = 0, dots = (uint32_t)text_w(f, "..");
         int32_t acc = 0;
-        while (s[n] && n + 3u < sizeof b && acc + f->adv[glyph(f, (uint8_t)s[n])] + (int32_t)dots <= w)
-            acc += f->adv[glyph(f, (uint8_t)s[n])], b[n] = s[n], n++;
+        while (s[n] && n + 3u < sizeof b && acc + ch_adv(f, (uint8_t)s[n]) + (int32_t)dots <= w)
+            acc += ch_adv(f, (uint8_t)s[n]), b[n] = s[n], n++;
         b[n] = '.'; b[n + 1u] = '.'; b[n + 2u] = 0;
         s = b;
         tw = text_w(f, s);
@@ -208,7 +208,16 @@ static void ui_splash(const char *ver)
  * small capitals at the right: the STYLE (SELECT), the key and mood (ALGORITHM), the length in bars and m:ss at this
  * tempo with LOOP (a composed piece plays in a loop); then the parts, two columns of four (KNOB4 picks, PRESETS sets
  * its role); EMPTY (the last style) says what it makes, `A BLANK GRID` */
-typedef struct { uint32_t n, sel, tempo_x10, bars, style, km, song; uint8_t role[PIECE_MAX_CH]; const char *status, *style_name; } ns_t;
+#include "idea.h"                              /* (US-82) */
+typedef struct {
+    uint32_t n, sel, tempo_x10, bars, style, km, song;
+    uint8_t role[PIECE_MAX_CH];
+    const char *status, *style_name;
+    uint32_t ic, ic_bar, big;                   /* (US-82) your idea: being played (1 the count-in: ic_bar beats left;
+                                                 * 2 playing: ic_bar the bar 0, 1), or just played (big) */
+    const gen_idea_t *cap, *idea;               /* the notes being played; the idea set (0: none) */
+    const char *idea_line;                      /* "7 NOTES" */
+} ns_t;
 static const char *const NS_KEY[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
 static void ns_line(uint32_t y, const char *val, uint16_t c, const char *ctl)
 {
@@ -218,6 +227,40 @@ static void ns_line(uint32_t y, const char *val, uint16_t c, const char *ctl)
     if (ctl) u_text(230 - cw, 5, cw, &UI_XS, ctl, C_SUB, 2);
     u_end();
 }
+/* (US-82) an idea's notes as dots on its 2 bars (32 16ths, 6 px each, beats marked, the bar line brighter), at their
+ * pitch (F3 .. G5 over the strip's height, beyond it at its edge), y0 .. y0 + 26 */
+static void ns_dots(int32_t y0, const gen_idea_t *d, uint16_t c)
+{
+    uint32_t i;
+    for (i = 0; i <= 32u; i += 4u) cv_rect(24 + (int32_t)i * 6, y0, 1, 26, i == 16u ? C_SUB : C_LINE2);
+    for (i = 0; d && i < d->n; i++) {
+        int32_t p = d->v[i].pitch < 53u ? 0 : d->v[i].pitch > 79u ? 26 : (int32_t)d->v[i].pitch - 53;
+        cv_rrect(24 + d->v[i].step * 6 + 1, y0 + 21 - p * 20 / 26, 6, 6, 3, c);
+    }
+}
+static void ns_overlay(const ns_t *s, const char *key)   /* the parts' place, y 98 .. 187: playing your idea, or it */
+{
+    char b[12], b2[32];
+    const gen_idea_t *d = s->ic == 2u ? s->cap : s->ic ? 0 : s->idea;
+    u_begin(0, 98, 240, 56, C_BG);              /* (two blits: the canvas holds 64 rows) */
+    if (s->ic == 1u) {                          /* the count-in: 4 3 2 1, large */
+        ui_fmt(b, sizeof b, "%u", s->ic_bar);
+        u_text(0, 4, 240, &UI_XL, b, C_ACC, 1);
+    } else if (s->ic) {                         /* playing: the bar, large and red, the notes as they come */
+        ui_fmt(b, sizeof b, "BAR %u", s->ic_bar + 1u);
+        u_text(0, 4, 240, &UI_XL, b, C_REC, 1);
+    } else {                                    /* just played: YOUR IDEA, its notes and key */
+        cv_rrect(8, 0, 224, 88, 10, C_CARD);
+        u_text(8, 4, 224, &UI_L, "YOUR IDEA", C_ACC, 1);
+        ui_fmt(b2, sizeof b2, "%s \xC2\xB7 %s", s->idea_line, key);   /* "7 NOTES · A MINOR" */
+        u_text(8, 34, 224, &UI_M, b2, C_TXT, 1);
+    }
+    u_end();
+    u_begin(0, 154, 240, 34, C_BG);
+    if (!s->ic) cv_rrect(8, -56, 224, 88, 10, C_CARD);
+    ns_dots(2, d, s->ic == 2u ? C_TXT : C_ACC);
+    u_end();
+}
 static void ui_newsong(uint32_t dirty, const ns_t *s)
 {
     char b[40], t[8], br[8], nn[8], pt[8];
@@ -225,7 +268,7 @@ static void ui_newsong(uint32_t dirty, const ns_t *s)
     if (dirty & D_ALL) u_clear();
     if (dirty & (D_ALL | D_HEAD)) {
         ui_fmt(b, sizeof b, "%u BPM", s->tempo_x10 / 10u);
-        u_head("NEW SONG", C_ACC, C_INK, "", b, 0);
+        u_head("NEW SONG", s->ic == 2u ? C_REC : C_ACC, C_INK, "", b, 0);   /* (US-82: red while your idea is played) */
     }
     if (dirty & (D_ALL | D_LIST | D_HEAD)) {
         ns_line(28, s->style_name, C_ACC, "SELECT");
@@ -242,6 +285,13 @@ static void ui_newsong(uint32_t dirty, const ns_t *s)
             u_text(px - text_w(&UI_XS, "SEQ") - 6, 5, text_w(&UI_XS, "SEQ"), &UI_XS, "SEQ", C_SUB, 0);
         }
         u_end();
+    }
+    if ((dirty & (D_ALL | D_LIST | D_HEAD | D_POS)) && (s->ic || (s->big && s->idea))) {   /* (US-82) */
+        char k[12];
+        uint32_t km = s->idea ? s->idea->key * 2u + s->idea->mood : s->km;
+        ui_fmt(k, sizeof k, "%s %s", NS_KEY[km / 2u % 12u], km & 1u ? "MINOR" : "MAJOR");
+        ns_overlay(s, k);
+    } else if (dirty & (D_ALL | D_LIST | D_HEAD)) {
         for (i = 0; i < PIECE_MAX_CH; i++) {
             uint32_t x = i / 4u * NS_W + 4u;
             u_begin(x, NS_Y + i % 4u * NS_H, NS_W, NS_H, C_BG);
@@ -253,9 +303,14 @@ static void ui_newsong(uint32_t dirty, const ns_t *s)
             }
             u_end();
         }
-        u_begin(0, 172, 240, 14, C_BG);
-        u_text(0, 0, 240, &UI_XS, "KNOB4: PART    PRESETS: ROLE", C_SUB, 1);
+        u_begin(0, 171, 240, 16, C_BG);
+        if (s->style && s->idea) {             /* (US-82) your idea set, in amber, and how it goes */
+            u_text(10, 0, 100, &UI_S, "YOUR IDEA", C_ACC, 0);
+            u_text(110, 0, 120, &UI_S, "HOLD REC CLEARS", C_TXT, 2);
+        } else u_text(0, 1, 240, &UI_XS, "KNOB4: PART    PRESETS: ROLE", C_SUB, 1);
         u_end();
+    }
+    if (dirty & (D_ALL | D_LIST | D_HEAD)) {
         ui_fmt(nn, sizeof nn, "%u", s->n);
         ui_fmt(t, sizeof t, "%u", s->tempo_x10 / 10u);
         ui_fmt(br, sizeof br, "%u", s->bars);

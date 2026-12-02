@@ -34,7 +34,7 @@ def chips(log, a, b=10 ** 9):
 
 def form(log, a, b=10 ** 9):
     """NEW SONG's LOOP / SONG ring on the length line, as drawn"""
-    return [t for y, t in at(log, a, b) if t in ("LOOP", "SONG") and UI.NS_LEN - 4 <= y <= UI.NS_LEN + 4]
+    return [t for y, t in at(log, a, b) if t in ("LOOP", "SONG", "EVOLVE") and UI.NS_LEN - 4 <= y <= UI.NS_LEN + 4]
 
 
 def case_of(log, t0, name, mode="song", bars=12):
@@ -45,12 +45,13 @@ def case_of(log, t0, name, mode="song", bars=12):
 
 def test_76_7_seq_sets_loop_or_song_loop_first_kept_through_a_power_cycle(tmp_path):
     flash = tmp_path / "f.bin"
-    steps = [(0, f"btn {BTN['SAVE']}"), (100, f"btn {BTN['SEQ']}"), (200, f"btn {BTN['SEQ']}"), (300, f"btn {BTN['SEQ']}"),
-             (400, f"btn {BTN['PLAY']}")]
+    steps = [(0, f"btn {BTN['SAVE']}"), (100, f"btn {BTN['SEQ']}"), (200, f"btn {BTN['SEQ']}"), (250, f"btn {BTN['SEQ']}"),
+             (300, f"btn {BTN['SEQ']}"), (400, f"btn {BTN['PLAY']}")]                 # (US-87: LOOP, SONG, EVOLVE, LOOP ..)
     log, t0 = run(tmp_path, "song7a", steps, 1500, flash=flash)
     assert form(log, t0, t0 + 99)[-1] == "LOOP"                                    # the first time ever: LOOP
     assert form(log, t0 + 100, t0 + 199)[-1] == "SONG" and foot(log, t0 + 100, t0 + 199) == ["SONG: PLAYS ONCE, THEN ENDS"]
-    assert form(log, t0 + 200, t0 + 299)[-1] == "LOOP" and foot(log, t0 + 200, t0 + 299) == ["LOOP: PLAYS ROUND TILL STOP"]
+    assert form(log, t0 + 200, t0 + 249)[-1] == "EVOLVE"
+    assert form(log, t0 + 250, t0 + 299)[-1] == "LOOP" and foot(log, t0 + 250, t0 + 299) == ["LOOP: PLAYS ROUND TILL STOP"]
     assert form(log, t0 + 300, t0 + 399)[-1] == "SONG"
     assert (UI.NS_STYLE, "POP") in at(log, t0, t0 + 399)                            # SEQ changed nothing else
     assert "SONG" in chips(log, t0 + 400)                                          # composed: a SONG

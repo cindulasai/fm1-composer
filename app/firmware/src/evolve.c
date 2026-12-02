@@ -962,50 +962,50 @@ static const char *ev_word(const ev_t *e, uint32_t ch)
     if (ch == e->mel) return "MELODY";
     return e->role[ch] < ROLE_COUNT ? EV_ROLE_WORD[e->role[ch]] : "PART";
 }
+/* what each move says, by kind (variants by its param): @ the part's name, ~ / ^ the verb's -S / -ES when one part */
+static const uint8_t EV_NV[EK_N] = {1, 2, 1, 1, 1, 1, 1, 1, 1, 2, 4, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1, 2, 2, 0, 0};
+static const char *const EV_SAY[] = {
+    "LISTENING", "MELODY CLIMBS A STEP", "MELODY STEPS DOWN", "MELODY TURNS UPSIDE DOWN", "MELODY PLAYS BACKWARDS",
+    "MELODY STRETCHES OUT", "MELODY DOUBLES UP", "MELODY CHOPS THE HOOK", "MELODY GETS ORNAMENTS", "THE THEME COMES HOME",
+    "@ ANSWER~ THE MELODY", "@ ECHO^ THE MELODY", "@ GROW~ A 7TH", "@ GROW~ A 9TH", "@ OPEN~ TO SUS2", "@ LEAN~ ON SUS4",
+    "@ FIND~ CLOSER VOICINGS", "@ BORROW~ A CHORD", "@ GET~ BUSIER", "@ THIN~ OUT", "@ PUSH^ THE BEAT",
+    "DRUMS GO HALF-TIME", "DRUMS DOUBLE UP", "DRUMS FOLLOW THE MELODY", "DRUMS FILL EVERY PHRASE",
+    "DRUMS FIND THE GROOVE AGAIN", "@ REMEMBER~ THE SONG", "@ STEP~ OUT", "@ COME~ BACK IN",
+    "THE KEY LIFTS A STEP", "THE KEY COMES HOME", "@ START~ PHASING", "@ FALL~ BACK IN STEP"};
 static void ev_label(const ev_t *e, uint32_t k, uint32_t ch, int32_t prm, uint32_t snd, char *d)
 {
-    const char *w = ch < 8u ? ev_word(e, ch) : "";
-    uint32_t pl = ch < 8u && ch != e->mel && (e->role[ch] == ROLE_CHORDS || e->role[ch] == ROLE_DRUMS);   /* (they) */
-    switch (k) {
-    case EK_SEQ: ev_say(d, prm & 1 ? "MELODY STEPS DOWN" : "MELODY CLIMBS A STEP", 0, 0); break;
-    case EK_INV: ev_say(d, "MELODY TURNS UPSIDE DOWN", 0, 0); break;
-    case EK_RETRO: ev_say(d, "MELODY PLAYS BACKWARDS", 0, 0); break;
-    case EK_AUG: ev_say(d, "MELODY STRETCHES OUT", 0, 0); break;
-    case EK_DIM: ev_say(d, "MELODY DOUBLES UP", 0, 0); break;
-    case EK_FRAG: ev_say(d, "MELODY CHOPS THE HOOK", 0, 0); break;
-    case EK_ORN: ev_say(d, "MELODY GETS ORNAMENTS", 0, 0); break;
-    case EK_HOME: ev_say(d, "THE THEME COMES HOME", 0, 0); break;
-    case EK_CALL: ev_say(d, w, e->role[ch] == ROLE_COUNTER || e->role[ch] == ROLE_ARP ? (pl ? " ANSWER THE MELODY" : " ANSWERS THE MELODY") : (pl ? " ECHO THE MELODY" : " ECHOES THE MELODY"), 0); break;
-    case EK_EXT: ev_say(d, w, prm == 0 ? (pl ? " GROW A 7TH" : " GROWS A 7TH") : prm == 1 ? (pl ? " GROW A 9TH" : " GROWS A 9TH") :
-                        prm == 2 ? (pl ? " OPEN TO SUS2" : " OPENS TO SUS2") : (pl ? " LEAN ON SUS4" : " LEANS ON SUS4"), 0); break;
-    case EK_VOICE: ev_say(d, w, pl ? " FIND CLOSER VOICINGS" : " FINDS CLOSER VOICINGS", 0); break;
-    case EK_BORROW: ev_say(d, w, pl ? " BORROW A CHORD" : " BORROWS A CHORD", 0); break;
-    case EK_DUP: ev_say(d, w, pl ? " GET BUSIER" : " GETS BUSIER", 0); break;
-    case EK_DDN: ev_say(d, w, pl ? " THIN OUT" : " THINS OUT", 0); break;
-    case EK_SYNC: ev_say(d, w, pl ? " PUSH THE BEAT" : " PUSHES THE BEAT", 0); break;
-    case EK_HALF: ev_say(d, "DRUMS GO HALF-TIME", 0, 0); break;
-    case EK_DOUBLE: ev_say(d, "DRUMS DOUBLE UP", 0, 0); break;
-    case EK_ACCENT: ev_say(d, "DRUMS FOLLOW THE MELODY", 0, 0); break;
-    case EK_FILL: ev_say(d, "DRUMS FILL EVERY PHRASE", 0, 0); break;
-    case EK_RESTORE: ev_say(d, ch < 8u && ev_kit(e, ch) ? "DRUMS FIND THE GROOVE AGAIN" : w, ch < 8u && ev_kit(e, ch) ? 0 : pl ? " REMEMBER THEIR PART" : " REMEMBERS ITS PART", 0); break;
-    case EK_THIN: ev_say(d, w, pl ? " STEP OUT" : " STEPS OUT", 0); break;
-    case EK_BUILD: ev_say(d, w, pl ? " COME BACK IN" : " COMES BACK IN", 0); break;
-    case EK_LIFT: ev_say(d, prm > 0 ? "THE KEY LIFTS A STEP" : "THE KEY COMES HOME", 0, 0); break;
-    case EK_PHASE: ev_say(d, w, prm ? (pl ? " START PHASING" : " STARTS PHASING") : (pl ? " FALL BACK IN STEP" : " FALLS BACK IN STEP"), 0); break;
-    case EK_SOUND:
+    const char *w = ch < 8u ? ev_word(e, ch) : "", *f;
+    uint32_t pl = ch < 8u && ch != e->mel && (e->role[ch] == ROLE_CHORDS || e->role[ch] == ROLE_DRUMS), i, v = 0, n = 0;   /* (they) */
+    if (k == EK_SOUND) {
         if (ch < 8u && ev_kit(e, ch)) ev_say(d, "DRUMS TURN ", snd < sound_count ? sound_name(snd) : "", 0);
         else ev_say(d, snd < sound_count ? sound_name(snd) : "A NEW SOUND", " TAKES THE ", e->role[ch] == ROLE_LEAD ? "LEAD" : w);
-        break;
-    case EK_CHAPTER: {
+        return;
+    }
+    if (k == EK_CHAPTER) {
         char nb[4] = {0};
-        uint32_t c = e->chapter + 1u, chap = ev_chap_of(e, c);
+        uint32_t c = e->chapter + 1u;
         nb[0] = (char)('0' + (c + 1u) / 10u % 10u); nb[1] = (char)('0' + (c + 1u) % 10u);
         ev_say(d, "CHAPTER ", nb[0] == '0' ? nb + 1 : nb, ": ");
-        ev_say(d + __builtin_strlen(d), EV_CHAP_NAME[chap], 0, 0);
-        break;
+        ev_say(d + __builtin_strlen(d), EV_CHAP_NAME[ev_chap_of(e, c)], 0, 0);
+        return;
     }
-    default: ev_say(d, "LISTENING", 0, 0); break;
+    if (k >= EK_N) k = EK_NONE;
+    switch (k) {
+    case EK_SEQ: v = (uint32_t)prm & 1u; break;
+    case EK_CALL: v = !(ch < 8u && (e->role[ch] == ROLE_COUNTER || e->role[ch] == ROLE_ARP)); break;
+    case EK_EXT: v = (uint32_t)prm & 3u; break;
+    case EK_RESTORE: v = !(ch < 8u && ev_kit(e, ch)); break;
+    case EK_LIFT: v = prm <= 0; break;
+    case EK_PHASE: v = !prm; break;
+    default: break;
     }
+    for (i = 0; i < k; i++) n += EV_NV[i];
+    for (f = EV_SAY[n + v], i = 0; *f && i < EV_LABEL - 3u; f++) {
+        const char *x = *f == '@' ? w : *f == '~' ? (pl ? "" : "S") : *f == '^' ? (pl ? "" : "ES") : 0;
+        if (!x) { d[i++] = *f; continue; }
+        for (; *x && i < EV_LABEL - 3u; x++) d[i++] = *x;
+    }
+    d[i] = 0;
 }
 
 /* ---- the walker ---- */

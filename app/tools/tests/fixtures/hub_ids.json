@@ -1,0 +1,2226 @@
+{
+"source": "https://thefirmwarehub.com/catalog.json (read 2026-12-02 01:07 UTC for US-86; the rules: https://thefirmwarehub.com/kb/#ids)",
+"license": {
+"license": "CC-BY-4.0",
+"url": "https://creativecommons.org/licenses/by/4.0/",
+"attribution": "Firmware list: The Firmware Hub – https://thefirmwarehub.com",
+"terms": "Name The Firmware Hub with its address: a working link to https://thefirmwarehub.com where links work; on a device without a browser the address written out where people see it (the list's title or info screen, About). Card texts and pictures belong to their makers (their fmhub.json and repositories), not under this licence: name each maker and link its repository. Read this file at most once a day; rules: https://thefirmwarehub.com/kb/#catalog"
+},
+"updated": "2026-12-02 01:07 UTC",
+"stock": {
+"product": "FM-1_015"
+},
+"reserved": [
+{
+"name": "MYCELIUM",
+"ident": "FM-1_900"
+},
+{
+"name": "FM1 DRUM OS",
+"ident": "FM-1_1337"
+},
+{
+"name": "QUADRO",
+"ident": "FM-1_520[1-9]\\d{4}|FM-1_520"
+},
+{
+"name": "analogBEAST",
+"ident": "FM-1_analogbeast-own-number"
+},
+{
+"name": "Compás",
+"ident": "FM-1_922\\d{5}"
+},
+{
+"name": "Frodhes-Bark",
+"ident": "FM-1_1968"
+}
+],
+"loader_resume": "^ota-FM-1_9\\d\\d$",
+"firmwares": [
+{
+"name": "zp12",
+"repo": "zvenson/zp12",
+"ident": "FM-1_97[0-689]",
+"product": "FM-1_970"
+},
+{
+"name": "Hortator",
+"repo": "deadactive/hortator",
+"ident": "FM-1_\\d{3,8}",
+"product": "FM-1_900"
+},
+{
+"name": "Hortator (Bluetooth)",
+"repo": "deadactive/hortator",
+"ident": "FM-1_\\d{3,8}",
+"product": "FM-1_900"
+},
+{
+"name": "Felucca",
+"repo": "hugelton/Felucca",
+"ident": "FM-1_91\\d",
+"product": "FM-1_918"
+},
+{
+"name": "Felucca [Salt]",
+"repo": "ChanceTheMaker/Felucca",
+"ident": "FM-1_\\d{3,8}",
+"product": "FM-1_909"
+},
+{
+"name": "Jangada",
+"repo": "zednaked/jangada",
+"ident": "FM-1_\\d{3,8}",
+"product": "FM-1_910"
+},
+{
+"name": "GHOULBOX",
+"repo": "jasonpersinger/ghoulbox-fm1-dungeon-synth",
+"ident": "FM-1_\\d{3,8}",
+"product": "FM-1_900"
+},
+{
+"name": "Melodee",
+"repo": "keremimo/melodee",
+"ident": "FM-1_\\d{3,8}",
+"product": "FM-1_91061"
+},
+{
+"name": "SLOOP",
+"repo": "isod89/sloop-fm1",
+"ident": "FM-1_900",
+"product": "FM-1_900"
+},
+{
+"name": "Clipper",
+"repo": "isod89/clipper-fm1",
+"ident": "FM-1_900",
+"product": "FM-1_900"
+},
+{
+"name": "Bubba Machine",
+"repo": "Erbubar23/bubba-machine",
+"ident": "FM-1_003",
+"product": "FM-1_003"
+},
+{
+"name": "SLOOP Floyd FM",
+"repo": "renebohne/sloop-fm1",
+"ident": "FM-1_\\d{3,8}",
+"product": "FM-1_924"
+},
+{
+"name": "SLOOP DX7 Banks",
+"repo": "majnikool/sloop-fm1",
+"ident": "FM-1_\\d{3,8}",
+"product": "FM-1_925"
+},
+{
+"name": "sloopDX",
+"repo": "zvenson/dxsloop",
+"ident": "FM-1_93[0-689]|FM-1_940",
+"product": "FM-1_940"
+},
+{
+"name": "X0X",
+"repo": "charlesvestal/fm1-x0x",
+"ident": "FM-1_90\\d{5}",
+"product": "FM-1_9010301"
+},
+{
+"name": "X0X-RMX",
+"repo": "Mr-Roboto/fm1-x0x-rmx",
+"ident": "FM-1_90\\d{5}|FM-1_987\\d{6}",
+"product": "FM-1_987010100"
+},
+{
+"name": "FoMni",
+"repo": "charlesvestal/fm1-fomni",
+"ident": "FM-1_800\\d{4}",
+"product": "FM-1_8000501"
+},
+{
+"name": "ChoralRoot",
+"repo": "Quixotic7/ChoralRootFM1",
+"ident": "FM-1_\\d{3,8}",
+"product": "FM-1_920"
+},
+{
+"name": "WaveLoop FM-1",
+"repo": "ELI7VH/Felucca",
+"ident": "FM-1_\\d{3,8}",
+"product": "FM-1_910"
+},
+{
+"name": "OberVave",
+"repo": "zvenson/obervave",
+"ident": "FM-1_95[3-9]\\d",
+"product": "FM-1_9535"
+},
+{
+"name": "Shine On",
+"repo": "zvenson/shineon",
+"ident": "FM-1_96[3-9]\\d",
+"product": "FM-1_9635"
+},
+{
+"name": "Dinghy",
+"repo": "zvenson/dinghy",
+"ident": "FM-1_99[0-8]",
+"product": "FM-1_996"
+},
+{
+"name": "VIBE FM Link",
+"repo": "zvenson/vibe-link",
+"ident": "FM-1_984\\d",
+"product": "FM-1_9844"
+},
+{
+"name": "FiMba-1",
+"repo": "jadamsowers/fm1-fimba",
+"ident": "FM-1_800\\d{4}",
+"product": "FM-1_8000700"
+},
+{
+"name": "JIANT FM",
+"repo": "juanjiant-bit/JIANT",
+"ident": "FM-1_\\d{3,8}",
+"product": "FM-1_909"
+},
+{
+"name": "fm1-chord",
+"repo": "math0ne/fm1-chord",
+"ident": "FM-1_\\d{3,8}",
+"product": "FM-1_903"
+},
+{
+"name": "FuMi-1",
+"repo": "cartesive/fumi-1",
+"ident": "FM-1_701\\d{4}",
+"product": "FM-1_7010101"
+},
+{
+"name": "MAKU",
+"repo": "okumurari2/maku",
+"ident": "FM-1_\\d{3,8}",
+"product": "FM-1_910"
+},
+{
+"name": "Rainbow Mode",
+"repo": "joshbartlettband-web/felucca-rainbow",
+"ident": "FM-1_\\d{3,8}",
+"product": "FM-1_911"
+},
+{
+"name": "AMB-1",
+"repo": "charlesvestal/fm1-amb",
+"ident": "FM-1_\\d{3,8}",
+"product": "FM-1_7010303"
+},
+{
+"name": "CTL-1",
+"repo": "charlesvestal/fm1-ctl",
+"ident": "FM-1_60[01]0\\d{3}",
+"product": "FM-1_6010101"
+},
+{
+"name": "winampFM Synth",
+"repo": "hericdk/winampFM",
+"ident": "FM-1_900",
+"product": "FM-1_900"
+},
+{
+"name": "Polly",
+"repo": "charlesvestal/fm1-polly",
+"ident": "FM-1_3\\d{6}",
+"product": "FM-1_3000605"
+},
+{
+"name": "ETCH",
+"repo": "SikkenWorks/ETCH",
+"ident": "FM-1_\\d{3,8}",
+"product": "FM-1_1500"
+},
+{
+"name": "FM-106",
+"repo": "PatttF/fm-106",
+"ident": "FM-1_\\d{3,8}",
+"product": "FM-1_907"
+},
+{
+"name": "TRIBE",
+"repo": "apiel/fm1-tribe",
+"ident": "FM-1_\\d{3,8}",
+"product": "FM-1_9000300"
+},
+{
+"name": "DUELL",
+"repo": "oscillr/DUELL",
+"ident": "FM-1_\\d{3,8}",
+"product": "FM-1_901"
+},
+{
+"name": "Skiff",
+"repo": "illuminus5/skiff",
+"ident": "FM-1_7(1[0-4]|2\\d)",
+"product": "FM-1_727"
+},
+{
+"name": "Fart Machine One",
+"repo": "adamcharleswilsonmusic-code/Fart-Machine-One",
+"ident": "FM-1_703",
+"product": "FM-1_703"
+},
+{
+"name": "ORBIT",
+"repo": "dspaudio/orbit",
+"ident": "FM-1_\\d{3,8}",
+"product": "FM-1_900"
+},
+{
+"name": "Felucca 8 Patterns",
+"repo": "echoe/Felucca_8_patterns",
+"ident": "FM-1_\\d{3,8}",
+"product": "FM-1_050"
+},
+{
+"name": "PIGEON",
+"repo": "TheShrimpBlimp/pigeon",
+"ident": "FM-1_900",
+"product": "FM-1_900"
+},
+{
+"name": "CS-1",
+"repo": "twochannels/CS-1",
+"ident": "FM-1_950",
+"product": "FM-1_950"
+},
+{
+"name": "HYP-1",
+"repo": "RustyPawz/fm1-HYP1",
+"ident": "FM-1_701\\d{4}",
+"product": "FM-1_7010570"
+},
+{
+"name": "Tonitor",
+"repo": "nzimas/tonitor",
+"ident": "FM-1_700",
+"product": "FM-1_700"
+},
+{
+"name": "bocjuhn",
+"repo": "IanP06/bocjuhn",
+"ident": "FM-1_197100",
+"product": "FM-1_197100"
+},
+{
+"name": "AISLING",
+"repo": "stephencummins/fm1-aisling",
+"ident": "FM-1_353\\d{6}",
+"product": "FM-1_353010800"
+},
+{
+"name": "Demake",
+"repo": "InigoHernandez/demake-synth",
+"ident": "FM-1_969",
+"product": "FM-1_969"
+},
+{
+"name": "Bigorna",
+"repo": "nzimas/bigorna",
+"ident": "(?:FM-1_808[08])|FM-1_8125",
+"product": "FM-1_8125"
+},
+{
+"name": "NOIZ DEMONS",
+"repo": "SPIKE-the-Percussionist/noiz_demons",
+"ident": "FM-1_900",
+"product": "FM-1_900"
+},
+{
+"name": "CoralFlower",
+"repo": "FicusFicusov/CoralFlower",
+"ident": "FM-1_930",
+"product": "FM-1_930"
+},
+{
+"name": "Vector37",
+"repo": "genkigenki/Vector37",
+"ident": "FM-1_\\d{3,8}",
+"product": "FM-1_700"
+},
+{
+"name": "MC-1",
+"repo": "dspaudio/mc-1",
+"ident": "FM-1_900",
+"product": "FM-1_900"
+},
+{
+"name": "BEETLE",
+"repo": "SikkenWorks/BEETLE",
+"ident": "FM-1_21\\d\\d",
+"product": "FM-1_2123"
+},
+{
+"name": "MIN-1",
+"repo": "Reytian/fm1-min1",
+"ident": "FM-1_5000201",
+"product": "FM-1_5000201"
+},
+{
+"name": "PurpleMonkey",
+"repo": "Quixotic7/PurpleMonkeyFM1",
+"ident": "FM-1_927",
+"product": "FM-1_927"
+},
+{
+"name": "Pocket GammaWave",
+"repo": "fvalente/GammaWave-FM1",
+"ident": "FM-1_981",
+"product": "FM-1_981"
+},
+{
+"name": "Tuna",
+"repo": "delirioux/tuna",
+"ident": "(?:FM-1_900)|FM-1_47886200",
+"product": "FM-1_47886200"
+},
+{
+"name": "Frodhes",
+"repo": "leonardoMirabal/frodhes",
+"ident": "FM-1_958",
+"product": "FM-1_958"
+},
+{
+"name": "FOMAJAM",
+"repo": "konsumer/fomajam",
+"ident": "FM-1_961",
+"product": "FM-1_961"
+},
+{
+"name": "KAWA",
+"repo": "Guizmoh/Kawa-Tracker-Fm1",
+"ident": "FM-1_95[57]",
+"product": "FM-1_957"
+},
+{
+"name": "No Man Sky FM",
+"repo": "hericdk/nomanskyFM",
+"ident": "FM-1_900",
+"product": "FM-1_900"
+},
+{
+"name": "FM1 Quest",
+"repo": "hericdk/fm1-quest",
+"ident": "FM-1_900",
+"product": "FM-1_900"
+},
+{
+"name": "GR!MM",
+"repo": "GRiMMBIENT/grimm",
+"ident": "FM-1_966",
+"product": "FM-1_966"
+},
+{
+"name": "Cut-A-Dor",
+"repo": "kidbee85-beep/cut-a-dor-release",
+"ident": "FM-1_7010\\d{3}",
+"product": "FM-1_7010201"
+},
+{
+"name": "Mutable Dreams",
+"repo": "kidbee85-beep/mutable-dreams",
+"ident": "(?:FM-1_71001\\d{4})|FM-1_710020400",
+"product": "FM-1_710020400"
+},
+{
+"name": "FM1-GM",
+"repo": "jartificer/fm1-gm",
+"ident": "FM-1_600",
+"product": "FM-1_600"
+},
+{
+"name": "386DX",
+"repo": "seajaysec/386-DX-FM1-KaraokeBot",
+"ident": "FM-1_386\\d{6}",
+"product": "FM-1_386020000"
+},
+{
+"name": "Bunker Evolved",
+"repo": "kidbee85-beep/bunker-evolved",
+"ident": "FM-1_7100\\d{3}",
+"product": "FM-1_7100002"
+},
+{
+"name": "OPN-1",
+"repo": "putchdev/opn-1",
+"ident": "FM-1_950",
+"product": "FM-1_950"
+},
+{
+"name": "SID-1",
+"repo": "putchdev/sid-1",
+"ident": "FM-1_960",
+"product": "FM-1_960"
+},
+{
+"name": "Mini-Tone",
+"repo": "eldontyrellcorp/Mini-Tone",
+"ident": "FM-1_900",
+"product": "FM-1_900"
+},
+{
+"name": "MORPHEUS",
+"repo": "benbadio/morpheus-fm1",
+"ident": "FM-1_800\\d{4}",
+"product": "FM-1_8000013"
+},
+{
+"name": "FMini-1",
+"repo": "ruppert/fmini-1",
+"ident": "FM-1_900",
+"product": "FM-1_900"
+},
+{
+"name": "DUB-1",
+"repo": "sbegueria/fm1-dub",
+"ident": "FM-1_8010\\d{3}",
+"product": "FM-1_8010500"
+},
+{
+"name": "FMEL-1",
+"repo": "AntonioAltea/fmel-1",
+"ident": "FM-1_95[0-3]",
+"product": "FM-1_953"
+},
+{
+"name": "ZEN-1",
+"repo": "aceyprime/zen-1",
+"ident": "FM-1_6010\\d{3}",
+"product": "FM-1_6010200"
+},
+{
+"name": "Golana",
+"repo": "Gadlele/Golana",
+"ident": "FM-1_91\\d",
+"product": "FM-1_913"
+},
+{
+"name": "Golana DZ Edition",
+"repo": "dzwerg/Golana-DZ",
+"ident": "FM-1_900",
+"product": "FM-1_900"
+},
+{
+"name": "MODELAR",
+"repo": "hirakos999/MODELAR",
+"ident": "FM-1_42\\d{6}",
+"product": "FM-1_42000300"
+},
+{
+"name": "Niagara Drift",
+"repo": "evanyerburgh/niagara-drift",
+"ident": "FM-1_8000\\d{3}",
+"product": "FM-1_8000400"
+},
+{
+"name": "Unholy Union",
+"repo": "actuallysparky/FM-1-Unholy-Union-generative-drone-firmware",
+"ident": "FM-1_8002\\d",
+"product": "FM-1_80023"
+},
+{
+"name": "Evander's Music Box",
+"repo": "MikeTsak/Evanders-Music-Box--FM-1-LARP-firmware",
+"ident": "FM-1_777",
+"product": "FM-1_777"
+},
+{
+"name": "Chipbox",
+"repo": "pbarilla/chipbox",
+"ident": "FM-1_337",
+"product": "FM-1_337"
+},
+{
+"name": "LOOM-8",
+"repo": "charlesvestal/fm1-loom",
+"ident": "FM-1_1\\d{7}",
+"product": "FM-1_10002100"
+},
+{
+"name": "MONK-1",
+"repo": "charlesvestal/fm1-monk",
+"ident": "(?:FM-1_5(?!000201)\\d{6})|FM-1_45001000",
+"product": "FM-1_45001000"
+},
+{
+"name": "Flyfish",
+"repo": "delirioux/flyfish",
+"ident": "FM-1_900",
+"product": "FM-1_900"
+},
+{
+"name": "Bytemania",
+"repo": "llozd/bytemania",
+"ident": "FM-1_94[1-9]",
+"product": "FM-1_943"
+},
+{
+"name": "HERA",
+"repo": "benbadio/hera-fm1",
+"ident": "FM-1_431\\d{4}",
+"product": "FM-1_4310100"
+},
+{
+"name": "FRASIL",
+"repo": "styvesgoupil/frasil",
+"ident": "FM-1_47[0-4]\\d{5}",
+"product": "FM-1_47030401"
+},
+{
+"name": "Tessera",
+"repo": "Rastapopolix/tessera",
+"ident": "(?:FM-1_8377\\d{4})|FM-1_837",
+"product": "FM-1_837"
+},
+{
+"name": "Del Rio",
+"repo": "jsopdebeeck/fm1-delrio",
+"ident": "FM-1_48\\d{6}",
+"product": "FM-1_48010001"
+},
+{
+"name": "Carnac OS",
+"repo": "OwenKirby/carnac-os",
+"ident": "FM-1_900",
+"product": "FM-1_900"
+},
+{
+"name": "DRIFT",
+"repo": "FBNFRTG/drift-fm1",
+"ident": "FM-1_983",
+"product": "FM-1_983"
+},
+{
+"name": "SIDOU",
+"repo": "dsablic/sidou",
+"ident": "FM-1_964",
+"product": "FM-1_964"
+},
+{
+"name": "MONO2K",
+"repo": "InigoHernandez/mono2k",
+"ident": "FM-1_980",
+"product": "FM-1_980"
+},
+{
+"name": "Caravel",
+"repo": "bonszaimusic/caravel",
+"ident": "FM-1_999|FM-1_903",
+"product": "FM-1_999"
+},
+{
+"name": "MIDIMON",
+"repo": "ignis32/midimonitor_fm1",
+"ident": "FM-1_88\\d{6}",
+"product": "FM-1_88000500"
+},
+{
+"name": "Makohai",
+"repo": "delirioux/makohai",
+"ident": "FM-1_(960|47625642)",
+"product": "FM-1_47625642"
+},
+{
+"name": "ESTAMPIE",
+"repo": "ocean/estampie",
+"ident": "FM-1_378\\d{3}",
+"product": "FM-1_378012"
+},
+{
+"name": "FIZZ",
+"repo": "Quixotic7/FIZZ",
+"ident": "FM-1_46\\d{6}",
+"product": "FM-1_46001300"
+},
+{
+"name": "Matryoshka",
+"repo": "glvno/matryoshka",
+"ident": "FM-1_71\\d|FM-1_70\\d{5}",
+"product": "FM-1_7013200"
+},
+{
+"name": "Loom FM-1",
+"repo": "Co-oscillator/Loom-FM-1",
+"ident": "FM-1_985",
+"product": "FM-1_985"
+},
+{
+"name": "TastyWaves",
+"repo": "marksweiss/tastywaves",
+"ident": "FM-1_937",
+"product": "FM-1_937"
+},
+{
+"name": "Arctic Scream",
+"repo": "PolarPatch/Arctic-scream-FM-1",
+"ident": "FM-1_977",
+"product": "FM-1_977"
+},
+{
+"name": "S1Vave",
+"repo": "AndrewGG88/S1Vave",
+"ident": "FM-1_95[02]",
+"product": "FM-1_950"
+},
+{
+"name": "GATOR",
+"repo": "npi3pak/fm1-gator",
+"ident": "FM-1_906",
+"product": "FM-1_906"
+},
+{
+"name": "Monohull",
+"repo": "markterm/monohull",
+"ident": "FM-1_928",
+"product": "FM-1_928"
+},
+{
+"name": "PERF-1",
+"repo": "deamonSLINKY/PERF-1",
+"ident": "(?:FM-1_700\\d{4})|FM-1_76010100",
+"product": "FM-1_76010100"
+},
+{
+"name": "J6",
+"repo": "JackieAlacrity2373/fm1-j6",
+"ident": "FM-1_6601\\d{4}",
+"product": "FM-1_66010400"
+},
+{
+"name": "GuitChordi",
+"repo": "stoogs/guitchordi",
+"ident": "FM-1_982",
+"product": "FM-1_982"
+},
+{
+"name": "Ravel",
+"repo": "De-Pattern/Ravel_FM1",
+"ident": "FM-1_820\\d{5}",
+"product": "FM-1_82014800"
+},
+{
+"name": "Berlinan",
+"repo": "jiripisa/fm1-berlinan",
+"ident": "FM-1_23\\d{6}",
+"product": "FM-1_23000501"
+},
+{
+"name": "MNM-1",
+"repo": "galfaroth/mnm1",
+"ident": "FM-1_61000100",
+"product": "FM-1_61000100"
+},
+{
+"name": "MOPE-1",
+"repo": "slothpallas/mope-1",
+"ident": "FM-1_6673\\d{6}",
+"product": "FM-1_6673000500"
+},
+{
+"name": "Kitten Synths",
+"repo": "BlackKittenDevices/Kitten-Synths",
+"ident": "FM-1_969",
+"product": "FM-1_969"
+},
+{
+"name": "Nauclerus",
+"repo": "Mr-Roboto/nauclerus",
+"ident": "FM-1_25000",
+"product": "FM-1_25000"
+},
+{
+"name": "PT/FM",
+"repo": "hitosu/ptfm",
+"ident": "FM-1_7101",
+"product": "FM-1_7101"
+},
+{
+"name": "SPAMPY",
+"repo": "Spampy-Droid/SPAMPY-0.0-r949",
+"ident": "(?:FM-1_(?:949|036))|FM-1_080",
+"product": "FM-1_080"
+},
+{
+"name": "SPELLBOX",
+"repo": "pjac1810/spellbox",
+"ident": "FM-1_57\\d",
+"product": "FM-1_573"
+},
+{
+"name": "Dungeon Tracker",
+"repo": "BourbonWX/Dungeon-Tracker",
+"ident": "FM-1_91[05]",
+"product": "FM-1_915"
+},
+{
+"name": "NACHTFAHRT",
+"repo": "FartyPants/fm1-nachtfahrt",
+"ident": "FM-1_197\\d{6}",
+"product": "FM-1_197010002"
+},
+{
+"name": "Daurade",
+"repo": "delirioux/daurade",
+"ident": "FM-1_900",
+"product": "FM-1_900"
+},
+{
+"name": "LUXR",
+"repo": "orbitator/LUXR",
+"ident": "FM-1_870",
+"product": "FM-1_870"
+},
+{
+"name": "FMDj",
+"repo": "DeadActive/FMDj",
+"ident": "FM-1_900",
+"product": "FM-1_900"
+},
+{
+"name": "K-WASUB",
+"repo": "Guizmoh/K-WASUB_Firmware_for_FM1",
+"ident": "FM-1_1990",
+"product": "FM-1_1990"
+},
+{
+"name": "Sill",
+"repo": "delirioux/sill",
+"ident": "(?:FM-1_900)|FM-1_47745500",
+"product": "FM-1_47745500"
+},
+{
+"name": "Smileyface",
+"repo": "pbarilla/smileyface",
+"ident": "FM-1_303",
+"product": "FM-1_303"
+},
+{
+"name": "VESPER",
+"repo": "fatcatstudios-hub/vesper-fm1",
+"ident": "FM-1_8837\\d+",
+"product": "FM-1_8837202"
+},
+{
+"name": "Penumbra",
+"repo": "MadMooneyham/Penumbra",
+"ident": "FM-1_73\\d{6}",
+"product": "FM-1_73011400"
+},
+{
+"name": "Jam Playground",
+"repo": "BunnyOrchard/jam-playground",
+"ident": "FM-1_7666200",
+"product": "FM-1_7666200"
+},
+{
+"name": "XMOD",
+"repo": "KotMorderca/XMOD",
+"ident": "FM-1_666",
+"product": "FM-1_666"
+},
+{
+"name": "SiDJ",
+"repo": "thomasj/fm1-sidj",
+"ident": "FM-1_64\\d{6}",
+"product": "FM-1_64010501"
+},
+{
+"name": "hawk-chua",
+"repo": "Plieuw/hawk-chua",
+"ident": "FM-1_007",
+"product": "FM-1_007"
+},
+{
+"name": "BB1",
+"repo": "TexasRADIO/bb1-firmware",
+"ident": "FM-1_922\\d{5}",
+"product": "FM-1_92200203"
+},
+{
+"name": "KARMA",
+"repo": "eatyourgreensstudio-dotcom/karma-fm1",
+"ident": "FM-1_926",
+"product": "FM-1_926"
+},
+{
+"name": "LSDJ Burrito",
+"repo": "dreamsofbacon/lsdj-burrito-src",
+"ident": "FM-1_537\\d{6}",
+"product": "FM-1_537000997"
+},
+{
+"name": "fm1-dock",
+"repo": "joakimeriksson/fm1-dock",
+"ident": "FM-1_921",
+"product": "FM-1_921"
+},
+{
+"name": "Scintilla",
+"repo": "joakimeriksson/scintilla-fm1",
+"ident": "FM-1_963\\d{5}",
+"product": "FM-1_96300303"
+},
+{
+"name": "FM-1 SID",
+"repo": "joakimeriksson/fm1-sid",
+"ident": "FM-1_900",
+"product": "FM-1_900"
+},
+{
+"name": "DARK-1",
+"repo": "sparky480v/Dark-1",
+"ident": "FM-1_320\\d{5}",
+"product": "FM-1_32010007"
+},
+{
+"name": "FM1-TRAX",
+"repo": "jartificer/fm1-trax",
+"ident": "FM-1_601(\\d{6})?",
+"product": "FM-1_601"
+},
+{
+"name": "Wanderer",
+"repo": "spinnicholas/lvm-wanderer-fm1",
+"ident": "FM-1_929",
+"product": "FM-1_929"
+},
+{
+"name": "RUPTURE",
+"repo": "SikkenWorks/RUPTURE",
+"ident": "FM-1_968",
+"product": "FM-1_968"
+},
+{
+"name": "PULHRA",
+"repo": "646timur-cell/pulhra_main",
+"ident": "FM-1_91\\d",
+"product": "FM-1_915"
+},
+{
+"name": "Amenity",
+"repo": "ejtb76/amenity",
+"ident": "FM-1_817\\d{6}",
+"product": "FM-1_817020101"
+},
+{
+"name": "Arcturus S6",
+"repo": "zeptosecond-dsp/Arcturus-S6",
+"ident": "FM-1_67686970",
+"product": "FM-1_67686970"
+},
+{
+"name": "Kitten Rack",
+"repo": "BlackKittenDevices/kitten-rack",
+"ident": "FM-1_79\\d{3}",
+"product": "FM-1_79150"
+},
+{
+"name": "Blop",
+"repo": "OSR-Experiment/OSR-1",
+"ident": "FM-1_9401\\d{4}",
+"product": "FM-1_94010100"
+},
+{
+"name": "BEETLE BLUE",
+"repo": "SikkenWorks/BEETLE-BLUE",
+"ident": "FM-1_2124|FM-1_2224",
+"product": "FM-1_2224"
+},
+{
+"name": "B1",
+"repo": "SikkenWorks/B1-Drawbar-Organ",
+"ident": "FM-1_481026",
+"product": "FM-1_481026"
+},
+{
+"name": "CLATTER Pocket",
+"repo": "clickysteve/clatter-pocket",
+"ident": "FM-1_8133700",
+"product": "FM-1_8133700"
+},
+{
+"name": "CHOPPAH",
+"repo": "profikid/fm1-break-choppah",
+"ident": "FM-1_86\\d{6}",
+"product": "FM-1_86010600"
+},
+{
+"name": "Veffbox",
+"repo": "galfaroth/veffbox",
+"ident": "FM-1_62000100",
+"product": "FM-1_62000100"
+},
+{
+"name": "B3 ORGAN",
+"repo": "R-Jeb/setBfree-fm1",
+"ident": "FM-1_953",
+"product": "FM-1_953"
+},
+{
+"name": "GIO-1",
+"repo": "GuinanNo1/fm1-gio",
+"ident": "FM-1_580\\d{4,5}",
+"product": "FM-1_58000301"
+},
+{
+"name": "Elixir",
+"repo": "dmajka/elixir",
+"ident": "FM-1_359\\d{6}",
+"product": "FM-1_359010600"
+},
+{
+"name": "DX747",
+"repo": "esbenvb/fm1-dx747",
+"ident": "FM-1_8747747",
+"product": "FM-1_8747747"
+},
+{
+"name": "Skiff Atlatl",
+"repo": "LIkst4/skiff-atlatl",
+"ident": "FM-1_742[1-9]\\d",
+"product": "FM-1_74212"
+},
+{
+"name": "COQUÍ",
+"repo": "saulofilho/coqui-fm1",
+"ident": "FM-1_923",
+"product": "FM-1_923"
+},
+{
+"name": "ARTIHIVE",
+"repo": "KHAVld/ARTIHIVE",
+"ident": "FM-1_9620",
+"product": "FM-1_9620"
+},
+{
+"name": "CULTBOX",
+"repo": "beatcult/CULTBOX",
+"ident": "FM-1_333",
+"product": "FM-1_333"
+},
+{
+"name": "Piterfly",
+"repo": "piotrwozniak/piterfly",
+"ident": "FM-1_112\\d{4}",
+"product": "FM-1_1120101"
+},
+{
+"name": "Sardine",
+"repo": "delirioux/sardine",
+"ident": "FM-1_47727346",
+"product": "FM-1_47727346"
+},
+{
+"name": "ATEK303",
+"repo": "animatek/FM1-Animatek",
+"ident": "FM-1_330\\d{6}",
+"product": "FM-1_330010601"
+},
+{
+"name": "FM1 Audio Router",
+"repo": "maxravedj/fm1-audio-router",
+"ident": "FM-1_731\\d{6}",
+"product": "FM-1_731000602"
+},
+{
+"name": "Drumlab",
+"repo": "pbarilla/drumlab",
+"ident": "FM-1_032",
+"product": "FM-1_032"
+},
+{
+"name": "M-Vance",
+"repo": "bk40-home/M-vance",
+"ident": "FM-1_9680\\d\\d",
+"product": "FM-1_968088"
+},
+{
+"name": "Patchwerk",
+"repo": "MattKuebrich/patchwerk",
+"ident": "FM-1_606\\d*",
+"product": "FM-1_60600"
+},
+{
+"name": "RemoteFM1",
+"repo": "Quixotic7/RemoteFM1",
+"ident": "FM-1_5200\\d{4}|FM-1_72\\d{6}",
+"product": "FM-1_72000400"
+},
+{
+"name": "Rhythmer",
+"repo": "JazzyRhythmer/Rhythmer",
+"ident": "FM-1_748\\d{3}",
+"product": "FM-1_748005"
+},
+{
+"name": "Miku-FM",
+"repo": "MichaelAPerry/MIKU-FM1",
+"ident": "FM-1_390\\d{5}",
+"product": "FM-1_39000900"
+},
+{
+"name": "ECHOFIELD",
+"repo": "Philip-Bos/echofield-fm1",
+"ident": "FM-1_3246\\d{6}|FM-1_324",
+"product": "FM-1_324"
+},
+{
+"name": "Ombak",
+"repo": "MadMooneyham/Ombak",
+"ident": "FM-1_7401\\d{4}",
+"product": "FM-1_74010300"
+},
+{
+"name": "XENOLITH",
+"repo": "CaptainChronosis/XENOLITH",
+"ident": "FM-1_29000",
+"product": "FM-1_29000"
+},
+{
+"name": "Hungry Travis",
+"repo": "adamcharleswilsonmusic-code/Hungry-Travis",
+"ident": "FM-1_797",
+"product": "FM-1_797"
+},
+{
+"name": "FM-FAM",
+"repo": "davidamomusic/fm-fam",
+"ident": "FM-1_111",
+"product": "FM-1_111"
+},
+{
+"name": "JAMTRACK",
+"repo": "Philip-Bos/jamtrack-fm1",
+"ident": "FM-1_5268\\d{6}",
+"product": "FM-1_5268000203"
+},
+{
+"name": "Quartet",
+"repo": "MammothCheese/quartet",
+"ident": "FM-1_988",
+"product": "FM-1_988"
+},
+{
+"name": "keySTEP ONE",
+"repo": "dzwerg/keySTEP-ONE",
+"ident": "FM-1_7400\\d{4}",
+"product": "FM-1_74000542"
+},
+{
+"name": "RAMBEAVER",
+"repo": "adamcharleswilsonmusic-code/RAMBEAVER",
+"ident": "FM-1_745",
+"product": "FM-1_745"
+},
+{
+"name": "M-PYRE",
+"repo": "HistoryOfSky/m-pyre",
+"ident": "FM-1_123",
+"product": "FM-1_123"
+},
+{
+"name": "ASS-ID",
+"repo": "altessproduction/ASS-ID_FM1",
+"ident": "FM-1_234010000",
+"product": "FM-1_234010000"
+},
+{
+"name": "sloop-DUB",
+"repo": "altessproduction/sloop-dub-fm1",
+"ident": "FM-1_234",
+"product": "FM-1_234"
+},
+{
+"name": "fm1-amy",
+"repo": "dpwe/fm1-amy",
+"ident": "FM-1_26900\\d{4}",
+"product": "FM-1_269000100"
+},
+{
+"name": "SATIE-1",
+"repo": "OCKM-STUDIO/SATIE-1",
+"ident": "FM-1_9980100",
+"product": "FM-1_9980100"
+},
+{
+"name": "Guru-600",
+"repo": "MarcGoudy/guru-600",
+"ident": "FM-1_600600",
+"product": "FM-1_600600"
+},
+{
+"name": "PLAYA",
+"repo": "juan-ms2lab/playa",
+"ident": "FM-1_780",
+"product": "FM-1_780"
+},
+{
+"name": "Trumpagotchi",
+"repo": "adamcharleswilsonmusic-code/Trumpagotchi",
+"ident": "FM-1_878670101",
+"product": "FM-1_878670101"
+},
+{
+"name": "Kris Jangle",
+"repo": "doohinkus/kris-jangle",
+"ident": "FM-1_2000\\d{4}",
+"product": "FM-1_20001500"
+},
+{
+"name": "CORD",
+"repo": "chasedeanda/cord-fm1",
+"ident": "FM-1_26730001",
+"product": "FM-1_26730001"
+},
+{
+"name": "Pocket Band",
+"repo": "elpabl0/pocketband",
+"ident": "FM-1_722604",
+"product": "FM-1_722604"
+},
+{
+"name": "Mighty Arp",
+"repo": "NickCulbertson/FM1-Mighty-Arp",
+"ident": "FM-1_6279\\d{4}",
+"product": "FM-1_62790105"
+},
+{
+"name": "DUB-BOX",
+"repo": "altessproduction/DUB-BOX-FM1",
+"ident": "FM-1_2345",
+"product": "FM-1_2345"
+},
+{
+"name": "fm1-sf2",
+"repo": "mwedmark/fm1-sf2",
+"ident": "FM-1_8320501",
+"product": "FM-1_8320501"
+},
+{
+"name": "DEEP FIELD",
+"repo": "WisestWizard/deepfield",
+"ident": "(?:FM-1_44010600)|FM-1_44011100",
+"product": "FM-1_44011100"
+},
+{
+"name": "SPLITMILK",
+"repo": "MammothCheese/SPLITMILK",
+"ident": "FM-1_989",
+"product": "FM-1_989"
+},
+{
+"name": "Argo",
+"repo": "echoe/argo_fm1",
+"ident": "FM-1_050",
+"product": "FM-1_050"
+},
+{
+"name": "KRIECHSTROM",
+"repo": "Xforsa/kriechstrom",
+"ident": "FM-1_5781\\d{4}",
+"product": "FM-1_57810002"
+},
+{
+"name": "PaperLagoon",
+"repo": "hacha/paperlagoon",
+"ident": "FM-1_1612\\d{6}",
+"product": "FM-1_1612010100"
+},
+{
+"name": "Tack",
+"repo": "oikoaudio/tack",
+"ident": "FM-1_7500\\d{4}",
+"product": "FM-1_75001500"
+},
+{
+"name": "Manifold",
+"repo": "stets43/Manifold",
+"ident": "FM-1_6301\\d{4}",
+"product": "FM-1_63010010"
+},
+{
+"name": "LOAF BREAKER",
+"repo": "FLEXOR-R/loaf-breaker",
+"ident": "FM-1_262302\\d{4}",
+"product": "FM-1_2623021009"
+},
+{
+"name": "FM-1 Midi-Mania",
+"repo": "shan-sherif/fm-1-midi-mania",
+"ident": "(?:FM-1_137090)|FM-1_137094",
+"product": "FM-1_137094"
+},
+{
+"name": "FM1 YOGA",
+"repo": "michamilz/fm1-yoga",
+"ident": "FM-1_432010000",
+"product": "FM-1_432010000"
+},
+{
+"name": "HADAL-1",
+"repo": "sparky480v/hadal-1",
+"ident": "(?:FM-1_96010000)|FM-1_96010001",
+"product": "FM-1_96010001"
+},
+{
+"name": "AGTDECK",
+"repo": "kevinelliott/fm-1-agent-deck",
+"ident": "FM-1_24356",
+"product": "FM-1_24356"
+},
+{
+"name": "Clavioline",
+"repo": "MammothCheese/clavioline",
+"ident": "FM-1_987",
+"product": "FM-1_987"
+},
+{
+"name": "RHYTM-SEC-1",
+"repo": "hamperj/rhytm-sec-1",
+"ident": "FM-1_924",
+"product": "FM-1_924"
+},
+{
+"name": "RAKT",
+"repo": "chasedeanda/rakt-fm1",
+"ident": "FM-1_57258001",
+"product": "FM-1_57258001"
+},
+{
+"name": "L/RRY",
+"repo": "oscillr/LRRY",
+"ident": "FM-1_9177",
+"product": "FM-1_9177"
+},
+{
+"name": "Manta",
+"repo": "delirioux/manta",
+"ident": "FM-1_47626820",
+"product": "FM-1_47626820"
+},
+{
+"name": "Adrift",
+"repo": "romainguy/adrift",
+"ident": "FM-1_46200\\d{4}",
+"product": "FM-1_462000400"
+},
+{
+"name": "AISLING FX-1",
+"repo": "stephencummins/fx1-aisling",
+"ident": "(?:FM-1_391010000)|FM-1_391010100",
+"product": "FM-1_391010100"
+},
+{
+"name": "Drumtonic",
+"repo": "fc79/drumtonic",
+"ident": "FM-1_987",
+"product": "FM-1_987"
+},
+{
+"name": "ARP WAV 09",
+"repo": "wav0902/wav-fm1",
+"ident": "FM-1_9080",
+"product": "FM-1_9080"
+},
+{
+"name": "Golf",
+"repo": "barnierg76/golf-fm1",
+"ident": "FM-1_28010000",
+"product": "FM-1_28010000"
+},
+{
+"name": "Tekstuur",
+"repo": "barnierg76/tekstuur-fm1",
+"ident": "FM-1_27020000",
+"product": "FM-1_27020000"
+},
+{
+"name": "Kurzhaar, der Basshund",
+"repo": "kurzhaar168/kurzhaar",
+"ident": "FM-1_9168\\d{4}",
+"product": "FM-1_91680101"
+},
+{
+"name": "Mini-Ju08",
+"repo": "eldontyrellcorp/Mini-Ju08",
+"ident": "(?:FM-1_900)|FM-1_800",
+"product": "FM-1_800"
+},
+{
+"name": "Atl-Atl: The Atltuner",
+"repo": "jasonbot/atl-atl",
+"ident": "FM-1_922",
+"product": "FM-1_922"
+},
+{
+"name": "Mini-Grain",
+"repo": "eldontyrellcorp/Mini-Grain",
+"ident": "FM-1_963",
+"product": "FM-1_963"
+},
+{
+"name": "M-Vsynth2",
+"repo": "bk40-home/M-Vsynth2",
+"ident": "(?:FM-1_9681002)|FM-1_9681006",
+"product": "FM-1_9681006"
+},
+{
+"name": "TRAPSTATION OS",
+"repo": "sog-maker/trapstation-os",
+"ident": "FM-1_511",
+"product": "FM-1_511"
+},
+{
+"name": "Astra",
+"repo": "MichaelAPerry/ASTRA-FM-1",
+"ident": "FM-1_44000100",
+"product": "FM-1_44000100"
+},
+{
+"name": "glitch",
+"repo": "saulofilho/glitch",
+"ident": "FM-1_986",
+"product": "FM-1_986"
+},
+{
+"name": "QUARTZ",
+"repo": "F0nski/quartz",
+"ident": "(?:FM-1_98000500)|FM-1_98001100",
+"product": "FM-1_98001100"
+},
+{
+"name": "FMav-1",
+"repo": "wootr0p/fmav1",
+"ident": "FM-1_3628",
+"product": "FM-1_3628"
+},
+{
+"name": "Juicy",
+"repo": "DanielGilbert/Juicy",
+"ident": "FM-1_88600\\d{2}",
+"product": "FM-1_8860001"
+},
+{
+"name": "FMLarynx",
+"repo": "ejtb76/FMLarynx",
+"ident": "FM-1_98400\\d{4}",
+"product": "FM-1_984000402"
+},
+{
+"name": "Fernbedienung",
+"repo": "DPangerl/fernbedienung",
+"ident": "(?:FM-1_1492410)|FM-1_1492412",
+"product": "FM-1_1492412"
+},
+{
+"name": "VISCERA:TAPE",
+"repo": "De-Pattern/viscera",
+"ident": "FM-1_862\\d{4}",
+"product": "FM-1_8620902"
+},
+{
+"name": "Beiwagen",
+"repo": "DPangerl/beiwagen",
+"ident": "FM-1_1492302",
+"product": "FM-1_1492302"
+},
+{
+"name": "FM-1 Chimera Vocal",
+"repo": "shan-sherif/fm-1-chimera-vocal",
+"ident": "(?:FM-1_04200\\d{4})|FM-1_042010101",
+"product": "FM-1_042010101"
+},
+{
+"name": "OrGigs",
+"repo": "orgelbobo/orgigs",
+"ident": "(?:FM-1_674102)|FM-1_674150",
+"product": "FM-1_674150"
+},
+{
+"name": "DABKE",
+"repo": "wissamsader/dabke",
+"ident": "(?:FM-1_65001600)|FM-1_65002200",
+"product": "FM-1_65002200"
+},
+{
+"name": "ObsSynth FM-1",
+"repo": "orianbsilva/obssynth-fm1",
+"ident": "FM-1_627010",
+"product": "FM-1_627010"
+},
+{
+"name": "EVIL GENIUS",
+"repo": "Quixotic7/evilgenius",
+"ident": "FM-1_4500\\d{4}",
+"product": "FM-1_45000104"
+},
+{
+"name": "NCC – Novation Circuit Companion",
+"repo": "fenderberg/fm1-nc-companion",
+"ident": "FM-1_707",
+"product": "FM-1_707"
+},
+{
+"name": "Blues Box",
+"repo": "provostprovost/blues",
+"ident": "(?:FM-1_615012)|FM-1_615023",
+"product": "FM-1_615023"
+},
+{
+"name": "CONDUCTOR",
+"repo": "MammothCheese/conductor",
+"ident": "FM-1_1812",
+"product": "FM-1_1812"
+},
+{
+"name": "Quantum GammaWave",
+"repo": "Guillel51/Quantum-GammaWave",
+"ident": "FM-1_965",
+"product": "FM-1_965"
+},
+{
+"name": "Yehnah",
+"repo": "Mello-D/yehnah",
+"ident": "FM-1_069",
+"product": "FM-1_069"
+},
+{
+"name": "cursed os",
+"repo": "cursedsound-music/CS_FM1",
+"ident": "FM-1_420",
+"product": "FM-1_420"
+},
+{
+"name": "Stallion",
+"repo": "EberonLtd/stallion-fm1",
+"ident": "(?:FM-1_104210)|FM-1_104211",
+"product": "FM-1_104211"
+},
+{
+"name": "VNL-1",
+"repo": "pianomansam/fm1-vnl",
+"ident": "FM-1_2200\\d{4}",
+"product": "FM-1_22000902"
+},
+{
+"name": "MOSS-1",
+"repo": "theowecker/fm1-moss",
+"ident": "FM-1_44010000",
+"product": "FM-1_44010000"
+},
+{
+"name": "Ruido",
+"repo": "miguelhd/ruido",
+"ident": "FM-1_312",
+"product": "FM-1_312"
+},
+{
+"name": "FM-KICK",
+"repo": "davidamomusic/fm-kick",
+"ident": "FM-1_222",
+"product": "FM-1_222"
+},
+{
+"name": "amb-pond",
+"repo": "superxor/amb-pond",
+"ident": "FM-1_8008",
+"product": "FM-1_8008"
+},
+{
+"name": "MORSE",
+"repo": "daviddwlee84/fm1-morse",
+"ident": "(?:FM-1_41000300)|FM-1_41000800",
+"product": "FM-1_41000800"
+},
+{
+"name": "Dark Funk Durcal Synt",
+"repo": "drophlex/dark-funk-durcal-synt-fm1",
+"ident": "FM-1_904",
+"product": "FM-1_904"
+},
+{
+"name": "ANDROMEDA",
+"repo": "drophlex/ANDROMEDAFM1",
+"ident": "FM-1_905",
+"product": "FM-1_905"
+},
+{
+"name": "SAMSARA",
+"repo": "tomorrowsman/fm1-samsara",
+"ident": "FM-1_10801\\d{4}",
+"product": "FM-1_108010000"
+},
+{
+"name": "FM1 TONIC",
+"repo": "luigirossi-music/fm1-tonic",
+"ident": "(?:FM-1_77010600)|FM-1_77010904",
+"product": "FM-1_77010904"
+},
+{
+"name": "DP3OYB",
+"repo": "DP3OYB/DP3OYB",
+"ident": "FM-1_50509",
+"product": "FM-1_50509"
+},
+{
+"name": "Plissken",
+"repo": "dustekin/plissken",
+"ident": "(?:FM-1_1981001100)|FM-1_1981003200",
+"product": "FM-1_1981003200"
+},
+{
+"name": "SY1",
+"repo": "fenderberg/fm1-sy1",
+"ident": "(?:FM-1_5100\\d{4})|FM-1_51010000",
+"product": "FM-1_51010000"
+},
+{
+"name": "DAYV-X",
+"repo": "halfman73/dayv-x",
+"ident": "FM-1_93800\\d{4}",
+"product": "FM-1_938000101"
+},
+{
+"name": "ZENITH-1",
+"repo": "sparky480v/zenith-1",
+"ident": "FM-1_97010000",
+"product": "FM-1_97010000"
+},
+{
+"name": "U0U",
+"repo": "youlisse/U0U",
+"ident": "FM-1_21000\\d{2}",
+"product": "FM-1_2100004"
+},
+{
+"name": "h1",
+"repo": "jakehandy/h1",
+"ident": "FM-1_48100\\d{4}",
+"product": "FM-1_481000400"
+},
+{
+"name": "FM-1 ZX",
+"repo": "okulik/fm1-zx",
+"ident": "FM-1_048",
+"product": "FM-1_048"
+},
+{
+"name": "ORBITA",
+"repo": "drophlex/ORBITA",
+"ident": "FM-1_908",
+"product": "FM-1_908"
+},
+{
+"name": "Textura",
+"repo": "leonardoMirabal/textura",
+"ident": "FM-1_959",
+"product": "FM-1_959"
+},
+{
+"name": "Vallée",
+"repo": "tammygucci/valee",
+"ident": "FM-1_56\\d\\d",
+"product": "FM-1_5611"
+},
+{
+"name": "DFD ACID ENGINE",
+"repo": "drophlex/DFD-ACID-ENGINE",
+"ident": "FM-1_954",
+"product": "FM-1_954"
+},
+{
+"name": "NEON",
+"repo": "LotionOnTheSkin/NEON",
+"ident": "FM-1_1984",
+"product": "FM-1_1984"
+},
+{
+"name": "SQ-80",
+"repo": "leonardolopezchavira/sq80-fm1",
+"ident": "FM-1_8000\\d{4}",
+"product": "FM-1_80001490"
+},
+{
+"name": "LOOPHEADS",
+"repo": "jaak-stjaaques/LOOPHEADS-public",
+"ident": "FM-1_566741",
+"product": "FM-1_566741"
+},
+{
+"name": "PING OS-1",
+"repo": "PINGAUDIO/PING-OS-1",
+"ident": "FM-1_88801\\d{4}",
+"product": "FM-1_888010002"
+},
+{
+"name": "METRONOME",
+"repo": "daviddwlee84/fm1-metronome",
+"ident": "(?:FM-1_59000300)|FM-1_59000400",
+"product": "FM-1_59000400"
+},
+{
+"name": "Castletunia",
+"repo": "provostprovost/castletunia",
+"ident": "(?:FM-1_742010)|FM-1_742014",
+"product": "FM-1_742014"
+},
+{
+"name": "Tether",
+"repo": "utopick/fm1-pocket",
+"ident": "FM-1_9250",
+"product": "FM-1_9250"
+},
+{
+"name": "Clair Piano",
+"repo": "tokumine/fm1-claire-piano",
+"ident": "(?:FM-1_65010000)|FM-1_65010001",
+"product": "FM-1_65010001"
+},
+{
+"name": "Burger Studio FM-1",
+"repo": "perawoga2-coder/Fm1sampa",
+"ident": "FM-1_4627",
+"product": "FM-1_4627"
+},
+{
+"name": "FM1-800",
+"repo": "morbious22/FM1-800",
+"ident": "FM-1_80086",
+"product": "FM-1_80086"
+},
+{
+"name": "Viber",
+"repo": "ant25fr/viber",
+"ident": "FM-1_2507010000",
+"product": "FM-1_2507010000"
+},
+{
+"name": "Sillage",
+"repo": "lelacnoir-lab/Sillage",
+"ident": "(?:FM-1_946220)|FM-1_946301",
+"product": "FM-1_946301"
+},
+{
+"name": "Bass Something 2",
+"repo": "imijes/bass-something-2",
+"ident": "FM-1_6900\\d{4}",
+"product": "FM-1_69000905"
+},
+{
+"name": "CHORD RUN",
+"repo": "swtdr34mz-afk/CHORD_RUN",
+"ident": "FM-1_571\\d{6}",
+"product": "FM-1_571020600"
+},
+{
+"name": "Volna",
+"repo": "MaxMaximoff/volna",
+"ident": "FM-1_3006",
+"product": "FM-1_3006"
+},
+{
+"name": "INSERT COIN",
+"repo": "swtdr34mz-afk/INSERT_COIN",
+"ident": "(?:FM-1_573000800)|FM-1_573000900",
+"product": "FM-1_573000900"
+},
+{
+"name": "ALTER",
+"repo": "Forban5929/Alter-FM1",
+"ident": "FM-1_956",
+"product": "FM-1_956"
+},
+{
+"name": "GRAIN PIANO",
+"repo": "swtdr34mz-afk/GRAIN_PIANO",
+"ident": "(?:FM-1_572010300)|FM-1_572010500",
+"product": "FM-1_572010500"
+},
+{
+"name": "Tangram",
+"repo": "Mr-Roboto/fm1-tangram",
+"ident": "FM-1_975010000",
+"product": "FM-1_975010000"
+},
+{
+"name": "shifl",
+"repo": "schwartzworld/shifl",
+"ident": "FM-1_24601",
+"product": "FM-1_24601"
+},
+{
+"name": "OP dream",
+"repo": "bertrandhustle2/skiff",
+"ident": "FM-1_6731\\d{4}",
+"product": "FM-1_67310203"
+},
+{
+"name": "Araminta",
+"repo": "Wulgaren/Araminta",
+"ident": "(?:FM-1_4248)|FM-1_4249",
+"product": "FM-1_4249"
+},
+{
+"name": "SIX MACHINES",
+"repo": "swtdr34mz-afk/SIX_MACHINES",
+"ident": "FM-1_57400\\d{4}",
+"product": "FM-1_574000109"
+},
+{
+"name": "OFFWORLD",
+"repo": "swtdr34mz-afk/OFFWORLD",
+"ident": "FM-1_57500\\d{4}",
+"product": "FM-1_575000500"
+},
+{
+"name": "RhinoTiger",
+"repo": "hacha/rhinotiger",
+"ident": "(?:FM-1_1613010000)|FM-1_1613010100",
+"product": "FM-1_1613010100"
+},
+{
+"name": "ABYSS",
+"repo": "Tentacletunes/abyss",
+"ident": "FM-1_1300",
+"product": "FM-1_1300"
+},
+{
+"name": "STRANGER SYNTH",
+"repo": "swtdr34mz-afk/STRANGER_SYNTH",
+"ident": "FM-1_57600\\d{4}",
+"product": "FM-1_576000900"
+},
+{
+"name": "FLAT-20",
+"repo": "thenewwazoo/FLAT-20",
+"ident": "FM-1_1978",
+"product": "FM-1_1978"
+},
+{
+"name": "MB-1",
+"repo": "leonardolopezchavira/minibrute-fm1",
+"ident": "FM-1_4900\\d{4}",
+"product": "FM-1_49002501"
+},
+{
+"name": "BOURDON",
+"repo": "kevinsint/bourdon",
+"ident": "FM-1_20900\\d{2}",
+"product": "FM-1_2090038"
+},
+{
+"name": "COLLAPSE",
+"repo": "swtdr34mz-afk/COLLAPSE",
+"ident": "FM-1_57900\\d{4}",
+"product": "FM-1_579000500"
+},
+{
+"name": "Mumble",
+"repo": "kdziamura/fm1-mumble",
+"ident": "FM-1_6800\\d{4}",
+"product": "FM-1_68000101"
+},
+{
+"name": "mvane yard",
+"repo": "Enkerli/mvane-yard",
+"ident": "FM-1_530\\d{5}",
+"product": "FM-1_53001701"
+},
+{
+"name": "Mighty Arcade",
+"repo": "NickCulbertson/FM1-Mighty-Arcade",
+"ident": "FM-1_6281\\d{4}",
+"product": "FM-1_62810100"
+},
+{
+"name": "A22",
+"repo": "abektes/a22",
+"ident": "FM-1_4122\\d{6}",
+"product": "FM-1_4122000702"
+},
+{
+"name": "PROBLEM 6",
+"repo": "swtdr34mz-afk/PROBLEM-6",
+"ident": "FM-1_58001\\d{4}",
+"product": "FM-1_580010600"
+},
+{
+"name": "RDPNO",
+"repo": "R-Jeb/rdpno-fm1",
+"ident": "FM-1_97300\\d{4}",
+"product": "FM-1_973000303"
+},
+{
+"name": "bgirl-fm1",
+"repo": "track-forge/bgirl-fm1",
+"ident": "FM-1_247101",
+"product": "FM-1_247101"
+},
+{
+"name": "BRUSSELS",
+"repo": "fadyOne/brussels-fm1",
+"ident": "FM-1_1000",
+"product": "FM-1_1000"
+},
+{
+"name": "FM1 Pocket Tutor",
+"repo": "wellingtonsaam/fm1-pocket-tutor",
+"ident": "FM-1_902",
+"product": "FM-1_902"
+},
+{
+"name": "DØG-5",
+"repo": "vincentzsk-prod/dog5",
+"ident": "FM-1_54460051",
+"product": "FM-1_54460051"
+},
+{
+"name": "GWAAN-1",
+"repo": "fedlic/fm1-gwaan1",
+"ident": "FM-1_1400010000",
+"product": "FM-1_1400010000"
+},
+{
+"name": "Nano Freak",
+"repo": "Virusiinstaller/nano-freak-fm1",
+"ident": "FM-1_902",
+"product": "FM-1_902"
+},
+{
+"name": "KickSide SideKick",
+"repo": "kjs4discovery/kicksidesidekick",
+"ident": "FM-1_8400\\d{4}",
+"product": "FM-1_84001007"
+},
+{
+"name": "P-Vox",
+"repo": "HanzVolt/P-Vox",
+"ident": "FM-1_7869",
+"product": "FM-1_7869"
+},
+{
+"name": "BoopBox",
+"repo": "Josh-McFarlin/boopbox",
+"ident": "FM-1_26670",
+"product": "FM-1_26670"
+},
+{
+"name": "BAILE",
+"repo": "saulofilho/baile-fm1",
+"ident": "FM-1_808130",
+"product": "FM-1_808130"
+},
+{
+"name": "OpenVALive",
+"repo": "Tom-Rfid/OpenVALive_FM-1",
+"ident": "FM-1_023",
+"product": "FM-1_023"
+},
+{
+"name": "RAVE FM 2",
+"repo": "MorrisKraken/ravefm2",
+"ident": "FM-1_180",
+"product": "FM-1_180"
+},
+{
+"name": "GABBERKIX",
+"repo": "ejtb76/gabberkix",
+"ident": "FM-1_81801\\d{4}",
+"product": "FM-1_818010100"
+},
+{
+"name": "Obscura Line",
+"repo": "MammothCheese/obscuraline",
+"ident": "(?:FM-1_1980)|FM-1_1981",
+"product": "FM-1_1981"
+},
+{
+"name": "FMY262",
+"repo": "jpark-spec/fmy262",
+"ident": "FM-1_7800",
+"product": "FM-1_7800"
+},
+{
+"name": "Zodiac",
+"repo": "stephencummins/fm1-zodiac",
+"ident": "FM-1_35501\\d{4}",
+"product": "FM-1_355010000"
+},
+{
+"name": "RAND",
+"repo": "swtdr34mz-afk/RAND",
+"ident": "FM-1_58801\\d{4}",
+"product": "FM-1_588010100"
+},
+{
+"name": "FM-1 Again",
+"repo": "PolarPatch/FM-1-Again",
+"ident": "FM-1_24201\\d{4}",
+"product": "FM-1_242010007"
+},
+{
+"name": "STACK",
+"repo": "perawoga2-coder/stack",
+"ident": "(?:FM-1_34040100)|FM-1_34041900",
+"product": "FM-1_34041900"
+},
+{
+"name": "After Images",
+"repo": "TheGrizard/After-Images",
+"ident": "(?:FM-1_78020800)|FM-1_78031000",
+"product": "FM-1_78031000"
+},
+{
+"name": "Telegram 101",
+"repo": "TexasRADIO/telegram-101-fm1-firmware",
+"ident": "FM-1_101857",
+"product": "FM-1_101857"
+},
+{
+"name": "FREITAKT",
+"repo": "StripedBear/freitakt",
+"ident": "FM-1_94726",
+"product": "FM-1_94726"
+},
+{
+"name": "MONSUN",
+"repo": "swtdr34mz-afk/MONSUN",
+"ident": "FM-1_59100\\d{4}",
+"product": "FM-1_591000203"
+},
+{
+"name": "FM1-Hero",
+"repo": "mlwilki/FM1-Hero",
+"ident": "FM-1_281",
+"product": "FM-1_281"
+},
+{
+"name": "BA-55",
+"repo": "swtdr34mz-afk/BA-55",
+"ident": "FM-1_59200\\d{4}",
+"product": "FM-1_592000300"
+},
+{
+"name": "Modular One",
+"repo": "bunglesociety/modular-one",
+"ident": "FM-1_891",
+"product": "FM-1_891"
+},
+{
+"name": "Modular Koi",
+"repo": "bunglesociety/modular-koi",
+"ident": "FM-1_892",
+"product": "FM-1_892"
+},
+{
+"name": "Modular Compagnon FM-1",
+"repo": "bunglesociety/modular-compagnon-fm1",
+"ident": "FM-1_893",
+"product": "FM-1_893"
+},
+{
+"name": "Modular Landscape",
+"repo": "bunglesociety/modular-landscape",
+"ident": "FM-1_894",
+"product": "FM-1_894"
+},
+{
+"name": "Aurora",
+"repo": "andrewdamelio/aurora-fm1",
+"ident": "FM-1_9441126",
+"product": "FM-1_9441126"
+},
+{
+"name": "FIKH-S",
+"repo": "swtdr34mz-afk/FIKH-S",
+"ident": "FM-1_59300\\d{4}",
+"product": "FM-1_593000404"
+},
+{
+"name": "MDMA",
+"repo": "mdmarinato/MDMA",
+"ident": "FM-1_63620001",
+"product": "FM-1_63620001"
+},
+{
+"name": "cozy-fm1-games",
+"repo": "gaskb/cozy-fm1-games",
+"ident": "(?:FM-1_02700800)|FM-1_02700802",
+"product": "FM-1_02700802"
+},
+{
+"name": "FM1_GTA",
+"repo": "mlwilki/FM1_GTA",
+"ident": "FM-1_187",
+"product": "FM-1_187"
+},
+{
+"name": "GARGOYLE",
+"repo": "swtdr34mz-afk/GARGOYLE",
+"ident": "FM-1_59400\\d{4}",
+"product": "FM-1_594000109"
+},
+{
+"name": "FM1-GTA Multiplayer",
+"repo": "mlwilki/FM1_GTA_multiplayer",
+"ident": "FM-1_10700\\d{4}",
+"product": "FM-1_107000202"
+},
+{
+"name": "BBL JAM BOX",
+"repo": "UnkleBlairy/BBL-JAM-BOX",
+"ident": "FM-1_2212101",
+"product": "FM-1_2212101"
+},
+{
+"name": "Noeulim",
+"repo": "Uendeligh/noeulim-fm1-source",
+"ident": "FM-1_4010000",
+"product": "FM-1_4010000"
+},
+{
+"name": "M-WORM",
+"repo": "RAWJUNGLE/M-WORM",
+"ident": "FM-1_239300",
+"product": "FM-1_239300"
+},
+{
+"name": "NYMA",
+"repo": "Tentacletunes/nyma",
+"ident": "FM-1_1350",
+"product": "FM-1_1350"
+},
+{
+"name": "VizardFM",
+"repo": "grownseed/vizardfm",
+"ident": "FM-1_5891",
+"product": "FM-1_5891"
+},
+{
+"name": "REEL-1",
+"repo": "rubenbass/fm1-reel1",
+"ident": "FM-1_719040000",
+"product": "FM-1_719040000"
+},
+{
+"name": "Coastline",
+"repo": "rogerkl/coastline",
+"ident": "FM-1_40000100",
+"product": "FM-1_40000100"
+},
+{
+"name": "sm-87",
+"repo": "rogerkl/sm-87",
+"ident": "FM-1_8700\\d{4}",
+"product": "FM-1_87000102"
+},
+{
+"name": "Faded Signal",
+"repo": "aveycole/faded-signal-fm1",
+"ident": "FM-1_962",
+"product": "FM-1_962"
+},
+{
+"name": "Seamonster Choir",
+"repo": "cofab-apps/abyss-1",
+"ident": "FM-1_8502\\d{4}",
+"product": "FM-1_85020702"
+},
+{
+"name": "MTvave-32",
+"repo": "dani-the-alien/MTvave-32",
+"ident": "FM-1_32601\\d{4}",
+"product": "FM-1_326010001"
+},
+{
+"name": "Monodrone",
+"repo": "monoeater/FM-1_Monodrone",
+"ident": "FM-1_77010500",
+"product": "FM-1_77010500"
+},
+{
+"name": "KUBYZ BREAKER",
+"repo": "fortunto2/kubyz-breaker",
+"ident": "FM-1_8712\\d{6}",
+"product": "FM-1_8712010004"
+},
+{
+"name": "Somewhere Else",
+"repo": "MammothCheese/somewhereelse",
+"ident": "FM-1_2020",
+"product": "FM-1_2020"
+},
+{
+"name": "MEDIEVAL MONSTERS SOUNDS",
+"repo": "saulofilho/medieval-monsters-sounds",
+"ident": "FM-1_94101\\d{4}",
+"product": "FM-1_941010000"
+},
+{
+"name": "SEBASTIAN",
+"repo": "Choom-engineering/JFM-SEBASTIAN",
+"ident": "FM-1_5700\\d{4}",
+"product": "FM-1_57000405"
+},
+{
+"name": "FM-1 Multiverse",
+"repo": "matiasg-rgb/fm1-multiverse-combined",
+"ident": "FM-1_934100",
+"product": "FM-1_934100"
+},
+{
+"name": "LUMEN",
+"repo": "tronciraffaele-ops/lumen-fm1",
+"ident": "FM-1_5501\\d{4}",
+"product": "FM-1_55010002"
+},
+{
+"name": "ArpAttack",
+"repo": "TopRouser/ArpAttack",
+"ident": "FM-1_8106600",
+"product": "FM-1_8106600"
+},
+{
+"name": "FM-2000",
+"repo": "Disorientator/fm2000",
+"ident": "FM-1_8051001",
+"product": "FM-1_8051001"
+},
+{
+"name": "PETAL",
+"repo": "killerboof/petal-fm1",
+"ident": "FM-1_2700\\d{4}",
+"product": "FM-1_27000407"
+},
+{
+"name": "Shorelines",
+"repo": "MisterRaw/shorelines",
+"ident": "FM-1_7467\\d{6}",
+"product": "FM-1_7467010001"
+},
+{
+"name": "FM1 Dark",
+"repo": "cindulasai/fm1-dark",
+"ident": "FM-1_108000800",
+"product": "FM-1_108000800"
+},
+{
+"name": "BODHI FM-1",
+"repo": "aastaneh/bodhi",
+"ident": "FM-1_1081000100",
+"product": "FM-1_1081000100"
+}
+]
+}
