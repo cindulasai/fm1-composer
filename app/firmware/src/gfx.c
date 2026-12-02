@@ -187,12 +187,27 @@ static void cv_rrect(int32_t x, int32_t y, int32_t w, int32_t h, int32_t r, uint
     }
 }
 
+/* (US-82) a character's advance; the middle dot `·` (UTF-8 C2 B7, as the host log prints it) is drawn, two spaces wide */
+#define CH_DOT1 0xC2u
+#define CH_DOT2 0xB7u
+static int32_t ch_adv(const felucca_font_t *f, uint32_t ch)
+{
+    return ch == CH_DOT1 ? 0 : ch == CH_DOT2 ? 2 * f->adv[glyph(f, ' ')] : f->adv[glyph(f, ch)];
+}
+
 /* text, alpha-blended onto the canvas with colour c; returns the end x */
 static int32_t cv_text(int32_t x, int32_t y, const felucca_font_t *f, const char *s, uint16_t c)
 {
     for (; *s; s++) {
         uint32_t gi = glyph(f, (uint8_t)*s), gx, gy, w, bpr;
         const uint8_t *gd;
+        if ((uint8_t)*s == CH_DOT1) continue;
+        if ((uint8_t)*s == CH_DOT2) {           /* (a dot at the letters' middle height) */
+            int32_t a = ch_adv(f, CH_DOT2), d = f->h >= 18u ? 4 : 3;
+            cv_rrect(x + (a - d) / 2, y + (int32_t)f->h * 11 / 20 - d / 2, d, d, d / 2, c);
+            x += a;
+            continue;
+        }
         w = f->bw[gi];
         bpr = (w + 1u) / 2u;
         gd = f->data + f->off[gi];
@@ -212,7 +227,7 @@ static int32_t text_w(const felucca_font_t *f, const char *s)
 {
     int32_t w = 0;
     for (; *s; s++)
-        w += f->adv[glyph(f, (uint8_t)*s)];
+        w += ch_adv(f, (uint8_t)*s);
     return w;
 }
 
