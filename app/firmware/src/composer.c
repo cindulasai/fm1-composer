@@ -133,9 +133,9 @@ static char ev_head[24];
 static void ev_drop(void) { ev_on = ev_run = ev_prep = ev_pads = 0; }   /* (another piece: nothing to give back) */
 static void ev_lost(void) { ev_olen = 0; ev_prep = ev_pads = 0; }     /* (xf_buf used by a take or a morph) */
 static void ev_rebase(void);
-static void ev_toggle(void);
-static void ev_turn(int32_t d);
-static void ev_poll(void);
+static EV_NI void ev_toggle(void);
+static EV_NI void ev_turn(int32_t d);
+static EV_NI void ev_poll(void);
 static void pf_reset(void);                     /* (US-83) PERFORM: the pads off, the key 0 */
 static void ed_fit(void);                       /* (US-83) EDIT opens where the notes are */
 /* EDIT: the cursor's tick, grid (index into GRID), the keys' octave, the next new note, unsaved edits, HOME armed */
@@ -1778,12 +1778,12 @@ static int ev_fits(uint32_t ch, uint32_t s)    /* the engine pool can switch cha
     }
     return freeb && !(e == ENGI_FM6 && fm >= ENG_FM6_MAX);
 }
-static void ev_mutes(void)                      /* the user's mutes and EVOLVE's thinned parts */
+static EV_NI void ev_mutes(void)                      /* the user's mutes and EVOLVE's thinned parts */
 {
     uint32_t ch, m = ev_run ? ev.mute : 0u;
     for (ch = 0; ch < PIECE_MAX_CH; ch++) player_mute(ch, (int)((mute | m) >> ch & 1u));
 }
-static void ev_keep(void)                       /* the piece as it plays now, kept at xf_buf's top (when it fits) */
+static EV_NI void ev_keep(void)                       /* the piece as it plays now, kept at xf_buf's top (when it fits) */
 {
     uint32_t n = pc_u32(play_buf + 40), k;
     ev_olen = 0;
@@ -1792,7 +1792,7 @@ static void ev_keep(void)                       /* the piece as it plays now, ke
     ev_olen = n;
 }
 static void ev_rebase(void) { ev_keep(); ev_prep = 0; }
-static void ev_start(void)
+static EV_NI void ev_start(void)
 {
     uint32_t ch;
     if (long_id != LONG_NONE || !pl_v.nch) { ev_on = 0; set_status("EVOLVE: NOT FOR LONG PIECES"); return; }
@@ -1813,7 +1813,7 @@ static void ev_start(void)
     printf("%6u ms  EVOLVE START %s kept %u\n", fm1_ms, ev_pers_name(ev.cur), ev_olen);
 #endif
 }
-static void ev_end(void)                        /* the song as it was: notes, sounds, levels, mutes */
+static EV_NI void ev_end(void)                        /* the song as it was: notes, sounds, levels, mutes */
 {
     uint32_t ch, k, playing = player_playing();
     ev_run = ev_prep = ev_pads = 0;
@@ -1838,7 +1838,7 @@ static void ev_end(void)                        /* the song as it was: notes, so
     printf("%6u ms  EVOLVE END after %u moves\n", fm1_ms, ev.moves);
 #endif
 }
-static void ev_toggle(void)
+static EV_NI void ev_toggle(void)
 {
     if (play_only()) return;
     ev_on ^= 1u;
@@ -1846,7 +1846,7 @@ static void ev_toggle(void)
     else set_status("EVOLVE OFF: THE SONG AS IT WAS");
     dirty |= D_ALL;
 }
-static void ev_turn(int32_t d)                  /* KNOB4: AUTO, GROW, DREAM, REMIX, JAZZ, CINEMA, MINIMAL */
+static EV_NI void ev_turn(int32_t d)                  /* KNOB4: AUTO, GROW, DREAM, REMIX, JAZZ, CINEMA, MINIMAL */
 {
     static char b[32];
     ev_pk = (uint32_t)(((int32_t)ev_pk + d) % (int32_t)EP_N + (int32_t)EP_N) % EP_N;
@@ -1857,7 +1857,7 @@ static void ev_turn(int32_t d)                  /* KNOB4: AUTO, GROW, DREAM, REM
     if (ev_run) ev_say_head();
     dirty |= D_FOOT | D_HEAD;
 }
-static void ev_apply(void)                      /* (at the bar line) the move made in xf_buf, heard */
+static EV_NI void ev_apply(void)                      /* (at the bar line) the move made in xf_buf, heard */
 {
     uint32_t k, ch = ev_mv.ch;
     if (ev_len > 0) {
@@ -1883,7 +1883,7 @@ static void ev_apply(void)                      /* (at the bar line) the move ma
     printf("%6u ms  EVOLVE %u %u %u %s | %s | tick %u\n", fm1_ms, ev.moves, ev_mv.kind, ev_mv.ch, ev.label, ev_chapter_name(&ev), player_pos());
 #endif
 }
-static void ev_poll(void)                       /* (main loop) */
+static EV_NI void ev_poll(void)                       /* (main loop) */
 {
     const uint32_t bar = 4u * PIECE_PPQ;
     uint32_t pos, b, pb, ph, ch;

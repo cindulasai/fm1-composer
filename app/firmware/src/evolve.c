@@ -32,13 +32,14 @@
 #define EV_BAR (4u * PIECE_PPQ)
 #define EV_CB 64u                               /* chord masks kept for bars 0..63 (bar % 64 past it) */
 #define EV_MAXN 4096u
+#define EV_NI __attribute__((noinline))       /* (US-88: one copy, called, is smaller than many inlined) */
 enum { EV_RB = 1, EV_RC = 2, EV_RL = 4, EV_RP = 8, EV_RA = 16, EV_RCO = 32, EV_RPE = 64, EV_RD = 128 };
 typedef struct { uint32_t t; uint16_t d; uint8_t p, v; } ev_note_t;
 
 static uint32_t ev_r16(const uint8_t *p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8; }
-static uint32_t ev_r32(const uint8_t *p) { return ev_r16(p) | ev_r16(p + 2) << 16; }
+static EV_NI uint32_t ev_r32(const uint8_t *p) { return ev_r16(p) | ev_r16(p + 2) << 16; }
 static void ev_w16(uint8_t *p, uint32_t v) { p[0] = (uint8_t)v; p[1] = (uint8_t)(v >> 8); }
-static void ev_w32(uint8_t *p, uint32_t v) { ev_w16(p, v & 0xFFFFu); ev_w16(p + 2, v >> 16); }
+static EV_NI void ev_w32(uint8_t *p, uint32_t v) { ev_w16(p, v & 0xFFFFu); ev_w16(p + 2, v >> 16); }
 static uint32_t ev_mix(uint32_t h) { h ^= h >> 16; h *= 0x85EBCA6Bu; h ^= h >> 13; h *= 0xC2B2AE35u; h ^= h >> 16; return h; }
 static uint32_t ev_rand(ev_t *e)                /* xorshift32: full period over the nonzero words */
 {
@@ -118,11 +119,11 @@ static const uint8_t EV_SND_ROLE[ROLE_COUNT] = {EV_RL, EV_RCO, EV_RC, EV_RP, EV_
 static const char *const EV_ROLE_WORD[ROLE_COUNT] = {"LEAD", "COUNTER", "CHORDS", "PAD", "BASS", "DRUMS", "PERC", "ARP",
                                                      "DRONE", "FX", "PART"};
 
-static uint32_t ev_fam(uint32_t s) { return s < EV_NPROF ? EV_PROF[s].fam_reg & 15u : EV_F_FX; }
+static EV_NI uint32_t ev_fam(uint32_t s) { return s < EV_NPROF ? EV_PROF[s].fam_reg & 15u : EV_F_FX; }
 static uint32_t ev_bri(uint32_t s) { return s < EV_NPROF ? EV_PROF[s].bri_att & 15u : 3u; }
-static uint32_t ev_kit(const ev_t *e, uint32_t ch) { return e->role[ch] == ROLE_DRUMS || e->role[ch] == ROLE_PERC || ev_fam(e->snd[ch]) == EV_F_DRUMS; }
+static EV_NI uint32_t ev_kit(const ev_t *e, uint32_t ch) { return e->role[ch] == ROLE_DRUMS || e->role[ch] == ROLE_PERC || ev_fam(e->snd[ch]) == EV_F_DRUMS; }
 static uint32_t ev_smask(const ev_t *e) { return (uint32_t)e->smask_lo | (uint32_t)e->smask_hi << 8; }
-static int ev_in(const ev_t *e, int32_t p) { return (int)(ev_smask(e) >> (uint32_t)((p - (int32_t)e->key + 120) % 12) & 1u); }
+static EV_NI int ev_in(const ev_t *e, int32_t p) { return (int)(ev_smask(e) >> (uint32_t)((p - (int32_t)e->key + 120) % 12) & 1u); }
 static int32_t ev_snap(const ev_t *e, int32_t p)   /* the nearest note of the scale (down first) */
 {
     int32_t k;
@@ -160,7 +161,6 @@ typedef struct {
     const uint8_t *cur, *orig;
     uint32_t olen, len, P, nph;                 /* the piece's length, a phrase (ticks), phrases */
     uint16_t cm[EV_CB];                         /* the pitch classes of the chords sounding in each bar */
-    uint32_t steps_was;                         /* the melody's step share before the move */
     int8_t param;
     uint8_t kind, ch;
 } ev_ctx_t;
@@ -202,7 +202,6 @@ static uint32_t ev_norm(ev_note_t *n, uint32_t c, uint32_t len)
     return w;
 }
 
-static uint32_t ev_steps(const ev_note_t *n, uint32_t c);
 typedef int (*ev_fn_t)(ev_ctx_t *x, uint32_t ch, ev_note_t *n, uint32_t c, uint32_t max);
 
 /* the piece again in out, the channels in mask through fn (each its notes in out's top, then written below);
@@ -227,7 +226,6 @@ static int ev_build(ev_ctx_t *x, uint32_t mask, ev_fn_t fn, uint8_t *out, uint32
             uint32_t c = ev_decode(b, j, n, max), last = 0, i;
             int r2;
             if (c > max) return -1;
-            x->steps_was = ev_steps(n, c);
             r2 = fn(x, j, n, c, max);
             if (r2 < 0) return -1;
             c = ev_norm(n, (uint32_t)r2, x->len);
@@ -338,13 +336,11 @@ void ev_begin(ev_t *e, const uint8_t *b, uint32_t style, uint32_t pers, const ui
         if (e->role[ch] == ROLE_LEAD && e->mel == EV_NONE) e->mel = (uint8_t)ch;
     }
     for (ch = 0; e->chords == EV_NONE && ch < v.nch; ch++) if (e->role[ch] == ROLE_PAD && !ev_kit(e, ch) && v.ch[ch].nev) e->chords = (uint8_t)ch;
-    for (k = 0; e->mel == EV_NONE && k < 3u; k++)   /* (no LEAD: a COUNTER, an ARP, else the highest line) */
+    for (k = 0; e->mel == EV_NONE && k < 5u; k++)   /* (no LEAD: a COUNTER, an ARP, an OTHER, else the highest line) */
         for (ch = 0; ch < v.nch && e->mel == EV_NONE; ch++)
-            if (!ev_kit(e, ch) && v.ch[ch].nev >= 4u && e->role[ch] == (k == 0 ? ROLE_COUNTER : k == 1 ? ROLE_ARP : ROLE_OTHER)) e->mel = (uint8_t)ch;
-    for (ch = 0; e->mel == EV_NONE && ch < v.nch; ch++)
-        if (!ev_kit(e, ch) && v.ch[ch].nev >= 4u && ch != e->chords && e->hi[ch] > best) best = e->hi[ch];
-    for (ch = 0; e->mel == EV_NONE && best && ch < v.nch; ch++)
-        if (!ev_kit(e, ch) && v.ch[ch].nev >= 4u && ch != e->chords && e->hi[ch] == best) e->mel = (uint8_t)ch;
+            if (!ev_kit(e, ch) && v.ch[ch].nev >= 4u && (k < 3u ? e->role[ch] == (k == 0 ? ROLE_COUNTER : k == 1 ? ROLE_ARP : ROLE_OTHER)
+                                                       : ch != e->chords && (k == 3u ? (e->hi[ch] > best && (best = e->hi[ch], 0)) : best && e->hi[ch] == best)))
+                e->mel = (uint8_t)ch;
     if (v.key) {                                /* the key: the piece's own, else the best fit of its notes */
         e->key = (uint8_t)(v.key - 1u);
         m = EV_SCALE[v.scale & 15u];
@@ -365,34 +361,30 @@ void ev_begin(ev_t *e, const uint8_t *b, uint32_t style, uint32_t pers, const ui
         }
     }
     e->smask_lo = (uint8_t)m; e->smask_hi = (uint8_t)(m >> 8);
-    if (e->mel != EV_NONE) {                    /* the motif: the melody's first notes (top voice), in its first 2 bars */
-        piece_cur_t cu;
-        piece_note_t pn;
-        uint32_t lt = 0xFFFFFFFFu, t0 = 0;
-        piece_cursor(&v.ch[e->mel], &cu);
-        while (piece_next(&cu, &pn)) {
-            if (lt != 0xFFFFFFFFu && pn.tick <= lt + 6u) { if (pn.pitch > e->mp[e->nmotif - 1u]) e->mp[e->nmotif - 1u] = pn.pitch; continue; }
-            if (!e->nmotif) t0 = pn.tick;
-            if (e->nmotif >= EV_MOTIF || pn.tick >= t0 + 2u * EV_BAR) break;
-            e->mp[e->nmotif] = pn.pitch; e->mt[e->nmotif] = pn.tick; e->md[e->nmotif] = pn.dur;
-            e->nmotif++;
-            lt = pn.tick;
-        }
-        if (e->nmotif < 3u) e->nmotif = 0;
-    }
     e->steps0 = 100;
-    if (e->mel != EV_NONE) {                    /* (how singable the song's melody is: moves keep it so) */
+    if (e->mel != EV_NONE) {                    /* the melody's top voice: the motif, its first notes in its first 2 bars;
+                                                 * how singable it is (moves keep it so) */
         piece_cur_t cu;
         piece_note_t pn;
-        uint32_t k2 = 0, s2 = 0, lt = 0xFFFFFFFFu;
+        uint32_t k2 = 0, s2 = 0, lt = 0xFFFFFFFFu, t0 = 0, mdone = 0;
         int32_t prev = -1, top = -1;
         piece_cursor(&v.ch[e->mel], &cu);
-        while (piece_next(&cu, &pn)) {
-            if (lt != 0xFFFFFFFFu && pn.tick <= lt + 6u) { if ((int32_t)pn.pitch > top) top = pn.pitch; continue; }
-            if (top >= 0) { if (prev >= 0) { k2++; s2 += (top > prev ? top - prev : prev - top) <= 4; } prev = top; }
+        for (;;) {
+            int more = piece_next(&cu, &pn);
+            if (more && lt != 0xFFFFFFFFu && pn.tick <= lt + 6u) {
+                if ((int32_t)pn.pitch > top) top = pn.pitch;
+                if (!mdone && pn.pitch > e->mp[e->nmotif - 1u]) e->mp[e->nmotif - 1u] = pn.pitch;
+                continue;
+            }
+            if (top >= 0 && prev >= 0) { k2++; s2 += (top > prev ? top - prev : prev - top) <= 4; }
+            if (!more) break;
+            if (top >= 0) prev = top;
             top = pn.pitch; lt = pn.tick;
+            if (!e->nmotif) t0 = pn.tick;
+            if (e->nmotif >= EV_MOTIF || pn.tick >= t0 + 2u * EV_BAR) mdone = 1;
+            if (!mdone) { e->mp[e->nmotif] = pn.pitch; e->mt[e->nmotif] = pn.tick; e->md[e->nmotif] = pn.dur; e->nmotif++; }
         }
-        if (top >= 0 && prev >= 0) { k2++; s2 += (top > prev ? top - prev : prev - top) <= 4; }
+        if (e->nmotif < 3u) e->nmotif = 0;
         if (k2) e->steps0 = (uint8_t)(s2 * 100u / k2);
     }
     e->rng = h | 1u;
@@ -439,7 +431,7 @@ static int32_t ev_place(ev_ctx_t *x, uint32_t ch, uint32_t t, int32_t p)
     }
     return ev_fold(e, ch, p);
 }
-static int ev_scope(const ev_ctx_t *x, uint32_t t, uint32_t scope);
+static EV_NI int ev_scope(const ev_ctx_t *x, uint32_t t, uint32_t scope);
 /* the melody sung: a changed note nearer the one before (within a fifth, by octaves, inside its register), and no
  * leap past an octave anywhere (a chord moves as one, by its top note); n in time order */
 static void ev_leaps(ev_ctx_t *x, uint32_t ch, ev_note_t *n, uint32_t c, uint32_t sc)
@@ -474,32 +466,24 @@ static int ev_scope(const ev_ctx_t *x, uint32_t t, uint32_t scope)   /* the note
     return scope == 1u && x->nph >= 2u ? (int)(ph & 1u) : 1;
 }
 
-static uint32_t ev_steps(const ev_note_t *n, uint32_t c)   /* % of the top line's intervals <= 4 semitones */
+static uint32_t ev_steps(const ev_note_t *n, uint32_t c, uint32_t *maxleap)   /* % of the top line's intervals <= 4
+                                                                                * semitones; its widest leap */
 {
-    uint32_t i = 0, j, k = 0, s = 0;
+    uint32_t i = 0, j, k = 0, s = 0, m = 0;
     int32_t prev = -1;
     while (i < c) {
         int32_t top = 0;
         for (j = i; j < c && n[j].t <= n[i].t + 6u; j++) if (n[j].p > top) top = n[j].p;
-        if (prev >= 0) { k++; s += (top > prev ? top - prev : prev - top) <= 4; }
+        if (prev >= 0) {
+            uint32_t d = (uint32_t)(top > prev ? top - prev : prev - top);
+            k++; s += d <= 4u;
+            if (d > m) m = d;
+        }
         prev = top;
         i = j;
     }
+    *maxleap = m;
     return k ? s * 100u / k : 100u;
-}
-
-static uint32_t ev_maxleap(const ev_note_t *n, uint32_t c)   /* the top line's widest leap */
-{
-    uint32_t i = 0, j, m = 0;
-    int32_t prev = -1;
-    while (i < c) {
-        int32_t top = 0;
-        for (j = i; j < c && n[j].t <= n[i].t + 6u; j++) if (n[j].p > top) top = n[j].p;
-        if (prev >= 0 && (uint32_t)(top > prev ? top - prev : prev - top) > m) m = (uint32_t)(top > prev ? top - prev : prev - top);
-        prev = top;
-        i = j;
-    }
-    return m;
 }
 
 /* ---- the melody's moves ---- */
@@ -567,13 +551,9 @@ static int ev_x_mel(ev_ctx_t *x, uint32_t ch, ev_note_t *n, uint32_t c, uint32_t
             int32_t a = n[i].p, b = n[i + 1u].p, d = b - a;
             if (!ev_scope(x, n[i].t, sc) || n[i].d < PIECE_PPQ / 2u || n[i + 1u].t < n[i].t + n[i].d / 2u + 12u) continue;
             if (n[i + 1u].t <= n[i].t + 6u) continue;
-            if ((d >= 3 && d <= 4) || (d <= -3 && d >= -4)) {
+            if ((d >= 3 && d <= 4) || (d <= -3 && d >= -4) || (d == 0 && n[i].d >= PIECE_PPQ)) {
                 n[c] = n[i]; n[c].t = n[i].t + n[i].d / 2u; n[c].d = (uint16_t)(n[i].d - n[i].d / 2u);
-                n[c].p = (uint8_t)ev_dstep(e, a, d > 0 ? 1 : -1); n[c].v = (uint8_t)((n[i].v & 128u) | ((n[i].v & 127u) > 20u ? (n[i].v & 127u) - 14u : 6u));
-                n[i].d = (uint16_t)(n[i].d / 2u); c++;
-            } else if (d == 0 && n[i].d >= PIECE_PPQ) {
-                n[c] = n[i]; n[c].t = n[i].t + n[i].d / 2u; n[c].d = (uint16_t)(n[i].d - n[i].d / 2u);
-                n[c].p = (uint8_t)ev_dstep(e, a, 1); n[c].v = (uint8_t)((n[i].v & 128u) | ((n[i].v & 127u) > 20u ? (n[i].v & 127u) - 14u : 6u));
+                n[c].p = (uint8_t)ev_dstep(e, a, d < 0 ? -1 : 1); n[c].v = (uint8_t)((n[i].v & 128u) | ((n[i].v & 127u) > 20u ? (n[i].v & 127u) - 14u : 6u));
                 n[i].d = (uint16_t)(n[i].d / 2u); c++;
             }
         }
@@ -595,8 +575,8 @@ static int ev_x_mel(ev_ctx_t *x, uint32_t ch, ev_note_t *n, uint32_t c, uint32_t
     c = ev_norm(n, c, x->len);
     ev_leaps(x, ch, n, c, x->kind == EK_AUG || x->kind == EK_DIM || x->kind == EK_FRAG ? (sc == 2u ? 0u : sc) : sc);
     {   /* singable: mostly steps and skips (<= 4 semitones): at least 70%, or the song's own share less 5 */
-        uint32_t sh = ev_steps(n, c), need = e->steps0 < 75u ? e->steps0 - 5u : 70u;
-        if (sh < need || ev_maxleap(n, c) > 12u) return -1;
+        uint32_t ml, sh = ev_steps(n, c, &ml), need = e->steps0 < 75u ? e->steps0 - 5u : 70u;
+        if (sh < need || ml > 12u) return -1;
     }
     return (int)c;
 }
@@ -756,8 +736,8 @@ static int ev_x_chords(ev_ctx_t *x, uint32_t ch, ev_note_t *n, uint32_t c, uint3
 }
 
 /* ---- rhythm ---- */
-static int ev_isdrum(uint32_t p, const uint8_t *set, uint32_t n) { uint32_t i; for (i = 0; i < n; i++) if (set[i] == p) return 1; return 0; }
-static const uint8_t EV_SN[3] = {38, 40, 39}, EV_HAT[3] = {42, 44, 46};
+#define EV_SNARE(p) ((p) - 38u <= 2u)              /* 38 40 39 */
+#define EV_HAT(p) ((p) - 42u <= 4u && !((p) & 1u))    /* 42 44 46 */
 static int ev_x_rhythm(ev_ctx_t *x, uint32_t ch, ev_note_t *n, uint32_t c, uint32_t max)
 {
     ev_t *e = x->e;
@@ -779,13 +759,13 @@ static int ev_x_rhythm(ev_ctx_t *x, uint32_t ch, ev_note_t *n, uint32_t c, uint3
     case EK_DDN:                                /* off-eighth notes out (a kit: its hats only); never below 40% */
         for (i = 0, w = 0; i < c; i++) {
             uint32_t off = n[i].t % (q / 2u) > 4u && n[i].t % (q / 2u) < q / 2u - 4u;
-            if (off && (!kit || ev_isdrum(n[i].p, EV_HAT, 3))) continue;
+            if (off && (!kit || EV_HAT((uint32_t)n[i].p))) continue;
             n[w++] = n[i];
         }
         if (w == c)
             for (i = 0, w = 0; i < c; i++) {    /* (none: the offbeat eighths) */
                 uint32_t r = n[i].t % q;
-                if (r > q / 2u - 4u && r < q / 2u + 4u && (!kit || ev_isdrum(n[i].p, EV_HAT, 3))) continue;
+                if (r > q / 2u - 4u && r < q / 2u + 4u && (!kit || EV_HAT((uint32_t)n[i].p))) continue;
                 n[w++] = n[i];
             }
         if (w * 10u < c0 * 4u) return -1;
@@ -801,7 +781,7 @@ static int ev_x_rhythm(ev_ctx_t *x, uint32_t ch, ev_note_t *n, uint32_t c, uint3
         uint32_t lastbar = 0xFFFFFFFFu, vel = 100, pit = 38;
         for (i = 0, w = 0; i < c; i++) {
             uint32_t r = n[i].t % EV_BAR;
-            if (ev_isdrum(n[i].p, EV_SN, 3) && ((r >= q - 6u && r <= q + 6u) || (r >= 3u * q - 6u && r <= 3u * q + 6u))) {
+            if (EV_SNARE((uint32_t)n[i].p) && ((r >= q - 6u && r <= q + 6u) || (r >= 3u * q - 6u && r <= 3u * q + 6u))) {
                 vel = n[i].v & 127u; pit = n[i].p;
                 if (n[i].t / EV_BAR != lastbar && c < max) {
                     lastbar = n[i].t / EV_BAR;
@@ -819,8 +799,8 @@ static int ev_x_rhythm(ev_ctx_t *x, uint32_t ch, ev_note_t *n, uint32_t c, uint3
     case EK_DOUBLE:                             /* hats in eighths become sixteenths */
         for (i = 0, w = c; i < w && c < max; i++) {
             uint32_t j;
-            if (!ev_isdrum(n[i].p, EV_HAT, 3)) continue;
-            for (j = i + 1u; j < w && !(ev_isdrum(n[j].p, EV_HAT, 3)); j++) {}
+            if (!EV_HAT((uint32_t)n[i].p)) continue;
+            for (j = i + 1u; j < w && !(EV_HAT((uint32_t)n[j].p)); j++) {}
             if (j < w && n[j].t - n[i].t >= q / 2u - 3u && n[j].t - n[i].t <= q / 2u + 3u) {
                 n[c] = n[i]; n[c].t = n[i].t + q / 4u; n[c].v = (uint8_t)((n[i].v & 127u) * 2u / 3u + 1u); n[c].d = (uint16_t)(q / 8u); c++;
             } else if (j < w && n[j].t - n[i].t >= q - 3u && n[j].t - n[i].t <= q + 3u) {   /* (quarters: eighths) */
@@ -853,8 +833,8 @@ static int ev_x_rhythm(ev_ctx_t *x, uint32_t ch, ev_note_t *n, uint32_t c, uint3
     case EK_FILL: {                             /* the last beat of each phrase: four 16ths, louder each */
         uint32_t ph, f = 0, k, used[4] = {45, 47, 48, 50};
         for (k = 0; k < 4u && !f; k++) for (i = 0; i < c; i++) if (n[i].p == used[k]) { f = used[k]; break; }
-        if (!f) { for (i = 0; i < c && !ev_isdrum(n[i].p, EV_SN, 3); i++) {} f = i < c ? n[i].p : 0u; }
-        if (!f) for (i = 0; i < c; i++) if (n[i].p != 36u && !ev_isdrum(n[i].p, EV_HAT, 3)) { f = n[i].p; break; }
+        if (!f) { for (i = 0; i < c && !EV_SNARE((uint32_t)n[i].p); i++) {} f = i < c ? n[i].p : 0u; }
+        if (!f) for (i = 0; i < c; i++) if (n[i].p != 36u && !EV_HAT((uint32_t)n[i].p)) { f = n[i].p; break; }
         if (!f) return -1;                      /* (a pitch the part plays: never one it does not) */
         for (ph = 1; ph <= x->nph; ph++) {
             uint32_t end = ph * x->P > x->len ? x->len : ph * x->P, b0 = end >= q ? end - q : 0u, have = 0;
@@ -949,7 +929,7 @@ static uint32_t ev_pick(ev_t *e, uint32_t ch, uint32_t *vol)   /* a neighbour of
 }
 
 /* ---- labels ---- */
-static void ev_say(char *d, const char *a, const char *b, const char *c)
+static EV_NI void ev_say(char *d, const char *a, const char *b, const char *c)
 {
     uint32_t k = 0;
     const char *s[3] = {a, b, c};

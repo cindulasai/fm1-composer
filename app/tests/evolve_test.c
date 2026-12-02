@@ -443,6 +443,7 @@ int main(void)
 {
     setvbuf(stdout, 0, _IONBF, 0);
     synth_init();
+    if (getenv("EV_ONLY_88")) { t88_2_digest(); printf("%s: %d failures\n", fails ? "FAIL" : "OK", fails); return fails != 0; }   /* (a quick look) */
     t87_7_profiles();
     synth_init();
     t87_1_2_3_4();
