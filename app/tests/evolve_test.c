@@ -390,6 +390,55 @@ static void t87_8_personalities(void)
 }
 
 
+/* (US-88) 88.2 [unit] the leaner engine moves exactly as US-87's: 20 songs (all 18 styles) x 1,500 moves, each song
+ * under one of the 7 personalities, with and without the engine pool's refusal, then the hostile pieces: every move's
+ * kind, part, param, sound, level, mutes, both labels, the next move, and the bytes of each new piece, in one FNV-1a
+ * digest. EV_DIGEST was recorded on US-87's engine (111b994); a different digest means a move changed */
+#define EV_DIGEST 0xae04c6a6f08cefbfull
+static uint64_t dg;
+static void dg_add(const void *p, size_t n) { const uint8_t *b = p; while (n--) { dg ^= *b++; dg *= 0x100000001B3ull; } }
+static void dg_move(const ev_t *e, const ev_move_t *m, int r)
+{
+    dg_add(&r, sizeof r); dg_add(m, sizeof *m); dg_add(e->label, sizeof e->label); dg_add(e->next_label, sizeof e->next_label);
+    dg_add(&e->next_kind, 1); dg_add(&e->next_ch, 1); dg_add(&e->next_param, 1); dg_add(&e->chap_id, 1); dg_add(&e->cur, 1);
+    if (r > 0) dg_add(xf, (size_t)r);
+}
+static void t88_2_digest(void)
+{
+    uint32_t sg, mv, moves = 0;
+    static const uint8_t R4[4] = {ROLE_DRUMS, ROLE_BASS, ROLE_CHORDS, ROLE_LEAD}, S4[4] = {0, 5, 106, 3};
+    static const uint8_t R1[1] = {ROLE_LEAD}, S1[1] = {3}, RD[2] = {ROLE_DRUMS, ROLE_DRUMS}, SD[2] = {0, 41};
+    dg = 0xCBF29CE484222325ull;
+    for (sg = 0; sg < 25u; sg++) {
+        static ev_t e;
+        uint32_t style = sg % 18u, seed = 1000u + sg * 7919u, nm = 1500u;
+        int n;
+        if (sg < 20u) n = mksong(style, seed, sg >= 18u, sg % 3u == 2u ? 16u : 8u, cur);
+        else {
+            style = EV_NONE; nm = 300u;
+            n = sg == 20u ? build(cur, 1, R1, S1, 4, 16, 0) : sg == 21u ? build(cur, 1, R1, S1, 4, 0, -1) : sg == 22u ? build(cur, 2, RD, SD, 4, 16, -1)
+              : sg == 23u ? build(cur, 4, R4, S4, 999, 1350, 2) : build(cur, 4, R4, S4, 8, 32, -1);
+        }
+        CHECK(n > 0, "88.2 piece %u", sg);
+        if (n <= 0) continue;
+        memcpy(orig, cur, (size_t)n);
+        e.fits = sg % 2u ? fits_no_fm6 : fits_all;
+        ev_begin(&e, cur, style, sg % EP_N, 0);
+        dg_add(e.label, sizeof e.label); dg_add(e.next_label, sizeof e.next_label);
+        ev_plan(&e, cur);
+        dg_add(e.next_label, sizeof e.next_label);
+        for (mv = 0; mv < nm; mv++) {
+            ev_move_t m;
+            int r = step(&e, &m);
+            dg_move(&e, &m, r);
+            moves++;
+            if (mv == 700u) { ev_set_pers(&e, (sg + 3u) % EP_N); ev_plan(&e, cur); dg_add(e.next_label, sizeof e.next_label); }
+        }
+    }
+    printf("88.2 digest %016llx over %u moves (US-87's: %016llx)\n", (unsigned long long)dg, moves, (unsigned long long)EV_DIGEST);
+    CHECK(dg == EV_DIGEST, "88.2: the moves are not US-87's");
+}
+
 int main(void)
 {
     setvbuf(stdout, 0, _IONBF, 0);
@@ -400,6 +449,7 @@ int main(void)
     t87_5_sounds();
     t87_6_hostile();
     t87_8_personalities();
+    t88_2_digest();
     printf("%s: %d failures\n", fails ? "FAIL" : "OK", fails);
     return fails != 0;
 }
