@@ -60,6 +60,7 @@ static void lv_apply(void);
 #include "gen.c"                                /* US-65: the composer (text2midi's, in C) */
 #include "feel.c"                               /* US-74: its style's sounds and a human feel */
 #include "song.c"                               /* US-76: SONG, an energy arc over its sections */
+#include "evolve.c"                             /* (US-87) EVOLVE: the song grows forever from itself */
 #include "steps.c"
 static void lib_tidy_say(void);
 #define LIB_HOLD() player_playing()             /* (US-63) no tidying while music plays */
@@ -115,6 +116,23 @@ static void mo_turn(int32_t dd, int32_t dc, int32_t dg);
 static void mo_poll(void);
 static void mo_reset(void) { mo_d = mo_ad = 2; mo_c = mo_ac = mo_g = mo_ag = mo_due = 0; }
 static void mo_opts(gen_opts_t *o, uint32_t d, uint32_t c);
+/* (US-87, decision 112) EVOLVE: ev_on, the playing piece evolves (NEW SONG's SEQ = EVOLVE, or SEQ held 0.6 s in
+ * PLAYER); ev_run, a session is on (from PLAY to STOP); the piece as it was kept at xf_buf's top (ev_olen B, 0: not
+ * kept: too big, or xf_buf taken); a move made in xf_buf (ev_prep) is heard at the bar line ev_due */
+#define EV_ORIG_MAX 12288u
+#define EV_HOLD_MS 600u
+static ev_t ev;
+static ev_move_t ev_mv;
+static uint32_t ev_on, ev_run, ev_pk, ev_bar, ev_since, ev_prep, ev_due, ev_pbar, ev_olen, ev_none, ev_seq_t, ev_seq_used, ev_loop0, ev_ring0;
+static int ev_len;
+static uint8_t ev_snd0[PIECE_MAX_CH], ev_vol0[PIECE_MAX_CH];
+static char ev_head[24];
+static void ev_drop(void) { ev_on = ev_run = ev_prep = 0; }   /* (another piece: nothing to give back) */
+static void ev_lost(void) { ev_olen = 0; ev_prep = 0; }     /* (xf_buf used by a take or a morph) */
+static void ev_rebase(void);
+static void ev_toggle(void);
+static void ev_turn(int32_t d);
+static void ev_poll(void);
 /* EDIT: the cursor's tick, grid (index into GRID), the keys' octave, the next new note, unsaved edits, HOME armed */
 static const uint16_t GRID[4] = {12, 24, 48, 96};
 static uint32_t ed_tick, ed_gi = 1, ed_len = 24, ed_vel = 100, edited, discard, preview;
@@ -460,6 +478,7 @@ static void lv_take(void)
         rg_done();
         return;
     }
+    ev_drop();                                  /* (US-87: another piece) */
     if (long_nx_len) long_at ^= 1u;             /* (its reader now reads the playing piece) */
     long_id = long_nx_len ? long_ids[long_at] : LONG_NONE;   /* (US-48: a live-sent piece is all in RAM) */
     long_nx_len = 0;
@@ -557,6 +576,7 @@ static void piece_opened(uint32_t id)
     const pref_t *pf;
     uint32_t ch;
     late_seen = 0;
+    ev_drop();                                  /* (US-87) */
     loaded_id = id;
     lk_keys_off();
     lk_midi_off();
@@ -927,6 +947,7 @@ static void player_input(uint32_t pressed, uint32_t keys)
     } else {                                    /* the selected channel's voice */
         int32_t dm = fm1_enc_take(ENC_KNOB3), dg = fm1_enc_take(ENC_KNOB4);
         sel_let_go();
+        if (ev_on && dg) { ev_turn(dg); dg = 0; }   /* (US-87) EVOLVE on: KNOB4 the personality, not the glide */
         if (dm || dg) { rg_settle(); voice_turn(dm, dg); }
     }
     if ((d = fm1_enc_take(ENC_KNOB1) + fm1_enc_take(ENC_SELECT))) {
@@ -941,7 +962,12 @@ static void player_input(uint32_t pressed, uint32_t keys)
         set_tempo(tempo_x10);
         dirty |= D_HEAD;
     }
-    if (pressed & 1u << BTN_SEQ) seq_toggle();
+    if (pressed & 1u << BTN_SEQ) { ev_seq_t = fm1_ms | 1u; ev_seq_used = 0; }   /* (US-87) SEQ: the section loop
+                                                 * when let go; held EV_HOLD_MS, EVOLVE on / off */
+    if (ev_seq_t) {
+        if (!(fm1_in.buttons >> BTN_SEQ & 1u)) { if (!ev_seq_used) seq_toggle(); ev_seq_t = 0; }
+        else if (!ev_seq_used && fm1_ms - ev_seq_t >= EV_HOLD_MS) { ev_seq_used = 1; ev_toggle(); }
+    }
     if (lk.on) {                                /* KEYS: the keys play, nothing else */
         lk_keys(fm1_in.notes, keys, sel);
         return;
@@ -1259,7 +1285,7 @@ static void gs_load(void)
         gs.salt = gs_mix(fm1_ms * 2654435761u ^ gen_rs);
         gs.last = 0;
     }
-    if ((gs.last & 255u) > gen_nstyles() || gs.last > 511u) gs.last = 0;
+    if ((gs.last & 255u) > gen_nstyles() || gs.last > 767u) gs.last = 0;   /* (US-87: bits 8-9 LOOP / SONG / EVOLVE) */
     gs_n = gs.next;
 }
 static uint32_t gs_take(uint32_t *n, uint32_t style)   /* (style: gen's + 1, kept as the last used; | 256: SONG) */
@@ -1281,7 +1307,8 @@ static void newsong_open(void)
                                                  * US-70: never EMPTY at first: the style last composed, else POP) */
         gs_load();
         ns.style = gs.last & 255u ? gs.last & 255u : 1u;
-        ns.song = gs.last >> 8 & 1u;           /* (US-76: LOOP or SONG, as last composed) */
+        ns.song = gs.last >> 8 & 3u;           /* (US-76: LOOP or SONG, as last composed; US-87: 2 EVOLVE) */
+        if (ns.song > 2u) ns.song = 0;
         ns.n = 4u; ns.sel = 0; ns.bars = 8u;    /* (8 bars a loop: US-70 sets the length) */
         ns.tempo_x10 = gen_style_tempo(ns.style - 1u) * 10u;
         ns.km = (ns.km & ~1u) | gen_style_mood(ns.style - 1u);
@@ -1359,7 +1386,7 @@ static void ns_generate(uint32_t how)
 #endif
     n = gen_song_bars(&o, seed, play_buf, sizeof play_buf, &bars);
     if (n > 0) feel_apply(play_buf, o.style, seed);   /* (US-74, decision 101: gen.c's piece, then the style's sounds, the feel) */
-    if (n > 0 && ns.song) { song_arc(play_buf, play_buf, seed, sizeof play_buf); n = (int)pc_u32(play_buf + 40); }   /* (US-76) */
+    if (n > 0 && ns.song == 1u) { song_arc(play_buf, play_buf, seed, sizeof play_buf); n = (int)pc_u32(play_buf + 40); }   /* (US-76) */
     if (n < 0 || piece_check(play_buf, (uint32_t)n) || player_load(play_buf)) {
         edit_blank(play_buf, ns.n, ns.role, ns.tempo_x10, ns.bars * PIECE_PPQ * 4u, "NEW");   /* (play_buf was its
                                                  * scratch: an empty piece in the player; the library is untouched) */
@@ -1382,10 +1409,11 @@ static void ns_generate(uint32_t how)
     discard = 0;
     lv_unsaved = 0;
     scr = 1;
-    gen_form = ns.song;
-    pl_loop = !ns.song;                         /* (US-70) it plays in a loop until stopped; (US-76) a SONG once, then STOP */
-    pl_ring = ns.song;
+    gen_form = ns.song == 1u;
+    pl_loop = ns.song != 1u;                    /* (US-70) it plays in a loop until stopped; (US-76) a SONG once, then STOP */
+    pl_ring = ns.song == 1u;
     player_play();
+    ev_on = ns.song == 2u;                      /* (US-87) EVOLVE: from PLAY on, it grows */
     bars = (pl_v.len_ticks + 4u * PIECE_PPQ - 1u) / (4u * PIECE_PPQ);   /* (the piece's: a score cut to fit is shorter) */
     want = ns.bars < ns_min_bars() ? ns_min_bars() : ns.bars;
     if (bars < want) ui_fmt(ns_msg, sizeof ns_msg, "CUT TO %u BARS: 32 KB IS FULL", bars);
@@ -1436,6 +1464,7 @@ static void rg_done(void)                       /* the new take is the piece now
     discard = 0;
     ag_ask = 0;
     rg_big = (fm1_ms + 1500u) | 1u;
+    if (ev_run) ev_rebase();                    /* (US-87: the take is part of the seed now) */
     if (player_playing()) ui_fmt(rg_say, sizeof rg_say, "%s PLAYING", rg_msg);
     else ui_fmt(rg_say, sizeof rg_say, "%s", rg_msg);
     set_status(rg_say);
@@ -1474,6 +1503,7 @@ static void regen(void)
     int n = GEN_EEMPTY;
     gen_opts_t mo;
     mo_opts(&mo, mo_ad, mo_ac);                 /* (US-77: the song as morphed: its density and chords) */
+    ev_lost();                                  /* (US-87: xf_buf is the take's) */
     if (rg_wait) { player_next(0, 0, 0, 0); lv_take(); rg_wait = 0; }   /* (one waiting: switched, or it gives way) */
     if (xf_state != XS_IDLE) { set_status("BUSY: A PIECE IS ARRIVING"); return; }   /* (xf_buf is the piece's) */
     if (k >= pl_v.nch || long_id != LONG_NONE) return;
@@ -1580,6 +1610,7 @@ static void mo_poll(void)                       /* (main loop) the turns settled
     }
     if (xf_state != XS_IDLE) { set_status("BUSY: A PIECE IS ARRIVING"); mo_back(); return; }   /* (xf_buf is the piece's) */
     mo_opts(&o, mo_d, mo_c);
+    ev_lost();                                  /* (US-87: xf_buf is the morph's) */
     n = gen_morph(&o, gen_seed, gen_bars, mo_g, title, x, cap);
 #ifdef DINGHY_HOST
     printf("%6u ms  MORPH %u %u %u: %d\n", fm1_ms, mo_d, mo_c, mo_g, n);   /* (tests: which setting, made or why not) */
@@ -1610,6 +1641,163 @@ static void mo_poll(void)                       /* (main loop) the turns settled
     ui_fmt(rg_say, sizeof rg_say, "%s FROM BAR 1", rg_msg);
     set_status(rg_say);
     dirty |= D_POS;
+}
+
+/* ---- (US-87, decision 112) EVOLVE ----
+ * The playing piece grows forever from itself (evolve.c): a move is made in xf_buf in the bar before a phrase
+ * boundary (the UI loop: nothing new in the audio interrupt), then heard from the bar line as an edit is (player_hold,
+ * the bytes, player_edited: each part goes on from where it is), or a sound / level / mute posted to the synth at the
+ * bar line (synth_sound fades the notes it cuts: no click). The piece as it was stays at xf_buf's top while it fits
+ * (EV_ORIG_MAX); STOP (or EVOLVE off) gives it back, sounds and levels too. Never the library's bytes: a piece not
+ * kept (too big) stays as evolved, then a new unsaved piece (SAVE makes it a new one), never written over its origin */
+static void ev_say_head(void) { ui_fmt(ev_head, sizeof ev_head, "EVOLVING %s", ev_pers_name(ev.cur)); dirty |= D_POS; }
+static int ev_fits(uint32_t ch, uint32_t s)    /* the engine pool can switch channel ch to sound s (a dry run of eng_claim) */
+{
+    uint32_t e = eng_id(sounds[s].e), i, fm = 0, freeb = 0;
+    if (e == ENG_NONE) return 1;
+    for (i = 0; i < eng_pool_n; i++) {
+        uint32_t mine = eng_blk[ch] == i + 1u;
+        if (!eng_pool_own[i] || mine) freeb++;
+        else if (eng_pool_own[i] == ENGI_FM6 + 1u) fm++;
+    }
+    return freeb && !(e == ENGI_FM6 && fm >= ENG_FM6_MAX);
+}
+static void ev_mutes(void)                      /* the user's mutes and EVOLVE's thinned parts */
+{
+    uint32_t ch, m = ev_run ? ev.mute : 0u;
+    for (ch = 0; ch < PIECE_MAX_CH; ch++) player_mute(ch, (int)((mute | m) >> ch & 1u));
+}
+static void ev_keep(void)                       /* the piece as it plays now, kept at xf_buf's top (when it fits) */
+{
+    uint32_t n = pc_u32(play_buf + 40), k;
+    ev_olen = 0;
+    if (n > EV_ORIG_MAX || xf_state != XS_IDLE || long_id != LONG_NONE) return;
+    for (k = 0; k < n; k++) xf_buf[sizeof xf_buf - n + k] = play_buf[k];
+    ev_olen = n;
+}
+static void ev_rebase(void) { ev_keep(); ev_prep = 0; }
+static void ev_start(void)
+{
+    uint32_t ch;
+    if (long_id != LONG_NONE || !pl_v.nch) { ev_on = 0; set_status("EVOLVE: NOT FOR LONG PIECES"); return; }
+    if (set_on || set_take != SET_NONE) { set_on = 0; set_take = SET_NONE; }   /* (it plays on: the set ends) */
+    ev_keep();
+    for (ch = 0; ch < PIECE_MAX_CH; ch++) { ev_snd0[ch] = snd[ch]; ev_vol0[ch] = ch < pl_v.nch ? pl_v.ch[ch].vol : 100u; }
+    ev.fits = ev_fits;
+    ev_begin(&ev, play_buf, gen_made ? gen_o.style : EV_NONE, ev_pk, snd);
+    ev_loop0 = pl_loop; ev_ring0 = pl_ring;
+    pl_loop = 1; pl_ring = 0;                   /* (forever) */
+    ev_run = 1; ev_prep = 0; ev_none = 0;
+    ev_since = ev.every > 4u ? ev.every - 4u : 0u;   /* (the first move after 4 bars: it is alive from the start) */
+    ev_bar = player_pos() / (4u * PIECE_PPQ);
+    ev_plan(&ev, play_buf);
+    ev_say_head();
+    set_status(ev.label);
+#ifdef DINGHY_HOST
+    printf("%6u ms  EVOLVE START %s kept %u\n", fm1_ms, ev_pers_name(ev.cur), ev_olen);
+#endif
+}
+static void ev_end(void)                        /* the song as it was: notes, sounds, levels, mutes */
+{
+    uint32_t ch, k, playing = player_playing();
+    ev_run = ev_prep = 0;
+    pl_loop = ev_loop0; pl_ring = ev_ring0;
+    if (ev_olen && xf_state == XS_IDLE) {
+        if (playing) player_hold();
+        for (k = 0; k < ev_olen; k++) play_buf[k] = xf_buf[sizeof xf_buf - ev_olen + k];
+        if (playing) player_edited(); else player_refresh();
+        for (ch = 0; ch < pl_v.nch; ch++) {
+            if (snd[ch] != ev_snd0[ch]) { snd[ch] = ev_snd0[ch]; post(SC_SOUND, ch, snd[ch], 0); }
+            post(SC_LEVEL, ch, pl_v.ch[ch].vol, pl_v.ch[ch].pan);
+        }
+        edit_forget();
+    } else {                                    /* (not kept: the evolved piece stays, a new one, never its origin's) */
+        loaded_id = 0xFFFFFFFFu;
+        edited = 1; discard = 0;
+    }
+    ev_olen = 0;
+    ev_mutes();
+    dirty |= D_ALL;
+#ifdef DINGHY_HOST
+    printf("%6u ms  EVOLVE END after %u moves\n", fm1_ms, ev.moves);
+#endif
+}
+static void ev_toggle(void)
+{
+    if (play_only()) return;
+    ev_on ^= 1u;
+    if (ev_on) set_status(player_playing() ? "EVOLVE ON" : "EVOLVE ON: PLAY STARTS IT");
+    else set_status("EVOLVE OFF: THE SONG AS IT WAS");
+    dirty |= D_ALL;
+}
+static void ev_turn(int32_t d)                  /* KNOB4: AUTO, GROW, DREAM, REMIX, JAZZ, CINEMA, MINIMAL */
+{
+    static char b[32];
+    ev_pk = (uint32_t)(((int32_t)ev_pk + d) % (int32_t)EP_N + (int32_t)EP_N) % EP_N;
+    ev_set_pers(&ev, ev_pk);
+    ui_fmt(b, sizeof b, "EVOLVE: %s", ev_pers_name(ev_pk));
+    set_status(b);
+    if (ev_run) ev_say_head();
+    dirty |= D_FOOT | D_HEAD;
+}
+static void ev_apply(void)                      /* (at the bar line) the move made in xf_buf, heard */
+{
+    uint32_t k, ch = ev_mv.ch;
+    if (ev_len > 0) {
+        player_hold();
+        for (k = 0; k < (uint32_t)ev_len; k++) play_buf[k] = xf_buf[k];
+        player_edited();
+        edit_forget();
+    }
+    if (ev_mv.snd != EV_NONE && ch < pl_v.nch) {   /* (a sound move, or a chapter's first) */
+        uint8_t *r = play_buf + PIECE_HDR + ch * PIECE_CHREC;
+        snd[ch] = ev_mv.snd;
+        r[1] = ev_mv.snd; r[2] = ev_mv.vol;
+        ed_seal(play_buf);
+        player_hold(); player_edited();         /* (pl_v reads the record again) */
+        post(SC_SOUND, ch, ev_mv.snd, 0);
+        post(SC_LEVEL, ch, ev_mv.vol, r[3]);
+    }
+    ev_mutes();
+    ev_say_head();
+    set_status(ev.label);
+    dirty |= D_STRIPS | D_POS;
+#ifdef DINGHY_HOST
+    printf("%6u ms  EVOLVE %u %u %u %s | %s | tick %u\n", fm1_ms, ev.moves, ev_mv.kind, ev_mv.ch, ev.label, ev_chapter_name(&ev), player_pos());
+#endif
+}
+static void ev_poll(void)                       /* (main loop) */
+{
+    const uint32_t bar = 4u * PIECE_PPQ;
+    uint32_t pos, b, pb, ph, ch;
+    if (!ev_on || !player_playing() || scr == 5u) { if (ev_run) ev_end(); return; }
+    if (!ev_run) { ev_start(); return; }
+    if (xf_state != XS_IDLE) { ev_lost(); return; }   /* (a piece arriving: xf_buf is its) */
+    if (rc.mode || pl_nx || rg_wait || mo_due) return;
+    pos = player_pos();
+    b = pos / bar;
+    if (b != ev_bar) { ev_bar = b; ev_since++; }
+    pb = (pl_v.len_ticks + bar - 1u) / bar;
+    ph = pb >= 4u && pb % 4u == 0 ? 4u : pb % 2u == 0 ? 2u : pb;
+    if (!ev_prep) {                             /* the bar before a phrase boundary, enough bars since the last move */
+        uint32_t nb = b + 1u >= pb ? 0u : b + 1u;
+        if (ev_since + 1u < ev.every || nb % ph) return;
+        for (ch = 0; ch < pl_v.nch; ch++) ev.snd[ch] = snd[ch];   /* (PRESETS turned meanwhile: as heard) */
+        ev_len = ev_make(&ev, play_buf, ev_olen ? xf_buf + sizeof xf_buf - ev_olen : 0, ev_olen, xf_buf, sizeof xf_buf - ev_olen, &ev_mv);
+        if (ev_len < 0) {
+            ev_since = 0;
+            if (!ev_none++) set_status("EVOLVE: NOTHING TO GROW FROM");
+            return;
+        }
+        ev_prep = 1;
+        ev_pbar = b;
+        ev_due = nb ? nb * bar : pl_v.len_ticks;
+        return;
+    }
+    if (b == ev_pbar && pos + PIECE_PPQ / 4u < ev_due) return;   /* (its last 16th: the new notes from the bar line) */
+    ev_prep = 0;
+    ev_since = 0;
+    ev_apply();
 }
 
 static void newsong_input(uint32_t pressed)
@@ -1649,9 +1837,9 @@ static void newsong_input(uint32_t pressed)
         ns.km = (uint32_t)(k < 0 ? k + 24 : k);
         dirty |= D_LIST;
     }
-    if ((pressed & 1u << BTN_SEQ) && ns.style) {   /* (US-76) LOOP / SONG */
-        ns.song ^= 1u;
-        set_status(ns.song ? "SONG: PLAYS ONCE, THEN ENDS" : "LOOP: PLAYS ROUND TILL STOP");
+    if ((pressed & 1u << BTN_SEQ) && ns.style) {   /* (US-76) LOOP / SONG; (US-87) then EVOLVE */
+        ns.song = (ns.song + 1u) % 3u;
+        set_status(ns.song == 2u ? "EVOLVE: IT GROWS FROM ITSELF, ON AND ON" : ns.song ? "SONG: PLAYS ONCE, THEN ENDS" : "LOOP: PLAYS ROUND TILL STOP");
         dirty |= D_HEAD;
     }
     if (pressed & 1u << BTN_HOME) { scr = 0; dirty = D_ALL; status = ""; ns_ask = 0; return; }
@@ -1898,6 +2086,7 @@ static void app_main(void)
             set_on = 0; set_take = SET_NONE; pl_loop = 1; long_nx_len = 0;
             if (done && !save_pending && !lv_unsaved) { set_status("SET DONE"); was_playing = 0; }
         }
+        ev_poll();                              /* (US-87) EVOLVE: a move at the bar line; STOP gives the song back */
         if (was_playing && !playing) {
             if (save_pending || lv_unsaved) { save_pending = 0; save_all(); }
             else if (scr) set_status("STOPPED");
@@ -1973,11 +2162,12 @@ static void app_main(void)
                 } else {
                     ui_fmt(k3, sizeof k3, "%s", VM_NAME[piece_mode(play_buf, sel)]);
                     ui_fmt(k4, sizeof k4, "%u", (uint32_t)ch_rec(sel)[PIECE_CH_GLIDE]);
+                    if (ev_on) { k4l = "EVOLVE"; ui_fmt(k4, sizeof k4, "%s", ev_pers_name(ev_pk)); }   /* (US-87) */
                 }
                 ui_player_t p = {title, status, pl_v.nch, sel, mute, solo, tempo_x10, player_pos(), role, snd,
                                  &pl_v, player_section(), player_queued(), sloop, rc.mode, player_playing(), k3l, k3, k4l, k4,
                                  long_id != LONG_NONE ? "PLAY ONLY" : 0, gen_made && !lk.on ? "ENV AGAIN" : 0,
-                                 gen_made ? pl_loop ? 1u : gen_form ? 2u : 0u : 0u, rg_big ? rg_msg : 0, br_big ? br_cat : 0,
+                                 ev_run ? 3u : gen_made ? pl_loop ? 1u : gen_form ? 2u : 0u : 0u, rg_big ? rg_msg : ev_run ? ev_head : 0, br_big ? br_cat : 0,
                                  k1l, k1, k2l, k2};
                 ui_player(dirty, &p);
             }

@@ -319,6 +319,7 @@ void ev_begin(ev_t *e, const uint8_t *b, uint32_t style, uint32_t pers, const ui
             n++;
         }
         e->lo[ch] = (uint8_t)(n ? lo : 60u); e->hi[ch] = (uint8_t)(n ? hi : 72u);
+        if (n) e->alive = 1;
         if (!n) continue;
         if (ev_kit(e, ch)) { if (e->drums == EV_NONE) e->drums = (uint8_t)ch; continue; }
         if (e->role[ch] == ROLE_CHORDS && e->chords == EV_NONE) e->chords = (uint8_t)ch;
@@ -436,8 +437,8 @@ static void ev_leaps(ev_ctx_t *x, uint32_t ch, ev_note_t *n, uint32_t c, uint32_
     int32_t prev = -1, lo = e->lo[ch], hi = e->hi[ch];
     if (hi - lo < 12) { int32_t m = (lo + hi) / 2; lo = m - 6; hi = m + 6; }
     while (i < c) {
-        int32_t top = 0, d = 0;
-        for (j = i; j < c && n[j].t <= n[i].t + 6u; j++) if (n[j].p > top) top = n[j].p;
+        int32_t top = 0, d = 0, low = 127;
+        for (j = i; j < c && n[j].t <= n[i].t + 6u; j++) { if (n[j].p > top) top = n[j].p; if (n[j].p < low) low = n[j].p; }
         if (prev >= 0) {
             if (sc != 9u && ev_scope(x, n[i].t, sc)) {
                 if (top - prev > 7 && top - 12 >= lo - 2) d = -12;
@@ -445,7 +446,7 @@ static void ev_leaps(ev_ctx_t *x, uint32_t ch, ev_note_t *n, uint32_t c, uint32_
             }
             while (top + d - prev > 12) d -= 12;
             while (prev - (top + d) > 12) d += 12;
-            while (top + d < lo - 12) d += 12;  /* (never out of its register by more than an octave) */
+            while (top + d < lo - 12 || low + d < lo - 14) d += 12;   /* (never out of its register by more than an octave) */
             while (top + d > hi + 12) d -= 12;
         }
         for (k = i; k < j; k++) { int32_t p = (int32_t)n[k].p + d; n[k].p = (uint8_t)(p < 0 ? p + 12 : p > 127 ? p - 12 : p); }
@@ -473,6 +474,20 @@ static uint32_t ev_steps(const ev_note_t *n, uint32_t c)   /* % of the top line'
         i = j;
     }
     return k ? s * 100u / k : 100u;
+}
+
+static uint32_t ev_maxleap(const ev_note_t *n, uint32_t c)   /* the top line's widest leap */
+{
+    uint32_t i = 0, j, m = 0;
+    int32_t prev = -1;
+    while (i < c) {
+        int32_t top = 0;
+        for (j = i; j < c && n[j].t <= n[i].t + 6u; j++) if (n[j].p > top) top = n[j].p;
+        if (prev >= 0 && (uint32_t)(top > prev ? top - prev : prev - top) > m) m = (uint32_t)(top > prev ? top - prev : prev - top);
+        prev = top;
+        i = j;
+    }
+    return m;
 }
 
 /* ---- the melody's moves ---- */
@@ -553,8 +568,9 @@ static int ev_x_mel(ev_ctx_t *x, uint32_t ch, ev_note_t *n, uint32_t c, uint32_t
         if (c == w) return -1;
         break;
     case EK_HOME: {                             /* the motif back where it was (with the key as it is now) */
-        uint32_t a = e->mt[0], z = e->mt[e->nmotif - 1u] + e->md[e->nmotif - 1u];
+        uint32_t a, z;
         if (!e->nmotif) return -1;
+        a = e->mt[0]; z = e->mt[e->nmotif - 1u] + e->md[e->nmotif - 1u];
         for (i = 0, w = 0; i < c; i++) if (n[i].t < a || n[i].t >= z) n[w++] = n[i];
         c = w;
         for (i = 0; i < e->nmotif && c < max; i++) {
@@ -568,7 +584,7 @@ static int ev_x_mel(ev_ctx_t *x, uint32_t ch, ev_note_t *n, uint32_t c, uint32_t
     ev_leaps(x, ch, n, c, x->kind == EK_AUG || x->kind == EK_DIM || x->kind == EK_FRAG ? (sc == 2u ? 0u : sc) : sc);
     {   /* singable: mostly steps and skips (<= 4 semitones): at least 70%, or the song's own share less 5 */
         uint32_t sh = ev_steps(n, c), need = e->steps0 < 75u ? e->steps0 - 5u : 70u;
-        if (sh < need && sh < x->steps_was) return -1;
+        if (sh < need || ev_maxleap(n, c) > 12u) return -1;
     }
     return (int)c;
 }
@@ -647,7 +663,8 @@ static int32_t ev_close(const int32_t *pv, uint32_t pn, const uint8_t *pc, uint3
 static int ev_x_chords(ev_ctx_t *x, uint32_t ch, ev_note_t *n, uint32_t c, uint32_t max)
 {
     ev_t *e = x->e;
-    uint32_t i = 0, w = c, groups = 0, changed = 0, major = (ev_smask(e) >> 4 & 1u) != 0;
+    uint32_t i = 0, w = c, groups = 0, changed = 0, major = ev_smask(e) == EV_SCALE[1];
+    if (x->kind == EK_BORROW && ev_smask(e) != EV_SCALE[1] && ev_smask(e) != EV_SCALE[2]) return -1;   /* (major, minor only) */
     int32_t pv[6], pn = 0, lo = e->lo[ch], hi = e->hi[ch];
     if (hi - lo < 12) hi = lo + 12;
     while (i < w) {
@@ -693,6 +710,7 @@ static int ev_x_chords(ev_ctx_t *x, uint32_t ch, ev_note_t *n, uint32_t c, uint3
         } else changed |= x->kind != EK_BORROW || (pcs != ((1u << pc[0]) | (1u << pc[1]) | (1u << pc[2])));
         cost = ev_close(pv, (uint32_t)pn, pc, k, lo, hi, vo);
         if (cost > 7 && k > 3u && pn) { k = 3u; cost = ev_close(pv, (uint32_t)pn, pc, k, lo, hi, vo); }   /* (too far: the triad) */
+        if (cost == 0x7FFF) cost = ev_close(pv, (uint32_t)pn, pc, k, 12, 115, vo);   /* (no room in its register: anywhere) */
         if (cost == 0x7FFF) { i = j; continue; }
         for (r = 0; r < k; r++) {                /* the group's notes give way to the voicing */
             uint32_t at = r < j - i ? i + r : c;
@@ -706,6 +724,18 @@ static int ev_x_chords(ev_ctx_t *x, uint32_t ch, ev_note_t *n, uint32_t c, uint3
         i = j;
     }
     if (!groups || (!changed && x->kind != EK_VOICE)) return -1;
+    c = ev_norm(n, c, x->len);
+    {   /* voice-led: consecutive chords of one size move by 7 semitones at most in all */
+        uint32_t a = 0, b2, q, pk = 0;
+        int32_t pg[8], g[8];
+        while (a < c) {
+            uint32_t kk = 0, mv = 0;
+            for (b2 = a; b2 < c && n[b2].t <= n[a].t + 6u; b2++) if (kk < 8u) g[kk++] = n[b2].p;   /* (sorted: ev_norm) */
+            if (kk >= 2u && kk == pk) { for (q = 0; q < kk; q++) mv += (uint32_t)(g[q] > pg[q] ? g[q] - pg[q] : pg[q] - g[q]); if (mv > 7u) return -1; }
+            if (kk >= 2u) { for (q = 0; q < kk; q++) pg[q] = g[q]; pk = kk; }
+            a = b2;
+        }
+    }
     return (int)c;
 }
 
@@ -777,6 +807,8 @@ static int ev_x_rhythm(ev_ctx_t *x, uint32_t ch, ev_note_t *n, uint32_t c, uint3
             for (j = i + 1u; j < w && !(ev_isdrum(n[j].p, EV_HAT, 3)); j++) {}
             if (j < w && n[j].t - n[i].t >= q / 2u - 3u && n[j].t - n[i].t <= q / 2u + 3u) {
                 n[c] = n[i]; n[c].t = n[i].t + q / 4u; n[c].v = (uint8_t)((n[i].v & 127u) * 2u / 3u + 1u); n[c].d = (uint16_t)(q / 8u); c++;
+            } else if (j < w && n[j].t - n[i].t >= q - 3u && n[j].t - n[i].t <= q + 3u) {   /* (quarters: eighths) */
+                n[c] = n[i]; n[c].t = n[i].t + q / 2u; n[c].v = (uint8_t)((n[i].v & 127u) * 3u / 4u + 1u); n[c].d = (uint16_t)(q / 8u); c++;
             }
         }
         break;
@@ -916,7 +948,8 @@ static const char *ev_word(const ev_t *e, uint32_t ch)
 }
 static void ev_label(const ev_t *e, uint32_t k, uint32_t ch, int32_t prm, uint32_t snd, char *d)
 {
-    const char *w = ch < 8u ? ev_word(e, ch) : "", *pl = ch < 8u && e->role[ch] == ROLE_CHORDS ? "" : "S";
+    const char *w = ch < 8u ? ev_word(e, ch) : "";
+    uint32_t pl = ch < 8u && ch != e->mel && (e->role[ch] == ROLE_CHORDS || e->role[ch] == ROLE_DRUMS);   /* (they) */
     switch (k) {
     case EK_SEQ: ev_say(d, prm & 1 ? "MELODY STEPS DOWN" : "MELODY CLIMBS A STEP", 0, 0); break;
     case EK_INV: ev_say(d, "MELODY TURNS UPSIDE DOWN", 0, 0); break;
@@ -926,23 +959,23 @@ static void ev_label(const ev_t *e, uint32_t k, uint32_t ch, int32_t prm, uint32
     case EK_FRAG: ev_say(d, "MELODY CHOPS THE HOOK", 0, 0); break;
     case EK_ORN: ev_say(d, "MELODY GETS ORNAMENTS", 0, 0); break;
     case EK_HOME: ev_say(d, "THE THEME COMES HOME", 0, 0); break;
-    case EK_CALL: ev_say(d, w, e->role[ch] == ROLE_COUNTER || e->role[ch] == ROLE_ARP ? " ANSWERS THE MELODY" : " ECHOES THE MELODY", 0); break;
-    case EK_EXT: ev_say(d, w, prm == 0 ? (*pl ? " GROWS A 7TH" : " GROW A 7TH") : prm == 1 ? (*pl ? " GROWS A 9TH" : " GROW A 9TH") :
-                        prm == 2 ? " OPEN TO SUS2" : " LEAN ON SUS4", 0); break;
-    case EK_VOICE: ev_say(d, w, " FIND CLOSER VOICINGS", 0); break;
-    case EK_BORROW: ev_say(d, w, " BORROW A CHORD", 0); break;
-    case EK_DUP: ev_say(d, w, " GETS BUSIER", 0); break;
-    case EK_DDN: ev_say(d, w, " THINS OUT", 0); break;
-    case EK_SYNC: ev_say(d, w, " PUSHES THE BEAT", 0); break;
+    case EK_CALL: ev_say(d, w, e->role[ch] == ROLE_COUNTER || e->role[ch] == ROLE_ARP ? (pl ? " ANSWER THE MELODY" : " ANSWERS THE MELODY") : (pl ? " ECHO THE MELODY" : " ECHOES THE MELODY"), 0); break;
+    case EK_EXT: ev_say(d, w, prm == 0 ? (pl ? " GROW A 7TH" : " GROWS A 7TH") : prm == 1 ? (pl ? " GROW A 9TH" : " GROWS A 9TH") :
+                        prm == 2 ? (pl ? " OPEN TO SUS2" : " OPENS TO SUS2") : (pl ? " LEAN ON SUS4" : " LEANS ON SUS4"), 0); break;
+    case EK_VOICE: ev_say(d, w, pl ? " FIND CLOSER VOICINGS" : " FINDS CLOSER VOICINGS", 0); break;
+    case EK_BORROW: ev_say(d, w, pl ? " BORROW A CHORD" : " BORROWS A CHORD", 0); break;
+    case EK_DUP: ev_say(d, w, pl ? " GET BUSIER" : " GETS BUSIER", 0); break;
+    case EK_DDN: ev_say(d, w, pl ? " THIN OUT" : " THINS OUT", 0); break;
+    case EK_SYNC: ev_say(d, w, pl ? " PUSH THE BEAT" : " PUSHES THE BEAT", 0); break;
     case EK_HALF: ev_say(d, "DRUMS GO HALF-TIME", 0, 0); break;
     case EK_DOUBLE: ev_say(d, "DRUMS DOUBLE UP", 0, 0); break;
     case EK_ACCENT: ev_say(d, "DRUMS FOLLOW THE MELODY", 0, 0); break;
     case EK_FILL: ev_say(d, "DRUMS FILL EVERY PHRASE", 0, 0); break;
-    case EK_RESTORE: ev_say(d, ch < 8u && ev_kit(e, ch) ? "DRUMS FIND THE GROOVE AGAIN" : w, ch < 8u && ev_kit(e, ch) ? 0 : " REMEMBERS ITS PART", 0); break;
-    case EK_THIN: ev_say(d, w, " STEPS OUT", 0); break;
-    case EK_BUILD: ev_say(d, w, " COMES BACK IN", 0); break;
+    case EK_RESTORE: ev_say(d, ch < 8u && ev_kit(e, ch) ? "DRUMS FIND THE GROOVE AGAIN" : w, ch < 8u && ev_kit(e, ch) ? 0 : pl ? " REMEMBER THEIR PART" : " REMEMBERS ITS PART", 0); break;
+    case EK_THIN: ev_say(d, w, pl ? " STEP OUT" : " STEPS OUT", 0); break;
+    case EK_BUILD: ev_say(d, w, pl ? " COME BACK IN" : " COMES BACK IN", 0); break;
     case EK_LIFT: ev_say(d, prm > 0 ? "THE KEY LIFTS A STEP" : "THE KEY COMES HOME", 0, 0); break;
-    case EK_PHASE: ev_say(d, w, prm ? " STARTS PHASING" : " FALLS BACK IN STEP", 0); break;
+    case EK_PHASE: ev_say(d, w, prm ? (pl ? " START PHASING" : " STARTS PHASING") : (pl ? " FALL BACK IN STEP" : " FALLS BACK IN STEP"), 0); break;
     case EK_SOUND:
         if (ch < 8u && ev_kit(e, ch)) ev_say(d, "DRUMS TURN ", snd < sound_count ? sound_name(snd) : "", 0);
         else ev_say(d, snd < sound_count ? sound_name(snd) : "A NEW SOUND", " TAKES THE ", e->role[ch] == ROLE_LEAD ? "LEAD" : w);
@@ -1016,6 +1049,7 @@ static void ev_choose(ev_t *e, const ev_ctx_t *x, const uint32_t *fail)
 {
     uint32_t k, ch, sum = 0, pick, wt[EK_N][8];
     e->next_kind = EK_NONE;
+    if (!e->alive) return;                      /* (no notes at all: nothing to grow from) */
     if (e->mel != EV_NONE && !(fail[e->mel] >> EK_HOME & 1u) && e->nmotif && e->since_motif + 2u * e->every >= 64u && ev_ok(e, x, EK_HOME, e->mel)) {
         e->next_kind = EK_HOME; e->next_ch = e->mel; e->next_param = 0; return;
     }
@@ -1028,7 +1062,7 @@ static void ev_choose(ev_t *e, const ev_ctx_t *x, const uint32_t *fail)
             uint32_t w = 0;
             if (ch < e->nch && k != EK_CHAPTER && !(fail[ch] >> k & 1u) && ev_ok(e, x, k, ch)) {
                 w = EV_W[e->cur][k] * 4u;
-                if (k == EK_SOUND && e->migrate) w *= 3u;
+                if (k == EK_SOUND && e->migrate) w = w * 3u / 2u;
                 if (k == EK_RESTORE) w = w * (e->moves > 12u ? 2u : 1u) / 2u;
                 if (ch == e->last_ch && e->nch > 1u) w /= 4u;
                 if (k == e->last_kind) w /= 4u;
@@ -1036,8 +1070,12 @@ static void ev_choose(ev_t *e, const ev_ctx_t *x, const uint32_t *fail)
                 if (k == EK_HOME) w = 3u;
             }
             wt[k][ch] = w;
-            sum += w;
         }
+    for (k = 1; k < EK_N; k++) {                /* (a move as likely however many parts could take it) */
+        uint32_t cnt = 0;
+        for (ch = 0; ch < 8u; ch++) cnt += wt[k][ch] != 0;
+        for (ch = 0; ch < 8u; ch++) { if (cnt > 1u) wt[k][ch] = (wt[k][ch] * 2u + cnt - 1u) / cnt; sum += wt[k][ch]; }
+    }
     if (!sum) return;
     pick = ev_rand(e) % sum;
     for (k = 1; k < EK_N; k++)
@@ -1097,13 +1135,29 @@ int ev_make(ev_t *e, const uint8_t *cur, const uint8_t *orig, uint32_t olen, uin
             snd = ev_pick(e, ch, &vol);
             if (snd != EV_NONE) { n = 0; changed = 1; }
             break;
-        case EK_CHAPTER: n = 0; changed = 1; break;
+        case EK_CHAPTER: {                      /* the palette moves on: heard at once in one part's sound */
+            uint32_t j, order[8], no = 0;
+            for (j = 0; j < e->nch; j++) if (e->role[j] == ROLE_PAD || e->role[j] == ROLE_CHORDS) order[no++] = j;
+            for (j = 0; j < e->nch; j++) if (!(e->role[j] == ROLE_PAD || e->role[j] == ROLE_CHORDS) && j != e->mel) order[no++] = j;
+            e->chapter++;                       /* (the new chapter's palette: what the part is picked for) */
+            for (j = 0; j < no && snd == EV_NONE; j++) {
+                if (!ev_ok(e, &x, EK_SOUND, order[j])) continue;
+                snd = ev_pick(e, order[j], &vol);
+                if (snd != EV_NONE) { ch = order[j]; x.ch = (uint8_t)ch; }
+            }
+            e->chapter--;
+            n = 0; changed = 1;
+            break;
+        }
         default: break;
         }
         if (n >= 0 && changed) {
             ev_label(e, k, ch, x.param, snd, e->label);
             m->kind = (uint8_t)k; m->ch = (uint8_t)ch; m->param = x.param;
-            if (k == EK_SOUND) { m->snd = (uint8_t)snd; m->vol = (uint8_t)vol; e->snd[ch] = (uint8_t)snd; e->vol[ch] = (uint8_t)vol; if (e->migrate) e->migrate--; }
+            if ((k == EK_SOUND || k == EK_CHAPTER) && snd != EV_NONE) {
+                m->snd = (uint8_t)snd; m->vol = (uint8_t)vol; e->snd[ch] = (uint8_t)snd; e->vol[ch] = (uint8_t)vol;
+                if (e->migrate && k == EK_SOUND) e->migrate--;
+            }
             if (k == EK_LIFT) {
                 e->lift = (uint8_t)((int32_t)e->lift + x.param);
                 e->key = (uint8_t)(((int32_t)e->key + x.param + 12) % 12);
@@ -1111,7 +1165,7 @@ int ev_make(ev_t *e, const uint8_t *cur, const uint8_t *orig, uint32_t olen, uin
                 if (e->lift) e->lift_chap = e->chapter;
             } else e->lift_moves++;
             if (k == EK_CHAPTER) {
-                e->chapter++; e->chap_moves = 0; e->migrate = 4;
+                e->chapter++; e->chap_moves = 0; e->migrate = 2;
                 if (e->pers == EP_AUTO && e->chapter % 2u == 0) ev_set_pers(e, EP_AUTO);
             } else e->chap_moves++;
             m->mute = e->mute;

@@ -68,7 +68,7 @@ static int step(ev_t *e, ev_move_t *m)
 {
     int n = ev_make(e, cur, orig, pc_u32(orig + 40), xf, sizeof xf, m);
     if (n > 0) { CHECK(piece_check(xf, (uint32_t)n) == PE_OK, "move %u kind %u: piece_check", e->moves, m->kind); memcpy(cur, xf, (size_t)n); }
-    if (n == 0 && m->kind == EK_SOUND) { cur[PIECE_HDR + m->ch * PIECE_CHREC + 1] = m->snd; cur[PIECE_HDR + m->ch * PIECE_CHREC + 2] = m->vol; }
+    if (n == 0 && m->snd != EV_NONE) { cur[PIECE_HDR + m->ch * PIECE_CHREC + 1] = m->snd; cur[PIECE_HDR + m->ch * PIECE_CHREC + 2] = m->vol; }
     return n;
 }
 
@@ -109,6 +109,7 @@ static uint32_t worst_voice_move(const uint8_t *b, uint32_t ch)
             uint32_t mv = 0;
             for (uint32_t a = 0; a < k; a++) mv += (uint32_t)abs(g[a] - prev[a]);
             if (mv > worst) worst = mv;
+            if (mv > 7u && getenv("EVDBG")) { printf("  t %u:", TA[i].t); for (uint32_t a = 0; a < k; a++) printf(" %d>%d", prev[a], g[a]); printf("\n"); }
         }
         if (k >= 2u) { memcpy(prev, g, sizeof g); pk = k; }
         i = j;
@@ -166,8 +167,8 @@ static void t87_1_2_3_4(void)
                 }
             }
             for (ch = 0; ch < v.nch; ch++) for (w = ch + 1u; w < v.nch; w++)   /* 87.3 sounds */
-                if (e.snd[ch] == e.snd[w] && m.kind == EK_SOUND && (m.ch == ch || m.ch == w)) CHECK(0, "song %u move %u: ch %u and %u share sound %u", sg, mv, ch, w, e.snd[ch]);
-            if (m.kind == EK_SOUND) {
+                if (e.snd[ch] == e.snd[w] && m.snd != EV_NONE && (m.ch == ch || m.ch == w)) CHECK(0, "song %u move %u: ch %u and %u share sound %u", sg, mv, ch, w, e.snd[ch]);
+            if (m.snd != EV_NONE) {
                 uint32_t j;
                 sounds_moved++;
                 for (j = 0; j < v.nch; j++)
@@ -178,7 +179,7 @@ static void t87_1_2_3_4(void)
                 uint32_t cb = notes_of(before, m.ch, TB, 8000), ca = notes_of(cur, m.ch, TA, 8000), i;   /* 87.1 changed notes in key */
                 for (i = 0; i < ca; i++) {
                     uint32_t pc = (TA[i].p + 12u - e.key) % 12u;
-                    { uint32_t z, seen = 0; for (z = 0; z < cb && !seen; z++) seen = TB[z].p == TA[i].p; if (seen || (ev_smask(&e) >> pc & 1u)) continue; }
+                    { uint32_t z, seen = 0; for (z = 0; z < cb && !seen; z++) seen = TB[z].p % 12u == TA[i].p % 12u; if (seen || (ev_smask(&e) >> pc & 1u)) continue; }
                     if (m.kind == EK_BORROW && (pc == 8u || pc == 9u || pc == 10u || pc == 3u || pc == 2u)) continue;
                     CHECK(0, "song %u move %u kind %u: new note %u out of key", sg, mv, m.kind, TA[i].p); break;
                 }
@@ -235,7 +236,7 @@ static void t87_5_sounds(void)
             uint8_t was[8], wv[8];
             memcpy(was, e.snd, 8); memcpy(wv, e.vol, 8);
             if (step(&e, &m) < 0) break;
-            if (m.kind != EK_SOUND) continue;
+            if (m.snd == EV_NONE) continue;
             {
                 uint32_t a = was[m.ch], b = m.snd;
                 double da = EV_PROF[a].loud + 20.0 * log10((double)VOL_Q15[wv[m.ch]]), db = EV_PROF[b].loud + 20.0 * log10((double)VOL_Q15[m.vol]);
@@ -278,7 +279,7 @@ static int build(uint8_t *b, uint32_t nch, const uint8_t *roles, const uint8_t *
         for (i = 0; i < n; i++, w += 6) {
             static const uint8_t MEL[8] = {60, 62, 64, 65, 67, 65, 64, 62};
             pc_w16(b + w, i ? 96 : 0); pc_w16(b + w + 2, 90);
-            b[w + 4] = kit ? (i % 2u ? 42 : 36) : (uint8_t)(MEL[i % 8u] - (roles[ch] == ROLE_BASS ? 24 : 0));
+            b[w + 4] = kit ? (i % 4u == 0 ? 36 : i % 4u == 2u ? 38 : 42) : (uint8_t)(MEL[i % 8u] - (roles[ch] == ROLE_BASS ? 24 : 0));
             b[w + 5] = 100;
         }
     }
@@ -317,7 +318,7 @@ static void t87_6_hostile(void)
     n = build(cur, 2, RD, SD, 4, 16, -1); hostile("drums only", n, EV_NONE, 1, 1);
     {                                                   /* a 32 KB piece: the moves that need room give way */
         static const uint8_t R4[4] = {ROLE_DRUMS, ROLE_BASS, ROLE_CHORDS, ROLE_LEAD}, S4[4] = {0, 5, 106, 3};
-        n = build(cur, 4, R4, S4, 999, 1360, 2);
+        n = build(cur, 4, R4, S4, 999, 1350, 2);
         CHECK(n > 32000, "a 32 KB piece (%d B)", n);
         hostile("32 KB", n, EV_NONE, 1, 0);
     }
@@ -391,6 +392,7 @@ static void t87_8_personalities(void)
 
 int main(void)
 {
+    setvbuf(stdout, 0, _IONBF, 0);
     synth_init();
     t87_7_profiles();
     synth_init();

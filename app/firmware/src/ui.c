@@ -236,7 +236,7 @@ static void ui_newsong(uint32_t dirty, const ns_t *s)
         u_begin(0, 72, 240, 24, C_BG);
         u_text(10, 2, 160, &UI_M, b, C_TXT, 0);
         if (s->style) {                         /* (US-76) LOOP or SONG, SEQ sets it */
-            const char *f = s->song ? "SONG" : "LOOP";
+            const char *f = s->song == 2u ? "EVOLVE" : s->song ? "SONG" : "LOOP";   /* (US-87: EVOLVE) */
             int32_t px = 236 - text_w(&UI_S, f) - 14;
             u_pill(px, 1, &UI_S, f, s->song ? C_ACC : C_BG, s->song ? C_INK : C_ACC, C_ACC);
             u_text(px - text_w(&UI_XS, "SEQ") - 6, 5, text_w(&UI_XS, "SEQ"), &UI_XS, "SEQ", C_SUB, 0);
@@ -484,7 +484,7 @@ static void ui_player(uint32_t dirty, const ui_player_t *p)
             if (w > room - text_w(&UI_S, b) && w <= room) b[0] = 0;
         }
         if (p->rec) u_head(p->rec == 1u ? "IN" : "REC", C_REC, C_TXT, p->name, b, p->playing ? 1 : 2);
-        else u_head(p->playing ? p->loop == 2u ? "SONG" : p->loop ? "LOOP" : "PLAY" : "STOP", p->playing ? C_ACC : C_LIFT, p->playing ? C_INK : C_SUB, p->name, b,
+        else u_head(p->playing ? p->loop == 3u ? "EVOLVE" : p->loop == 2u ? "SONG" : p->loop ? "LOOP" : "PLAY" : "STOP",   /* (US-87: 3) */ p->playing ? C_ACC : C_LIFT, p->playing ? C_INK : C_SUB, p->name, b,
                     p->playing ? 1 : 2);
     }
     if (dirty & (D_ALL | D_POS | D_SECT)) {
