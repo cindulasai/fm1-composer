@@ -1,0 +1,3 @@
+COMMAND: sh prove mutants US-87
+MUTANTS: 0 tried, 0 killed, 0 survived (of 1050 candidates in US-87, lines changed since 9b2d721)
+EXIT_CODE: 0
