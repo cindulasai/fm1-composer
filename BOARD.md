@@ -84,7 +84,7 @@
 | US-82 | Compose around my idea | 35 | done-self | 0 |
 | US-86 | Ready for the Firmware Hub | 38 | done-self | 0 |
 | US-83 | Perform live | 36 | done-self | 0 |
-| US-84 | Play along on the chord | 37 | todo | 0 |
+| US-84 | Play along on the chord | 37 | proven | 0 |
 | US-89 | MIX on the FM-1 | 39 | todo | 0 |
 
 ## Impediments
