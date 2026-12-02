@@ -1209,13 +1209,20 @@ int ev_make(ev_t *e, const uint8_t *cur, const uint8_t *orig, uint32_t olen, uin
 
 const char *ev_pers_name(uint32_t p) { return p < EP_N ? EV_PERS_NAME[p] : "?"; }
 const char *ev_chapter_name(const ev_t *e) { return EV_CHAP_NAME[e->chap_id % CH_N]; }
-void ev_view(const ev_t *e, uint32_t bars_since, ev_view_t *v)
+static const char *ev_part(const ev_t *e, uint32_t k, uint32_t ch)
+{
+    return k == EK_NONE || ch >= 8u ? "" : k == EK_CHAPTER ? "A NEW CHAPTER" : k == EK_LIFT ? "THE KEY" : ev_word(e, ch);
+}
+void ev_view(const ev_t *e, ev_view_t *v)
 {
     v->pers = EV_PERS_NAME[e->cur];
     v->chapter = ev_chapter_name(e);
     v->last = e->label;
     v->next = e->next_label;
-    v->bars_to_next = bars_since < e->every ? e->every - bars_since : 0u;
+    v->last_ch = e->last_ch; v->last_kind = e->last_kind;
+    v->next_ch = e->next_ch; v->next_kind = e->next_kind;
+    v->last_part = ev_part(e, e->last_kind, e->last_ch);
+    v->next_part = ev_part(e, e->next_kind, e->next_ch);
 }
 #ifdef __clang__
 #pragma clang attribute pop

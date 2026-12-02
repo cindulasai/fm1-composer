@@ -59,7 +59,8 @@ void ev_plan(ev_t *e, const uint8_t *cur);
 int ev_make(ev_t *e, const uint8_t *cur, const uint8_t *orig, uint32_t olen, uint8_t *out, uint32_t cap, ev_move_t *m);
 const char *ev_pers_name(uint32_t p);
 const char *ev_chapter_name(const ev_t *e);
-/* (US-88) what to show: the personality at work, the chapter, the last move and the next one */
-typedef struct { const char *pers, *chapter, *last, *next; uint32_t bars_to_next; } ev_view_t;
-void ev_view(const ev_t *e, uint32_t bars_since, ev_view_t *v);
+/* (US-88) what the screen shows: the personality at work, the chapter, the last move made and the next one planned:
+ * each its words, the part it changes (MELODY, BASS .., A NEW CHAPTER, THE KEY; "" none), that part, its kind */
+typedef struct { const char *pers, *chapter, *last, *next, *last_part, *next_part; uint8_t last_ch, last_kind, next_ch, next_kind; } ev_view_t;
+void ev_view(const ev_t *e, ev_view_t *v);
 #endif
