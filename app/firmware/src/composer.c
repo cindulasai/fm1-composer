@@ -1900,7 +1900,7 @@ static uint32_t ev_bars_left(void)
     uint32_t b = player_pos() / bar, pb = (pl_v.len_ticks + bar - 1u) / bar, ph = pb >= 4u && pb % 4u == 0 ? 4u : pb % 2u == 0 ? 2u : pb, k;
     if (ev_prep) return 1;
     for (k = 0; k < 64u; k++)
-        if (ev_since + k + 1u >= ev.every && ((b + k + 1u >= pb ? 0u : b + k + 1u) % ph == 0 || sloop)) break;
+        if (ev_since + k + 1u >= ev.every && ((b + k + 1u) % pb % ph == 0 || sloop)) break;   /* (round the piece) */
     return k + 1u;
 }
 /* (US-88) SAVE while it evolves: this moment as a new piece, `<the song> EVO <n>` (the first n free; an EVO piece's
