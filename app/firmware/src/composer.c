@@ -1553,7 +1553,9 @@ static void ns_generate(uint32_t how)
     }
     piece_opened(0xFFFFFFFFu);
     for (i = 0; i < pl_v.nch; i++) {            /* (US-89) AUTO-MIX: the effects by role and style (the levels: feel.c) */
+#ifndef FEEL_NO_MIX                             /* (a build without AUTO-MIX, to hear the difference: feel.c's too) */
         mix_fx(role[i], o.style, fxv[i]);
+#endif
         while (synth_fx_post(i, fxv[i])) platform_poll();
     }
     edited = 1;                                 /* (not in the library: an edit, kept by SAVE, asked about by HOME) */
