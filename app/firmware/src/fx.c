@@ -466,7 +466,7 @@ static void fx_eq(uint32_t ch, int32_t *b, uint32_t n)
         return;
     }
     for (i = 0; i < n; i++) {
-        int32_t x = clamp(b[i], -(1 << 22), 1 << 22);
+        int32_t x = clamp(b[i], -(3 << 20), 3 << 20);   /* (overflow guard, ~96x full scale; NOT -(1 << 22) = 0xffc00000, which build.py rejects as a chip-ROM address) */
         int32_t m = lo ? eq_q28(cl, x, q->x1, q->x2, q->m1, q->m2) : x;
         int32_t y = hi ? eq_q28(ch2, m, q->m1, q->m2, q->y1, q->y2) : m;
         q->x2 = q->x1, q->x1 = x, q->m2 = q->m1, q->m1 = m, q->y2 = q->y1, q->y1 = y;
