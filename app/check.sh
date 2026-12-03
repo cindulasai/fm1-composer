@@ -28,12 +28,20 @@ for t in tests/*_test.c; do
     "build/unit/$n" > "build/unit/$n.log" 2>&1 || { tail -n 20 "build/unit/$n.log"; exit 1; }
 done
 mkdir -p build
-if "$PY" -m pytest -q -x -rfEs -p no:cacheprovider tools/tests > build/pytest.log 2>&1; then
+X=-x; [ -n "${CI:-}" ] && X=                    # (CI runs the whole suite: a Studio browser wait can time out on its 2-core runner)
+if "$PY" -m pytest -q $X -rfEs -p no:cacheprovider tools/tests > build/pytest.log 2>&1; then
     grep '^SKIPPED' build/pytest.log || true      # (-rs: each skip says why in the CI log, e.g. 35.3 without the build)
     tail -n 2 build/pytest.log
 else
     grep -E "^(FAILED|ERROR) |^_{5,} " build/pytest.log || true   # (the failing test by name: the tail is often only a traceback)
-    tail -n 40 build/pytest.log; exit 1
+    tail -n 40 build/pytest.log
+    # CI only: Studio browser tests that failed (16.4, 43.1, 51.2 each timed out once on CI, never locally) get ONE
+    # rerun on their own; any other failure, or one failing twice, fails the gate
+    f=$(grep -E "^(FAILED|ERROR) " build/pytest.log | sed -E 's/^(FAILED|ERROR) ([^ ]+).*/\2/' | sort -u)
+    [ -n "${CI:-}" ] && [ -n "$f" ] && ! printf '%s\n' "$f" | grep -qv '^tools/tests/test_studio_[a-z0-9_]*\.py::' || exit 1
+    echo "check.sh: rerunning once, alone: $f"
+    "$PY" -m pytest -q -rfE -p no:cacheprovider $f > build/pytest-rerun.log 2>&1 || { tail -n 40 build/pytest-rerun.log; exit 1; }
+    tail -n 1 build/pytest-rerun.log
 fi
 if [ ! -f build/composer.fwsc ] || [ ! -f studio/web/emu/fm1_web.wasm ]; then    # (Studio's FM-1 tests skipped)
     echo "studio emu e2e: SKIP (needs build/composer.fwsc from CI and studio/web/emu: sh tools/get_web_emu.sh)"
