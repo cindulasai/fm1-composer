@@ -11,7 +11,7 @@
  *   PLAYER   the piece: bar:beat (in a section: its name and the bar:beat in it), its sections as pills (playing amber,
  *            queued outlined), then a row per channel (role colour, role, sound, M / S); turning a sound (US-72), its
  *            category and place in amber over its name, large, where the knob bar and the footer are
- *   FX       one channel's six effects, each a row with a bar
+ *   FX       (US-89) one channel's MIX: pages of four knobs (MIX, EFFECTS, FILTER), each a name, a value, a bar
  *   EDIT     one channel as a piano roll: 16 grid steps across, the 27 note keys' pitches down, the cursor's step lit
  *   STEPS    the 8 channels x 16 steps of a page (a note starts in its role's colour, sounds on dimmer, the playing step
  *            blue, the cursor framed white), then the cursor's step: its notes, SLIDE (US-30), the loop and swing */
@@ -693,44 +693,95 @@ static void ui_player(uint32_t dirty, const ui_player_t *p)
     if (dirty & (D_ALL | D_FOOT)) u_foot(p->status, ev ? C_TXT : C_SUB);   /* (US-88: what to press, white) */
 }
 
-/* FX: one channel's effects, a row each with a bar; the picked row lifted, amber */
+/* US-89 (SPEC decision 114) FX: the selected channel's MIX, a page of four knobs: the header names the page and the
+ * channel (`MIX · 2 BASS`), a row of the channels (SELECT moves the amber one), then a cell a knob, left to right as
+ * KNOB1..4: its name, its value large, a bar (from the middle for PAN / BASS / TREBLE); FILTER's two cells are wide.
+ * The footer says what to press (`FX NEXT PAGE · SELECT CHANNEL`) unless something was just said */
 typedef struct {
     const char *status;
-    uint32_t ch, role, sound, row;
-    const uint8_t *v;
+    uint32_t ch, role, sound, page;
+    const uint8_t *v;                           /* the channel's effects (fx.c FX_*) */
+    uint32_t vol, pan, nch;
+    const uint8_t *roles;
 } ui_fx_t;
-#define UI_FX 6u                                /* rows: fx.c FX_N */
-static const char *const FX_NAME[UI_FX] = {"REVERB", "DELAY", "CHORUS", "FILTER", "RESO", "DRIVE"};
+#define UI_FX_HINT "FX NEXT PAGE \xC2\xB7 SELECT CHANNEL"
+static const char *const FX_PAGE_NAME[3] = {"MIX", "EFFECTS", "FILTER"};
+static const char *const FX_KNOB_NAME[3][4] = {{"VOLUME", "PAN", "BASS", "TREBLE"}, {"SPACE", "ECHO", "WIDTH", "DRIVE"},
+                                              {"CUTOFF", "RESONANCE", "", ""}};
+/* knob k of page pg: its value as shown, where its bar ends (0..1000), from the middle or not */
+static void fx_cell(const ui_fx_t *f, uint32_t pg, uint32_t k, char *b, uint32_t max, int32_t *bar, int *mid)
+{
+    static const uint8_t F[3][4] = {{0, 0, FX_BASS, FX_TREB}, {FX_REV, FX_DLY, FX_CHO, FX_DRIVE}, {FX_CUT, FX_RESO, 0, 0}};
+    uint32_t fx = F[pg][k];
+    *mid = 0;
+    if (!pg && k == 0u) { ui_fmt(b, max, "%u", f->vol); *bar = (int32_t)f->vol * 1000 / 127; return; }
+    if (!pg && k == 1u) {
+        int32_t p = (int32_t)f->pan - 64, st = p > 0 ? (p * 50 + 31) / 63 : -((-p * 50 + 32) / 64);
+        if (!st) ui_fmt(b, max, "C");
+        else ui_fmt(b, max, "%s%u", st < 0 ? "L" : "R", (uint32_t)(st < 0 ? -st : st));
+        *bar = st * 10; *mid = 1;
+        return;
+    }
+    if (fx == FX_BASS || fx == FX_TREB) {
+        int32_t d = (int8_t)f->v[fx];
+        if (d) ui_fmt(b, max, "%s%u", d < 0 ? "-" : "+", (uint32_t)(d < 0 ? -d : d));
+        else ui_fmt(b, max, "0");
+        *bar = d * 1000 / FX_EQ_DB; *mid = 1;
+        return;
+    }
+    ui_fmt(b, max, "%u", f->v[fx]);
+    *bar = (int32_t)f->v[fx] * 1000 / FX_MAX[fx];
+}
 
 static void ui_fx(uint32_t dirty, const ui_fx_t *f)
 {
-    char b[40], pt[16];
-    uint32_t k, r = f->role < ROLE_COUNT ? f->role : ROLE_OTHER;
+    char b[40];
+    uint32_t k, pg = f->page < 3u ? f->page : 0u, r = f->role < ROLE_COUNT ? f->role : ROLE_OTHER, nk = pg == 2u ? 2u : 4u;
     if (dirty & D_ALL) u_clear();
     if (dirty & (D_ALL | D_HEAD)) {
-        ui_fmt(b, sizeof b, "%u %s", f->ch + 1u, ROLE_NAME[r]);
-        u_head("FX", C_ACC, C_INK, b, sound_name(f->sound), 0);
+        ui_fmt(b, sizeof b, "%s \xC2\xB7 %u %s", FX_PAGE_NAME[pg], f->ch + 1u, ROLE_NAME[r]);
+        ui_fmt(b + 32, 8, "%u/3", pg + 1u);
+        u_head("FX", C_ACC, C_INK, b, b + 32, 0);
+        u_begin(0, 30, 240, 50, C_BG);          /* the channels: SELECT moves the amber one */
+        for (k = 0; k < f->nch && k < PIECE_MAX_CH; k++) {
+            char n[4];
+            int32_t x = 120 - (int32_t)f->nch * 14 + (int32_t)k * 28;
+            ui_fmt(n, sizeof n, "%u", k + 1u);
+            if (k == f->ch) cv_rrect(x, 0, 26, 24, 8, C_ACC);
+            else cv_rrect(x, 0, 26, 24, 8, C_CARD);
+            u_text(x, 3, 26, &UI_S, n, k == f->ch ? C_INK : role_c(f->roles[k]), 1);
+        }
+        u_text(8, 30, 224, &UI_S, sound_name(f->sound), C_TXT, 1);
+        u_end();
     }
-    if (dirty & (D_ALL | D_STRIPS)) {
-        for (k = 0; k < UI_FX; k++) {
-            int on = k == f->row;
-            u_begin(0, FX_Y + k * FX_H, 240, FX_H, C_BG);
-            if (on) cv_rrect(4, 1, 232, (int32_t)FX_H - 2, 8, C_LIFT);
-            u_text(14, 4, 90, &UI_M, FX_NAME[k], on ? C_ACC : C_SUB, 0);
-            cv_rrect(110, 11, 80, 4, 2, on ? C_CARD : C_CARD);
-            if (f->v[k]) cv_rrect(110, 11, 4 + 76 * (int32_t)f->v[k] / FX_MAX[k], 4, 2, role_c(r));
-            ui_fmt(b, sizeof b, "%u", f->v[k]);
-            u_text(192, 4, 34, &UI_M, b, on ? C_ACC : C_TXT, 2);
+    if (dirty & (D_ALL | D_HEAD | D_STRIPS)) {
+        int32_t cw = (int32_t)(240u / nk), half;
+        for (half = 0; half < 2; half++) {      /* (two strips: a canvas is at most 64 rows) */
+            u_begin(0, half ? 152u : 88u, 240, 64, C_BG);
+            if (!half) cv_rect(8, 0, 224, 1, C_LINE2);
+            for (k = 0; k < nk; k++) {
+                int32_t x = (int32_t)k * cw, bar, bw = cw - 16, bx = x + 8;
+                int mid;
+                fx_cell(f, pg, k, b, sizeof b, &bar, &mid);
+                if (k) cv_rect(x, half ? 0 : 10, 1, half ? 40 : 54, C_CARD);
+                if (!half) {
+                    u_text(x + 2, 12, cw - 4, text_w(&UI_S, FX_KNOB_NAME[pg][k]) > cw - 4 ? &UI_XS : &UI_S, FX_KNOB_NAME[pg][k], C_TXT, 1);
+                    u_text(x + 2, 34, cw - 4, &UI_L, b, C_ACC, 1);
+                    continue;
+                }
+                cv_rrect(bx, 8, bw, 6, 3, C_LIFT);
+                if (mid) {                      /* (from the middle: left / cut, right / boost) */
+                    int32_t c = bx + bw / 2, e = c + bar * (bw / 2) / 1000;
+                    if (e != c) cv_rrect(e < c ? e : c, 8, (e < c ? c - e : e - c) + 1, 6, 3, role_c(r));
+                    cv_rect(c - 1, 4, 2, 14, C_TXT);
+                } else if (bar > 0) cv_rrect(bx, 8, 6 + (bw - 6) * bar / 1000, 6, 3, role_c(r));
+                ui_fmt(b, sizeof b, "KNOB%u", k + 1u);
+                u_text(x + 2, 24, cw - 4, &UI_XS, b, C_SUB, 1);
+            }
             u_end();
         }
-        ui_fmt(b, sizeof b, "%u", f->v[f->row < UI_FX ? f->row : 0]);
-        ui_fmt(pt, sizeof pt, "PART %u", f->ch + 1u);
-        {
-            const char *const lab[4] = {FX_NAME[f->row < UI_FX ? f->row : 0], pt, "", "SELECT"}, *const val[4] = {b, ROLE_NAME[r], "", "ROW"};
-            u_knobs(lab, val);
-        }
     }
-    if (dirty & (D_ALL | D_FOOT)) u_foot(f->status, C_SUB);
+    if (dirty & (D_ALL | D_FOOT)) u_foot(f->status && f->status[0] ? f->status : UI_FX_HINT, C_TXT);
 }
 
 static const char *const NOTE_NAME[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};

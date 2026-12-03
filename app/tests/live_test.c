@@ -35,6 +35,7 @@ static void t_on(uint32_t ch, uint32_t note, uint32_t vel) { if (nev < 8192u) ev
 static void t_off(uint32_t ch, uint32_t note) { if (nev < 8192u) ev[nev++] = (lev_t){0, (uint8_t)ch, (uint8_t)note, 0}; synth_live_off(ch, note); }
 #define LK_ON t_on
 #define LK_OFF t_off
+#include "follow.c"                             /* (US-84: live.c keeps a FOLLOW chord) */
 #include "live.c"
 
 static uint32_t midi_in_q[64], mi_w, mi_r;      /* the jack's parser (midi_uart.c), as on the FM-1 */

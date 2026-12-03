@@ -85,9 +85,9 @@ def test_34_2_device_changes_carry_over_others_take_the_new_pieces_own(tmp_path)
     keys = [(200, f"enc {ENC['KNOB1']} 1"), (250, f"enc {ENC['PRESETS']} 5"),           # channel 2's sound
             (300, "keys 0x10"), (350, "keys 0x0"),                                       # mute channel 3
             (400, f"btndown {BTN['SEL']}"), (420, "keys 0x80"), (440, "keys 0x0"), (460, f"btnup {BTN['SEL']}"),   # solo 5
-            (500, f"enc {ENC['KNOB1']} -1"), (520, f"btn {BTN['FX']}"), (550, f"enc {ENC['KNOB1']} 20"),
-            (580, f"btn {BTN['HOME']}"),                                                 # channel 1's reverb +20
-            (700, beta()), (2600, f"btn {BTN['FX']}"), (2800, f"btn {BTN['HOME']}")]
+            (500, f"enc {ENC['KNOB1']} -1"), (520, f"btn {BTN['FX']}"), (530, f"btn {BTN['FX']}"), (550, f"enc {ENC['KNOB1']} 20"),
+            (580, f"btn {BTN['HOME']}"),                                                 # channel 1's SPACE (reverb) +20 (US-89: EFFECTS)
+            (700, beta()), (2600, f"btn {BTN['FX']}"), (2650, f"btn {BTN['FX']}"), (2800, f"btn {BTN['HOME']}")]
     (log, _), t = session(tmp_path, "live2", keys, 3000)
     chosen = sound_of(log, t + 250, t + 299, 1, "BASS")
     assert chosen and chosen != "SQR BASS"
@@ -108,9 +108,10 @@ def test_34_2_device_changes_carry_over_others_take_the_new_pieces_own(tmp_path)
 
 def test_34_2_untouched_effects_take_the_new_pieces_role_defaults(tmp_path):
     """alpha's channel 1 is LEAD, beta's is PAD: with its effects untouched here, beta's channel 1 gets PAD's own"""
-    (log, _), t = session(tmp_path, "live2fx", [(700, beta()), (2600, f"btn {BTN['FX']}"), (2800, f"btn {BTN['HOME']}")], 3000)
+    fx3 = [(2600, f"btn {BTN['FX']}"), (2650, f"btn {BTN['FX']}"), (2700, f"btn {BTN['FX']}"), (2800, f"btn {BTN['HOME']}")]   # (US-89: each page)
+    (log, _), t = session(tmp_path, "live2fx", [(700, beta())] + fx3, 3000)
     assert any(txt == "LIVE: beta" for _, txt in foot(log, t + 700))
-    (ref, _), r = session(tmp_path, "live2fxref", [(100, f"btn {BTN['FX']}"), (300, f"btn {BTN['HOME']}")], 400, first=beta())
+    (ref, _), r = session(tmp_path, "live2fxref", [(ms - 2500, b) for ms, b in fx3], 400, first=beta())
     head, _, v = fx_page(log, t + 2600, t + 2790)
     rhead, _, rv = fx_page(ref, r + 100, r + 290)
     assert head == rhead == "FX 1 PAD" and v == rv, f"PAD's own effects, not LEAD's carried over ({v} vs {rv})"

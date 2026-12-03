@@ -42,6 +42,8 @@ typedef char piece_sname_t[PIECE_SNAME + 1];   /* a section's name and its end: 
 #define PIECE_CH_SWING 6u
 #define PIECE_MAX_STEPS 64u
 #define PIECE_MAX_SWING 100u
+#define PIECE_CH_VOL 2u                         /* (US-89) a channel record's volume, pan: 0..127 (64 centre) */
+#define PIECE_CH_PAN 3u
 #define PIECE_CH_GLIDE 7u                       /* a channel record's glide (US-30) */
 #define PIECE_MAX_GLIDE 127u
 #define PIECE_VOICES 44u                        /* the voice modes, a nibble a channel */

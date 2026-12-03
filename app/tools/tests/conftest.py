@@ -36,7 +36,7 @@ def screen_full(log):
         on = c == UI.ACC
         if x == 18 and any(y == UI.lib(i) for i in range(UI.LIB_ROWS)) or x in (20, 136) and any(y == UI.ns(i) for i in range(8)):
             txt = ("> " if on else "  ") + txt
-        elif x == 16 and 58 <= y < 188 or x == 14 and any(y == UI.fx(k) for k in range(6)):
+        elif x == 16 and 58 <= y < 188:
             txt = (">" if on else " ") + txt
         out.append((ms, y, x, c, txt))
     return out
@@ -76,9 +76,8 @@ class UI:
         pitch = 13 if sections else 16
         return (80 if sections else 60) + ch * pitch + (pitch - 14) // 2 + 2
 
-    @staticmethod
-    def fx(k):                                 # FX row k: the name at x 14, the value at x 192
-        return 34 + 26 * k
+    FX_CH, FX_SOUND, FX_LAB, FX_VAL, FX_KNOB = 33, 60, 100, 122, 176   # (US-89) FX: the channels, the sound, a cell's
+                                               # name, value (large, amber), KNOBn; cells from x 2, 60 (FILTER 120) wide
 
     @staticmethod
     def ns(i):                                 # NEW SONG channel i: "N ROLE" at x 20 (1..4), x 136 (5..8)

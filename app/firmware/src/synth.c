@@ -396,6 +396,9 @@ typedef struct {
     uint8_t uni;                                /* (US-60) UNISON's voices: UNI_VOICES or the engine's fewer */
     uint32_t trim;                              /* (US-86) the sound's level trim, Q15 (sound_trim) */
 } chan_t;
+/* (US-89) MIX's VOLUME / PAN turned: the gains / 4 each channel glides from over the next block (bit ch of mx_gl) */
+static int16_t mx_og[NPART][2];
+static uint8_t mx_gl;
 #define UNI_VOICES 4u                           /* (US-60, SPEC decision 89) four parts in UNISON fill the 16 voices */
 #define UNI_DETUNE 40                           /* SLOOP params.c P_DETUNE's default: about +-12 cents at the ends */
 static chan_t chs[NPART];
@@ -495,7 +498,18 @@ static void synth_level(uint32_t ch, uint32_t vol, uint32_t pan)
     chan_gains(&chs[ch]);
 }
 
-/* a channel's effect (FX_REV .. FX_DRIVE), clamped to its range */
+/* (US-89, SC_MIX) MIX's VOLUME / PAN: as synth_level, the gains gliding there over the next block (no click) */
+static void synth_mix(uint32_t ch, uint32_t vol, uint32_t pan)
+{
+    chan_t *c;
+    if (ch >= NPART) return;
+    c = &chs[ch];
+    if (!(mx_gl >> ch & 1u)) mx_og[ch][0] = (int16_t)(c->gl >> 2), mx_og[ch][1] = (int16_t)(c->gr >> 2);
+    synth_level(ch, vol, pan);
+    mx_gl |= (uint8_t)(1u << ch);
+}
+
+/* a channel's effect (FX_REV .. FX_DRIVE, US-89 FX_BASS / FX_TREB), clamped to its range */
 static void synth_fx(uint32_t ch, uint32_t par, uint32_t v)
 {
     if (ch < NPART && par < FX_N) fxp[ch][par] = (uint8_t)fx_clamp(par, v);
@@ -510,6 +524,7 @@ static void synth_init(void)
     eng_pool_reset();
     fm6_init();
     vage = 0;
+    mx_gl = 0;                                  /* (US-89) no glide pending */
     for (ch = 0; ch < NPART; ch++) {
         chlast[ch] = dk[ch] = 0;
         ch_role[ch] = ROLE_OTHER;
@@ -1069,9 +1084,10 @@ static void synth_render(int32_t *out, uint32_t n)
             any = 1;
         }
         chlast[ch] = any ? buf[n - 1] : 0;
-        if (!any) continue;
+        if (!any) { mx_gl &= (uint8_t)~(1u << ch); fx_eq(ch, buf, 0); continue; }   /* (US-89: no glide, the EQ at rest) */
         anyv = 1;
         fx_channel(ch, buf, n);                 /* DRIVE, FILTER */
+        fx_eq(ch, buf, n);                      /* (US-89) BASS, TREBLE */
         {
             const uint8_t *p = fxp[ch];
             int32_t cg = p[FX_CHO] * 258, dg = p[FX_DLY] * 258, rg = p[FX_REV] * 258, vg = VOL_Q15[c->vol];
@@ -1079,12 +1095,19 @@ static void synth_render(int32_t *out, uint32_t n)
             for (i = 0; i < n; i++) {
                 int64_t x = (int64_t)buf[i] * vg >> 15;   /* (the sends: mulq15 stays in 32 bits) */
                 int32_t xs = (int32_t)(x < -65535 ? -65535 : x > 65535 ? 65535 : x);
-                mixl[i] += (int32_t)((int64_t)buf[i] * c->gl >> 15);   /* (64-bit: a loud part, many hits, past 2^31) */
-                mixr[i] += (int32_t)((int64_t)buf[i] * c->gr >> 15);
+                int32_t gl = c->gl, gr = c->gr;
+                if (mx_gl >> ch & 1u) {         /* (US-89) MIX turned: from the gains before, over this block */
+                    int32_t ol = mx_og[ch][0] * 4, orr = mx_og[ch][1] * 4;
+                    gl = ol + (int32_t)((int64_t)(c->gl - ol) * (int32_t)(i + 1u) / (int32_t)n);
+                    gr = orr + (int32_t)((int64_t)(c->gr - orr) * (int32_t)(i + 1u) / (int32_t)n);
+                }
+                mixl[i] += (int32_t)((int64_t)buf[i] * gl >> 15);   /* (64-bit: a loud part, many hits, past 2^31) */
+                mixr[i] += (int32_t)((int64_t)buf[i] * gr >> 15);
                 sc[i] += mulq15(xs, cg);
                 sd[i] += mulq15(xs, dg);
                 sr[i] += mulq15(xs, rg);
             }
+            mx_gl &= (uint8_t)~(1u << ch);
         }
     }
     fx_buses(sc, sd, sr, wl, wr, n);            /* chorus, delay, reverb: back in stereo */
@@ -1110,7 +1133,7 @@ static void synth_render(int32_t *out, uint32_t n)
 }
 
 /* ---------------------------------------------- the main loop's changes --- */
-enum { SC_SOUND, SC_LEVEL, SC_CH_OFF, SC_ALL_OFF, SC_NOTE_ON, SC_NOTE_OFF, SC_FX, SC_TEMPO, SC_LIVE_ON, SC_LIVE_OFF, SC_VOICE };
+enum { SC_SOUND, SC_LEVEL, SC_CH_OFF, SC_ALL_OFF, SC_NOTE_ON, SC_NOTE_OFF, SC_FX, SC_TEMPO, SC_LIVE_ON, SC_LIVE_OFF, SC_VOICE, SC_MIX };
 typedef struct { uint8_t op, ch, a, b; } synth_cmd_t;
 static synth_cmd_t sq[32];
 static volatile uint32_t sq_w, sq_r;            /* one writer each: main loop sq_w, audio sq_r */
@@ -1124,7 +1147,7 @@ static int synth_post(uint32_t op, uint32_t ch, uint32_t a, uint32_t b)   /* 0 =
     return 0;
 }
 
-/* (main loop) a channel's six effects in one queued change: the values wait in fx_stage, the next render takes them
+/* (main loop) a channel's effects (US-89: eight) in one queued change: the values wait in fx_stage, the next render takes them
  * (a change made again before then: the render may take some of each, every one a valid value). 0 = queued */
 static volatile uint8_t fx_stage[NPART][FX_N];
 static int synth_fx_post(uint32_t ch, const uint8_t *v)
@@ -1152,6 +1175,7 @@ static void synth_apply(void)                   /* in the audio interrupt, befor
         case SC_LIVE_ON: synth_live_on(c->ch, c->a, c->b); break;
         case SC_LIVE_OFF: synth_live_off(c->ch, c->a); break;
         case SC_VOICE: synth_voice(c->ch, c->a, c->b); break;
+        case SC_MIX: synth_mix(c->ch, c->a, c->b); break;   /* (US-89) */
         default: break;
         }
         sq_r++;

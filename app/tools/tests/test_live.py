@@ -226,7 +226,7 @@ def test_24_5_every_key_midi_edges_lost_note_offs_and_a_push_no_stuck_voice(tmp_
     from test_ui import piece
     lines, t = push(100, live_piece())
     steps = [(50, f"btn {BTN['PLAY']}"), (150, f"btn {BTN['PLAY']}"),   # opened, stopped: what sounds is live
-             (400, f"btn {BTN['ARP']}"), (450, f"btn {BTN['ENV']}"),     # KEYS, TRIAD
+             (400, f"btn {BTN['ARP']}"), (440, f"btn {BTN['ENV']}"), (450, f"btn {BTN['ENV']}"),   # KEYS, (US-84: FOLLOW,) TRIAD
              (600, f"keys {(1 << 27) - 1}"), (1100, "keys 0"),         # all 27 keys at once
              (1200, "trs 0x90 0 100"), (1210, "trs 0x90 127 100"), (1500, "trs 0x90 0 0"), (1510, "trs 0x80 127 0"),
              (1600, f"keys {1 << 7}"), (1700, "btn 2"), (1950, "btn 8"), (1960, "keys 0")]   # held into FX and back

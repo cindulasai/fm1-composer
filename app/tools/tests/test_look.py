@@ -57,7 +57,7 @@ def window(shots, name):
 def test_55_1_every_screen_opens_with_its_header(tmp_path):
     log, shots = tour(tmp_path)
     want = {"1-library": ("LIBRARY", "COMPOSER", "3 PIECES"), "2-player-playing": ("PLAY", "funk classic suite", "108 BPM"),
-            "3-fx": ("FX", "1 LEAD", "SAW LEAD"), "4-edit": ("EDIT", "1 LEAD", "BAR 1  1/16"), "5-steps": ("STEPS", "1 LEAD", "1-16"),
+            "3-fx": ("FX", "MIX \u00b7 1 LEAD", "1/3"), "4-edit": ("EDIT", "1 LEAD", "BAR 1  1/16"), "5-steps": ("STEPS", "1 LEAD", "1-16"),
             "2b-player-stopped": ("STOP", "funk classic suite", "108 BPM"), "7-newsong": ("NEW SONG", None, "116 BPM")}
     for shot, (chip, title, right) in want.items():
         h = head(log, 0, shots[shot])
@@ -70,7 +70,6 @@ def test_55_2_the_knob_bar_names_what_each_knob_sets_and_follows_it(tmp_path):
     log, shots = tour(tmp_path)
     want = {"1-library": [("SELECT", "PICK"), ("PLAY", "OPEN"), ("SAVE", "NEW"), ("FX", "DELETE")],
             "2-player-playing": [("PART 1", "LEAD"), ("TEMPO", "108"), ("VOICE", "POLY"), ("GLIDE", "0")],
-            "3-fx": [("REVERB", "30"), ("PART 1", "LEAD"), ("", ""), ("SELECT", "ROW")],
             "4-edit": [("GRID", "1/16"), ("LENGTH", "1/16"), ("VEL", "100"), ("NOTE", "NEW")],
             "5-steps": [("PART 1", "LEAD"), ("LENGTH", "1"), ("VEL", "100"), ("LOOP", "OFF")],
             "6-keys": [("PART 1", "LEAD"), ("TEMPO", "108"), ("SCALE", "MAJ"), ("ROOT", "D")],
@@ -102,7 +101,8 @@ def test_55_3_only_the_picked_row_is_amber_and_the_chip_shows_play_stop_rec(tmp_
         return [last[y] for y in sorted(last)]
     t0, t1 = window(shots, "2-player-playing")
     assert amber(28, 0, t1, [UI.strip(c, True) for c in range(6)]) == [True] + [False] * 5
-    assert amber(14, 0, shots["3-fx"], [UI.fx(k) for k in range(6)]) == [True] + [False] * 5
+    fxv = [(x, c) for ms, y, x, c, txt in screen_full(log) if window(shots, "3-fx")[0] <= ms <= shots["3-fx"] and y == UI.FX_VAL]
+    assert [x for x, _ in fxv][-4:] == [2, 62, 122, 182] and all(c == UI.ACC for _, c in fxv), fxv   # (US-89) the 4 values, amber
     assert amber(20, 0, shots["7-newsong"], [UI.ns(i) for i in range(4)]) == [True] + [False] * 3
     assert near(ppm("tour", shots["2-player-playing"]).getpixel((9, 13)), (255, 176, 32))     # PLAY: amber
     assert near(ppm("tour", shots["2b-player-stopped"]).getpixel((9, 13)), (40, 43, 52))      # STOP: grey

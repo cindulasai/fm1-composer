@@ -84,6 +84,8 @@
 | US-82 | Compose around my idea | 35 | done-self | 0 |
 | US-86 | Ready for the Firmware Hub | 38 | done-self | 0 |
 | US-83 | Perform live | 36 | done-self | 0 |
+| US-84 | Play along on the chord | 37 | done-self | 0 |
+| US-89 | MIX on the FM-1 | 39 | done-self | 0 |
 | US-87 | EVOLVE | 40 | done-self | 0 |
 | US-88 | EVOLVE shows its thinking | 41 | todo | 0 |
 

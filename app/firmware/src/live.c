@@ -266,6 +266,8 @@ static struct {
     int8_t oct;                                 /* OCT- / OCT+: -3 .. 3 */
     uint32_t down, modkeys;                     /* the keys sounding (or modifying) now; the CHORD+ keys held */
     uint8_t held[LK_KEYS][6];                   /* per key: channel + 1 (0: none), note count, its notes */
+    uint8_t follow;                             /* (US-84) ENV's FOLLOW: the keys play the chord sounding now */
+    fl_chord_t fl;                              /* (US-84) that chord (root -1: none, the scale), composer.c sets it */
 } lk;
 
 /* the piece's key when it carries none: the pitch classes of its pitched notes, weighted by length, against the
@@ -317,6 +319,8 @@ static void lk_open(const piece_view_t *v)
     lk_key(root, scale);
     lk.t.p[P_VLEAD] = 1;
     lk.oct = 0;
+    lk.follow = 0;                              /* (US-84) */
+    lk.fl.root = -1;
     memset(vl_n, 0, sizeof vl_n);
 }
 
@@ -327,13 +331,33 @@ static uint32_t lk_mods(void)
     return m;
 }
 
+/* US-84 (SPEC decision 113) KEYS FOLLOW: key k (F3 = 0) on the chord lk.fl: the white keys walk its tones up (root,
+ * 3rd, 5th, 7th as they sound, then the next octave), C4 on the root nearest C4; a black key the scale's next note
+ * above the white key below it (a passing note; CHROMATIC: a semitone up). No chord (none read yet, or no CHORDS / PAD
+ * part): the scale, as WHITE (black keys silent) */
+static uint32_t lk_follow_pitch(uint32_t k)
+{
+    static const int8_t DEG[12] = {0, -1, 1, -1, 2, 3, -1, 4, -1, 5, -1, 6};
+    int32_t n = 53 + (int32_t)k, b = DEG[n % 12] < 0, w, i, nt = lk.fl.n, r = lk.fl.root, p;
+    if (r < 0 || !nt) return kb_pitch(&lk.t, k, lk.oct);
+    if (b) n--;                                 /* (a black key: from the white key below it) */
+    w = (n / 12 - 5) * 7 + DEG[n % 12];         /* white keys from C4 */
+    i = w >= 0 ? w / nt : -((-w + nt - 1) / nt);
+    p = 60 + r - (r > 6 ? 12 : 0) + lk.fl.tone[w - i * nt] + 12 * i + 12 * lk.oct;
+    if (b) {
+        uint32_t m = lk.t.p[P_QUANT] ? scale_mask(&lk.t) : 0xFFFu, g = 12;
+        do p++; while (g-- && !((m >> (uint32_t)((p - lk.t.p[P_ROOT] + 120) % 12)) & 1u));
+    }
+    return (uint32_t)(p < 0 ? 0 : p > 127 ? 127 : p);
+}
+
 static void lk_down(uint32_t k, uint32_t ch)
 {
     uint8_t c[4];
     uint32_t n, i, note;
     lk.down |= 1u << k;
     if (lk.t.p[P_CHORD] && chord_mod_of_key(k)) { lk.modkeys |= 1u << k; return; }   /* CHORD+ */
-    note = kb_pitch(&lk.t, k, lk.oct);
+    note = lk.follow ? lk_follow_pitch(k) : kb_pitch(&lk.t, k, lk.oct);   /* (US-84: FOLLOW, the chord sounding) */
     if (note == KB_SILENT) return;
     lk.t.part = (uint8_t)ch;
     if (lk.t.p[P_CHORD]) n = chord_play_notes(&lk.t, note, lk_mods(), c);
@@ -410,9 +434,9 @@ static void lk_label(char *b, uint32_t max)
     static const char *const OCT[7] = {" OCT-3", " OCT-2", " OCT-1", "", " OCT+1", " OCT+2", " OCT+3"};
     const char *o = OCT[lk.oct + 3];
     uint32_t s = lk_scale();
-    if (s == LK_CHROMATIC) ui_fmt(b, max, "KEYS CHROMATIC%s%s%s", lk.t.p[P_CHORD] ? " " : "", LK_CHORD_NAME[lk.t.p[P_CHORD]], o);
-    else ui_fmt(b, max, "KEYS %s %s%s%s%s", LK_ROOT_NAME[lk.t.p[P_ROOT]], LK_SCALE_NAME[s], lk.t.p[P_CHORD] ? " " : "",
-                LK_CHORD_NAME[lk.t.p[P_CHORD]], o);
+    const char *cn = lk.follow ? "FOLLOW" : LK_CHORD_NAME[lk.t.p[P_CHORD]];   /* (US-84) */
+    if (s == LK_CHROMATIC) ui_fmt(b, max, "KEYS CHROMATIC%s%s%s", cn[0] ? " " : "", cn, o);
+    else ui_fmt(b, max, "KEYS %s %s%s%s%s", LK_ROOT_NAME[lk.t.p[P_ROOT]], LK_SCALE_NAME[s], cn[0] ? " " : "", cn, o);
 }
 
 /* ---- US-26: REC, live play recorded into the selected channel ----

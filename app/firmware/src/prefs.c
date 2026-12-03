@@ -42,17 +42,71 @@ static void pref_put(uint32_t id, uint32_t tempo_x10, const uint8_t *sound, uint
     prefs.magic = PREF_MAGIC;
 }
 
-/* each piece's effects (fx.c: REVERB .. DRIVE per channel), by piece id, in blob 1: more entries than the library can
- * hold pieces (73 of 4 KB at most); the one saved longest ago gives way. A value out of range reads as its maximum. */
-#define FXP_MAGIC 0x31505846u                   /* "FXP1" */
-#define NFXP 75u
-#define PREF_FX 6u                               /* effects a channel (fx.c FX_N) */
-typedef struct { uint32_t id; uint16_t stamp; uint8_t v[PIECE_MAX_CH][PREF_FX]; } __attribute__((packed)) fxpref_t;
+/* each piece's effects (fx.c: REVERB .. DRIVE, US-89 BASS, TREBLE per channel), by piece id, in blob 1: more entries
+ * than the library can hold pieces (73 of 4 KB at most); the one saved longest ago gives way. A value out of range
+ * reads as its maximum (BASS / TREBLE: +-12 dB). (US-89) "FXP2": BASS and TREBLE (-12..+12 dB, 5 bits each, two's
+ * complement: 0 dB is no bit set) packed into the bits the six never use: BASS in bit 7 of REVERB, DELAY, CHORUS,
+ * FILTER, DRIVE (low bit first), TREBLE in RESO's top nibble (RESO 0..10) and bit ch of the entry's one more byte;
+ * 74 entries of 55 B. v4..v38's "FXP1" (6 a channel, 54 B, 75 entries) is read once: its 74 newest kept, a value
+ * past its range as its maximum, BASS / TREBLE 0 dB */
+#define FXP_MAGIC 0x32505846u                   /* "FXP2" */
+#define FXP1_MAGIC 0x31505846u                  /* "FXP1" */
+#define NFXP 74u
+#define NFXP1 75u
+#define PREF_FX 6u                              /* bytes a channel; PREF_FXN effects (fx.c FX_N) */
+#define PREF_FXN 8u
+typedef struct { uint32_t id; uint16_t stamp; uint8_t v[PIECE_MAX_CH][PREF_FX], tb; } __attribute__((packed)) fxpref_t;
 static struct { uint32_t magic, stamp; fxpref_t p[NFXP]; } fxprefs;
 
 static void fxprefs_reset(void)
 {
     __builtin_memset(&fxprefs, 0, sizeof fxprefs);
+    fxprefs.magic = FXP_MAGIC;
+}
+
+/* (US-89) channel ch's eight effects out of an entry (BASS, TREBLE as int8 in a byte; fx_clamp them after) */
+static void fxpref_get(const fxpref_t *p, uint32_t ch, uint8_t *u)
+{
+    const uint8_t *v = p->v[ch];
+    uint32_t bs = (uint32_t)(v[0] >> 7 | (v[1] >> 7) << 1 | (v[2] >> 7) << 2 | (v[3] >> 7) << 3 | (v[5] >> 7) << 4);
+    uint32_t tr = (uint32_t)(v[4] >> 4) | ((uint32_t)(p->tb >> ch) & 1u) << 4;
+    u[0] = v[0] & 127u, u[1] = v[1] & 127u, u[2] = v[2] & 127u, u[3] = v[3] & 127u, u[4] = v[4] & 15u, u[5] = v[5] & 127u;
+    u[6] = (uint8_t)(int8_t)((int32_t)bs - (bs & 16u ? 32 : 0));
+    u[7] = (uint8_t)(int8_t)((int32_t)tr - (tr & 16u ? 32 : 0));
+}
+
+/* (US-89) blob 1 as FXP2; an FXP1 one made over in place: its entries in use packed down, the oldest dropped past
+ * NFXP, each widened from the top (a wider entry never reaches below its own old place) */
+static void fxprefs_load(void)
+{
+    uint8_t *b = (uint8_t *)fxprefs.p, e[sizeof(fxpref_t)];
+    const uint32_t E1 = 6u + PIECE_MAX_CH * PREF_FX, E2 = sizeof(fxpref_t);
+    uint32_t i, j = 0, k, lo;
+    uint16_t st, sm;
+    if (!blob_load(1, &fxprefs, sizeof fxprefs) && fxprefs.magic == FXP_MAGIC) return;
+    if (blob_load(1, &fxprefs, 8u + NFXP1 * E1) || fxprefs.magic != FXP1_MAGIC) { fxprefs_reset(); return; }
+    for (i = 0; i < NFXP1; i++) {
+        __builtin_memcpy(&st, b + i * E1 + 4u, 2);
+        if (st) __builtin_memmove(b + j++ * E1, b + i * E1, E1);
+    }
+    while (j > NFXP) {                          /* (the oldest gives way, as fxpref_put) */
+        for (i = 0, lo = 0, sm = 0xFFFFu; i < j; i++) {
+            __builtin_memcpy(&st, b + i * E1 + 4u, 2);
+            if (st < sm) sm = st, lo = i;
+        }
+        __builtin_memmove(b + lo * E1, b + (lo + 1u) * E1, (j - lo - 1u) * E1);
+        j--;
+    }
+    for (i = j; i-- > 0;) {
+        __builtin_memcpy(e, b + i * E1, E1);
+        for (k = 6; k < E1; k++) {              /* (past its range: its maximum, as v4 read it; no EQ bit set) */
+            uint32_t mx = (k - 6u) % PREF_FX == 4u ? 15u : 127u;
+            if (e[k] > mx) e[k] = (uint8_t)mx;
+        }
+        e[E1] = 0;
+        __builtin_memcpy(b + i * E2, e, E2);
+    }
+    __builtin_memset(b + j * E2, 0, (NFXP - j) * E2);
     fxprefs.magic = FXP_MAGIC;
 }
 
@@ -64,10 +118,11 @@ static const fxpref_t *fxpref_find(uint32_t id)
     return 0;
 }
 
-static void fxpref_put(uint32_t id, const uint8_t (*v)[PREF_FX])
+/* v: each channel's eight effects (fx.c's order, BASS / TREBLE int8 in a byte), packed */
+static void fxpref_put(uint32_t id, const uint8_t (*v)[PREF_FXN])
 {
     fxpref_t *p = (fxpref_t *)fxpref_find(id);
-    uint32_t i;
+    uint32_t i, ch;
     if (!p) {
         p = &fxprefs.p[0];
         for (i = 0; i < NFXP; i++) {
@@ -84,7 +139,19 @@ static void fxpref_put(uint32_t id, const uint8_t (*v)[PREF_FX])
     }
     p->id = id;
     p->stamp = (uint16_t)++fxprefs.stamp;
-    __builtin_memcpy(p->v, v, sizeof p->v);
+    p->tb = 0;
+    for (ch = 0; ch < PIECE_MAX_CH; ch++) {
+        const uint8_t *u = v[ch];
+        uint8_t *o = p->v[ch];
+        uint32_t bs = u[6] & 31u, tr = u[7] & 31u;
+        o[0] = (uint8_t)((u[0] & 127u) | (bs & 1u) << 7);
+        o[1] = (uint8_t)((u[1] & 127u) | (bs >> 1 & 1u) << 7);
+        o[2] = (uint8_t)((u[2] & 127u) | (bs >> 2 & 1u) << 7);
+        o[3] = (uint8_t)((u[3] & 127u) | (bs >> 3 & 1u) << 7);
+        o[4] = (uint8_t)((u[4] > 15u ? 15u : u[4]) | (tr & 15u) << 4);
+        o[5] = (uint8_t)((u[5] & 127u) | (bs >> 4 & 1u) << 7);
+        p->tb |= (uint8_t)((tr >> 4) << ch);
+    }
     fxprefs.magic = FXP_MAGIC;
 }
 

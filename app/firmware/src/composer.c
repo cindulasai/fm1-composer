@@ -76,14 +76,19 @@ static void long_deleting(uint32_t id);
 #include "xfer.c"
 #include "ui.c"
 static void post(uint32_t op, uint32_t ch, uint32_t a, uint32_t b);
+#ifdef DINGHY_HOST                              /* (US-84 tests: what a key played) */
+#define LK_ON(ch, note, vel) do { printf("%6u ms  KEY ON %u %u\n", fm1_ms, (unsigned)(ch), (unsigned)(note)); post(SC_LIVE_ON, ch, note, vel); } while (0)
+#else
 #define LK_ON(ch, note, vel) post(SC_LIVE_ON, ch, note, vel)
+#endif
 #define LK_OFF(ch, note) post(SC_LIVE_OFF, ch, note, 0)
+#include "follow.c"                             /* (US-84) KEYS FOLLOW: the chord sounding now */
 #include "live.c"                               /* the live keyboard, MIDI IN */
 
 #include "prefs.c"                              /* each piece's choices, in blob 0 */
 _Static_assert(sizeof prefs <= SECTOR_MAX, "prefs fit a blob");
 _Static_assert(sizeof fxprefs <= SECTOR_MAX, "the effects fit a blob");
-_Static_assert(PREF_FX == FX_N && UI_FX == FX_N, "prefs keep and FX shows every effect");
+_Static_assert(PREF_FXN == FX_N, "prefs keep every effect");
 _Static_assert(sizeof devprefs <= SECTOR_MAX, "the FM-1's settings fit a blob");
 
 /* ---- state ---- */
@@ -143,14 +148,16 @@ static EV_NI void ev_turn(int32_t d);
 static EV_NI void ev_poll(void);
 static EV_NI void ev_save(void);                /* (US-88) */
 static void pf_reset(void);                     /* (US-83) PERFORM: the pads off, the key 0 */
+static void mix_fx(uint32_t r, uint32_t style, uint8_t *v);   /* (US-89) AUTO-MIX: a composed part's effects */
 static void ed_fit(void);                       /* (US-83) EDIT opens where the notes are */
 /* EDIT: the cursor's tick, grid (index into GRID), the keys' octave, the next new note, unsaved edits, HOME armed */
 static const uint16_t GRID[4] = {12, 24, 48, 96};
 static uint32_t ed_tick, ed_gi = 1, ed_len = 24, ed_vel = 100, edited, discard, preview;
 static int32_t ed_octs;
 static uint8_t role[PIECE_MAX_CH], snd[PIECE_MAX_CH];
-static uint8_t fxv[PIECE_MAX_CH][FX_N];          /* FX: each channel's effects; the row picked */
-static uint32_t fxrow;
+static uint8_t fxv[PIECE_MAX_CH][FX_N];          /* FX: each channel's effects; (US-89) the page shown: MIX EFFECTS FILTER */
+static uint32_t fxpage;
+static uint8_t mx_lv[2];                        /* (US-89) a streamed piece: its VOLUME, PAN as turned (heard, not kept) */
 static uint32_t sloop, spage;                   /* PLAYER: section loop on; the sections the keys launch (14 a page) */
 static int32_t mac_e;                           /* (US-45) ENERGY -50..+50, SWING 0..100: performance only, never saved */
 static uint32_t mac_s;
@@ -285,9 +292,10 @@ static void voice_of(uint32_t ch, int16_t *m, int16_t *g)
     if (sounds[snd[ch]].e->oneshot) *m = V_POLY, *g = 0;
 }
 
-static void voice_post(uint32_t ch)             /* the piece's voice of channel ch to the synth */
+static void voice_post(uint32_t ch)             /* the piece's voice of channel ch to the synth (US-89: and its level) */
 {
     post(SC_VOICE, ch, piece_mode(play_buf, ch), ch_rec(ch)[PIECE_CH_GLIDE]);
+    post(SC_LEVEL, ch, ch_rec(ch)[PIECE_CH_VOL], ch_rec(ch)[PIECE_CH_PAN]);   /* (an undone VOLUME / PAN too) */
 }
 
 /* the footer: "VOICE 2 AUTO LEGATO GLIDE 36" (AUTO: what the sound brings) */
@@ -618,8 +626,9 @@ static void piece_opened(uint32_t id)
         const fxpref_t *fp = id != 0xFFFFFFFFu ? fxpref_find(id) : 0;
         uint32_t k;
         for (ch = 0; ch < PIECE_MAX_CH; ch++) {
-            if (fp) for (k = 0; k < FX_N; k++) fxv[ch][k] = (uint8_t)fx_clamp(k, fp->v[ch][k]);
+            if (fp) fxpref_get(fp, ch, fxv[ch]);   /* (US-89: BASS, TREBLE packed in) */
             else fx_defaults(role[ch], fxv[ch]);
+            for (k = 0; k < FX_N; k++) fxv[ch][k] = (uint8_t)fx_clamp(k, fxv[ch][k]);
             while (synth_fx_post(ch, fxv[ch])) platform_poll();
         }
     }
@@ -746,6 +755,36 @@ static void keys_status(void)                   /* "KEYS D DOR TRIAD OCT+1" / "K
     set_status(b);
 }
 
+/* US-84 (SPEC decision 113) KEYS FOLLOW. ENV with KEYS on: off, FOLLOW, TRIAD, 7TH, 9TH, SUS4, POWER, off. FOLLOW: the
+ * chord at the playhead (follow.c, a 16th ahead, from the CHORDS / PAD parts; the KEY pad's key) read each 16th in
+ * the main loop, lk.fl for the next key pressed (a held note keeps sounding); shown large: `FOLLOW · Am7`, or
+ * `FOLLOW: SCALE` (no CHORDS / PAD part, a streamed piece, none heard yet): the keys play the scale */
+static uint32_t fl_at = 0xFFFFFFFFu;            /* the 16th last read (0xFFFFFFFF: read at the next pass) */
+static char fl_txt[20];
+static void fl_cycle(void)
+{
+    if (lk.follow) { lk.follow = 0; lk.t.p[P_CHORD] = 1; }
+    else if (!lk.t.p[P_CHORD]) { lk.follow = 1; lk.fl.root = -1; fl_at = 0xFFFFFFFFu; }
+    else lk.t.p[P_CHORD] = (int16_t)((lk.t.p[P_CHORD] + 1) % 6);
+    dirty |= D_POS;
+}
+static void fl_poll(void)                       /* (main loop) the chord sounding, each 16th */
+{
+    uint32_t at[PIECE_MAX_CH], ch, pos, r = FL_NONE;
+    fl_chord_t c = lk.fl;
+    if (!lk.on || !lk.follow) return;
+    pos = player_pos() / FL_WIN;
+    if (pos == fl_at) return;
+    fl_at = pos;
+    for (ch = 0; ch < PIECE_MAX_CH; ch++) at[ch] = player_local(ch) - player_pos() % FL_WIN;
+    if (long_id == LONG_NONE) r = fl_infer(&pl_v, at, pl_xpv, &c);   /* (streamed: its notes are not all here: the scale) */
+    if (r == FL_NONE) c.root = -1;
+    if (r != FL_QUIET && (c.root != lk.fl.root || c.shape != lk.fl.shape || c.n != lk.fl.n || __builtin_memcmp(c.tone, lk.fl.tone, sizeof c.tone)))
+        { lk.fl = c; dirty |= D_POS; }
+    if (lk.fl.root < 0) ui_fmt(fl_txt, sizeof fl_txt, "FOLLOW: SCALE");
+    else { char n[10]; fl_name(&lk.fl, n, sizeof n); ui_fmt(fl_txt, sizeof fl_txt, "FOLLOW \xC2\xB7 %s", n); }
+}
+
 static void seq_toggle(void)                    /* SEQ: the section loop */
 {
     if (!pl_v.nsect) set_status("NO SECTIONS");
@@ -781,8 +820,7 @@ static const uint8_t NS_ROLES[PIECE_MAX_CH];
 static void chan_synth(uint32_t ch)             /* channel ch's set-up to the synth */
 {
     post(SC_SOUND, ch, snd[ch], role[ch] + 1u);
-    voice_post(ch);
-    post(SC_LEVEL, ch, pl_v.ch[ch].vol, pl_v.ch[ch].pan);
+    voice_post(ch);                             /* (and its level, as the piece has it now) */
     while (synth_fx_post(ch, fxv[ch])) platform_poll();
     player_mute(ch, (int)(mute >> ch & 1u));
     player_solo(ch, (int)(solo >> ch & 1u));
@@ -992,7 +1030,9 @@ static void player_input(uint32_t pressed, uint32_t keys)
     }
     if (pressed & 1u << BTN_FX) {               /* the selected channel's effects */
         scr = 3;
-        fxrow = 0;
+        fxpage = 0;                             /* (US-89) MIX first; the footer: what to press */
+        set_status("");
+        mx_lv[0] = ch_rec(sel)[PIECE_CH_VOL]; mx_lv[1] = ch_rec(sel)[PIECE_CH_PAN];
         dirty = D_ALL;
         lk_keys_off();
         return;
@@ -1005,14 +1045,14 @@ static void player_input(uint32_t pressed, uint32_t keys)
     }
     if (lk.on) {
         int32_t ds = fm1_enc_take(ENC_KNOB3), dr = fm1_enc_take(ENC_KNOB4);
-        uint32_t ch0 = (uint32_t)lk.t.p[P_CHORD], oct0 = (uint32_t)lk.oct, sc0 = lk_scale(), r0 = (uint32_t)lk.t.p[P_ROOT];
+        uint32_t ch0 = (uint32_t)lk.t.p[P_CHORD] | (uint32_t)lk.follow << 4, oct0 = (uint32_t)lk.oct, sc0 = lk_scale(), r0 = (uint32_t)lk.t.p[P_ROOT];
         sel_let_go();
         if (ds) lk_key((uint32_t)lk.t.p[P_ROOT], (uint32_t)(((int32_t)lk_scale() + ds) % 17 + 17) % 17u);
         if (dr) lk_key((uint32_t)(((int32_t)lk.t.p[P_ROOT] + dr) % 12 + 12), lk_scale());
-        if (pressed & 1u << BTN_ENV) lk.t.p[P_CHORD] = (int16_t)((lk.t.p[P_CHORD] + 1) % 6);
+        if (pressed & 1u << BTN_ENV) fl_cycle();   /* (US-84) off, FOLLOW, TRIAD .. POWER */
         if (pressed & 1u << BTN_OCT_UP && lk.oct < 3) lk.oct++;
         if (pressed & 1u << BTN_OCT_DOWN && lk.oct > -3) lk.oct--;
-        if (ch0 != (uint32_t)lk.t.p[P_CHORD] || oct0 != (uint32_t)lk.oct || sc0 != lk_scale() || r0 != (uint32_t)lk.t.p[P_ROOT])
+        if (ch0 != ((uint32_t)lk.t.p[P_CHORD] | (uint32_t)lk.follow << 4) || oct0 != (uint32_t)lk.oct || sc0 != lk_scale() || r0 != (uint32_t)lk.t.p[P_ROOT])
             keys_status();
     } else if (fm1_in.buttons & 1u << BTN_SEL) {   /* (US-45) SEL held: KNOB3 ENERGY, KNOB4 SWING; (US-77) MORPH:
                                                  * KNOB1 DENSITY, KNOB2 CHORDS, PRESETS GROOVE */
@@ -1083,24 +1123,51 @@ static void player_input(uint32_t pressed, uint32_t keys)
     }
 }
 
-/* FX: SELECT picks the row, KNOB1 sets it (heard at once), KNOB2 the channel; PLAY and SAVE as in PLAYER */
+/* US-89 (SPEC decision 114) FX: the selected channel's MIX, pages of four knobs, all heard at once: MIX (VOLUME PAN
+ * BASS TREBLE), EFFECTS (SPACE ECHO WIDTH DRIVE), FILTER (CUTOFF RESONANCE). FX the next page (FILTER: MIX again),
+ * SELECT the channel (the page kept), HOME / LFO back to PLAYER; PLAY and SAVE as in PLAYER. VOLUME and PAN are the
+ * piece's own (its channel record: an edit, SAVE keeps it; a streamed piece: heard, not kept), the rest saved with
+ * the piece's effects (blob 1) as before */
+static const uint8_t FX_PAGE[3][4] = {{0, 0, FX_BASS, FX_TREB}, {FX_REV, FX_DLY, FX_CHO, FX_DRIVE}, {FX_CUT, FX_RESO, FX_N, FX_N}};
+static void mix_level(uint32_t at, int32_t d)   /* MIX's VOLUME / PAN: the channel record, gliding (no click) */
+{
+    uint32_t v = ch_rec(sel)[at];
+    int32_t to;
+    if (at == PIECE_CH_PAN) {                   /* (PAN steps L50 .. C .. R50: a step about 1.3 of 0..127) */
+        int32_t p = (int32_t)v - 64, st = p > 0 ? (p * 50 + 31) / 63 : -((-p * 50 + 32) / 64);
+        st = clampi(st + d, -50, 50);
+        to = 64 + (st > 0 ? (st * 63 + 25) / 50 : -((-st * 64 + 25) / 50));
+    } else to = clampi((int32_t)v + d, 0, 127);
+    if (long_id != LONG_NONE) {                 /* (streamed: heard, the piece unchanged) */
+        mx_lv[at - PIECE_CH_VOL] = (uint8_t)to;
+        set_status("TOO LONG TO EDIT: HEARD, NOT KEPT");
+    } else {
+        edit_mark();
+        if (edit_chan(play_buf, sel, at, (uint32_t)to) == ED_OK) { edited = 1; discard = 0; }
+        mx_lv[0] = ch_rec(sel)[PIECE_CH_VOL]; mx_lv[1] = ch_rec(sel)[PIECE_CH_PAN];
+    }
+    post(SC_MIX, sel, mx_lv[0], mx_lv[1]);
+}
 static void fx_input(uint32_t pressed)
 {
+    static const uint8_t KNOB[4] = {ENC_KNOB1, ENC_KNOB2, ENC_KNOB3, ENC_KNOB4};
     int32_t d;
+    uint32_t k;
     play_save(pressed);
     fm1_enc_take(ENC_PRESETS);
-    fm1_enc_take(ENC_KNOB3);
-    if ((d = fm1_enc_take(ENC_SELECT))) {
-        fxrow = (uint32_t)(((int32_t)fxrow + d) % (int32_t)FX_N + (int32_t)FX_N) % FX_N;
-        dirty |= D_STRIPS;
-    }
-    if ((d = fm1_enc_take(ENC_KNOB2))) {
+    if (pressed & 1u << BTN_FX) { fxpage = (fxpage + 1u) % 3u; dirty = D_ALL; set_status(""); }
+    if ((d = fm1_enc_take(ENC_SELECT))) {       /* (US-89: the channel, on SELECT; KNOB2 before) */
         sel = (uint32_t)(((int32_t)sel + d) % (int32_t)pl_v.nch + (int32_t)pl_v.nch) % pl_v.nch;
+        mx_lv[0] = ch_rec(sel)[PIECE_CH_VOL]; mx_lv[1] = ch_rec(sel)[PIECE_CH_PAN];
         dirty = D_ALL;
+        set_status("");
     }
-    if ((d = fm1_enc_take(ENC_KNOB1))) {
-        int32_t v = (int32_t)fxv[sel][fxrow] + d;
-        fxv[sel][fxrow] = (uint8_t)fx_clamp(fxrow, (uint32_t)(v < 0 ? 0 : v));
+    for (k = 0; k < 4u; k++) {
+        uint32_t f = FX_PAGE[fxpage][k];
+        if (!(d = fm1_enc_take(KNOB[k])) || f == FX_N) continue;
+        if (!fxpage && k < 2u) { mix_level(k ? PIECE_CH_PAN : PIECE_CH_VOL, d); dirty |= D_STRIPS; continue; }
+        if (f == FX_BASS || f == FX_TREB) fxv[sel][f] = (uint8_t)fx_clamp(f, (uint32_t)(uint8_t)(int8_t)clampi((int8_t)fxv[sel][f] + d, -FX_EQ_DB, FX_EQ_DB));
+        else fxv[sel][f] = (uint8_t)fx_clamp(f, (uint32_t)clampi((int32_t)fxv[sel][f] + d, 0, 255));
         while (synth_fx_post(sel, fxv[sel])) platform_poll();
         dirty |= D_STRIPS;
     }
@@ -1519,6 +1586,12 @@ static void ns_generate(uint32_t how)
         return;
     }
     piece_opened(0xFFFFFFFFu);
+    for (i = 0; i < pl_v.nch; i++) {            /* (US-89) AUTO-MIX: the effects by role and style (the levels: feel.c) */
+#ifndef FEEL_NO_MIX                             /* (a build without AUTO-MIX, to hear the difference: feel.c's too) */
+        mix_fx(role[i], o.style, fxv[i]);
+#endif
+        while (synth_fx_post(i, fxv[i])) platform_poll();
+    }
     edited = 1;                                 /* (not in the library: an edit, kept by SAVE, asked about by HOME) */
     gen_made = 1;                               /* (US-67: ENV composes another) */
     gen_o = o;                                  /* (US-71: GLO's new takes compose from these) */
@@ -1544,6 +1617,26 @@ static void ns_generate(uint32_t how)
     set_status(ns_msg);
     dirty = D_ALL;
 }
+/* US-89 (SPEC decision 114) AUTO-MIX, effects: a composed part's SPACE (reverb), ECHO, WIDTH (chorus), BASS, TREBLE
+ * by role (feel.c mix_levels: its volume, pan), then the style: AMBIENT / CINEMA more SPACE, TECHNO / DNB / TRAP
+ * drier. FILTER open, RESO and DRIVE 0 as fx_defaults */
+static const int8_t MIX_FX[ROLE_COUNT][5] = {   /* SPACE ECHO WIDTH BASS TREBLE */
+    [ROLE_LEAD] = {28, 20, 0, 0, 0}, [ROLE_COUNTER] = {30, 12, 10, 0, 0}, [ROLE_CHORDS] = {40, 0, 24, 0, 0},
+    [ROLE_PAD] = {66, 0, 40, -3, 0}, [ROLE_BASS] = {8, 0, 0, 0, -3}, [ROLE_DRUMS] = {0, 0, 0, 0, 0},
+    [ROLE_PERC] = {16, 0, 0, 0, 0}, [ROLE_ARP] = {28, 40, 0, 0, 0}, [ROLE_DRONE] = {60, 0, 30, -3, 0},
+    [ROLE_FX] = {56, 30, 0, 0, 0}, [ROLE_OTHER] = {20, 0, 0, 0, 0},
+};
+static void mix_fx(uint32_t r, uint32_t style, uint8_t *v)
+{
+    const int8_t *m = MIX_FX[r < ROLE_COUNT ? r : ROLE_OTHER];
+    int32_t sp = m[0], ec = m[1];
+    fx_defaults(r, v);
+    if (style == 11u || style == 12u) { if (r != ROLE_DRUMS && r != ROLE_BASS) sp += 20, ec += ec ? 8 : 0; else sp += 8; }   /* CINEMA, AMBIENT */
+    else if (style == 3u || style == 13u || style == 4u) sp = sp / 2, ec = ec / 2;   /* TECHNO, DNB, TRAP: drier */
+    v[FX_REV] = (uint8_t)sp, v[FX_DLY] = (uint8_t)ec, v[FX_CHO] = (uint8_t)m[2];
+    v[FX_BASS] = (uint8_t)m[3], v[FX_TREB] = (uint8_t)m[4];
+}
+
 /* (US-67, decision 94) PLAYER, a piece composed here: ENV composes another from the same knobs and a new seed, and
  * opens it playing, as PLAY on NEW SONG. Not saved (an edit), the first press asks and does nothing else; ENV again
  * composes, any other button keeps the piece (the main loop). SAVE pressed while it played: it is kept first. Refused
@@ -2343,7 +2436,7 @@ static void app_main(void)
     synth_init();
     lib_mount();
     if (blob_load(0, &prefs, sizeof prefs) || prefs.magic != PREF_MAGIC) prefs_reset();
-    if (blob_load(1, &fxprefs, sizeof fxprefs) || fxprefs.magic != FXP_MAGIC) fxprefs_reset();
+    fxprefs_load();                             /* (US-89: an FXP1 blob made over) */
     if (blob_load(3, &devprefs, sizeof devprefs)) devprefs_reset();
     devprefs_check();
     player_midi(devprefs.midi_out);             /* (US-69) MIDI OUT as last set */
@@ -2406,7 +2499,7 @@ static void app_main(void)
                 if (pressed & 1u << BTN_HOME) { scr = 1; dirty = D_ALL; tl_on = 0; edit_tools_end(); }
                 else edit_input(pressed, keys);
             } else if (scr == 3) {
-                if (pressed & (1u << BTN_HOME | 1u << BTN_FX)) { scr = 1; dirty = D_ALL; }
+                if (pressed & (1u << BTN_HOME | 1u << BTN_LFO)) { scr = 1; dirty = D_ALL; }   /* (US-89: FX turns the page) */
                 else fx_input(pressed);
             } else if (scr == 4) {
                 if (pressed & (1u << BTN_HOME | 1u << BTN_LFO)) { scr = 1; dirty = D_ALL; }
@@ -2480,7 +2573,9 @@ static void app_main(void)
             if (scr == 1u && sh != sel_was) dirty |= D_FOOT;
             sel_was = sh;
         }
+        fl_poll();                              /* (US-84) KEYS FOLLOW: the chord sounding */
         pfb = scr == 1u ? pf_big(playing) : 0;  /* (US-83) the pads / the key, large while they last */
+        if (!pfb && scr == 1u && lk.on && lk.follow && fl_txt[0]) pfb = fl_txt;   /* (US-84) `FOLLOW · Am7`, large */
         if (dirty && !splash_on) {
             idle_ok = 1;
             if (scr == 0) UI_TIMED("LIBRARY", ui_library(dirty, cur, &top, lib_msg, devprefs.midi_out));   /* (US-68: host mode times it) */
@@ -2504,7 +2599,8 @@ static void app_main(void)
                                 n ? (cn[0].dur + ST_TICKS - 1u) / ST_TICKS : st_len, n ? cn[0].vel : st_vel, edited};
                 ui_steps(dirty, &u);
             } else if (scr == 3) {
-                ui_fx_t f = {status, sel, role[sel], snd[sel], fxrow, fxv[sel]};
+                ui_fx_t f = {status, sel, role[sel], snd[sel], fxpage, fxv[sel], long_id != LONG_NONE ? mx_lv[0] : ch_rec(sel)[PIECE_CH_VOL],
+                             long_id != LONG_NONE ? mx_lv[1] : ch_rec(sel)[PIECE_CH_PAN], pl_v.nch, role};
                 ui_fx(dirty, &f);
             } else {
                 char k1[8] = "", k2[8] = "", k3[8], k4[8];

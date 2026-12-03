@@ -299,6 +299,142 @@ static void test_35_stop_fades_the_reverb_return(void)
     CHECK(peak(h + 6 * CTL, h + 8 * CTL) < 30, "and is silent soon after (%d)", peak(h + 6 * CTL, h + 8 * CTL));
 }
 
+/* 89.1 BASS / TREBLE: fx_eq itself on sines (the gain after 0.2 s settles): at 100 Hz / 1 kHz / 8 kHz each shelf at
+ * +-12 dB is within 1 dB of its target (the shelf's gain where it shelves, 0 dB where it does not); 0 dB is no
+ * change at all, bit for bit; every step -12..+12 moves the gain the right way */
+static double eq_gain(uint32_t ch, int32_t bass, int32_t treb, double hz)
+{
+    static int32_t b[CTL];
+    uint32_t i, k, n = FR(0.6);
+    double in = 0, out = 0;
+    fx_reset();
+    fxp[ch][FX_BASS] = (uint8_t)(int8_t)bass, fxp[ch][FX_TREB] = (uint8_t)(int8_t)treb;
+    for (i = 0; i < n; i += CTL) {
+        for (k = 0; k < CTL; k++) b[k] = (int32_t)(60000.0 * __builtin_sin(2 * 3.14159265358979 * hz * (i + k) / 44100));
+        if (i >= FR(0.2)) for (k = 0; k < CTL; k++) in += (double)b[k] * b[k];
+        fx_eq(ch, b, CTL);
+        if (i >= FR(0.2)) for (k = 0; k < CTL; k++) out += (double)b[k] * b[k];
+    }
+    return 10 * __builtin_log10(out / in);
+}
+static void test_89_1_shelves_at_100_1k_8k(void)
+{
+    static const double HZ[3] = {100, 1000, 8000};
+    uint32_t h, ch = 3, k;
+    int32_t g, ok = 1;
+    for (g = -12; g <= 12; g += 24)
+        for (h = 0; h < 3u; h++) {
+            double lo = eq_gain(ch, g, 0, HZ[h]), hi = eq_gain(ch, 0, g, HZ[h]);
+            double wlo = h == 0 ? g : 0, whi = h == 2 ? g : 0;
+            printf("89.1 %+d dB at %5.0f Hz: BASS %+6.2f dB (want %+3.0f), TREBLE %+6.2f dB (want %+3.0f)\n", g, HZ[h], lo, wlo, hi, whi);
+            CHECK(__builtin_fabs(lo - wlo) <= 1.0 && __builtin_fabs(hi - whi) <= 1.0, "89.1 %+d dB at %.0f Hz: %.2f / %.2f", g, HZ[h], lo, hi);
+        }
+    {
+        double b = eq_gain(ch, 12, 12, 100), t = eq_gain(ch, 12, 12, 8000);
+        CHECK(__builtin_fabs(b - 12) <= 1.2 && __builtin_fabs(t - 12) <= 1.2, "89.1 both shelves at once: %.2f %.2f", b, t);
+    }
+    for (g = -11; g <= 12; g++) ok &= eq_gain(ch, g, 0, 100) > eq_gain(ch, g - 1, 0, 100) && eq_gain(ch, 0, g, 8000) > eq_gain(ch, 0, g - 1, 8000);
+    CHECK(ok, "89.1 a step up is louder");
+    {
+        static int32_t b[CTL], c[CTL];
+        fx_reset();
+        for (k = 0; k < CTL; k++) b[k] = c[k] = (int32_t)(k * 7919u % 20001u) - 10000;
+        fx_eq(ch, b, CTL);
+        CHECK(!memcmp(b, c, sizeof b), "89.1 0 dB: not run, bit for bit");
+    }
+}
+
+/* 89.3 the cost: 8 channels, BASS and TREBLE on (both shelves running) against off: host us per 256 frames, the
+ * least of 5 runs, on PHYS GLASS BOWL (v27's dearest sound, every channel may play it) */
+static double eq_cost(uint32_t id, int on)
+{
+    double best = 1e9;
+    uint32_t r, ch;
+    for (r = 0; r < 5u; r++) {
+        clock_t t0;
+        double us;
+        fresh();
+        for (ch = 0; ch < NPART; ch++) {
+            synth_sound(ch, id); synth_on(ch, 48u + ch, 100); synth_on(ch, 55u + ch, 100);
+            synth_fx(ch, FX_BASS, on ? 6u : 0u); synth_fx(ch, FX_TREB, on ? (uint32_t)(uint8_t)-6 : 0u);
+        }
+        t0 = clock();
+        render_to(FR(2.0));
+        us = (double)(clock() - t0) / CLOCKS_PER_SEC * 1e6 / (FR(2.0) / 256.0);
+        if (us < best) best = us;
+    }
+    return best;
+}
+static void test_89_3_cost_of_eight_eqs(void)
+{
+    uint32_t bowl = find("PHYS", "GLASS BOWL"), saw = find("ANALOG", "SAW LEAD");
+    double b0 = eq_cost(bowl, 0), b1 = eq_cost(bowl, 1), s0 = eq_cost(saw, 0), s1 = eq_cost(saw, 1);
+    printf("89.3 8 channels, BASS + TREBLE on: GLASS BOWL %.0f -> %.0f us per 256 frames (+%.1f %%), SAW LEAD %.0f -> %.0f "
+           "(the EQ alone %.0f us, %.1f %% of GLASS BOWL's)\n", b0, b1, 100 * (b1 - b0) / b0, s0, s1, s1 - s0, 100 * (s1 - s0) / b0);
+    CHECK(s1 - s0 < 0.15 * b0, "89.3 the 8 EQs cost %.0f us, past 15 %% of GLASS BOWL's %.0f", s1 - s0, b0);
+}
+
+/* 89.9 hostile: VOLUME / PAN / BASS / TREBLE spun at the knob's fastest on all 8 channels while they play: no fault,
+ * and no click: the output's largest sample-to-sample step stays under 2x the step without the turns */
+static int maxstep(void) { int m = 0; for (uint32_t i = 1; i < nf; i++) { int d = abs(L[i] - L[i - 1]), e = abs(R[i] - R[i - 1]); if (d > m) m = d; if (e > m) m = e; } return m; }
+static void test_89_9_hostile_spun_knobs_no_click(void)
+{
+    uint32_t pad = find("ANALOG", "SAW LEAD"), ch, blk;
+    int calm, spun;
+    for (int spin = 0; spin < 2; spin++) {
+        fresh();
+        for (ch = 0; ch < NPART; ch++) { synth_sound(ch, pad); synth_level(ch, 100, 64); synth_on(ch, 40u + ch * 5u, 100); }
+        for (blk = 0; blk < FR(2.0) / CTL; blk++) {
+            if (spin && blk % 2u == 0u)
+                for (ch = 0; ch < NPART; ch++) {
+                    uint32_t v = (blk * 7u + ch * 13u) % 128u, p = (blk * 11u + ch * 5u) % 128u;
+                    synth_post(SC_MIX, ch, blk % 64u < 32u ? v : 127u - v, p);
+                    synth_fx(ch, FX_BASS, (uint32_t)(uint8_t)(int8_t)((int32_t)(blk % 25u) - 12));
+                    synth_fx(ch, FX_TREB, (uint32_t)(uint8_t)(int8_t)(12 - (int32_t)(blk % 25u)));
+                    synth_fx(ch, FX_BASS, 200u);                        /* (out of range: clamped) */
+                    synth_fx(ch, FX_BASS, (uint32_t)(uint8_t)(int8_t)((int32_t)(blk % 25u) - 12));
+                }
+            synth_apply();
+            render_to(nf + CTL);
+        }
+        if (spin) spun = maxstep(); else calm = maxstep();
+    }
+    printf("89.9 8 channels, the MIX knobs spun every 2 blocks: largest step %d (still: %d)\n", spun, calm);
+    CHECK(spun < 2 * calm + 2000, "89.9 a click: step %d vs %d", spun, calm);
+}
+
+/* 89.2 old pieces sound as before: BASS / TREBLE at 0 dB leave a channel's audio untouched, bit for bit, even right
+ * after they were turned (fx_eq not run, its state reset), and a later turn starts exactly as on a channel never turned */
+static void eq_blocks(uint32_t ch, int32_t (*b)[CTL], uint32_t nb, uint32_t seed)
+{
+    for (uint32_t j = 0; j < nb; j++)
+        for (uint32_t k = 0; k < CTL; k++) b[j][k] = (int32_t)((seed + j * CTL + k) * 2654435761u >> 16) % 40000 - 20000;
+    (void)ch;
+}
+static void test_89_2_eq_at_zero_untouched_and_reset(void)
+{
+    static int32_t x[10][CTL], y[10][CTL], z[3][CTL], zc[3][CTL];
+    uint32_t ch = 5, j;
+    int same = 1;
+    fx_reset();                                             /* A: a channel never turned: +6 / -6 dB on 10 blocks */
+    eq_blocks(ch, x, 10, 1);
+    fxp[ch][FX_BASS] = 6, fxp[ch][FX_TREB] = (uint8_t)(int8_t)-6;
+    for (j = 0; j < 10u; j++) fx_eq(ch, x[j], CTL);
+    fx_reset();                                             /* B: +12 / -12 for 5 blocks, 0 for 3, then A's turn */
+    fxp[ch][FX_BASS] = 12, fxp[ch][FX_TREB] = (uint8_t)(int8_t)-12;
+    eq_blocks(ch, y, 5, 99);
+    for (j = 0; j < 5u; j++) fx_eq(ch, y[j], CTL);
+    fxp[ch][FX_BASS] = 0, fxp[ch][FX_TREB] = 0;
+    eq_blocks(ch, z, 3, 7);
+    memcpy(zc, z, sizeof z);
+    for (j = 0; j < 3u; j++) fx_eq(ch, z[j], CTL);
+    CHECK(!memcmp(z, zc, sizeof z), "89.2 at 0 dB, just after a turn: untouched");
+    fxp[ch][FX_BASS] = 6, fxp[ch][FX_TREB] = (uint8_t)(int8_t)-6;
+    eq_blocks(ch, y, 10, 1);
+    for (j = 0; j < 10u; j++) fx_eq(ch, y[j], CTL), same &= !memcmp(x[j], y[j], sizeof x[j]);
+    CHECK(same, "89.2 a turn after 0 dB starts as on a channel never turned");
+}
+
 int main(void)
 {
     test_18_1_reverb_tail_and_dry_path();
@@ -312,6 +448,10 @@ int main(void)
     test_18_10_stop_ends_the_tails();
     test_35_stop_fades_the_reverb_return();
     test_18_9_cost_with_every_effect();
+    test_89_1_shelves_at_100_1k_8k();
+    test_89_2_eq_at_zero_untouched_and_reset();
+    test_89_3_cost_of_eight_eqs();
+    test_89_9_hostile_spun_knobs_no_click();
     printf(fails ? "FAILED\n" : "ok\n");
     return fails != 0;
 }
