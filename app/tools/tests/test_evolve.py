@@ -178,7 +178,7 @@ def test_88_2_the_us87_demo_runs_move_exactly_as_they_did(tmp_path):
     procs = {n: subprocess.Popen([str(APP / "build/host/composer"), str(APP / f"build/host/evo88_{n}"), str(FIX / f"{n}.txt")],
                                  cwd=APP, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True) for n in PERS}
     for n, p in procs.items():
-        log = p.communicate(timeout=600)[0]
+        log = p.communicate(timeout=1800)[0]                       # (7 runs at once: ~2 min on a Mac, >10 on a 2-core CI runner)
         got = [ln for ln in log.splitlines() if "EVOLVE" in ln and "SCREEN" not in ln]
         assert got == (FIX / f"{n}.moves.txt").read_text().splitlines(), n
 
