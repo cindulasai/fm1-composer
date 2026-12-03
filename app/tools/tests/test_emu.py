@@ -512,7 +512,7 @@ def test_18_9_strict_timing_densest_piece_every_effect(tmp_path):
     p.write_text("\n".join(lines) + "\n")
     log, _ = run_host(p)
     from test_fx import fx_page
-    head, page, v = fx_page(log, h2 - 2000)
+    head, page, v = fx_page(log, h2 - 6000)        # (from before the last FX press: 4 turns of 127 at 1316 ms each after it)
     assert (head, page) == ("FX 8 FX", "EFFECTS") and [v[k] for k in ("SPACE", "ECHO", "WIDTH", "DRIVE")] == [127] * 4, (head, v)
     assert lcd == rgb565(APP / f"build/host/fxref-{h2 + 500}.ppm"), "the emulator's EFFECTS page: every effect at 127"
 
