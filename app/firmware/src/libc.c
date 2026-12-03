@@ -32,6 +32,14 @@ void *memmove(void *d, const void *s, unsigned n)   /* (US-89's prefs.c: overlap
     return d;
 }
 
+unsigned strlen(const char *s)                       /* (US-87's ev_label: __builtin_strlen of a runtime string) */
+{
+    unsigned n = 0;
+    while (s[n])
+        n++;
+    return n;
+}
+
 int memcmp(const void *a, const void *b, unsigned n)
 {
     const unsigned char *p = a, *q = b;
