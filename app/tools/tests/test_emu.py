@@ -3,6 +3,7 @@ power cut at every flash write of a save, strict on-chip timing. Screens are com
 with host mode running the same steps. Run by tests/emu_e2e.sh (FM1_EMU_RUN=1); the SKIP and `fm1c emu` checks
 run in the plain gate."""
 import os, re, struct, subprocess, sys
+from collections import Counter
 from pathlib import Path
 import pytest
 from conftest import APP, UI, run_host
@@ -366,20 +367,34 @@ def test_87_12_the_real_firmware_evolves_a_pop_song_six_minutes_never_silent_fla
 
 @emu_only
 def test_88_8_the_real_firmware_shows_evolves_thinking_as_host_mode_draws_it(tmp_path):
-    """US-88: on the CI-built firmware, POP evolving (SAVE, SEQ twice, PLAY): at 10.5 s the move card (`DRUMS DOUBLE
-    UP`, the drums lit), at 16 s NEXT IN n BARS and its part: the header (chip, personality, chapter), the card or NEXT
-    IN, the parts and the footer, pixel for pixel as host mode draws them after the same steps"""
+    """US-88: on the CI-built firmware, POP evolving (SAVE, SEQ twice, PLAY): at 10.5 s a move card (the card across
+    the top, one part's row lit in its colour), at 16 s NEXT IN n BARS (no card, its words in the accent); the header
+    (chip, personality, chapter), the knob bar and the footer pixel for pixel as host mode draws them after the same
+    steps. (The card's words and the parts' sounds follow the seed, whose salt is the clock at the first compose
+    (decision 97): fm1-emu's clock is not host mode's, so those are host-tested: test_evolve 88.x; CI a13c7f2)"""
     keys = "1600:SAVE,1650:SAVE^,1800:SEQ,1820:SEQ^,1850:SEQ,1870:SEQ^,1900:PLAY,1950:PLAY^"
     p = tmp_path / "evo88.txt"
     p.write_text("1600 btn 9\n1800 btn 11\n1850 btn 11\n1900 btn 12\n10500 shot\n16000 shot\n16100 end\n")
     log = run_host(p)[0]
-    assert re.search(r"^ *\d+ ms  EVOLVE 1 \d+ \d+ DRUMS DOUBLE UP ", log, re.M), "host mode: the first move"
-    box = [(y * 240 + x) * 3 for y in list(range(0, 132)) + list(range(222, 238)) for x in range(0, 240)]
+    assert re.search(r"^ *\d+ ms  EVOLVE 1 \d+ \d+ \S", log, re.M), "host mode: the first move"
+    edge = [(y * 240 + x) * 3 for y in list(range(0, 24)) + list(range(182, 238)) for x in range(0, 240)]
+    at = lambda im, x, y: im[(y * 240 + x) * 3:(y * 240 + x) * 3 + 3]
+    card = at(rgb565(APP / "build/host/evo88-10500.ppm"), 120, 30)              # (the move card's fill, host mode's)
+    px = lambda im, ys: [im[(y * 240 + x) * 3:(y * 240 + x) * 3 + 3] for y in ys for x in range(4, 236)]
     for ms in (10500, 16000):
         (tmp_path / str(ms)).mkdir()
         _, lcd, _ = emu(tmp_path / str(ms), ms, keys=keys)
         ref = rgb565(APP / f"build/host/evo88-{ms}.ppm")
-        assert all(lcd[i:i + 3] == ref[i:i + 3] for i in box), f"the screen at {ms} ms, as host mode"
+        assert all(lcd[i:i + 3] == ref[i:i + 3] for i in edge), f"the header, knob bar and footer at {ms} ms, as host mode"
+        bg = at(ref, 120, 239)
+        top = px(lcd, range(28, 78))
+        if ms == 10500:
+            assert top.count(card) > 8000, ("the move card", top.count(card))
+            band = lambda y0: Counter(c for c in px(lcd, range(y0 + 2, y0 + 11)) if c not in (bg, card)).most_common(1)
+            lit = [y0 for y0 in range(80, 132, 13) if band(y0) and band(y0)[0][1] > 1200]   # (a row: 13 px, its fill)
+            assert len(lit) == 1, ("one part lit", lit)
+        else:
+            assert top.count(bg) > 8000 and top.count(card) < 1000, ("NEXT IN: no card", top.count(bg), top.count(card))
 
 
 @emu_only
