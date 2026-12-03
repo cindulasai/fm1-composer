@@ -64,11 +64,15 @@ static int fits_all(uint32_t ch, uint32_t s) { (void)ch; (void)s; return 1; }
 static int fits_no_fm6(uint32_t ch, uint32_t s) { (void)ch; return s < sound_count && sounds[s].e != &ENG_FM6; }
 
 /* one move made on cur (as the composer applies it): the new bytes, or the sound / level / mutes */
+static uint32_t said_n, said_kept;              /* (88.5) the part the screen named before a move, and the move's part */
 static int step(ev_t *e, ev_move_t *m)
 {
-    int n = ev_make(e, cur, orig, pc_u32(orig + 40), xf, sizeof xf, m);
+    uint32_t pk = e->next_kind, pc = e->next_ch;
+    int n;
+    n = ev_make(e, cur, orig, pc_u32(orig + 40), xf, sizeof xf, m);
     if (n > 0) { CHECK(piece_check(xf, (uint32_t)n) == PE_OK, "move %u kind %u: piece_check", e->moves, m->kind); memcpy(cur, xf, (size_t)n); }
     if (n == 0 && m->snd != EV_NONE) { cur[PIECE_HDR + m->ch * PIECE_CHREC + 1] = m->snd; cur[PIECE_HDR + m->ch * PIECE_CHREC + 2] = m->vol; }
+    if (n >= 0 && pk != EK_NONE && pk != EK_CHAPTER && m->kind != EK_CHAPTER) { said_n++; said_kept += m->ch == pc; }
     return n;
 }
 
@@ -394,7 +398,7 @@ static void t87_8_personalities(void)
  * under one of the 7 personalities, with and without the engine pool's refusal, then the hostile pieces: every move's
  * kind, part, param, sound, level, mutes, both labels, the next move, and the bytes of each new piece, in one FNV-1a
  * digest. EV_DIGEST was recorded on US-87's engine (111b994); a different digest means a move changed */
-#define EV_DIGEST 0x1e05fc2632fed03cull   /* (recorded again on US-88 + main: AUTO-MIX changed the songs, ev_guard folded song 17 ch 2 home; US-87 111b994 alone: 0xae04c6a6f08cefbf) */
+#define EV_DIGEST 0x8424577e51c666c1ull   /* (recorded again on US-88 + main: AUTO-MIX changed the songs, ev_guard folded song 17 ch 2 home, a failed move falls back on the part the screen named (88.5); US-87 111b994 alone: 0xae04c6a6f08cefbf) */
 static uint64_t dg;
 static void dg_add(const void *p, size_t n) { const uint8_t *b = p; while (n--) { dg ^= *b++; dg *= 0x100000001B3ull; } }
 static void dg_move(const ev_t *e, const ev_move_t *m, int r)
@@ -435,6 +439,8 @@ static void t88_2_digest(void)
             if (mv == 700u) { ev_set_pers(&e, (sg + 3u) % EP_N); ev_plan(&e, cur); dg_add(e.next_label, sizeof e.next_label); }
         }
     }
+    printf("88.5 the part the screen named is the part that changed: %u of %u moves\n", said_kept, said_n);
+    CHECK(said_n > 1000u && said_kept * 1000u >= said_n * 995u, "88.5: the screen named another part (%u of %u kept)", said_kept, said_n);
     printf("88.2 digest %016llx over %u moves (US-87's: %016llx)\n", (unsigned long long)dg, moves, (unsigned long long)EV_DIGEST);
     CHECK(dg == EV_DIGEST, "88.2: the moves are not US-87's");
 }

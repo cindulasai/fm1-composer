@@ -1122,14 +1122,28 @@ void ev_plan(ev_t *e, const uint8_t *cur)
     ev_label(e, e->next_kind, e->next_ch, e->next_param, EV_NONE, e->next_label);
 }
 
+/* (US-88) the screen said the next move's part bars ago: when that move cannot be made, another move on the SAME part
+ * first; another part only when that part has none */
+static void ev_choose_on(ev_t *e, ev_ctx_t *x, const uint32_t *fail, uint32_t pch)
+{
+    uint32_t f[8], o;
+    if (pch < 8u) {
+        for (o = 0; o < 8u; o++) f[o] = o == pch ? fail[o] : 0xFFFFFFFFu;
+        ev_choose(e, x, f);
+        if (e->next_kind != EK_NONE && e->next_ch == pch) return;
+    }
+    ev_choose(e, x, fail);
+}
+
 int ev_make(ev_t *e, const uint8_t *cur, const uint8_t *orig, uint32_t olen, uint8_t *out, uint32_t cap, ev_move_t *m)
 {
     ev_ctx_t x;
-    uint32_t fail[8] = {0}, tries;
+    uint32_t fail[8] = {0}, tries, pch;
     int n = -1;
     ev_ctx(&x, e, cur, orig, olen);
     m->ch = m->snd = m->vol = EV_NONE; m->kind = EK_NONE; m->param = 0; m->mute = e->mute;
-    if (e->next_kind == EK_NONE || !ev_ok(e, &x, e->next_kind, e->next_ch)) ev_choose(e, &x, fail);
+    pch = e->next_kind != EK_NONE && e->next_kind != EK_CHAPTER ? e->next_ch : 8u;
+    if (e->next_kind == EK_NONE || !ev_ok(e, &x, e->next_kind, e->next_ch)) ev_choose_on(e, &x, fail, pch);
     for (tries = 0; tries < 24u && e->next_kind != EK_NONE; tries++) {
         uint32_t k = e->next_kind, ch = e->next_ch, snd = EV_NONE, vol = 0;
         int changed = 0;
@@ -1218,7 +1232,7 @@ int ev_make(ev_t *e, const uint8_t *cur, const uint8_t *orig, uint32_t olen, uin
         }
         if (k == EK_THIN || k == EK_BUILD) e->mute = m->mute;
         fail[ch] |= 1u << k;
-        ev_choose(e, &x, fail);
+        ev_choose_on(e, &x, fail, pch);
     }
     e->next_kind = EK_NONE;
     return -1;

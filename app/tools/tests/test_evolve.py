@@ -212,23 +212,29 @@ def test_88_3_each_move_said_on_a_card_within_a_bar_then_next_in_n_bars_names_th
 
 
 def test_88_4_a_sound_move_shows_old_to_new_on_its_row_and_the_part_is_lit(tmp_path):
-    """US-87's CINEMA demo (POP, KNOB4 x5): `FLUTE TAKES THE LEAD`: the LEAD row says SOFT FLUTE (white) -> FLUTE
-    (amber) from the move for 4 s, then its role and sound again; the row lit in the lead's colour a moment"""
+    """US-87's CINEMA demo (POP, KNOB4 x5), its first `<NEW> TAKES THE LEAD` (88.5 moved it: SCAT EN at 109 s): the
+    LEAD row says <old> (white) -> <NEW> (amber) from the move for 4 s, then its role and <NEW>; the row lit in the
+    lead's colour a moment, then calm"""
     from PIL import Image
+    first = next(ln for ln in (FIX / "cinema.moves.txt").read_text().splitlines() if " 25 " in ln and "TAKES THE LEAD" in ln)
+    at = int(first.split()[0])
     sc = [ln for ln in (FIX / "cinema.txt").read_text().splitlines() if not ln.endswith(" end")]
     p = tmp_path / "evo88s.txt"
-    p.write_text("\n".join(sc + ["26900 shot", "29000 shot", "33000 end"]) + "\n")
+    p.write_text("\n".join(sc + [f"{at + 300} shot", f"{at + 2400} shot", f"{at + 6500} end"]) + "\n")
     log = run_host(p)[0]
-    snd = [m for m in moves(log) if m[2] == 25]
-    assert snd and snd[0][4] == "FLUTE TAKES THE LEAD", moves(log)
+    snd = [m for m in moves(log) if m[2] == 25 and m[4].endswith("TAKES THE LEAD")]
+    assert snd and snd[0][0] == at, (at, moves(log)[-3:])
     ms, n, k, ch, lab, *_ = snd[0]
+    new_snd = lab[:-len(" TAKES THE LEAD")]
     y = UI.strip(ch, True)
+    before = [(m, x, t) for m, yy, x, c, t in screen_raw(log) if yy == y and x == 96 and m < ms]
+    old = before[-1][2] if before else None
     row = [(x, c, t) for m, yy, x, c, t in screen_raw(log) if yy == y and ms <= m <= ms + 1000]
-    assert (28, UI.TXT, "SOFT FLUTE") in row and any(c == UI.ACC and t == "FLUTE" and x > 100 for x, c, t in row), row[:6]
+    assert old and old != new_snd and (28, UI.TXT, old) in row and any(c == UI.ACC and t == new_snd and x > 100 for x, c, t in row), (old, new_snd, row[:6])
     later = [(m, x, t) for m, yy, x, c, t in screen_raw(log) if yy == y and ms + 3900 <= m <= ms + 6000]
     last = [(x, t) for m, x, t in later if m == later[-1][0]] if later else []
-    assert (28, "LEAD") in last and (96, "FLUTE") in last, later[:4]
-    lit, calm = (Image.open(APP / f"build/host/evo88s-{t}.ppm").convert("RGB").getpixel((230, 80 + ch * 13 + 6)) for t in (26900, 29000))
+    assert (28, "LEAD") in last and (96, new_snd) in last, later[:4]
+    lit, calm = (Image.open(APP / f"build/host/evo88s-{t}.ppm").convert("RGB").getpixel((230, 80 + ch * 13 + 6)) for t in (at + 300, at + 2400))
     assert lit[0] > 90 and lit[0] > 2 * lit[2] and calm[0] < 60, (lit, calm)   # (the lead's orange, then not)
 
 
