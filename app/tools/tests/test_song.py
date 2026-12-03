@@ -20,7 +20,7 @@ ROLES = ["drums", "bass", "chords", "lead"]                       # NEW SONG's f
 ALL = ["lead", "counter", "chords", "pad", "bass", "drums", "percussion", "arp", "drone", "fx", "other"]
 # TECHNO at 240 BPM, 12 bars: 12 s; SEQ (SONG) at 250 ms, PLAY at 300 ms: it ends at 12.3 s
 SONG = [(0, f"btn {BTN['SAVE']}"), (100, f"enc {ENC['STYLE']} 3"), (150, f"enc {ENC['KNOB2']} 120"),
-        (200, f"enc {ENC['KNOB3']} 4"), (250, f"btn {BTN['SEQ']}"), (300, f"btn {BTN['PLAY']}")]
+        (200, f"enc {ENC['KNOB3']} 4"), (250, f"btn {BTN['SEQ']}"), (270, f"btn {BTN['SEQ']}"), (300, f"btn {BTN['PLAY']}")]
 END = 300 + 12000
 
 
@@ -43,16 +43,17 @@ def case_of(log, t0, name, mode="song", bars=12):
     return (3, int(mood == "MIN"), KEYS.index(tonic), 240, bars, ROLES, seeds(log)[int(name.split()[1])], mode)
 
 
-def test_76_7_seq_sets_loop_or_song_loop_first_kept_through_a_power_cycle(tmp_path):
+def test_76_7_seq_sets_loop_or_song_evolve_first_kept_through_a_power_cycle(tmp_path):
     flash = tmp_path / "f.bin"
     steps = [(0, f"btn {BTN['SAVE']}"), (100, f"btn {BTN['SEQ']}"), (200, f"btn {BTN['SEQ']}"), (250, f"btn {BTN['SEQ']}"),
-             (300, f"btn {BTN['SEQ']}"), (400, f"btn {BTN['PLAY']}")]                 # (US-87: LOOP, SONG, EVOLVE, LOOP ..)
+             (300, f"btn {BTN['SEQ']}"), (350, f"btn {BTN['SEQ']}"), (400, f"btn {BTN['PLAY']}")]   # (EVOLVE, LOOP, SONG ..)
     log, t0 = run(tmp_path, "song7a", steps, 1500, flash=flash)
-    assert form(log, t0, t0 + 99)[-1] == "LOOP"                                    # the first time ever: LOOP
-    assert form(log, t0 + 100, t0 + 199)[-1] == "SONG" and foot(log, t0 + 100, t0 + 199) == ["SONG: PLAYS ONCE, THEN ENDS"]
-    assert form(log, t0 + 200, t0 + 249)[-1] == "EVOLVE"
-    assert form(log, t0 + 250, t0 + 299)[-1] == "LOOP" and foot(log, t0 + 250, t0 + 299) == ["LOOP: PLAYS ROUND TILL STOP"]
-    assert form(log, t0 + 300, t0 + 399)[-1] == "SONG"
+    assert form(log, t0, t0 + 99)[-1] == "EVOLVE"                                  # the first time ever: EVOLVE (decision 117)
+    assert form(log, t0 + 100, t0 + 199)[-1] == "LOOP" and foot(log, t0 + 100, t0 + 199) == ["LOOP: PLAYS ROUND TILL STOP"]
+    assert form(log, t0 + 200, t0 + 249)[-1] == "SONG" and foot(log, t0 + 200, t0 + 249) == ["SONG: PLAYS ONCE, THEN ENDS"]
+    assert form(log, t0 + 250, t0 + 299)[-1] == "EVOLVE"
+    assert form(log, t0 + 300, t0 + 349)[-1] == "LOOP"
+    assert form(log, t0 + 350, t0 + 399)[-1] == "SONG"
     assert (UI.NS_STYLE, "POP") in at(log, t0, t0 + 399)                            # SEQ changed nothing else
     assert "SONG" in chips(log, t0 + 400)                                          # composed: a SONG
     log, t0 = run(tmp_path, "song7b", [(0, f"btn {BTN['SAVE']}")], 100, flash=flash)   # power off, on
@@ -75,7 +76,7 @@ def test_76_8_song_is_gen_host_song_byte_for_byte_loop_is_unchanged(tmp_path, ho
     assert s.sections == l.sections and [c.role for c in s.channels] == [c.role for c in l.channels]
     assert sum(len(c.notes) for c in s.channels) != sum(len(c.notes) for c in l.channels)
     flash2 = tmp_path / "g.bin"                                                     # LOOP: as before (gen_host "fm1")
-    steps = [x for x in SONG if x[1] != f"btn {BTN['SEQ']}"] + [(1000, f"btn {BTN['PLAY']}"), (1200, f"btn {BTN['SAVE']}")]
+    steps = [x for x in SONG if x[0] != 270] + [(1000, f"btn {BTN['PLAY']}"), (1200, f"btn {BTN['SAVE']}")]
     log, t0 = run(tmp_path, "song8b", steps, 1400, flash=flash2)
     assert "LOOP" in chips(log, t0 + 300, t0 + 999)
     (tmp_path / "b").mkdir()

@@ -15,8 +15,8 @@ KNOB4 = 5
 # TECHNO at 240 BPM (a bar a second), 4 bars: GROW moves every 8 bars, the first after 4
 SONG = [(0, f"btn {BTN['SAVE']}"), (100, f"enc {ENC['STYLE']} 3"), (150, f"enc {ENC['KNOB2']} 120"),
         (200, f"enc {ENC['KNOB3']} 4")]
-EVOLVE = SONG + [(250, f"btn {BTN['SEQ']}"), (270, f"btn {BTN['SEQ']}"), (300, f"btn {BTN['PLAY']}")]
-LOOP = SONG + [(300, f"btn {BTN['PLAY']}")]
+EVOLVE = SONG + [(300, f"btn {BTN['PLAY']}")]
+LOOP = SONG + [(250, f"btn {BTN['SEQ']}"), (300, f"btn {BTN['PLAY']}")]
 MOVE = re.compile(r"^ *(\d+) ms  EVOLVE (\d+) (\d+) (\d+) (.*?) \| (\w+) \| tick (\d+)$", re.M)
 
 
@@ -64,8 +64,7 @@ def test_87_1_to_8_the_engine_gates(tmp_path):
 def test_87_9_new_song_seq_evolve_grows_at_phrase_lines_stop_gives_the_song_back(tmp_path, host_bin, gen_host):  # noqa: F811
     flash = tmp_path / "f.bin"
     log, t0 = run(tmp_path, "evo9", EVOLVE + [(40300, f"btn {BTN['PLAY']}"), (40500, f"btn {BTN['SAVE']}")], 40800, flash=flash)
-    assert "EVOLVE" in [t for y, t in at(log, t0 + 270, t0 + 299) if UI.NS_LEN - 4 <= y <= UI.NS_LEN + 4]
-    assert "EVOLVE: IT GROWS FROM ITSELF, ON AN.." in foot(log, t0 + 270, t0 + 299)
+    assert "EVOLVE" in [t for y, t in at(log, t0, t0 + 299) if UI.NS_LEN - 4 <= y <= UI.NS_LEN + 4]   # (US-90: the first time)
     assert "EVOLVE" in chips(log, t0 + 400, t0 + 40000) and "LOOP" not in chips(log, t0 + 400, t0 + 40000)
     assert "GROW" in head(log, t0 + 400, t0 + 40000)                              # (US-88: the header names it)
     mv = moves(log)
@@ -303,3 +302,25 @@ def test_88_7_save_without_evolve_is_as_before(tmp_path, host_bin):  # noqa: F81
     assert "SAVES WHEN STOPPED" in foot(log, t0 + 2000, t0 + 2900) and "SAVED" in foot(log, t0 + 3500, t0 + 3900)
     assert "EVOLVE SAVE" not in log
     assert sorted(pulled(tmp_path, host_bin, flash)) == ["SEED"]
+
+
+# ---- US-90 (decision 117): EVOLVE, the flagship, is what a new FM-1 composes first ----
+def test_90_1_a_new_fm1_save_play_evolves_with_no_other_press(tmp_path):
+    """a blank flash: SAVE opens NEW SONG on POP with EVOLVE beside the length; PLAY (the
+    only other press) composes and evolves: the chip EVOLVE, moves at the phrase lines, never quiet"""
+    log, t0 = run(tmp_path, "evo90a", [(0, f"btn {BTN['SAVE']}"), (300, f"btn {BTN['PLAY']}")], 25000, flash=tmp_path / "f.bin")
+    assert "EVOLVE" in [t for y, t in at(log, t0, t0 + 299) if UI.NS_LEN - 4 <= y <= UI.NS_LEN + 4]
+    assert (UI.NS_STYLE, "POP") in at(log, t0, t0 + 299)
+    assert "EVOLVE START" in log and "EVOLVE" in chips(log, t0 + 400, t0 + 25000)
+    assert len(moves(log)) >= 1, "a move within 25 s at 116 BPM (the first after 4 bars)"
+    assert hush("evo90a", t0 + 1500, t0 + 24000) <= 0.5
+
+
+def test_90_2_loop_chosen_once_is_kept_through_a_power_cycle_upgraders_keep_theirs(tmp_path):
+    """SEQ once (LOOP) and PLAY: it loops, no EVOLVE; off and on: NEW SONG opens on LOOP (a device that composed
+    before keeps what it last used: only a device that never composed starts on EVOLVE)"""
+    flash = tmp_path / "f.bin"
+    log, t0 = run(tmp_path, "evo90b", [(0, f"btn {BTN['SAVE']}"), (100, f"btn {BTN['SEQ']}"), (300, f"btn {BTN['PLAY']}")], 3000, flash=flash)
+    assert "LOOP" in chips(log, t0 + 400) and "EVOLVE START" not in log
+    log, t0 = run(tmp_path, "evo90c", [(0, f"btn {BTN['SAVE']}")], 200, flash=flash)
+    assert [t for y, t in at(log, t0, t0 + 199) if t in ("LOOP", "SONG", "EVOLVE") and UI.NS_LEN - 4 <= y <= UI.NS_LEN + 4][-1] == "LOOP"

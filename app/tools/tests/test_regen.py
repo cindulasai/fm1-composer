@@ -21,7 +21,7 @@ BUF = 256                                                         # frames in on
 KEYS = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
 ROLES = ["drums", "bass", "chords", "lead"]                       # NEW SONG's first four
 # TECHNO at 240 BPM, 6 bars (its sections): a 6 s loop; PLAY composes at 300 ms, so it loops at 6300 ms, 12300 ms ..
-TECHNO = [(0, f"btn {BTN['SAVE']}"), (100, f"enc {ENC['STYLE']} 3"), (150, f"enc {ENC['KNOB2']} 120"),
+TECHNO = [(0, f"btn {BTN['SAVE']}"), (50, "btn 11"), (100, f"enc {ENC['STYLE']} 3"), (150, f"enc {ENC['KNOB2']} 120"),
           (200, f"enc {ENC['KNOB3']} -9"), (300, f"btn {BTN['PLAY']}")]
 LOOP = 6000
 

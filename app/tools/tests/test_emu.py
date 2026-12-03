@@ -293,7 +293,7 @@ def test_35_3_strict_timing_densest_piece_all_on_the_sampled_sounds(tmp_path):
 @emu_only
 def test_70_6_the_real_firmware_save_then_play_composes_a_song_heard_on_usb(tmp_path, keys=None):
     """US-70: on the CI-built firmware, not host mode: NEW SONG (SAVE) then PLAY, no knob touched, composes a song
-    (NEW SONG opens on a style, never EMPTY) that plays, heard on the USB audio, the PLAYER's chip amber (LOOP)"""
+    (NEW SONG opens on a style, never EMPTY) that plays, heard on the USB audio, the PLAYER's chip amber (EVOLVE: US-90)"""
     keys = keys or "1600:SAVE,1650:SAVE^,1900:PLAY,1950:PLAY^"
     report, lcd, s = emu(tmp_path, 6000, keys=keys, wav=True)
     assert rms(s, len(s) // 2 - 44100) > 300, "a composed song, heard"
@@ -305,7 +305,7 @@ def test_70_6_the_real_firmware_save_then_play_composes_a_song_heard_on_usb(tmp_
 def test_71_8_the_real_firmware_glo_gives_a_part_a_new_take_said_large_still_heard(tmp_path):
     """US-71: on the CI-built firmware: SAVE, PLAY composes and plays; GLO (the DRUMS part, the first, selected) makes a
     new take: `NEW DRUMS` large and amber where the position is, and the song plays on, heard on the USB audio"""
-    keys = "1600:SAVE,1650:SAVE^,1900:PLAY,1950:PLAY^,4500:GLO,4550:GLO^"
+    keys = "1600:SAVE,1650:SAVE^,1750:SEQ,1780:SEQ^,1900:PLAY,1950:PLAY^,4500:GLO,4550:GLO^"
     report, lcd, s = emu(tmp_path, 5200, keys=keys, wav=True)
     amber = sum(1 for y in range(28, 56) for x in range(4, 236)
                 if tuple(lcd[(y * 240 + x) * 3:(y * 240 + x) * 3 + 3]) == (255 >> 3, 176 >> 2, 32 >> 3))
@@ -315,13 +315,13 @@ def test_71_8_the_real_firmware_glo_gives_a_part_a_new_take_said_large_still_hea
 
 @emu_only
 def test_76_11_the_real_firmware_seq_then_play_composes_a_song_its_chip_says_song(tmp_path):
-    """US-76: on the CI-built firmware: SAVE, SEQ (SONG), PLAY composes a SONG (song.c's arc) that plays, heard on the
+    """US-76: on the CI-built firmware: SAVE, SEQ twice (EVOLVE, LOOP, SONG), PLAY composes a SONG (song.c's arc) that plays, heard on the
     USB audio; the PLAYER's chip is drawn as host mode draws `SONG` (pixel for pixel: the chip's corner)"""
-    keys = "1600:SAVE,1650:SAVE^,1800:SEQ,1850:SEQ^,1900:PLAY,1950:PLAY^"
+    keys = "1600:SAVE,1650:SAVE^,1800:SEQ,1820:SEQ^,1850:SEQ,1870:SEQ^,1900:PLAY,1950:PLAY^"
     report, lcd, s = emu(tmp_path, 5000, keys=keys, wav=True)
     assert rms(s, len(s) // 2 - 22050) > 300, "a composed SONG, heard"
     p = tmp_path / "song.txt"
-    p.write_text("1600 btn 9\n1800 btn 11\n1900 btn 12\n5000 shot\n5100 end\n")
+    p.write_text("1600 btn 9\n1800 btn 11\n1850 btn 11\n1900 btn 12\n5000 shot\n5100 end\n")
     run_host(p)
     ref = rgb565(APP / "build/host/song-5000.ppm")
     box = [(y * 240 + x) * 3 for y in range(2, 22) for x in range(0, 56)]
@@ -332,7 +332,7 @@ def test_76_11_the_real_firmware_seq_then_play_composes_a_song_its_chip_says_son
 def test_77_13_the_real_firmware_sel_knob1_morphs_density_said_large_still_heard(tmp_path):
     """US-77: on the CI-built firmware: SAVE, PLAY composes and plays; SEL held + KNOB1 two detents up: `DENSITY 5/5`
     large and amber where the position is, the song composed again (gen_morph) and still heard on the USB audio"""
-    keys = "1600:SAVE,1650:SAVE^,1900:PLAY,1950:PLAY^,4000:SCL,4050:e2:2,4150:SCL^"
+    keys = "1600:SAVE,1650:SAVE^,1750:SEQ,1780:SEQ^,1900:PLAY,1950:PLAY^,4000:SCL,4050:e2:2,4150:SCL^"
     report, lcd, s = emu(tmp_path, 5000, keys=keys, wav=True)
     amber = sum(1 for y in range(28, 56) for x in range(4, 236)
                 if tuple(lcd[(y * 240 + x) * 3:(y * 240 + x) * 3 + 3]) == (255 >> 3, 176 >> 2, 32 >> 3))
@@ -342,10 +342,10 @@ def test_77_13_the_real_firmware_sel_knob1_morphs_density_said_large_still_heard
 
 @emu_only
 def test_87_12_the_real_firmware_evolves_a_pop_song_six_minutes_never_silent_flash_untouched(tmp_path):
-    """US-87: on the CI-built firmware: SAVE, SEQ twice (EVOLVE), PLAY composes POP and it evolves for 6 minutes: the
+    """US-87: on the CI-built firmware: SAVE, PLAY composes POP (EVOLVE, the first time: US-90) and it evolves for 6 minutes: the
     USB audio never quiet for 2 s; the footer and the chip at the end as host mode draws them after the same steps
     (the same moves: host mode logs them: >= 6, >= 2 sound moves, >= 1 chapter); no flash write after the compose"""
-    keys = "1600:SAVE,1650:SAVE^,1800:SEQ,1820:SEQ^,1850:SEQ,1870:SEQ^,1900:PLAY,1950:PLAY^"
+    keys = "1600:SAVE,1650:SAVE^,1900:PLAY,1950:PLAY^"                       # (US-90: EVOLVE, the first time)
     f0, f1 = tmp_path / "a.bin", tmp_path / "b.bin"
     (tmp_path / "a").mkdir()
     r0, _, _ = emu(tmp_path / "a", 10000, keys=keys, flash=f0)
@@ -356,7 +356,7 @@ def test_87_12_the_real_firmware_evolves_a_pop_song_six_minutes_never_silent_fla
     quiet = [rms(s, a, a + win) < 30 for a in range(44100 * 3, len(s) // 2 - win, win)]
     assert not any(all(quiet[i:i + 4]) for i in range(len(quiet))), "never quiet for 2 s"
     p = tmp_path / "evo.txt"
-    p.write_text("1600 btn 9\n1800 btn 11\n1850 btn 11\n1900 btn 12\n362000 shot\n362100 end\n")
+    p.write_text("1600 btn 9\n1900 btn 12\n362000 shot\n362100 end\n")
     log = run_host(p)[0]
     mv = re.findall(r"^ *\d+ ms  EVOLVE \d+ (\d+) \d+ ", log, re.M)
     assert len(mv) >= 6 and mv.count("25") >= 2 and "26" in mv, mv
@@ -367,14 +367,14 @@ def test_87_12_the_real_firmware_evolves_a_pop_song_six_minutes_never_silent_fla
 
 @emu_only
 def test_88_8_the_real_firmware_shows_evolves_thinking_as_host_mode_draws_it(tmp_path):
-    """US-88: on the CI-built firmware, POP evolving (SAVE, SEQ twice, PLAY): at 10.5 s a move card (the card across
+    """US-88: on the CI-built firmware, POP evolving (SAVE, PLAY: US-90): at 10.5 s a move card (the card across
     the top, one part's row lit in its colour), at 16 s NEXT IN n BARS (no card, its words in the accent); the header
     (chip, personality, chapter), the knob bar and the footer pixel for pixel as host mode draws them after the same
     steps. (The card's words and the parts' sounds follow the seed, whose salt is the clock at the first compose
     (decision 97): fm1-emu's clock is not host mode's, so those are host-tested: test_evolve 88.x; CI a13c7f2)"""
-    keys = "1600:SAVE,1650:SAVE^,1800:SEQ,1820:SEQ^,1850:SEQ,1870:SEQ^,1900:PLAY,1950:PLAY^"
+    keys = "1600:SAVE,1650:SAVE^,1900:PLAY,1950:PLAY^"                       # (US-90: EVOLVE, the first time)
     p = tmp_path / "evo88.txt"
-    p.write_text("1600 btn 9\n1800 btn 11\n1850 btn 11\n1900 btn 12\n10500 shot\n16000 shot\n16100 end\n")
+    p.write_text("1600 btn 9\n1900 btn 12\n10500 shot\n16000 shot\n16100 end\n")
     log = run_host(p)[0]
     assert re.search(r"^ *\d+ ms  EVOLVE 1 \d+ \d+ \S", log, re.M), "host mode: the first move"
     edge = [(y * 240 + x) * 3 for y in list(range(0, 24)) + list(range(182, 238)) for x in range(0, 240)]
@@ -402,7 +402,7 @@ def test_83_11_the_real_firmware_build_rises_then_drops_louder(tmp_path):
     """US-83: on the CI-built firmware: SAVE, PLAY composes POP and plays; A#3 (BUILD) held ~2 bars, then let go: the
     USB audio rises across the build (the snare roll speeding up, the FILTER opening), then the DROP's downbeat is
     louder than the build's start; `DROP!` / `BUILD n/4` amber, large, where the position is"""
-    keys = "1600:SAVE,1650:SAVE^,1900:PLAY,1950:PLAY^,4000:A#3,8600:A#3^"
+    keys = "1600:SAVE,1650:SAVE^,1750:SEQ,1780:SEQ^,1900:PLAY,1950:PLAY^,4000:A#3,8600:A#3^"
     report, lcd, s = emu(tmp_path, 8000, keys=keys)               # (held: BUILD n/4 on screen)
     amber = sum(1 for y in range(28, 56) for x in range(4, 236)
                 if tuple(lcd[(y * 240 + x) * 3:(y * 240 + x) * 3 + 3]) == (255 >> 3, 176 >> 2, 32 >> 3))
@@ -432,7 +432,7 @@ def test_83_11_the_real_firmware_key_up_moves_the_bass_a_semitone(tmp_path):
 def test_83_11_the_real_firmware_edit_opens_at_the_drums_notes(tmp_path):
     """US-83: SAVE, PLAY composes POP, PLAY stops, EDIT on its DRUMS (channel 1): the kick, snare, hats are on the
     roll at once (OCT -2), no OCT press: the drums' colour fills cells"""
-    keys = "1600:SAVE,1650:SAVE^,1900:PLAY,1950:PLAY^,3500:PLAY,3550:PLAY^,3800:EDIT,3850:EDIT^"
+    keys = "1600:SAVE,1650:SAVE^,1750:SEQ,1780:SEQ^,1900:PLAY,1950:PLAY^,3500:PLAY,3550:PLAY^,3800:EDIT,3850:EDIT^"
     report, lcd, s = emu(tmp_path, 4300, keys=keys)
     red = sum(1 for y in range(26, 26 + 27 * 6) for x in range(24, 24 + 16 * 13)
               if tuple(lcd[(y * 240 + x) * 3:(y * 240 + x) * 3 + 3]) == (255 >> 3, 93 >> 2, 115 >> 3))

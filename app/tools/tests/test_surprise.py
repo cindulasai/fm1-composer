@@ -38,7 +38,7 @@ def loud(name, a_ms, b_ms):
 
 def test_66_1_generate_plays_save_keeps_it_pull_gives_the_same_piece(tmp_path, host_bin, gen_host):  # noqa: F811
     flash = tmp_path / "f.bin"
-    steps = [(0, f"btn {BTN['SAVE']}"), (100, f"enc {ENC['STYLE']} 3"), (150, f"enc {ENC['ALGORITHM']} 18"),
+    steps = [(0, f"btn {BTN['SAVE']}"), (50, "btn 11"), (100, f"enc {ENC['STYLE']} 3"), (150, f"enc {ENC['ALGORITHM']} 18"),
              (200, f"btn {BTN['PLAY']}"), (2500, f"btn {BTN['SAVE']}"), (2600, f"btn {BTN['PLAY']}"),
              (2800, f"btn {BTN['HOME']}")]
     log, t0 = run(tmp_path, "gen1", steps, 3000, flash=flash)
@@ -65,7 +65,7 @@ def test_66_1_generate_plays_save_keeps_it_pull_gives_the_same_piece(tmp_path, h
 
 
 def test_66_2_surprise_twice_two_songs(tmp_path):
-    steps = [(0, f"btn {BTN['SAVE']}"), (100, f"btn {BTN['GLO']}"), (1500, f"btn {BTN['HOME']}"),
+    steps = [(0, f"btn {BTN['SAVE']}"), (50, "btn 11"), (100, f"btn {BTN['GLO']}"), (1500, f"btn {BTN['HOME']}"),
              (1600, f"btn {BTN['HOME']}"), (1700, f"btn {BTN['SAVE']}"), (1800, f"btn {BTN['GLO']}")]
     log, t0 = run(tmp_path, "gen2", steps, 3200)
     one, two = title(log, t0 + 100, t0 + 199), title(log, t0 + 1800, t0 + 1899)
@@ -82,7 +82,7 @@ def test_66_3_nothing_lost_silently(tmp_path, host_bin):
     piece composed, refused, or not saved for lack of room"""
     mine = song(name="mine")
     flash = tmp_path / "f.bin"
-    steps = [(0, f"btn {BTN['SAVE']}"), (50, f"enc {ENC['KNOB1']} -9"), (60, f"enc {ENC['PRESETS']} 4"),
+    steps = [(0, f"btn {BTN['SAVE']}"), (30, "btn 11"), (50, f"enc {ENC['KNOB1']} -9"), (60, f"enc {ENC['PRESETS']} 4"),
              (100, f"enc {ENC['STYLE']} 3"), (200, f"btn {BTN['PLAY']}"),           # TECHNO, FX alone: nothing to play
              (300, f"enc {ENC['PRESETS']} -4"), (400, f"btn {BTN['PLAY']}"),        # DRUMS: composed
              (900, f"btn {BTN['HOME']}"), (1000, f"btn {BTN['PLAY']}"), (1100, f"btn {BTN['HOME']}")]
@@ -98,7 +98,7 @@ def test_66_3_library_full_the_piece_stays_unsaved(tmp_path, host_bin):
     big = [song([__import__("fm1c.piece", fromlist=["Note"]).Note(i * 24, 60 + i % 12, 10, 90) for i in range(5322)],
                 f"big{k}", bars=999) for k in range(9)] + [song(name="small")]   # (as US-38: full)
     flash = tmp_path / "f.bin"
-    steps = [(0, f"btn {BTN['SAVE']}"), (100, f"enc {ENC['STYLE']} 0"), (200, f"btn {BTN['PLAY']}"),
+    steps = [(0, f"btn {BTN['SAVE']}"), (50, "btn 11"), (100, f"enc {ENC['STYLE']} 0"), (200, f"btn {BTN['PLAY']}"),
              (300, f"btn {BTN['PLAY']}"), (400, f"btn {BTN['SAVE']}"), (500, f"btn {BTN['HOME']}")]
     log, t0 = run(tmp_path, "gen4", steps, 700, pieces=big, flash=flash)
     assert (FOOT, "LIBRARY FULL") in at(log, t0 + 400, t0 + 499)

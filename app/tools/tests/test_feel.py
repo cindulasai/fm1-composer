@@ -34,7 +34,7 @@ def palette(style):
 def compose(tmp_path, name, style_turns, extra=(), end=3000):
     """NEW SONG from LIBRARY: SELECT style_turns from POP, PLAY at 200, SAVE (kept when stopped), PLAY stops it"""
     flash = tmp_path / "f.bin"
-    steps = [(0, f"btn {BTN['SAVE']}"), (100, f"enc {ENC['STYLE']} {style_turns}"), (200, f"btn {BTN['PLAY']}"), *extra,
+    steps = [(0, f"btn {BTN['SAVE']}"), (50, "btn 11"), (100, f"enc {ENC['STYLE']} {style_turns}"), (200, f"btn {BTN['PLAY']}"), *extra,
              (2500, f"btn {BTN['SAVE']}"), (2600, f"btn {BTN['PLAY']}"), (2800, f"btn {BTN['HOME']}")]
     log, t0 = run(tmp_path, name, steps, end, flash=flash)
     return log, t0, flash

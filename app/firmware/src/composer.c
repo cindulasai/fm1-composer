@@ -1491,7 +1491,8 @@ static void newsong_open(void)
                                                  * US-70: never EMPTY at first: the style last composed, else POP) */
         gs_load();
         ns.style = gs.last & 255u ? gs.last & 255u : 1u;
-        ns.song = gs.last >> 8 & 3u;           /* (US-76: LOOP or SONG, as last composed; US-87: 2 EVOLVE) */
+        ns.song = gs.last ? gs.last >> 8 & 3u : 2u;   /* (US-76: LOOP or SONG, as last composed; US-87: 2 EVOLVE;
+                                                 * decision 117: nothing composed yet: EVOLVE, the flagship) */
         if (ns.song > 2u) ns.song = 0;
         ns.n = 4u; ns.sel = 0; ns.bars = 8u;    /* (8 bars a loop: US-70 sets the length) */
         ns.tempo_x10 = gen_style_tempo(ns.style - 1u) * 10u;

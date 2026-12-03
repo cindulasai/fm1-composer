@@ -13,7 +13,8 @@ sends them to the FM-1 over USB.
 ## What is in it
 
 - **Compose on the FM-1.** NEW SONG: 18 styles (text2midi's 12 and 6 of the FM-1's own: AMBIENT, DNB, RNB, AFRO,
-  SYNTHWV, CHIP), a length, LOOP (plays round) or SONG (intro, verse, chorus, bridge, outro, then it ends). A new song
+  SYNTHWV, CHIP), a length, then EVOLVE (the first choice: the song plays forever and grows from itself, a move every 8 bars,
+  shown on the screen as it happens), LOOP (plays round) or SONG (intro, verse, chorus, bridge, outro, then it ends). A new song
   every press, never the same one twice.
 - **Change it while it plays.** Morph the density, the chords or the groove; ask for a new take of one part (GLO);
   ENV composes another song in the same style.

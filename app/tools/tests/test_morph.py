@@ -137,7 +137,7 @@ def test_77_9_a_piece_not_composed_here_says_so_nothing_changes(tmp_path):
 
 
 def test_77_10_a_song_too_big_for_32_kb_says_so_and_keeps_what_plays(tmp_path):
-    steps = [(0, f"btn {BTN['SAVE']}"), (100, f"enc {ENC['STYLE']} 5"), (150, f"enc {ENC['KNOB1']} 7"),
+    steps = [(0, f"btn {BTN['SAVE']}"), (50, "btn 11"), (100, f"enc {ENC['STYLE']} 5"), (150, f"enc {ENC['KNOB1']} 7"),
              (200, f"enc {ENC['KNOB3']} 64"), (300, f"btn {BTN['PLAY']}")] + turn(1000, "KNOB1", 2) + turn(2000, "KNOB1", -1)
     log, t0 = run(tmp_path, "morph10", steps, 2600)
     m = morphs(log)

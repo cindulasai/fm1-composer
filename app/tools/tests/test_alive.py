@@ -22,7 +22,7 @@ def foot(log, a, b):
 
 def test_70_1_select_style_algorithm_key_length_part_roles_then_play_composes_exactly_that(tmp_path, host_bin, gen_host):  # noqa: F811
     flash = tmp_path / "f.bin"
-    steps = [(0, f"btn {BTN['SAVE']}"), (100, f"enc {ENC['STYLE']} 7"),              # FUNK
+    steps = [(0, f"btn {BTN['SAVE']}"), (50, "btn 11"), (100, f"enc {ENC['STYLE']} 7"),              # FUNK
              (200, f"enc {ENC['ALGORITHM']} 4"), (300, f"enc {ENC['KNOB3']} 8"),      # two keys up; 16 bars
              (400, f"enc {ENC['KNOB2']} -8"), (500, f"enc {ENC['KNOB4']} 1"),         # 100 BPM; part 2
              (600, f"enc {ENC['PRESETS']} 3"), (700, f"btn {BTN['PLAY']}"),           # BASS -> ARP; composed
@@ -51,7 +51,7 @@ def test_70_1_select_style_algorithm_key_length_part_roles_then_play_composes_ex
 def test_70_2_twenty_presses_twenty_pieces_no_seed_twice_across_a_power_cycle(tmp_path, gen_host):  # noqa: F811
     flash = tmp_path / "f.bin"
     def presses(t):                                                                 # 10 pieces: PLAY, ENV, GLO, ENV
-        s = [(t, f"btn {BTN['SAVE']}"), (t + 100, f"enc {ENC['STYLE']} 3"), (t + 200, f"btn {BTN['PLAY']}")]
+        s = [(t, f"btn {BTN['SAVE']}"), (t + 50, "btn 11"), (t + 100, f"enc {ENC['STYLE']} 3"), (t + 200, f"btn {BTN['PLAY']}")]
         t += 200
         for _ in range(4):
             s += [(t + 300, f"btn {BTN['ENV']}"), (t + 400, f"btn {BTN['ENV']}")]   # unsaved: asked, then a new one
@@ -80,7 +80,7 @@ def test_70_2_twenty_presses_twenty_pieces_no_seed_twice_across_a_power_cycle(tm
 
 
 def test_70_3_a_composed_piece_loops_without_a_gap_and_stop_stops(tmp_path):
-    steps = [(0, f"btn {BTN['SAVE']}"), (100, f"enc {ENC['STYLE']} 3"), (150, f"enc {ENC['KNOB2']} 120"),   # TECHNO, 240 BPM
+    steps = [(0, f"btn {BTN['SAVE']}"), (50, "btn 11"), (100, f"enc {ENC['STYLE']} 3"), (150, f"enc {ENC['KNOB2']} 120"),   # TECHNO, 240 BPM
              (200, f"enc {ENC['KNOB3']} -9"), (300, f"btn {BTN['PLAY']}"),         # 6 bars (its sections): 6 s
              (14300, f"btn {BTN['PLAY']}")]
     log, t0 = run(tmp_path, "alive3", steps, 15300)
@@ -107,7 +107,7 @@ def test_70_3_a_composed_piece_loops_without_a_gap_and_stop_stops(tmp_path):
 def test_70_5_longest_densest_is_cut_and_says_so_plays_loops_knobs_while_composing(tmp_path):
     twist = [f"enc {ENC[k]} {d}" for k, d in (("STYLE", 3), ("ALGORITHM", -5), ("KNOB1", -9), ("KNOB3", -40),
                                               ("KNOB4", 7), ("PRESETS", 4))]   # (not KNOB2: PLAYER's tempo, the timing)
-    steps = [(0, f"btn {BTN['SAVE']}"), (100, f"enc {ENC['STYLE']} 7"), (150, f"enc {ENC['KNOB1']} 9"),   # FUNK, 8 parts
+    steps = [(0, f"btn {BTN['SAVE']}"), (50, "btn 11"), (100, f"enc {ENC['STYLE']} 7"), (150, f"enc {ENC['KNOB1']} 9"),   # FUNK, 8 parts
              (200, f"enc {ENC['KNOB3']} 99"), (240, f"enc {ENC['KNOB2']} 100"),    # 64 bars, 240 BPM
              (250, f"enc {ENC['KNOB2']} 100"),
              (300, f"btn {BTN['PLAY']}")] + [(301 + i // 3, w) for i, w in enumerate(twist * 3)]
@@ -129,10 +129,10 @@ def test_70_6_fresh_flash_save_then_play_composes_and_plays_no_knob_touched(tmp_
     """the user's first press: NEW SONG never opens on EMPTY (POP the first time, then the style last composed);
     EMPTY is the last of SELECT's list and says what it makes"""
     flash = tmp_path / "f.bin"
-    log, t0 = run(tmp_path, "alive6", [(0, f"btn {BTN['SAVE']}"), (100, f"btn {BTN['PLAY']}")], 2100, flash=flash)
+    log, t0 = run(tmp_path, "alive6", [(0, f"btn {BTN['SAVE']}"), (50, "btn 11"), (100, f"btn {BTN['PLAY']}")], 2100, flash=flash)
     assert (UI.NS_STYLE, "POP") in at(log, t0, t0 + 99)
     assert foot(log, t0 + 100, t0 + 199)[0].startswith("POP ") and loud("alive6", t0 + 200, t0 + 2100) > 1000
-    steps = [(0, f"btn {BTN['SAVE']}"), (100, f"enc {ENC['STYLE']} 3"), (200, f"btn {BTN['PLAY']}"),   # TECHNO
+    steps = [(0, f"btn {BTN['SAVE']}"), (50, "btn 11"), (100, f"enc {ENC['STYLE']} 3"), (200, f"btn {BTN['PLAY']}"),   # TECHNO
              (400, f"btn {BTN['HOME']}"), (500, f"btn {BTN['HOME']}"), (600, f"btn {BTN['SAVE']}"),
              (700, f"enc {ENC['STYLE']} -4")]   # (US-81: TECHNO, back past POP)
     log, t0 = run(tmp_path, "alive6b", steps, 800, flash=flash)                 # (power off, on)

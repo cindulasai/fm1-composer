@@ -14,7 +14,7 @@ BTN = {"ENV": 4, "SAVE": 9, "ARP": 10, "PLAY": 12, "REC": 13, "HOME": 8}
 ENC = {"KNOB1": 2}
 WHITE = [k for k in range(27) if (53 + k) % 12 in (0, 2, 4, 5, 7, 9, 11)]
 BLACK = [k for k in range(27) if k not in WHITE]
-POP = [(0, f"btn {BTN['REC']}"), (100, f"btn {BTN['SAVE']}"), (300, f"btn {BTN['PLAY']}")]   # MIDI OUT on, POP composed
+POP = [(0, f"btn {BTN['REC']}"), (100, f"btn {BTN['SAVE']}"), (200, "btn 11"), (300, f"btn {BTN['PLAY']}")]   # MIDI OUT on, POP composed
 ROOT = {"C": 0, "C#": 1, "D": 2, "D#": 3, "E": 4, "F": 5, "F#": 6, "G": 7, "G#": 8, "A": 9, "A#": 10, "B": 11}
 
 

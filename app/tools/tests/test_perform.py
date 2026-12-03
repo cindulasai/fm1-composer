@@ -18,7 +18,7 @@ BTN = {"OCT-": 0, "OCT+": 1, "SEL": 3, "EDIT": 6, "HOME": 8, "SAVE": 9, "ARP": 1
 ENC = {"STYLE": 0, "SELECT": 0, "KNOB1": 2, "KNOB2": 3, "KNOB3": 4}
 FILL, BREAK, BUILD, KDN, KUP = 1 << 1, 1 << 3, 1 << 5, 1 << 8, 1 << 10      # F#3 G#3 A#3 C#4 D#4: fm1_in.notes bits
 # MIDI OUT on in LIBRARY (REC), NEW SONG (SAVE), PLAY composes POP (the first style: a fresh flash) at 300 ms
-POP = [(0, f"btn {BTN['REC']}"), (100, f"btn {BTN['SAVE']}"), (300, f"btn {BTN['PLAY']}")]
+POP = [(0, f"btn {BTN['REC']}"), (100, f"btn {BTN['SAVE']}"), (200, "btn 11"), (300, f"btn {BTN['PLAY']}")]
 HINT = "BLACK KEYS: FILL BREAK BUILD  KEY - +"
 
 
@@ -197,7 +197,7 @@ def test_83_9_no_drums_fill_says_no_drums_build_and_break_still_work(tmp_path):
 def test_83_8_a_pop_song_lifts_its_last_chorus_as_gen_host_makes_it(tmp_path, host_bin, gen_host):  # noqa: F811
     flash = tmp_path / "f.bin"
     steps = [(0, f"btn {BTN['SAVE']}"), (150, f"enc {ENC['KNOB2']} 120"), (200, f"enc {ENC['KNOB3']} 4"),
-             (250, f"btn {BTN['SEQ']}"), (300, f"btn {BTN['PLAY']}"), (600, f"btn {BTN['PLAY']}"), (900, f"btn {BTN['SAVE']}")]
+             (250, f"btn {BTN['SEQ']}"), (270, f"btn {BTN['SEQ']}"), (300, f"btn {BTN['PLAY']}"), (600, f"btn {BTN['PLAY']}"), (900, f"btn {BTN['SAVE']}")]
     log, t0 = run(tmp_path, "pf8", steps, 1500, flash=flash)
     (full, raw), = pulled(tmp_path, host_bin, flash).items()
     made = [m for m in foot(log, t0 + 300, t0 + 400) if m.startswith("POP ")][0]

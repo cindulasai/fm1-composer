@@ -102,7 +102,7 @@ def test_68_1_the_picked_pieces_parts_bars_bpm_and_length_match_what_was_pushed(
     lines += l
     s = t + 100
     lines += [f"{s + 300} enc {ENC['SELECT']} 1", f"{s + 600} enc {ENC['SELECT']} 1",
-              f"{s + 900} btn {BTN['SAVE']}", f"{s + 1000} enc {ENC['SELECT']} 3", f"{s + 1100} btn {BTN['PLAY']}",   # TECHNO,
+              f"{s + 900} btn {BTN['SAVE']}", f"{s + 950} btn 11", f"{s + 1000} enc {ENC['SELECT']} 3", f"{s + 1100} btn {BTN['PLAY']}",   # TECHNO,
               f"{s + 2000} btn {BTN['SAVE']}", f"{s + 2100} btn {BTN['PLAY']}", f"{s + 2300} btn {BTN['HOME']}"]      # composed, kept
     log = run(tmp_path, "c1", lines, s + 2600, flash=flash)
     beta, alpha, lng = lib_card(log, 0, s + 299), lib_card(log, s + 300, s + 599), lib_card(log, s + 600, s + 899)
