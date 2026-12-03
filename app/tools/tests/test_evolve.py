@@ -142,7 +142,7 @@ def evo_run(tmp_path, name, steps, end, pieces, flash=None):
                end, pieces=pieces, flash=flash)
 
 
-def test_88_1_evolves_flash_thumb2_os_is_within_22_kb(tmp_path):
+def test_88_1_evolves_flash_thumb2_os_is_within_30_kb(tmp_path):
     """EVOLVE's whole flash (US-87's engine and hooks + US-88's screen and SAVE): composer.c as clang builds it for
     Thumb-2 at -Os (host mode, as US-87 measured), less the same at main before US-87; text, tables, strings, unwind"""
     clang, size = shutil.which("clang"), next((p for p in ("/opt/homebrew/opt/llvm@20/bin/llvm-size", shutil.which("llvm-size") or "")
@@ -168,7 +168,7 @@ def test_88_1_evolves_flash_thumb2_os_is_within_22_kb(tmp_path):
         return sum(int(m[1]) for m in re.finditer(r"^\.(?:text|rodata|data|ARM\.exidx)\S*\s+(\d+)", out, re.M))
     grew = flash(APP) - flash(base / "app")
     print(f"88.1 EVOLVE flash (Thumb-2 -Os): {grew} B")
-    assert 0 < grew <= 22000, grew
+    assert 0 < grew <= 30000, grew                               # (decision 116: 28.5 KB with the narration; >100 KB stays free)
 
 
 def test_88_2_the_us87_demo_runs_move_exactly_as_they_did(tmp_path):

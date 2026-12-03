@@ -394,7 +394,7 @@ static void t87_8_personalities(void)
  * under one of the 7 personalities, with and without the engine pool's refusal, then the hostile pieces: every move's
  * kind, part, param, sound, level, mutes, both labels, the next move, and the bytes of each new piece, in one FNV-1a
  * digest. EV_DIGEST was recorded on US-87's engine (111b994); a different digest means a move changed */
-#define EV_DIGEST 0xae04c6a6f08cefbfull
+#define EV_DIGEST 0x1e05fc2632fed03cull   /* (recorded again on US-88 + main: AUTO-MIX changed the songs, ev_guard folded song 17 ch 2 home; US-87 111b994 alone: 0xae04c6a6f08cefbf) */
 static uint64_t dg;
 static void dg_add(const void *p, size_t n) { const uint8_t *b = p; while (n--) { dg ^= *b++; dg *= 0x100000001B3ull; } }
 static void dg_move(const ev_t *e, const ev_move_t *m, int r)

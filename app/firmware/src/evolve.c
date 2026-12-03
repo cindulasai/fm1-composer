@@ -219,6 +219,22 @@ typedef int (*ev_fn_t)(ev_ctx_t *x, uint32_t ch, ev_note_t *n, uint32_t c, uint3
 
 /* the piece again in out, the channels in mask through fn (each its notes in out's top, then written below);
  * its length, or -1 (it does not fit, fn refused, or nothing changed) */
+static int ev_x_lift(ev_ctx_t *x, uint32_t ch, ev_note_t *n, uint32_t c, uint32_t max);
+/* (US-88) the one guard every move passes: a pitched part's notes folded by octaves into its register (as the
+ * key stands after this move), however the move or a chain of moves got them there */
+static void ev_guard(const ev_ctx_t *x, ev_fn_t fn, uint32_t ch, ev_note_t *n, uint32_t c)
+{
+    const ev_t *e = x->e;
+    int32_t L = (int32_t)e->lift + (fn == ev_x_lift ? x->param : 0), lo = (int32_t)e->lo[ch] + L - 12, hi = (int32_t)e->hi[ch] + L + 12;
+    uint32_t i;
+    if (ev_kit(e, ch)) return;
+    for (i = 0; i < c; i++) {
+        int32_t p = n[i].p;
+        while (p < lo && p + 12 <= 127) p += 12;
+        while (p > hi && p - 12 >= 0) p -= 12;
+        n[i].p = (uint8_t)p;
+    }
+}
 static int ev_build(ev_ctx_t *x, uint32_t mask, ev_fn_t fn, uint8_t *out, uint32_t cap, int *changed)
 {
     const uint8_t *b = x->cur;
@@ -241,6 +257,7 @@ static int ev_build(ev_ctx_t *x, uint32_t mask, ev_fn_t fn, uint8_t *out, uint32
             if (c > max) return -1;
             r2 = fn(x, j, n, c, max);
             if (r2 < 0) return -1;
+            ev_guard(x, fn, j, n, (uint32_t)r2);
             c = ev_norm(n, (uint32_t)r2, x->len);
             for (i = 0; i < c; i++) {
                 while (n[i].t - last > 65535u) {    /* (a gap longer than a delta: a rest) */
