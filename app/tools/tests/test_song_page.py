@@ -32,9 +32,11 @@ def test_91_1_a_song_composed_here_fx_four_times_song_page_knobs_morph_it(tmp_pa
 def test_91_2_a_pushed_piece_the_morphs_say_so_the_feel_still_works(tmp_path):
     lines, t = push(100, piece("trio", nch=3))
     lines += [f"{t + 50} btn {PLAY}"] + [f"{t + 100 + 50 * k} btn {FX}" for k in range(4)] + \
-             [f"{t + 500} enc 2 1", f"{t + 800} enc 4 -3"]
-    log, _ = run_host(script(tmp_path, "sp2", lines, t + 1200))
+             [f"{t + 500} enc 2 1", f"{t + 800} enc 4 -3", f"{t + 1000} btn {FX}", f"{t + 1100} enc 3 -10"]
+    log, _ = run_host(script(tmp_path, "sp2", lines, t + 1400))
     assert ("-", UI.SUB) in drawn(log, t + 250, t + 490, GROOVE_Y), "no GROOVE to turn: a dim dash"
     assert [x for x, c in drawn(log, t + 250, t + 490, UI.FX_VAL)][-4:] == ["-", "-", "0", "0"]
     assert (UI.FOOT, "MORPH: ONLY FOR SONGS MADE HERE") in at(log, t + 500, t + 790)
     assert "-3" in [x for x, c in drawn(log, t + 800, t + 900, UI.FX_VAL)] and (UI.FOOT, "ENERGY -3") in at(log, t + 800, t + 900)
+    pan = [x for x, c in drawn(log, t + 1100, t + 1300, UI.FX_VAL)]
+    assert pan and pan[1].startswith("L"), ("FX again: MIX, KNOB2 pans the channel, as drawn", pan)
