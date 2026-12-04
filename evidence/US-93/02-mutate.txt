@@ -1,0 +1,3 @@
+COMMAND: sh prove mutants US-93
+MUTANTS: skipped — US-93: preset rows and tables: sweet_test 93.1/93.2/86.3 render every row; synth_test 72.1 holds the category table to the catalog
+EXIT_CODE: 0
