@@ -122,7 +122,8 @@ def card():
 def test_86_2_fmhub_json_follows_the_hubs_rules_composer_first():
     d = card()
     assert problems(d) == []
-    assert set(d) == {"what", "author", "kinds", "play", "image", "color", "sounds"}, "no cheat until US-85, no verify yet"
+    assert set(d) == {"what", "author", "kinds", "play", "cheat", "image", "color", "sounds"}, "no verify yet"
+    assert d["cheat"] == "https://cindulasai.github.io/fm1-composer/cheat.html" and (APP / "studio/web/cheat.html").is_file(), "(US-85) the help tables as a page"
     assert d["what"].startswith("Compose whole songs on the FM-1") and "Studio" in d["what"].split("192 sounds")[1]
     for word in ("18 styles", "full song", "Morph", "new take", "sing", "192 sounds"):
         assert word in d["what"], word
