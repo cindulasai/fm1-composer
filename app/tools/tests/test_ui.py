@@ -210,7 +210,7 @@ def test_8_2_select_tempo_and_sound_turns_exactly(tmp_path):
 def test_8_2_a_sound_outside_the_catalog_falls_back_to_the_roles(tmp_path):
     names = catalog(tmp_path)
     n = len(names)                                                   # (the first id past the catalog, and its last)
-    p = encode(Piece("odd", 1200, 384, [Channel("lead", [Note(0, 60, 80, 100)], sound=200),
+    p = encode(Piece("odd", 1200, 384, [Channel("lead", [Note(0, 60, 80, 100)], sound=230),
                                          Channel("bass", [Note(0, 40, 80, 100)], sound=254),
                                          Channel("pad", [Note(0, 52, 80, 100)], sound=n),
                                          Channel("chords", [Note(0, 55, 80, 100)], sound=n - 1)]))
