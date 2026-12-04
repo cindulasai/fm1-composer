@@ -533,7 +533,8 @@ def fx_all_up(t):
         nonlocal at
         emu_k.extend([f"{at}:{BTN_FX}", f"{at + 50}:{BTN_FX}^"])
         host_k.append(f"{at} btn 2")
-        at += 200
+        at += 700   # (a button is one bit an edge until the UI takes it: at full load a pass that redraws a page outlasts
+                    # 250 ms, so two FX 200 ms apart counted once, left SONG, where SELECT is not the channel: CI 47372988657)
 
     for ch in range(8):
         turn(4, 12)

@@ -248,6 +248,7 @@ ui (`app/firmware/src/composer.c`, `ui.c`) — app_main/app_audio; screens LIBRA
 "16 voices" → narrowed to the measured number in README.
 
 ## Backlog
+- Count button presses, not one bit per button a pass: at full load (every effect on 8 parts) a pass that redraws a page outlasts 250 ms, so two quick FX taps turn one page (found by emu 18.9, CI 47372988657; the test now taps 700 ms apart)
 - Flaky (mitigated 2026-12-01): test_studio_t2m 16.4 — hit CI once (e35b94a, 10 s wait for sound after Play); now `heard()`: transport runs first, then sound within 30 s, failure says which half. Reopen with its message if it recurs.
 - **User's Studio wishlist (2026-11-24, to drill into stories together before specs; user: "best of the best", production / professional quality, free, made for creators publishing AI songs):**
   - B1 Modern 2026 look for Studio (https://cindulasai.github.io/fm1-composer/): keep today's simplicity, drop the dated 1990s feel (scrollbars, controls, typography, spacing); polished, professional
