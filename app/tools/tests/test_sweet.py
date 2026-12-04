@@ -85,7 +85,7 @@ def test_73_8_hostile_ids_past_the_catalog_play_the_default_a_drums_part_never_l
     kits = {n for c, n in cs if c == "DRUMS"}
     new = {n for _, n in cs[FIRST:]}
     notes = [Note(i * 96, 40 + i % 5, 80, 100) for i in range(16)]
-    chans = [Channel("lead", notes, sound=192), Channel("bass", notes, sound=200), Channel("drums", notes, sound=150),
+    chans = [Channel("lead", notes, sound=204), Channel("bass", notes, sound=230), Channel("drums", notes, sound=150),
              Channel("pad", notes, sound=254)]
     lines, t = push(100, encode(Piece("bad", 1200, 4 * 384, chans)))
     steps = [(50, f"btn {BTN['PLAY']}"), (100, f"enc {ENC['KNOB1']} 2"), (200, f"enc {ENC['PRESETS']} 1")]
@@ -95,7 +95,7 @@ def test_73_8_hostile_ids_past_the_catalog_play_the_default_a_drums_part_never_l
     log, _ = run_host(script(tmp_path, "sw8", lines + [f"{t + ms} {w}" for ms, w in steps], t + 2000))
     s = at(log, t + 50, t + 99)
     assert (UI.strip(0), "SAW LEAD") in s and (UI.strip(1), "SQR BASS") in s and (UI.strip(3), "SOFT PAD") in s, \
-        "192, 200, 254: not sounds, the role's default (US-75: 175 is VIBES now; US-80: 187..191 sing)"
+        "204, 230, 254: not sounds, the role's default (US-75: 175 is VIBES now; US-80: 187..191 sing; US-93: 192..203 drones)"
     assert shown(log, t + 200, t + 260) == [("DRUMS 1/35", "STD KIT")], "the drums part on a SWEET sound (150): PRESETS -> the kits"
     got = shown(log, t + 200)
     assert got and all(c.startswith("DRUMS ") and n in kits and n not in new for c, n in got), got
@@ -149,7 +149,7 @@ def test_75_10_hostile_ids_past_187_the_default_a_drums_part_on_grain_walks_the_
     kits = {n for c, n in cs if c == "DRUMS"}
     new = {n for _, n in cs[FIRST2:]}
     notes = [Note(i * 96, 40 + i % 5, 80, 100) for i in range(16)]
-    chans = [Channel("lead", notes, sound=192), Channel("bass", notes, sound=255), Channel("drums", notes, sound=180),
+    chans = [Channel("lead", notes, sound=204), Channel("bass", notes, sound=255), Channel("drums", notes, sound=180),
              Channel("pad", notes, sound=254), Channel("chords", notes, sound=174), Channel("counter", notes, sound=137),
              Channel("arp", notes, sound=160)]
     lines, t = push(100, encode(Piece("bad2", 1200, 4 * 384, chans)))
@@ -160,7 +160,7 @@ def test_75_10_hostile_ids_past_187_the_default_a_drums_part_on_grain_walks_the_
     log, _ = run_host(script(tmp_path, "sw10", lines + [f"{t + ms} {w}" for ms, w in steps], t + 2000))
     s = at(log, t + 50, t + 99)
     assert (UI.strip(0), "SAW LEAD") in s and (UI.strip(1), "SQR BASS") in s and (UI.strip(3), "SOFT PAD") in s, \
-        "192, 255, 254: not sounds, the role's default (US-80: 187..191 sing)"
+        "204, 255, 254: not sounds, the role's default (US-80: 187..191 sing; US-93: 192..203 drones)"
     for ch, sid in ((4, 174), (5, 137), (6, 160)):              # v27's ids: v27's names
         assert (UI.strip(ch), sounds.NAMES[sid]) in s, (ch, sounds.NAMES[sid])
     assert shown(log, t + 200, t + 260) == [("DRUMS 1/35", "STD KIT")], "a drums part on GRAIN (180): PRESETS -> the kits"
@@ -218,9 +218,9 @@ def test_75_12_provenance_a_row_per_sound_attribution_lines_credits_readme_count
 def test_80_10_every_singer_reached_in_voices_shown_whole_and_heard(tmp_path):
     cs = cats(tmp_path)
     m = members(cs)
-    assert len(cs) == FIRST3 + N3 == len(sounds.NAMES) == 192 and sounds.SING_FIRST == FIRST3
-    assert [n for _, n in cs[FIRST3:]] == list(sounds.NAMES[FIRST3:]) == ["SINGER EN", "SCAT EN", "UTA JA", "WORD CHOIR", "OOH AH"]
-    assert [c for c, _ in cs[FIRST3:]] == ["VOICES"] * N3
+    assert len(cs) == FIRST3 + N3 + 12 == len(sounds.NAMES) == 204 and sounds.SING_FIRST == FIRST3
+    assert [n for _, n in cs[FIRST3:FIRST3 + N3]] == list(sounds.NAMES[FIRST3:FIRST3 + N3]) == ["SINGER EN", "SCAT EN", "UTA JA", "WORD CHOIR", "OOH AH"]
+    assert [c for c, _ in cs[FIRST3:FIRST3 + N3]] == ["VOICES"] * N3
     lines, t = push(100, lead_piece("sg10", N3 + 2))
     steps, turns, here, mem = [f"{t + 50} btn {BTN['PLAY']}"], [], SAW_LEAD, {}
     for k, sid in enumerate(range(FIRST3, FIRST3 + N3)):
@@ -269,10 +269,10 @@ def test_80_11_the_words_table_is_the_generators_from_assets_sing_and_refuses_a_
 def test_80_12_provenance_credits_cmu_licence_readme_count():
     text = (APP / "firmware/SWEET-PROVENANCE.md").read_text()
     assert "\n## The singing voices" in text
-    sing = text.split("\n## The singing voices")[1]
+    sing = text.split("\n## The singing voices")[1].split("\n## DRONES")[0]
     rows = re.findall(r"^\| (JIANT|original) \|(.*)$", sing, re.M)
     ours = [rest.split("|")[3].strip() for _, rest in rows]
-    assert ours == list(sounds.NAMES[FIRST3:]) and [s for s, _ in rows] == ["JIANT"] * 4 + ["original"]
+    assert ours == list(sounds.NAMES[FIRST3:FIRST3 + N3]) and [s for s, _ in rows] == ["JIANT"] * 4 + ["original"]
     assert all(("original (fm1-composer)" in rest) == (src == "original") for src, rest in rows)
     assert "99faf54" in sing and "sing.c" in sing and "eng_sing.c" in sing and "CMU" in sing
     head = (APP / "engines/eng_sing.c").read_text().splitlines()[:6]
@@ -286,4 +286,4 @@ def test_80_12_provenance_credits_cmu_licence_readme_count():
     assert "eng_sing.c" in lic and "BSD-2-Clause" in lic and "CMUdict-LICENSE.txt" in lic and "Juan Ignacio Antonucci" in lic
     readme = (APP.parent / "README.md").read_text()
     assert re.search(rf"\b{len(sounds.NAMES)}\s+sounds", readme) and "sing" in readme and not re.search(r"\b187\s+sounds", readme)
-    assert "192 sounds" in (APP / "README.md").read_text() and "eng_sing.c" in (APP / "README.md").read_text()
+    assert "204 sounds" in (APP / "README.md").read_text() and "eng_sing.c" in (APP / "README.md").read_text()

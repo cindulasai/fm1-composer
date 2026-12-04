@@ -8,7 +8,7 @@
  * whatever plays also goes out as USB MIDI, player.c); SAVE: NEW SONG (US-38), an empty piece of the channels,
  * roles, tempo and bars set up there, saved at once as NEW n and opened in PLAYER.
  * PLAYER: PLAY starts / stops; KNOB1 (or SELECT) picks a channel, PRESETS its sound in its category, ALGORITHM the
- * category (US-72: KEYS PADS BASS LEADS BELLS STRINGS VOICES FX; a drum channel: DRUMS, the 35 kits),
+ * category (US-72: KEYS PADS BASS LEADS BELLS STRINGS VOICES DRONES FX; a drum channel: DRUMS, the 35 kits),
  * KNOB2 the tempo, KNOB3 / KNOB4 its voice (US-30: AUTO = the sound's SLOOP mode + glide, POLY, MONO, LEGATO) / glide,
  * saved in the piece (SAVE); white keys F3..F4 (1..8) mute a channel, holding SEL a key solos it; SAVE keeps the sounds, mutes,
  * tempo for this piece; HOME goes back to the library (and stops). Holding SEL: OCT+ adds a channel, OCT- removes the

@@ -149,3 +149,27 @@ static const sweet_t SWEET3[] = {              /* (the ids' order: never insert,
     {&ENG_SING, SW_SING, NELEM(SW_SING)},
 };
 #define SWEET3_FIRST 187u                       /* the first singing voice's id: every sound before it as v32 had it */
+
+/* (US-93, SPEC decision 120) DRONES: twelve heavy analog drones, all original (fm1-composer), on the ANALOG engine as
+ * preset rows only: long swells, full sustain, long tails; detuned oscillators beating, the sub, hard sync, drive and
+ * resonance for the raw weight. A category of their own (synth.c CAT_DRONES); EVOLVE never picks them (a part keeps
+ * one only when you choose it). Ids from 192, after everything: no older id moves. */
+static const preset_t SW_DRONE[] = {
+    /* name, {WAVE, DTN, MIX, NOISE, CUT, RES, DRIVE, KTRK}, {A D S R}, fenv, mono */
+    {"RAW DRONE", {0, 14, 64, 0, 72, 30, 64, 32}, {44, 90, 127, 110}, 8, 0},     /* two saws 14 cents apart, driven */
+    {"SUB DRONE", {AW_SUB, 6, 104, 0, 56, 22, 52, 16}, {40, 90, 127, 106}, 6, 0}, /* a saw over its octave-down square */
+    {"DIRT DRONE", {0, 22, 64, 12, 82, 40, 100, 32}, {32, 90, 127, 100}, 4, 0},   /* saws wide, a hiss, the drive full */
+    {"DARK DRONE", {1, 16, 30, 0, 46, 52, 100, 0}, {56, 90, 127, 116}, 12, 0},     /* squares, the filter low and ringing */
+    {"PWM DRONE", {4, 18, 50, 0, 66, 26, 46, 32}, {44, 90, 127, 110}, 6, 0},      /* pulse widths drifting apart */
+    {"SYNC FIFTH", {AW_SYNC, 37, 70, 0, 76, 34, 80, 32}, {40, 90, 127, 106}, 10, 0}, /* OSC 2 synced a fifth up */
+    {"SYNC OCT", {AW_SYNC, 64, 60, 0, 70, 30, 76, 32}, {44, 90, 127, 108}, 14, 0},   /* OSC 2 synced an octave up */
+    {"RUMBLE", {AW_SUB, 0, 127, 22, 30, 62, 92, 0}, {50, 90, 127, 120}, 0, 0},     /* the sub loud, low, a growl of noise */
+    {"BUZZ DRONE", {1, 30, 30, 0, 88, 16, 110, 32}, {28, 90, 127, 92}, 0, 0},     /* squares a third of a semitone apart, clipped */
+    {"WIND DRONE", {0, 10, 64, 40, 58, 66, 80, 16}, {64, 90, 127, 122}, 6, 0},   /* saws in a resonant howl of noise */
+    {"RESO DRONE", {0, 6, 64, 0, 44, 106, 62, 64}, {48, 90, 127, 112}, 20, 0},   /* the resonance near singing */
+    {"TRI DRONE", {2, 13, 52, 0, 92, 10, 104, 32}, {44, 90, 127, 110}, 0, 0},      /* triangles driven into warmth */
+};
+static const sweet_t SWEET4[] = {              /* (the ids' order: never insert, only append) */
+    {&ENG_ANALOG, SW_DRONE, NELEM(SW_DRONE)},
+};
+#define SWEET4_FIRST 192u                       /* the first drone's id: every sound before it as v44 had it */

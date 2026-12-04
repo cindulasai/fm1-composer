@@ -175,9 +175,9 @@ static void test_4_3_role_defaults(void)
     }
     CHECK(sound_default(ROLE_DRUMS) == find("KIT", "STD KIT"), "drums get the kit");
     CHECK(sound_default(200) == sound_default(ROLE_OTHER), "unknown role: other's sound");
-    CHECK(sound_count == 80u + ENG_PHYS.npresets + ENG_DIGITAL.npresets + ENG_FORMANT.npresets + ENG_SAMPLE.npresets + 37u + 12u + 5u &&
+    CHECK(sound_count == 80u + ENG_PHYS.npresets + ENG_DIGITAL.npresets + ENG_FORMANT.npresets + ENG_SAMPLE.npresets + 37u + 12u + 5u + 12u &&
           sound_count <= SOUND_MAX, "catalog size %u", sound_count);   /* v4's 40, SLOOP's 32 kits, FM6, PHYS, DIGITAL, VOICE, SAMPLE,
-                                                 * US-73's SWEET 37, US-75's SWEET 2 12, US-80's singers 5 */
+                                                 * US-73's SWEET 37, US-75's SWEET 2 12, US-80's singers 5, US-93's drones 12 */
     CHECK(snd_eq(sound_name(sound_count), "?") && snd_eq(sound_engine(9999), "?"), "out of range names");
 }
 
@@ -1463,14 +1463,14 @@ static void test_35_4_sixteen_sampled_voices_steal_cleanly(void)
 /* ---- US-72: the sound browser (synth.c SOUND_CAT, cat_*) ---- */
 static void test_72_1_every_sound_in_exactly_one_category_kits_only_in_drums(void)
 {
-    static const uint32_t WANT[CAT_N] = {21, 18, 11, 19, 39, 19, 20, 10, 35};   /* KEYS .. DRUMS (US-73: + SWEET's 37;
-                                                 * US-75: + SWEET 2's 12, PADS 10, LEADS 1, BELLS 1; US-80: VOICES 5) */
+    static const uint32_t WANT[CAT_N] = {21, 18, 11, 19, 39, 19, 20, 12, 10, 35};   /* KEYS .. DRUMS (US-73: + SWEET's 37;
+                                                 * US-75: + SWEET 2's 12, PADS 10, LEADS 1, BELLS 1; US-80: VOICES 5; US-93: DRONES 12) */
     uint8_t hits[SOUND_MAX] = {0};
     uint32_t i, s, c;
     synth_init();
-    CHECK(sound_count == 192u && NELEM(SOUND_CAT) == sound_count, "72.1 192 sounds, one table row each: %u / %u",
+    CHECK(sound_count == 204u && NELEM(SOUND_CAT) == sound_count, "72.1 204 sounds, one table row each: %u / %u",
           sound_count, (uint32_t)NELEM(SOUND_CAT));
-    CHECK(CAT_N <= 9u, "72.1 nine categories at most");
+    CHECK(CAT_N <= 10u, "72.1 ten categories at most (US-93: DRONES)");
     for (i = 0; i < NELEM(SOUND_CAT); i++) {
         s = sound_find(SOUND_CAT[i].e, SOUND_CAT[i].p);
         CHECK(s < sound_count, "72.1 row %u names a sound: %s %s", i, SOUND_CAT[i].e, SOUND_CAT[i].p);
@@ -1504,8 +1504,8 @@ static void test_72_2_presets_walk_one_category_algorithm_turns_round(void)
         for (s = cat_first(c), k = 0; k < n; k++, s = cat_walk(s, 1)) CHECK(cat_of(s) == c, "72.2 %s stays in it", CAT_NAME[c]);
     }
     CHECK(cat_turn(CAT_FX, 1, 0) == CAT_KEYS && cat_turn(CAT_KEYS, -1, 0) == CAT_FX, "72.2 FX + 1 = KEYS, KEYS - 1 = FX");
-    CHECK(cat_turn(CAT_LEADS, 1, 0) == CAT_BELLS && cat_turn(CAT_LEADS, 9, 0) == CAT_BELLS && cat_turn(CAT_LEADS, -7, 0) == CAT_BELLS,
-          "72.2 round over the eight, DRUMS never");
+    CHECK(cat_turn(CAT_LEADS, 1, 0) == CAT_BELLS && cat_turn(CAT_LEADS, 10, 0) == CAT_BELLS && cat_turn(CAT_LEADS, -8, 0) == CAT_BELLS,
+          "72.2 round over the nine (US-93: DRONES), DRUMS never");
     for (c = 0; c < CAT_N; c++) CHECK(cat_turn(c, 3, 1) == CAT_DRUMS && cat_turn(c, -1, 1) == CAT_DRUMS, "72.2 a kit channel: DRUMS");
     CHECK(cat_turn(CAT_DRUMS, 1, 0) == CAT_KEYS && cat_turn(CAT_DRUMS, -1, 0) == CAT_FX && cat_turn(CAT_NONE, 2, 0) == CAT_PADS,
           "72.2 a kit on a pitched channel: up KEYS, down FX");

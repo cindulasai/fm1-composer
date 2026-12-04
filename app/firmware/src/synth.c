@@ -117,7 +117,7 @@ static const engine_t *const ENGINES[] = {&ENG_KIT, &ENG_ANALOG, &ENG_PHASE, &EN
                                           &ENG_SAMPLE};   /* (new engines go last: saved sound ids keep their meaning;
                                                  * US-35: PIANO, STRINGS, HORNS are 135-137; US-73: then sweet.c's
                                                  * SWEET[], 138 on; US-75: SWEET2[], 175 on; US-80: SWEET3[], 187 on) */
-#define SOUND_MAX 192u                          /* (a piece stores a sound in a byte, 255 = the role's default) */
+#define SOUND_MAX 204u                          /* (a piece stores a sound in a byte, 255 = the role's default; US-93: 204) */
 typedef struct { const engine_t *e; const preset_t *pr; } sound_t;
 static sound_t sounds[SOUND_MAX];
 static uint32_t sound_count;
@@ -149,6 +149,12 @@ static void sounds_init(void)
         for (k = 0; k < SWEET3[i].n && sound_count < SOUND_MAX; k++) {
             sounds[sound_count].e = SWEET3[i].e;
             sounds[sound_count].pr = &SWEET3[i].pr[k];
+            sound_count++;
+        }
+    for (i = 0; i < NELEM(SWEET4); i++)         /* (US-93) then the drones */
+        for (k = 0; k < SWEET4[i].n && sound_count < SOUND_MAX; k++) {
+            sounds[sound_count].e = SWEET4[i].e;
+            sounds[sound_count].pr = &SWEET4[i].pr[k];
             sound_count++;
         }
 }
@@ -192,9 +198,10 @@ static const char *sound_engine(uint32_t id) { return id < sound_count ? sounds[
  * Every sound is in exactly one, named by engine and preset (ids never move: a piece keeps storing the id); DRUMS is
  * the kits and only they (a drums / perc channel walks DRUMS alone, the rest the eight others). synth_test.c t72_1
  * holds this table to the catalog */
-enum { CAT_KEYS, CAT_PADS, CAT_BASS, CAT_LEADS, CAT_BELLS, CAT_STRINGS, CAT_VOICES, CAT_FX, CAT_DRUMS, CAT_N };
+enum { CAT_KEYS, CAT_PADS, CAT_BASS, CAT_LEADS, CAT_BELLS, CAT_STRINGS, CAT_VOICES, CAT_DRONES, CAT_FX, CAT_DRUMS, CAT_N };
 #define CAT_NONE 255u
-static const char *const CAT_NAME[CAT_N] = {"KEYS", "PADS", "BASS", "LEADS", "BELLS", "STRINGS", "VOICES", "FX", "DRUMS"};
+static const char *const CAT_NAME[CAT_N] = {"KEYS", "PADS", "BASS", "LEADS", "BELLS", "STRINGS", "VOICES", "DRONES", "FX",
+                                             "DRUMS"};
 typedef struct { const char *e, *p; uint8_t c; } sound_cat_t;
 static const sound_cat_t SOUND_CAT[] = {
     /* KEYS */
@@ -271,6 +278,11 @@ static const sound_cat_t SOUND_CAT[] = {
     /* (US-80) the singing voices */
     {"VOICE", "SINGER EN", CAT_VOICES}, {"VOICE", "SCAT EN", CAT_VOICES}, {"VOICE", "UTA JA", CAT_VOICES},
     {"VOICE", "WORD CHOIR", CAT_VOICES}, {"VOICE", "OOH AH", CAT_VOICES},
+    /* (US-93) DRONES */
+    {"ANALOG", "RAW DRONE", CAT_DRONES}, {"ANALOG", "SUB DRONE", CAT_DRONES}, {"ANALOG", "DIRT DRONE", CAT_DRONES},
+    {"ANALOG", "DARK DRONE", CAT_DRONES}, {"ANALOG", "PWM DRONE", CAT_DRONES}, {"ANALOG", "SYNC FIFTH", CAT_DRONES},
+    {"ANALOG", "SYNC OCT", CAT_DRONES}, {"ANALOG", "RUMBLE", CAT_DRONES}, {"ANALOG", "BUZZ DRONE", CAT_DRONES},
+    {"ANALOG", "WIND DRONE", CAT_DRONES}, {"ANALOG", "RESO DRONE", CAT_DRONES}, {"ANALOG", "TRI DRONE", CAT_DRONES},
     /* FX */
     {"NOISE", "WIND", CAT_FX}, {"NOISE", "RAIN", CAT_FX}, {"NOISE", "ARCADE", CAT_FX}, {"NOISE", "METAL", CAT_FX},
     {"PHYS", "HAND DRUM", CAT_FX}, {"PHYS", "MEMB TOMS", CAT_FX}, {"PHYS", "TABLA", CAT_FX}, {"PHYS", "CONGA", CAT_FX},
@@ -329,6 +341,11 @@ static const sound_trim_t SOUND_TRIM[] = {
     {151, 47364, "WHEEL", "CATHEDRAL"}, {155, 51045, "NOISE", "OCEAN"}, {164, 27571, "PHYS", "MBIRA"},
     {167, 43949, "VOICE", "WHISPER"}, {169, 17904, "VOICE", "MONK CHANT"}, {172, 22801, "VOICE", "CHANT"},
     {175, 22670, "SAMPLE", "VIBES"}, {187, 22282, "VOICE", "SINGER EN"}, {188, 39170, "VOICE", "SCAT EN"},
+    /* (US-93) the drones, each to 72.5 dB: as heavy as LEADS / VOICES (73), the drive's grit kept (a trim is after it) */
+    {192, 18153, "ANALOG", "RAW DRONE"}, {193, 20747, "ANALOG", "SUB DRONE"}, {194, 16442, "ANALOG", "DIRT DRONE"},
+    {195, 15486, "ANALOG", "DARK DRONE"}, {196, 19451, "ANALOG", "PWM DRONE"}, {197, 20557, "ANALOG", "SYNC FIFTH"},
+    {198, 19586, "ANALOG", "SYNC OCT"}, {199, 17863, "ANALOG", "RUMBLE"}, {200, 15397, "ANALOG", "BUZZ DRONE"},
+    {201, 16594, "ANALOG", "WIND DRONE"}, {202, 16068, "ANALOG", "RESO DRONE"}, {203, 15829, "ANALOG", "TRI DRONE"},
 };
 #ifndef SOUND_TRIM_OFF
 #define SOUND_TRIM_OFF 0                        /* (a host test defines it as a variable: 1 renders every sound as v34) */

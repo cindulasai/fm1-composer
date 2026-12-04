@@ -117,3 +117,22 @@ WORD CHOIR sings Spanish), ROBOT EN (near the VOICE ROBOT), WHISPER JA (near WHI
 | JIANT | [juanjiant-bit/JIANT](https://github.com/juanjiant-bit/JIANT) @ `99faf54` | firmware/src/eng_formant.c:440 | UTA JA | UTA JA | VOICE (eng_sing.c) | WORDS(JA, W4) -> UTA ("sora no hoshi yume no hikari …", romaji); THEME 48 -> WORDS 2 |
 | JIANT | [juanjiant-bit/JIANT](https://github.com/juanjiant-bit/JIANT) @ `99faf54` | firmware/src/eng_formant.c:441 | WORD CHOIR | WORD CHOIR | VOICE (eng_sing.c) | WORDS(ES, W5) -> CORO ("luna de amor cielo y mar …"); THEME 64 -> WORDS 3 |
 | original | fm1-composer | firmware/src/sweet.c | - | OOH AH | VOICE (eng_sing.c) | original (fm1-composer): a lullaby choir singing "u a lu la …" (LULLA, Spanish vowels), soft and breathy, the consonants slurred |
+
+## DRONES (US-93, ids 192-203)
+
+All twelve original (fm1-composer): ANALOG preset rows in `firmware/src/sweet.c` SW_DRONE, nothing copied.
+
+| Source | Repo | File | Original name | Name here | Engine | What changed |
+|---|---|---|---|---|---|---|
+| original | fm1-composer | firmware/src/sweet.c | - | RAW DRONE | ANALOG | original (fm1-composer): two saws 14 cents apart, driven |
+| original | fm1-composer | firmware/src/sweet.c | - | SUB DRONE | ANALOG | original (fm1-composer): a saw over its octave-down square |
+| original | fm1-composer | firmware/src/sweet.c | - | DIRT DRONE | ANALOG | original (fm1-composer): saws wide, a hiss, heavy drive |
+| original | fm1-composer | firmware/src/sweet.c | - | DARK DRONE | ANALOG | original (fm1-composer): squares weighted unevenly, the filter low and ringing |
+| original | fm1-composer | firmware/src/sweet.c | - | PWM DRONE | ANALOG | original (fm1-composer): pulse widths drifting apart |
+| original | fm1-composer | firmware/src/sweet.c | - | SYNC FIFTH | ANALOG | original (fm1-composer): OSC 2 hard-synced a fifth up |
+| original | fm1-composer | firmware/src/sweet.c | - | SYNC OCT | ANALOG | original (fm1-composer): OSC 2 hard-synced an octave up |
+| original | fm1-composer | firmware/src/sweet.c | - | RUMBLE | ANALOG | original (fm1-composer): the sub loud and low, a growl of noise |
+| original | fm1-composer | firmware/src/sweet.c | - | BUZZ DRONE | ANALOG | original (fm1-composer): squares a third of a semitone apart, clipped |
+| original | fm1-composer | firmware/src/sweet.c | - | WIND DRONE | ANALOG | original (fm1-composer): saws in a resonant howl of noise |
+| original | fm1-composer | firmware/src/sweet.c | - | RESO DRONE | ANALOG | original (fm1-composer): the resonance near singing |
+| original | fm1-composer | firmware/src/sweet.c | - | TRI DRONE | ANALOG | original (fm1-composer): triangles driven into warmth |

@@ -63,6 +63,8 @@ def profile(name, cat, atk, oneshot):
     elif cat == "VOICES":
         fam = "VOICE"
         roles = R["LEAD"] | R["COUNTER"] if name in VLEAD else R["PAD"] | R["CHORDS"] | R["COUNTER"]
+    elif cat == "DRONES":                       # (US-93) yours to pick: EVOLVE never swaps one in
+        fam, roles = "PAD", 0
     else:                                       # FX: hand drums are percussion; weather never picked
         fam = "FX"
         roles = R["PERC"] if name in ("HAND DRUM", "MEMB TOMS", "TABLA", "CONGA", "TIMPANI") else 0
@@ -74,7 +76,7 @@ def profile(name, cat, atk, oneshot):
     att = 0 if atk >= 50 or fam == "PAD" else 1 if atk >= 10 or fam in ("VOICE",) else 2
     if name in BOWED or name in ("CELLO BOW", "BOWED MTL", "GLASS BOWL"):
         att = min(att, 1) if name != "CELLO BOW" else 0
-    reg = 0 if cat == "BASS" or name in LOW else 2 if name in HIGH else 1
+    reg = 0 if cat in ("BASS", "DRONES") or name in LOW else 2 if name in HIGH else 1
     return roles, fam, bri, att, reg
 
 

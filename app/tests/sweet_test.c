@@ -3,6 +3,8 @@
  * trim alone (synth.c SOUND_TRIM): ids and rows (sweet_crc) unchanged, with the trims off every sound renders as v34 bit
  * for bit, a trimmed sound is its old render scaled; melodic sounds under the limiter at C2 / C6 velocity 127 but the
  * listed exceptions.
+ * US-93 (test_93_*): the drones, 12 ANALOG sounds at ids 192..203, DRONES: appended, the catalog full, unique, heard
+ * low, swelling within 2.5 s and holding, in tune. : their WAVs.
  * US-80 (test_80_*): the singing voices, 5 sounds at ids 187..191 (engines/eng_sing.c, JIANT's VOICE words): v32's ids
  * and renders kept bit for bit, unique, VOICES, heard and in tune, each note the next syllable of its words, eight
  * channels singing against PHYS's cost, the pool full / a block gone / wild values. `sweet_test DIR 187`: their WAVs.
@@ -165,7 +167,7 @@ static void test_73_3_hostile_near_duplicates_rejected(void)
 
 static void test_73_4_each_in_one_category_drums_never_reach_them(void)
 {
-    static const uint8_t WANT[CAT_N] = {5, 2, 1, 5, 12, 2, 9, 1, 0};   /* the new ones, KEYS .. DRUMS */
+    static const uint8_t WANT[CAT_N] = {5, 2, 1, 5, 12, 2, 9, 0, 1, 0};   /* (US-93: DRONES none of these) */   /* the new ones, KEYS .. DRUMS */
     uint32_t n[CAT_N] = {0}, id, c, s;
     int32_t d;
     synth_init();
@@ -186,6 +188,8 @@ static uint32_t render(uint32_t n)              /* n frames into wav (mono: L + 
 {
     int32_t out[2 * CTL];
     uint32_t f, i, pk = 0;
+    memset(wav, 0, (n < NELEM(wav) ? n : NELEM(wav)) * sizeof wav[0]);   /* (US-93) a tail short of a block: silence, not the
+                                                 * last render's (a drone held there showed as a late sound in 86.4) */
     for (f = 0; f + CTL <= n; f += CTL) {
         memset(out, 0, sizeof out);
         synth_render(out, CTL);
@@ -366,7 +370,7 @@ static void test_75_1_appended_at_175_v27_ids_unchanged_samples_within_50_kb(voi
         synth_sound(0, SWEET2_FIRST + 4u);
         s0 = chs[0].sound;
         synth_sound(0, sound_count); synth_sound(0, SOUND_MAX); synth_sound(0, 254u); synth_sound(0, 255u);   /* (US-80: 187..191 sing) */
-        CHECK(chs[0].sound == s0 && cat_of(sound_count) == CAT_NONE && cat_of(SOUND_MAX - 1u) == (sound_count < SOUND_MAX ? CAT_NONE : CAT_VOICES),
+        CHECK(chs[0].sound == s0 && cat_of(sound_count) == CAT_NONE && cat_of(SOUND_MAX - 1u) == (sound_count < SOUND_MAX ? CAT_NONE : CAT_DRONES),
               "75.1 ids %u..255 ignored", sound_count);
     }
     CHECK(SMP_NSETS == 5u && snd_eq(SMP_SETS[3].name, "VIBES") && snd_eq(SMP_SETS[4].name, "FLUTE") &&
@@ -528,7 +532,7 @@ static void test_75_5_hostile_pool_full_block_gone_wild_values_never_a_fault(voi
 
 static void test_75_6_each_in_one_category_drums_never_reach_them(void)
 {
-    static const uint8_t WANT[CAT_N] = {0, 10, 0, 1, 1, 0, 0, 0, 0};   /* the new ones, KEYS .. DRUMS */
+    static const uint8_t WANT[CAT_N] = {0, 10, 0, 1, 1, 0, 0, 0, 0, 0};   /* the new ones, KEYS .. DRUMS */
     uint32_t n[CAT_N] = {0}, id, c, s;
     int32_t d;
     synth_init();
@@ -643,7 +647,7 @@ static void test_80_1_appended_at_187_v32_ids_unchanged_sound_max_full(void)
     uint32_t i, k, id = SWEET3_FIRST, n = 0, s0;
     synth_init();
     for (i = 0; i < NELEM(SWEET3); i++) n += SWEET3[i].n;
-    CHECK(SWEET3_FIRST == SWEET2_END && n == NSING && sound_count == SING_END && SING_END == SOUND_MAX,
+    CHECK(SWEET3_FIRST == SWEET2_END && n == NSING && sound_count >= SING_END && SING_END == SWEET4_FIRST,
           "80.1 %u singing voices from %u, catalog %u of %u", n, SWEET3_FIRST, sound_count, SOUND_MAX);
     CHECK(sweet_crc(SWEET3_FIRST) == V32_CRC && sweet_crc(SWEET2_FIRST) == V27_CRC && sweet_crc(SWEET_FIRST) == V25_CRC,
           "80.1 ids 0..186 as v32: crc %08x", sweet_crc(SWEET3_FIRST));
@@ -1095,8 +1099,59 @@ static void test_86_5_hostile_c2_c6_velocity_127_under_the_limiter_but_the_liste
           "86.5 SITAR after 50 changes: its trim once (gain %d)", chs[0].gl);
     synth_sound(0, 3u); synth_level(0, 100, 64);
     CHECK(chs[0].trim == 32768u && chs[0].gl == VOL_Q15[100] * PAN_L[64] >> 15, "86.5 SAW LEAD: v34's gain exactly");
-    synth_sound(0, 200u);
-    CHECK(chs[0].sound == 3u && chs[0].trim == 32768u, "86.5 id 200 ignored: SAW LEAD's trim kept");
+    synth_sound(0, 230u);                       /* (US-93: 192..203 the drones; past the catalog) */
+    CHECK(chs[0].sound == 3u && chs[0].trim == 32768u, "86.5 id 230 ignored: SAW LEAD's trim kept");
+}
+
+/* US-93: the drones, 12 ANALOG rows at 192..203 (sweet.c SW_DRONE) */
+#define DRONE_END (SWEET4_FIRST + 12u)
+static void test_93_1_appended_at_192_catalog_full_unique_in_drones_kits_never_reach(void)
+{
+    uint32_t id, j, n = 0, i, s0;
+    int32_t d;
+    double near;
+    synth_init();
+    for (i = 0; i < NELEM(SWEET4); i++) n += SWEET4[i].n;
+    CHECK(SWEET4_FIRST == SING_END && n == 12u && sound_count == DRONE_END && DRONE_END == SOUND_MAX,
+          "93.1 %u drones from %u, catalog %u of %u (full)", n, SWEET4_FIRST, sound_count, SOUND_MAX);
+    CHECK(cat_size(CAT_DRONES) == 12u && snd_eq(CAT_NAME[CAT_DRONES], "DRONES"), "93.1 DRONES holds the 12 (%u)", cat_size(CAT_DRONES));
+    for (id = SWEET4_FIRST; id < DRONE_END; id++) {
+        uint32_t nb = sweet_nearest(sounds[id].e, sounds[id].pr, id, &near);
+        CHECK(sounds[id].e == &ENG_ANALOG && cat_of(id) == CAT_DRONES && cat_pos(id) == id - SWEET4_FIRST + 1u,
+              "93.1 %s: ANALOG, DRONES %u", sound_name(id), id - SWEET4_FIRST + 1u);
+        CHECK(near >= SWEET_NEAR, "93.1 %s near %s (%.3f < %.2f)", sound_name(id), sound_name(nb), near, SWEET_NEAR);
+        CHECK(strlen(sound_name(id)) <= 10u && sounds[id].pr->env[2] == 127u && sounds[id].pr->env[3] >= 90u && !sounds[id].pr->mono,
+              "93.1 %s: 10 letters, full sustain, a long tail, poly", sound_name(id));
+        for (j = 0; j < sound_count; j++)
+            CHECK(j == id || !snd_eq(sound_name(j), sound_name(id)), "93.1 %s twice (%u, %u)", sound_name(id), id, j);
+    }
+    for (i = 0; i < CAT_N; i++) for (d = -9; d <= 9; d++) CHECK(cat_turn(i, d, 1) == CAT_DRUMS, "93.1 a kit channel stays in DRUMS");
+    CHECK(cat_turn(CAT_VOICES, 1, 0) == CAT_DRONES && cat_turn(CAT_DRONES, 1, 0) == CAT_FX, "93.1 VOICES, DRONES, FX");
+    synth_init(); synth_sound(0, 3u); s0 = chs[0].sound;
+    synth_sound(0, SOUND_MAX); synth_sound(0, 230u); synth_sound(0, 254u);
+    CHECK(chs[0].sound == s0 && cat_of(SOUND_MAX) == CAT_NONE, "93.1 ids 204..254 ignored");
+}
+
+static void test_93_2_each_drone_heard_low_swells_then_holds_in_tune(void)
+{
+    uint32_t id, w, nw = FSR * 4u / WIN, peakw = 0, sw;
+    for (id = SWEET4_FIRST; id < DRONE_END; id++) {
+        double pk = 0, end, c, r;
+        int oct;
+        start(id); synth_level(0, 100, 64);
+        synth_on(0, 36u, 100);                  /* C2, held 4 s */
+        render(FSR * 4u);
+        for (w = 0; w < nw; w++) if (rms_of(w * WIN, WIN) > pk) pk = rms_of(w * WIN, WIN), peakw = w;
+        for (sw = 0; sw < nw && rms_of(sw * WIN, WIN) < pk * 0.708; sw++) {}
+        end = rms_of(FSR * 7u / 2u, FSR / 2u);
+        c = pitch_cents(FSR * 5u / 2u, FSR / 4u, 36u, &oct, &r);
+        printf("93.2 %-10s peak %5.0f at %.2f s, -3 dB by %.2f s, 3.5-4 s %4.1f dB, %+5.1f cents (r %.2f)\n", sound_name(id), pk,
+               peakw * 0.05, sw * 0.05, 20 * log10(end / pk), c, r);
+        CHECK(pk > 600.0, "93.2 %s heard (%.0f)", sound_name(id), pk);
+        CHECK(sw * WIN <= FSR * 5u / 2u, "93.2 %s swells within 2.5 s (%.2f)", sound_name(id), sw * 0.05);
+        CHECK(end >= pk * 0.708 * 0.95, "93.2 %s holds: 3.5-4 s within 3 dB of its peak (%.1f dB)", sound_name(id), 20 * log10(end / pk));
+        CHECK(fabs(c) < 30.0 && r > 0.5, "93.2 %s in tune at C2 (%+.1f cents, r %.2f)", sound_name(id), c, r);
+    }
 }
 
 int main(int argc, char **argv)
@@ -1125,6 +1180,8 @@ int main(int argc, char **argv)
     test_86_3_every_sound_within_3_db_of_its_category_median_drums_by_kit();
     test_86_4_a_trimmed_sound_is_its_old_render_scaled();
     test_86_5_hostile_c2_c6_velocity_127_under_the_limiter_but_the_listed();
+    test_93_1_appended_at_192_catalog_full_unique_in_drones_kits_never_reach();
+    test_93_2_each_drone_heard_low_swells_then_holds_in_tune();
     if (argc > 1) write_wavs(argv[1], argc > 2 ? (uint32_t)atoi(argv[2]) : SWEET_FIRST);
     printf("%s (%u sounds, %u SWEET)\n", fails ? "FAILED" : "ok", sound_count, sound_count - SWEET_FIRST);
     return fails ? 1 : 0;

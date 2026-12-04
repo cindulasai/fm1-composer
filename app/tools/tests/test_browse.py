@@ -1,5 +1,5 @@
 """US-72: the sound browser by category on the FM-1 (host mode). PLAYER: ALGORITHM turns the selected channel's
-category (KEYS PADS BASS LEADS BELLS STRINGS VOICES FX, round; a drums channel stays in DRUMS, the 35 kits), landing
+category (KEYS PADS BASS LEADS BELLS STRINGS VOICES DRONES FX, round; a drums channel stays in DRUMS, the 35 kits), landing
 on the sound used there last (else its first); PRESETS walks the sounds in it. Each turn shows `PADS 3/6` (amber) over
 the sound's name (white, large) where the knob bar and the footer are, 1.5 s; the footer then says `PADS 3/6  WIND`.
 KEYS on or a REC pass: ALGORITHM is REC's grid as before. The table and the walk: tests/synth_test.c (72.1-72.3)."""
@@ -15,7 +15,7 @@ from fm1c.piece import Piece, Channel, Note, encode, decode  # noqa: E402
 BTN = {"GLO": 7, "SAVE": 9, "ARP": 10, "PLAY": 12, "REC": 13}
 ENC = {"SELECT": 0, "ALGORITHM": 1, "KNOB1": 2, "PRESETS": 6}
 BR_CAT, BR_SND = 191, 211                       # ui.c ui_player's browser card: UI_KB_Y + 3, + 23
-ORDER = ["KEYS", "PADS", "BASS", "LEADS", "BELLS", "STRINGS", "VOICES", "FX"]   # ALGORITHM's round (DRUMS: kits)
+ORDER = ["KEYS", "PADS", "BASS", "LEADS", "BELLS", "STRINGS", "VOICES", "DRONES", "FX"]   # ALGORITHM's round (DRUMS: kits)
 
 
 def cats(tmp_path):
@@ -92,15 +92,15 @@ def test_72_4_algorithm_turns_the_category_presets_the_sound_in_it_back_lands_wh
 
 
 def test_72_5_algorithm_wraps_round_the_eight_presets_wraps_inside_one(tmp_path):
-    steps = [(50, f"btn {BTN['PLAY']}"), (200, f"enc {ENC['ALGORITHM']} 5"), (400, f"enc {ENC['PRESETS']} -1"),
-             (600, f"enc {ENC['ALGORITHM']} -1"), (800, f"enc {ENC['ALGORITHM']} 1"), (1000, f"enc {ENC['ALGORITHM']} 8"),
+    steps = [(50, f"btn {BTN['PLAY']}"), (200, f"enc {ENC['ALGORITHM']} 6"), (400, f"enc {ENC['PRESETS']} -1"),
+             (600, f"enc {ENC['ALGORITHM']} -1"), (800, f"enc {ENC['ALGORITHM']} 1"), (1000, f"enc {ENC['ALGORITHM']} 9"),
              (1200, f"enc {ENC['PRESETS']} 21")]
     (log, _), t = library_with(tmp_path, ["br5"], steps, 1500, name="br5")
-    assert shown(log, t + 200, t + 260) == [("KEYS 1/21", "SINE KEY")], "LEADS + 5: past FX, round to KEYS"
+    assert shown(log, t + 200, t + 260) == [("KEYS 1/21", "SINE KEY")], "LEADS + 6: past DRONES and FX, round to KEYS (US-93: nine)"
     assert shown(log, t + 400, t + 460) == [("KEYS 21/21", "FELT PNO")], "KEYS' first - 1: its last"
-    assert shown(log, t + 600, t + 660) == [("FX 1/10", "WIND")], "KEYS - 1: FX, the last of the eight"
+    assert shown(log, t + 600, t + 660) == [("FX 1/10", "WIND")], "KEYS - 1: FX, the last of the nine"
     assert shown(log, t + 800, t + 860) == [("KEYS 21/21", "FELT PNO")]
-    assert shown(log, t + 1000, t + 1060) == [("KEYS 21/21", "FELT PNO")], "a whole round (8): KEYS again"
+    assert shown(log, t + 1000, t + 1060) == [("KEYS 21/21", "FELT PNO")], "a whole round (9): KEYS again"
     assert shown(log, t + 1200, t + 1260) == [("KEYS 21/21", "FELT PNO")], "21 sounds on (US-73: 16 before the SWEET pack): round to it"
     assert not [c for c, _ in shown(log, t) if c.startswith("DRUMS")], "a pitched channel never reaches the kits"
 
@@ -176,7 +176,7 @@ def test_72_8_hostile_keys_on_or_recording_algorithm_is_the_grid_mashing_never_l
     assert "ERROR" not in log and not [x for y, x in at(log, t) if x.endswith("..")]
 
 
-def test_72_9_every_sound_is_shown_whole_with_its_place(tmp_path):   # (US-73: 175; US-75: 187; US-80: 192 now)
+def test_72_9_every_sound_is_shown_whole_with_its_place(tmp_path):   # (US-73: 175; US-75: 187; US-80: 192; US-93: 204 now)
     cs = cats(tmp_path)
     m = members(cs)
     steps, want, ms = [(50, f"btn {BTN['PLAY']}")], [], 200
@@ -198,5 +198,5 @@ def test_72_9_every_sound_is_shown_whole_with_its_place(tmp_path):   # (US-73: 1
     got = [g for k, g in enumerate(got) if k == 0 or g != got[k - 1]]
     drums_first = got.index(("DRUMS 1/35", "STD KIT"))           # (KNOB1 shows the drums channel's own first)
     assert got[:drums_first] + got[drums_first + 1:] == want, [g for g in got if g not in want][:5]
-    assert {n for _, n in got} == {n for _, n in cs} and len(want) == len(cs) == 192
+    assert {n for _, n in got} == {n for _, n in cs} and len(want) == len(cs) == 204
     assert not [x for y, x in at(log, t) if x.endswith("..")], "every name whole"

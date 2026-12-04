@@ -131,8 +131,8 @@ python3 -m http.server -d site 8000 # then open http://127.0.0.1:8000/
 | | hold SEL + OCT+ | adds a channel after the last (up to 8), selected: its role the first of DRUMS, BASS, CHORDS, LEAD, PAD, ARP, COUNTER, PERC the piece lacks, PRESETS picks its sound; fill it with STEPS, REC or EDIT. Full: `8 CHANNELS MAX`; no room in the piece: `PIECE FULL` |
 | | hold SEL + OCT- | removes the selected channel and its notes once you say yes (`REMOVE CH 3? PLAY = YES`; any other button keeps it). The channels after it move down one, their sounds, effects, mutes and solos with them; while playing, its notes let go at once. A song keeps at least 1 channel. Both are edits: SAVE keeps them, and the undo history starts again |
 | | KNOB1 (or SELECT) | picks a channel |
-| | PRESETS | changes that channel's sound within its category, heard at once (round at the category's ends). Each turn shows the category, the place, the sound's own number (of all 192, to find it again) and the sound large at the bottom, `PADS 3/18  #118` over `SOFT PAD`, for 2.5 s; the footer then says `PADS 3/18  #118  SOFT PAD` (in EDIT and STEPS too) |
-| | ALGORITHM (KEYS off, not recording) | the sound browser's category: KEYS, PADS, BASS, LEADS, BELLS, STRINGS, VOICES, FX, round; it lands on the sound you last used there (else its first). A DRUMS / PERC channel stays in DRUMS: its 35 kits. The sound id is what is saved, so pieces and saved choices are unchanged (US-72) |
+| | PRESETS | changes that channel's sound within its category, heard at once (round at the category's ends). Each turn shows the category, the place, the sound's own number (of all 204, to find it again) and the sound large at the bottom, `PADS 3/18  #118` over `SOFT PAD`, for 2.5 s; the footer then says `PADS 3/18  #118  SOFT PAD` (in EDIT and STEPS too) |
+| | ALGORITHM (KEYS off, not recording) | the sound browser's category: KEYS, PADS, BASS, LEADS, BELLS, STRINGS, VOICES, DRONES, FX, round; it lands on the sound you last used there (else its first). A DRUMS / PERC channel stays in DRUMS: its 35 kits. The sound id is what is saved, so pieces and saved choices are unchanged (US-72) |
 | | KNOB2 | tempo, 30 to 300 BPM |
 | | SELECT past the last part | **`+ NEW PART`**: the row under the parts; play a key and a new part is added (the first role the song lacks, its sound ready; PRESETS another), KEYS on, that key already playing in it; REC records into it |
 | | white keys F3 to F4 (1 to 8) | mute channel 1 to 8 (the footer says `DRUMS MUTED · ARP PLAYS KEYS`: to play notes, turn KEYS on with ARP) |
@@ -280,7 +280,7 @@ very busy one is made a few bars shorter, and says so), only major or minor, and
 Tested in host mode and against Studio on a computer only; it has not yet run on a real FM-1.
 
 The player shows each channel's role (LEAD, BASS, DRUMS…), its sound and M / S, with the position as
-bar:beat. There are 192 sounds: 40 from six Felucca engines plus COMPOSER's own drum kits, then SLOOP's (copied
+bar:beat. There are 204 sounds: 40 from six Felucca engines plus COMPOSER's own drum kits, then SLOOP's (copied
 unchanged): 32 synthesized kits (ids 40–71), FM6's DX7 patches (72–79), PHYS physical models (plucked strings, bells,
 bars, drum heads, sitar: 80–105), DIGITAL 4-operator FM keys and mallets (106–127) and VOICE sung vowels (128–134),
 then three recorded instruments played by SLOOP's SAMPLE engine (`engines/eng_sample.c`, IMA ADPCM): **PIANO** (a
@@ -310,6 +310,12 @@ no hikari…", WORD CHOIR (a choir) "luna de amor, cielo y mar…", OOH AH (a so
 la…". The words: `assets/sing/lyrics.txt`; English read through a few CMU Pronouncing Dictionary words
 (`assets/sing/en_words.txt`, BSD-2-Clause), Spanish and Japanese by JIANT's rules. POP and RNB may give a song a singing
 lead, AMBIENT UTA JA, CINEMA a WORD CHOIR pad.
+Then the **drones** (US-93, ids 192–203, a category of their own, DRONES): twelve heavy, raw analog drones, COMPOSER's
+own, as ANALOG presets: long swells (0.2–2.4 s), full sustain and long tails, detuned saws and squares beating against
+each other, the octave-down sub, hard sync a fifth or an octave up, noise, resonance and drive. RAW DRONE, SUB DRONE,
+DIRT DRONE, DARK DRONE, PWM DRONE, SYNC FIFTH, SYNC OCT, RUMBLE, BUZZ DRONE, WIND DRONE, RESO DRONE, TRI DRONE: hold a
+low key (KEYS on: ARP), or pick one for a part with PRESETS (ALGORITHM to DRONES). A song never gets one by itself, and
+EVOLVE never swaps one in: they are yours to choose.
 PHYS, GRAIN and the singers can play on all 8 channels at once (GRAIN's state is a block of the engine pool, as PHYS's; 8 channels
 on GRAIN cost less than 8 on PHYS), FM6 on 3, the sampled sounds on all 8. A piece starts each channel on its
 instrument's sound: text2midi's instrument (named in the track), else the part's General MIDI program (the pianos,

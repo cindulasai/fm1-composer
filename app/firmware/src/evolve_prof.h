@@ -2,7 +2,7 @@
 /* evolve_prof.h (US-87): every sound's profile for EVOLVE's re-orchestration, by sound id. Written by
  * tools/gen_evolve_prof.py (do not edit): roles (EV_R_* bits), family (EV_F_*), brightness 0..7, attack 0 soft
  * 1 medium 2 hard, register 0 low 1 mid 2 high, loudness (dB, one note, tests/evolve_loud.c). 4 B a sound. */
-#define EV_NPROF 192u
+#define EV_NPROF 204u
 static const ev_prof_t EV_PROF[EV_NPROF] = {
     EVP(192, EV_F_DRUMS, 4, 2, 1,  -30, "KIT", "STD KIT"),   /* 0 */
     EVP(192, EV_F_DRUMS, 4, 2, 1,  -30, "KIT", "TIGHT KIT"),   /* 1 */
@@ -196,4 +196,16 @@ static const ev_prof_t EV_PROF[EV_NPROF] = {
     EVP( 36, EV_F_VOICE, 3, 1, 1,  -24, "VOICE", "UTA JA"),   /* 189 */
     EVP( 42, EV_F_VOICE, 2, 0, 1,  -30, "VOICE", "WORD CHOIR"),   /* 190 */
     EVP( 42, EV_F_VOICE, 2, 0, 1,  -36, "VOICE", "OOH AH"),   /* 191 */
+    EVP(  0, EV_F_PAD, 2, 0, 0,  -26, "ANALOG", "RAW DRONE"),   /* 192 */
+    EVP(  0, EV_F_PAD, 0, 0, 0,  -24, "ANALOG", "SUB DRONE"),   /* 193 */
+    EVP(  0, EV_F_PAD, 2, 0, 0,  -25, "ANALOG", "DIRT DRONE"),   /* 194 */
+    EVP(  0, EV_F_PAD, 0, 0, 0,  -30, "ANALOG", "DARK DRONE"),   /* 195 */
+    EVP(  0, EV_F_PAD, 2, 0, 0,  -27, "ANALOG", "PWM DRONE"),   /* 196 */
+    EVP(  0, EV_F_PAD, 4, 0, 0,  -24, "ANALOG", "SYNC FIFTH"),   /* 197 */
+    EVP(  0, EV_F_PAD, 4, 0, 0,  -24, "ANALOG", "SYNC OCT"),   /* 198 */
+    EVP(  0, EV_F_PAD, 2, 0, 0,  -25, "ANALOG", "RUMBLE"),   /* 199 */
+    EVP(  0, EV_F_PAD, 2, 0, 0,  -24, "ANALOG", "BUZZ DRONE"),   /* 200 */
+    EVP(  0, EV_F_PAD, 0, 0, 0,  -33, "ANALOG", "WIND DRONE"),   /* 201 */
+    EVP(  0, EV_F_PAD, 4, 0, 0,  -25, "ANALOG", "RESO DRONE"),   /* 202 */
+    EVP(  0, EV_F_PAD, 2, 0, 0,  -25, "ANALOG", "TRI DRONE"),   /* 203 */
 };

@@ -19,7 +19,7 @@ launch live.
 
 | On the FM-1 | What you get |
 | --- | --- |
-| **KNOB1** + **ALGORITHM** + **PRESETS** | pick a part, a category (KEYS, PADS, BASS, LEADS, BELLS, STRINGS, VOICES, FX, DRUMS), then a sound in it (SLOOP's engines: FM, wavetable, analog, plucked, sampled, drums) |
+| **KNOB1** + **ALGORITHM** + **PRESETS** | pick a part, a category (KEYS, PADS, BASS, LEADS, BELLS, STRINGS, VOICES, DRONES, FX, DRUMS), then a sound in it (SLOOP's engines: FM, wavetable, analog, plucked, sampled, drums) |
 | white keys | mute parts; hold **SEL** for solo; the upper keys launch sections (verse, hook…) at the next bar |
 | **ARP** | play the keys yourself over the piece, locked to its key, with auto-chords (**ENV**) |
 | **EDIT** / **LFO** | a piano roll / a step sequencer for any part, with undo |
@@ -41,12 +41,12 @@ COMPOSER's mark for a moment; any button goes straight to your library.
 ## What's in this repo
 
 - **COMPOSER**: community firmware for the M-VAVE FM-1 that plays a library of up to 8-part pieces made on your
-  computer. Its synth engines, effects and drum kits come from the SLOOP firmware, reused with provenance. 192
+  computer. Its synth engines, effects and drum kits come from the SLOOP firmware, reused with provenance. 204
   sounds, the SWEET pack's 37 among them: presets from [Skiff](https://github.com/illuminus5/skiff) by illuminus5 and
   [JIANT](https://github.com/juanjiant-bit/JIANT) by Juan Ignacio Antonucci (both GPL-3.0) and COMPOSER's own; then
   SWEET pack 2: recorded vibes and flute and ten GRAIN pads (SLOOP's granular engine; presets from Skiff, SLOOP and
   COMPOSER's own); then five singing voices that sing words on the notes (JIANT's VOICE words: English, scat, Japanese,
-  a Spanish choir and a lullaby).
+  a Spanish choir and a lullaby); then twelve heavy analog drones (DRONES).
 - **COMPOSER Studio**: the page above. text2midi's window and the [fm1-emu](https://github.com/joakimeriksson/fm1-emu)
   emulator side by side, joined by a virtual MIDI cable. Run it locally with `app/fm1c studio`.
 - **fm1c**: the command-line tool that converts MIDI (or has text2midi compose it), fits it to the FM-1 and pushes it

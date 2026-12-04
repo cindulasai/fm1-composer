@@ -8,7 +8,8 @@ SLOOP's synthesized kits 40-71, SLOOP's FM6 patches 72-79, PHYS / DIGITAL / VOIC
 HORNS 135-137 (US-35: SLOOP's SAMPLE engine; GM's pianos 0-7, strings 40-51 and brass 56-63 play them), the SWEET
 pack 138-174 (US-73: more presets of the same engines; no GM program or instrument maps to them), SWEET pack 2
 175-186 (US-75: the sampled VIBES and FLUTE, then the GRAIN engine's pads; no GM program or instrument maps to them), the
-singing voices 187-191 (US-80: JIANT's VOICE words; no GM program or instrument maps to them)."""
+singing voices 187-191 (US-80: JIANT's VOICE words; no GM program or instrument maps to them), the drones 192-203
+(US-93: heavy ANALOG drones; no GM program or instrument maps to them)."""
 from __future__ import annotations
 
 # the catalog's names, by id (firmware/src/synth.c order; test 22.1 compares them with the firmware's own list)
@@ -36,11 +37,13 @@ NAMES = ("STD KIT", "TIGHT KIT", "BOOM KIT", "SAW LEAD", "SOFT PAD", "SQR BASS",
          "TALK WAH", "WARM CHOIR",
          "VIBES", "FLUTE", "CLOUD PAD", "FROZEN", "SHIMMER", "PIANO HAZE", "VIBE HAZE", "FLUTE DUST", "STR CLOUD",
          "HORN CLOUD", "BELL BLOOM", "LOW FLUTES",
-         "SINGER EN", "SCAT EN", "UTA JA", "WORD CHOIR", "OOH AH")
+         "SINGER EN", "SCAT EN", "UTA JA", "WORD CHOIR", "OOH AH",
+          "RAW DRONE", "SUB DRONE", "DIRT DRONE", "DARK DRONE", "PWM DRONE", "SYNC FIFTH", "SYNC OCT", "RUMBLE", "BUZZ DRONE", "WIND DRONE", "RESO DRONE", "TRI DRONE")
 PIANO, STRINGS, HORNS = 135, 136, 137           # the sampled sounds (US-35)
 SWEET_FIRST = 138                               # (US-73) the SWEET pack: 138 .. 174
 SWEET2_FIRST = 175                              # (US-75) SWEET pack 2: 175 .. 186
-SING_FIRST = 187                                # (US-80) the singing voices: 187 .. len(NAMES) - 1 (SOUND_MAX 192: full)
+SING_FIRST = 187                                # (US-80) the singing voices: 187 .. 191
+DRONE_FIRST = 192                               # (US-93) the drones: 192 .. len(NAMES) - 1 (SOUND_MAX 204: full)
 FM6_FIRST = 72
 FM6_POOL = 3                                     # sloop_glue.c ENG_POOL_N: FM6 channels at once; more play FM6_ALT
 FM6_ALT = (8, 19, 21, 12, 4, 24, 16, 11)         # FM6 72-79 -> the nearest sound of an engine without a pool

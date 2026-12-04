@@ -12,7 +12,7 @@
 #include <stdint.h>
 #include "piece.h"
 
-enum { FK_KEYS, FK_PADS, FK_BASS, FK_LEADS, FK_BELLS, FK_STRINGS, FK_VOICES, FK_FX, FK_DRUMS };   /* = synth.c CAT_* */
+enum { FK_KEYS, FK_PADS, FK_BASS, FK_LEADS, FK_BELLS, FK_STRINGS, FK_VOICES, FK_DRONES, FK_FX, FK_DRUMS };   /* = synth.c CAT_* */
 enum { FS_LEAD, FS_COUNTER, FS_CHORDS, FS_PAD, FS_BASS, FS_ARP, FS_KIT, FS_N };                   /* palette slots */
 #define FEEL_PER 4u
 #define FEEL_NONE 255u
