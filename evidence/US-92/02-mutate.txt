@@ -1,0 +1,3 @@
+COMMAND: sh prove mutants US-92
+MUTANTS: skipped — US-92: a generated page and a picture: test_cheat compares the page to the generator byte for byte
+EXIT_CODE: 0
