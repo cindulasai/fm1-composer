@@ -157,6 +157,8 @@ static int32_t ed_octs;
 static uint8_t role[PIECE_MAX_CH], snd[PIECE_MAX_CH];
 static uint8_t fxv[PIECE_MAX_CH][FX_N];          /* FX: each channel's effects; (US-89) the page shown: MIX EFFECTS FILTER */
 static uint32_t fxpage;
+#define FX_PAGES 4u                             /* (US-91) MIX, EFFECTS, FILTER, SONG */
+#define FX_SONG 3u
 static uint8_t mx_lv[2];                        /* (US-89) a streamed piece: its VOLUME, PAN as turned (heard, not kept) */
 static uint32_t sloop, spage;                   /* PLAYER: section loop on; the sections the keys launch (14 a page) */
 static int32_t mac_e;                           /* (US-45) ENERGY -50..+50, SWING 0..100: performance only, never saved */
@@ -970,6 +972,12 @@ static const char *pf_big(uint32_t playing)
     return t;
 }
 
+static void mac_turn(int32_t de, int32_t ds)     /* (US-45) ENERGY, SWING: heard at once, never saved */
+{
+    if (de) { mac_e = clampi(mac_e + de, -50, 50); ui_fmt(mac_txt, sizeof mac_txt, "ENERGY %s%u", mac_e > 0 ? "+" : mac_e < 0 ? "-" : "", (unsigned)(mac_e < 0 ? -mac_e : mac_e)); }
+    if (ds) { mac_s = (uint32_t)clampi((int32_t)mac_s + ds, 0, 100); ui_fmt(mac_txt, sizeof mac_txt, "SWING %u", (unsigned)mac_s); }
+    if (de || ds) { player_macros(mac_e, mac_s); set_status(mac_txt); }
+}
 #define ADD_SAY "PLAY A KEY: A NEW PART"
 static void player_input(uint32_t pressed, uint32_t keys)
 {
@@ -1091,9 +1099,7 @@ static void player_input(uint32_t pressed, uint32_t keys)
             }
         }
         if (md || mc || mg) mo_turn(md, mc, mg);
-        if (de) { mac_e = clampi(mac_e + de, -50, 50); ui_fmt(mac_txt, sizeof mac_txt, "ENERGY %s%u", mac_e > 0 ? "+" : mac_e < 0 ? "-" : "", (unsigned)(mac_e < 0 ? -mac_e : mac_e)); }
-        if (ds) { mac_s = (uint32_t)clampi((int32_t)mac_s + ds, 0, 100); ui_fmt(mac_txt, sizeof mac_txt, "SWING %u", (unsigned)mac_s); }
-        if (de || ds) { player_macros(mac_e, mac_s); set_status(mac_txt); }
+        mac_turn(de, ds);
     } else {                                    /* the selected channel's voice */
         int32_t dm = fm1_enc_take(ENC_KNOB3), dg = fm1_enc_take(ENC_KNOB4);
         sel_let_go();
@@ -1186,9 +1192,18 @@ static void fx_input(uint32_t pressed)
     static const uint8_t KNOB[4] = {ENC_KNOB1, ENC_KNOB2, ENC_KNOB3, ENC_KNOB4};
     int32_t d;
     uint32_t k;
+    int32_t dp;
     play_save(pressed);
-    fm1_enc_take(ENC_PRESETS);
-    if (pressed & 1u << BTN_FX) { fxpage = (fxpage + 1u) % 3u; dirty = D_ALL; set_status(""); }
+    dp = fm1_enc_take(ENC_PRESETS);
+    if (pressed & 1u << BTN_FX) { fxpage = (fxpage + 1u) % FX_PAGES; dirty = D_ALL; set_status(""); }
+    if (fxpage == FX_SONG) {                    /* (US-91) the whole song, in sight: MORPH and the feel (were SEL held) */
+        int32_t k1 = fm1_enc_take(ENC_KNOB1), k2 = fm1_enc_take(ENC_KNOB2);
+        (void)fm1_enc_take(ENC_SELECT);
+        if (k1 || k2 || dp) { mo_turn(k1, k2, dp); dirty |= D_STRIPS | D_HEAD; }
+        k1 = fm1_enc_take(ENC_KNOB3); k2 = fm1_enc_take(ENC_KNOB4);
+        if (k1 || k2) { mac_turn(k1, k2); dirty |= D_STRIPS; }
+        return;
+    }
     if ((d = fm1_enc_take(ENC_SELECT))) {       /* (US-89: the channel, on SELECT; KNOB2 before) */
         sel = (uint32_t)(((int32_t)sel + d) % (int32_t)pl_v.nch + (int32_t)pl_v.nch) % pl_v.nch;
         mx_lv[0] = ch_rec(sel)[PIECE_CH_VOL]; mx_lv[1] = ch_rec(sel)[PIECE_CH_PAN];
@@ -2483,7 +2498,7 @@ static const hp_row_t HP_PLAYER[] = {
     {"GLO", "NEW TAKE OF PART", HP_GEN}, {"HOLD SEQ", "EVOLVE ON / OFF", 0}, {"SEQ", "LOOP THE SECTION", 0},
     {"SELECT", "PICK A PART", 0}, {"PRESETS", "ITS SOUND", 0}, {"ALGORITHM", "SOUND TYPE", 0},
     {"WHITE KEYS", "MUTE A PART", 0}, {"SEL + WHITE", "SOLO A PART", 0}, {"BLACK KEYS", "FILL BREAK BUILD", 0},
-    {"KNOB2", "TEMPO", 0}, {"KNOB3", "VOICE", 0}, {"KNOB4", "GLIDE, EVOLVE MOOD", 0}, {"HOLD SEL", "MORE KNOBS", 0},
+    {"KNOB2", "TEMPO", 0}, {"KNOB3", "VOICE", 0}, {"KNOB4", "GLIDE, EVOLVE MOOD", 0}, {"FX 4 TIMES", "MORPH THE SONG", 0},
     {"REC", "RECORD", 0}, {"GLO", "REC: ADD / REPLACE", HP_STD}, {"EDIT", "EDIT NOTES", 0},
     {"LFO", "STEPS", 0}, {"FX", "MIX", 0}, {"OCT - / +", "SECTION PAGE", 0}, {"SEL + OCT-", "DROP A PART", 0},
     {"KNOB1", "PICK A PART", 0}, {"HOME", "LIBRARY", 0}};
@@ -2497,7 +2512,8 @@ static const hp_row_t HP_EDIT[] = {
     {"KNOB3", "VELOCITY", 0}, {"OCT - / +", "OCTAVE", 0}, {"FX", "UNDO", 0}, {"HOLD EDIT", "SHIFT, TRANSPOSE", 0},
     {"PRESETS", "SOUND", 0}, {"PLAY", "PLAY / STOP", 0}, {"SAVE", "KEEP THIS SONG", 0}, {"HOME", "BACK", 0}};
 static const hp_row_t HP_MIX[] = {
-    {"KNOB1-4", "SET THIS PAGE", 0}, {"FX", "NEXT PAGE", 0}, {"SELECT", "NEXT CHANNEL", 0}, {"HOME", "BACK", 0}};
+    {"KNOB1-4", "SET THIS PAGE", 0}, {"FX", "NEXT PAGE", 0}, {"SELECT", "NEXT CHANNEL", 0}, {"PRESETS", "GROOVE (SONG)", 0},
+    {"HOME", "BACK", 0}};
 static const hp_row_t HP_STEPS[] = {
     {"KEYS", "ADD / DROP A NOTE", 0}, {"SELECT", "PICK A STEP", 0}, {"KNOB1", "PICK A PART", 0}, {"KNOB2", "NOTE LENGTH", 0},
     {"KNOB3", "VELOCITY", 0}, {"KNOB4", "LOOP LENGTH", 0}, {"ALGORITHM", "SWING", 0}, {"ENV", "SLIDE", 0},
@@ -2724,8 +2740,19 @@ static void app_main(void)
                                 n ? (cn[0].dur + ST_TICKS - 1u) / ST_TICKS : st_len, n ? cn[0].vel : st_vel, edited};
                 ui_steps(dirty, &u);
             } else if (scr == 3) {
+                static char sv[5][8];           /* (US-91) the SONG page: DENSITY CHORDS ENERGY SWING, GROOVE */
+                uint32_t nc = gen_made ? gen_morph_nchords(&gen_o) : 1u;
                 ui_fx_t f = {status, sel, role[sel], snd[sel], fxpage, fxv[sel], long_id != LONG_NONE ? mx_lv[0] : ch_rec(sel)[PIECE_CH_VOL],
-                             long_id != LONG_NONE ? mx_lv[1] : ch_rec(sel)[PIECE_CH_PAN], pl_v.nch, role};
+                             long_id != LONG_NONE ? mx_lv[1] : ch_rec(sel)[PIECE_CH_PAN], pl_v.nch, role,
+                             {sv[0], sv[1], sv[2], sv[3], sv[4]},
+                             {gen_made ? (int32_t)mo_d * 250 : 0, gen_made && nc > 1u ? (int32_t)(mo_c * 1000u / (nc - 1u)) : 0, mac_e * 20, (int32_t)mac_s * 10},
+                             gen_made};
+                if (gen_made) {
+                    ui_fmt(sv[0], 8, "%u/5", mo_d + 1u); ui_fmt(sv[1], 8, "%u/%u", mo_c + 1u, nc);
+                    ui_fmt(sv[4], 8, "%u/%u", mo_g + 1u, GEN_MORPH_GROOVES);
+                } else { ui_fmt(sv[0], 8, "-"); ui_fmt(sv[1], 8, "-"); ui_fmt(sv[4], 8, "-"); }
+                ui_fmt(sv[2], 8, "%s%u", mac_e > 0 ? "+" : mac_e < 0 ? "-" : "", (uint32_t)(mac_e < 0 ? -mac_e : mac_e));
+                ui_fmt(sv[3], 8, "%u", mac_s);
                 ui_fx(dirty, &f);
             } else {
                 char k1[8] = "", k2[8] = "", k3[8], k4[8];

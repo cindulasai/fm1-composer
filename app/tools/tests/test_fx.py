@@ -69,7 +69,7 @@ def test_18_6_fx_screen_rows_knobs_home_save_reboot(tmp_path):
 def test_18_7_each_role_starts_with_its_effects(tmp_path):
     keys = [(50, f"btn {BTN['PLAY']}"), (290, f"btn {BTN['FX']}")]               # (US-89) each channel: all three pages
     for k in range(5):
-        keys += [(300 + 100 * k + d, f"btn {BTN['FX']}") for d in (10, 20, 30)] + [(360 + 100 * k, f"enc {ENC['SELECT']} 1")]
+        keys += [(300 + 100 * k + d, f"btn {BTN['FX']}") for d in (10, 20, 30, 40)] + [(360 + 100 * k, f"enc {ENC['SELECT']} 1")]
     (log, _), t = library_with(tmp_path, ["roles"], keys, 1200)
     want = {"FX 1 LEAD": None, "FX 2 BASS": 0, "FX 3 DRUMS": 0, "FX 4 PAD": None, "FX 5 CHORDS": None}
     for k, name in enumerate(want):

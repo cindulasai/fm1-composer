@@ -519,7 +519,7 @@ BTN_FX = "FX"
 def fx_all_up(t):
     """(US-89: the pages) encoder turns and FX presses (emulator FM1_BENCH_KEYS, host lines) setting, on all 8 channels
     from the FX screen, BASS and TREBLE to +12 (MIX: KNOB3, KNOB4; both shelves running), then SPACE, ECHO, WIDTH, DRIVE
-    to 127 (EFFECTS: KNOB1..4), FX twice back to MIX, SELECT the next; the last channel left on EFFECTS. Each turn
+    to 127 (EFFECTS: KNOB1..4), FX three times back to MIX (US-91: SONG the 4th page), SELECT the next; the last channel left on EFFECTS. Each turn
     played out before the next (fm1-emu moves a contact every 2 ms: a detent takes 8 ms, so 128 detents ~1 s)"""
     emu_k, host_k, at = [], [], t
 
@@ -544,6 +544,7 @@ def fx_all_up(t):
         if ch < 7:
             fx()
             fx()
+            fx()                                  # (US-91: FILTER, SONG, then MIX)
             turn(ENC_SELECT, 1)
     return emu_k, host_k, at
 

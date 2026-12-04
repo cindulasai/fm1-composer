@@ -731,17 +731,23 @@ typedef struct {
     const uint8_t *v;                           /* the channel's effects (fx.c FX_*) */
     uint32_t vol, pan, nch;
     const uint8_t *roles;
+    const char *song[5];                        /* (US-91) the SONG page: DENSITY CHORDS ENERGY SWING as shown, GROOVE */
+    int32_t sbar[4];                            /* their bars, 0..1000 (ENERGY -1000..1000, from the middle) */
+    uint32_t made;                              /* a song composed here (else the morphs show "-") */
 } ui_fx_t;
 #define UI_FX_HINT "FX NEXT PAGE \xC2\xB7 SELECT CHANNEL"
-static const char *const FX_PAGE_NAME[3] = {"MIX", "EFFECTS", "FILTER"};
-static const char *const FX_KNOB_NAME[3][4] = {{"VOLUME", "PAN", "BASS", "TREBLE"}, {"SPACE", "ECHO", "WIDTH", "DRIVE"},
-                                              {"CUTOFF", "RESONANCE", "", ""}};
+#define UI_SONG_HINT "FX NEXT PAGE \xC2\xB7 PRESETS GROOVE"
+static const char *const FX_PAGE_NAME[4] = {"MIX", "EFFECTS", "FILTER", "SONG"};
+static const char *const FX_KNOB_NAME[4][4] = {{"VOLUME", "PAN", "BASS", "TREBLE"}, {"SPACE", "ECHO", "WIDTH", "DRIVE"},
+                                              {"CUTOFF", "RESONANCE", "", ""}, {"DENSITY", "CHORDS", "ENERGY", "SWING"}};
 /* knob k of page pg: its value as shown, where its bar ends (0..1000), from the middle or not */
 static void fx_cell(const ui_fx_t *f, uint32_t pg, uint32_t k, char *b, uint32_t max, int32_t *bar, int *mid)
 {
     static const uint8_t F[3][4] = {{0, 0, FX_BASS, FX_TREB}, {FX_REV, FX_DLY, FX_CHO, FX_DRIVE}, {FX_CUT, FX_RESO, 0, 0}};
-    uint32_t fx = F[pg][k];
+    uint32_t fx;
     *mid = 0;
+    if (pg == 3u) { ui_fmt(b, max, "%s", f->song[k]); *bar = f->sbar[k]; *mid = k == 2u; return; }   /* (US-91) */
+    fx = F[pg][k];
     if (!pg && k == 0u) { ui_fmt(b, max, "%u", f->vol); *bar = (int32_t)f->vol * 1000 / 127; return; }
     if (!pg && k == 1u) {
         int32_t p = (int32_t)f->pan - 64, st = p > 0 ? (p * 50 + 31) / 63 : -((-p * 50 + 32) / 64);
@@ -764,11 +770,18 @@ static void fx_cell(const ui_fx_t *f, uint32_t pg, uint32_t k, char *b, uint32_t
 static void ui_fx(uint32_t dirty, const ui_fx_t *f)
 {
     char b[40];
-    uint32_t k, pg = f->page < 3u ? f->page : 0u, r = f->role < ROLE_COUNT ? f->role : ROLE_OTHER, nk = pg == 2u ? 2u : 4u;
+    uint32_t k, pg = f->page < 4u ? f->page : 0u, r = f->role < ROLE_COUNT ? f->role : ROLE_OTHER, nk = pg == 2u ? 2u : 4u;
     if (dirty & D_ALL) u_clear();
-    if (dirty & (D_ALL | D_HEAD)) {
+    if (pg == 3u && (dirty & (D_ALL | D_HEAD | D_STRIPS))) {   /* (US-91) the SONG page: the whole song, no channel */
+        u_head("FX", C_ACC, C_INK, "SONG", "4/4", 0);
+        u_begin(0, 30, 240, 50, C_BG);          /* GROOVE: PRESETS, large, where the channels are on the other pages */
+        u_text(8, 2, 224, &UI_S, "GROOVE \xC2\xB7 PRESETS", C_TXT, 1);
+        u_text(8, 20, 224, &UI_L, f->song[4], f->made ? C_ACC : C_SUB, 1);
+        u_end();
+        r = ROLE_LEAD;
+    } else if (dirty & (D_ALL | D_HEAD)) {
         ui_fmt(b, sizeof b, "%s \xC2\xB7 %u %s", FX_PAGE_NAME[pg], f->ch + 1u, ROLE_NAME[r]);
-        ui_fmt(b + 32, 8, "%u/3", pg + 1u);
+        ui_fmt(b + 32, 8, "%u/4", pg + 1u);
         u_head("FX", C_ACC, C_INK, b, b + 32, 0);
         u_begin(0, 30, 240, 50, C_BG);          /* the channels: SELECT moves the amber one */
         for (k = 0; k < f->nch && k < PIECE_MAX_CH; k++) {
@@ -809,7 +822,7 @@ static void ui_fx(uint32_t dirty, const ui_fx_t *f)
             u_end();
         }
     }
-    if (dirty & (D_ALL | D_FOOT)) u_foot(f->status && f->status[0] ? f->status : UI_FX_HINT, C_TXT);
+    if (dirty & (D_ALL | D_FOOT)) u_foot(f->status && f->status[0] ? f->status : pg == 3u ? UI_SONG_HINT : UI_FX_HINT, C_TXT);
 }
 
 static const char *const NOTE_NAME[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};

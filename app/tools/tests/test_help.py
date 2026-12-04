@@ -32,7 +32,7 @@ def test_85_1_every_control_a_screen_reads_is_on_its_help_page():
     screens = {"HP_LIBRARY": ["library_input", "library_buttons"], "HP_NEWSONG": ["newsong_input"],
                "HP_PLAYER": ["player_input"], "HP_EDIT": ["edit_input", "tools_input"], "HP_MIX": ["fx_input"],
                "HP_STEPS": ["steps_input"]}
-    ignored = {"HP_MIX": {"PRESETS"}, "HP_LIBRARY": {"KNOB1", "KNOB2", "KNOB3", "KNOB4", "PRESETS"}}   # (read only to
+    ignored = {"HP_LIBRARY": {"KNOB1", "KNOB2", "KNOB3", "KNOB4", "PRESETS"}}   # (read only to
     # cancel a delete or be thrown away: they do nothing there, so the page does not list them)
     for t, fns in screens.items():
         labels = " ".join(c for c, _, _ in table(t) + (table("HP_KEYS") if t == "HP_PLAYER" else []))
