@@ -90,7 +90,7 @@ S8. `./fm1c studio` opens COMPOSER Studio: left, text2midi's own window; I type 
 | F68 | EVOLVE shows its thinking: the header names the personality and chapter, each change appears on a large card (`BASS ECHOES` / `THE MELODY`) with its part lit and a sound change as OLD -> NEW on its row, then `NEXT IN 4 BARS` and the part; SAVE while evolving keeps the moment as a new piece `<song> EVO n` (the song untouched); the personalities' numbers in one table to tune by ear; a leaner engine, the same moves | v41 | planned |
 | F69 | Every control findable on the FM-1: HOME held 0.6 s shows each control's job on this screen now (music plays on); PRESETS shows the sound's number; the keys say how to play along | v43 | shipped |
 | F70 | FX's SONG page: DENSITY, CHORDS, ENERGY, SWING on the knobs, GROOVE on PRESETS (MORPH in sight; SEL held still works) | v44 | shipped |
-| F71 | DRONES: twelve heavy raw analog drones (ids 192-203, ANALOG presets, a category of their own); SOUND_MAX 204 | v45 | planned |
+| F71 | DRONES: twelve heavy raw analog drones (ids 192-203, ANALOG presets, a category of their own); SOUND_MAX 204 | v45 | shipped |
 
 ## Design
 piece (`app/firmware/src/piece.h`, `app/tools/fm1c/piece.py`) — interface: `piece_check(buf,len)->err`, `piece_view(buf)->{name,tempo_x10,len_ticks,nch,ch[i]{role,sound,vol,pan,nev}}`, `piece_events(view,ch)->iter{tick,dur,pitch,vel}`; py `encode(Piece)->bytes`, `decode(bytes)->Piece` — hides: binary layout (LE, 96 PPQ, delta ticks), CRC32, version checks.
