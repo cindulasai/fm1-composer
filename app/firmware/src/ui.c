@@ -174,6 +174,30 @@ static void u_foot(const char *s, uint16_t c)
 
 static void u_clear(void) { lcd_fill(0, 0, 240, 240, C_BG); }
 
+/* (US-85) the help page, while HOME is held on any screen: a row a control, its name (amber, small capitals) and what it
+ * does on this screen now (white, 15 px), HELP_ROWS a page; SELECT turns the page; letting go of HOME closes it */
+typedef struct { const char *ctl, *what; } ui_help_t;
+#define HELP_ROWS 9u
+#define HELP_RH 21u
+static void ui_help(const char *title, const ui_help_t *r, uint32_t n, uint32_t page)
+{
+    char b[12];
+    uint32_t i, pages = (n + HELP_ROWS - 1u) / HELP_ROWS;
+    u_clear();
+    if (pages > 1u) ui_fmt(b, sizeof b, "%u/%u", page + 1u, pages);
+    else b[0] = 0;
+    u_head("HELP", C_ACC, C_INK, title, b, 0);
+    for (i = 0; i < HELP_ROWS && page * HELP_ROWS + i < n; i++) {
+        const ui_help_t *h = &r[page * HELP_ROWS + i];
+        u_begin(0, UI_HEAD_H + 4u + i * HELP_RH, 240, HELP_RH, C_BG);
+        if (i & 1u) cv_rrect(4, 0, 232, (int32_t)HELP_RH - 1, 5, C_CARD);
+        u_text(10, 5, 82, &UI_XS, h->ctl, C_ACC, 0);
+        u_text(96, 2, 136, &UI_S, h->what, C_TXT, 0);
+        u_end();
+    }
+    u_foot(pages > 1u ? "SELECT MORE \xC2\xB7 LET GO OF HOME" : "LET GO OF HOME TO CLOSE", C_TXT);
+}
+
 /* the start screen: COMPOSER's mark (four parts in their roles' colours, as a little mixer), its name, what it is */
 static void ui_splash(const char *ver)
 {
@@ -512,6 +536,7 @@ typedef struct {
     const char *k1l, *k1v, *k2l, *k2v;          /* (US-78) what KNOB 1 / 2 set instead of PART / TEMPO (SEL held on a
                                                  * piece composed here: DENSITY, CHORDS), or 0 */
     const ui_evo_t *evo;                        /* (US-88) EVOLVE's thinking, or 0 */
+    uint32_t add;                               /* (US-85) the `+ NEW PART` row picked (SELECT past the last part) */
 } ui_player_t;
 
 /* (US-88) EVOLVE on screen. The header: the chip EVOLVE, the personality (amber) and the chapter, large. Where the
@@ -643,7 +668,7 @@ static void ui_player(uint32_t dirty, const ui_player_t *p)
     if (!ev && p->v->nsect && (dirty & (D_ALL | D_SECT))) ui_sections(p, PL_SECT_Y);
     if (dirty & (D_ALL | D_STRIPS)) {
         for (ch = 0; ch < PIECE_MAX_CH; ch++) {
-            int heard = p->solo ? (int)(p->solo >> ch & 1u) : !(p->mute >> ch & 1u), on = ch == p->sel;
+            int heard = p->solo ? (int)(p->solo >> ch & 1u) : !(p->mute >> ch & 1u), on = ch == p->sel && !p->add;
             int32_t ty = ((int32_t)pitch - 15) / 2;
             u_begin(0, y0 + ch * pitch, 240, pitch, C_BG);
             if (ch < p->nch) {
@@ -669,6 +694,9 @@ static void ui_player(uint32_t dirty, const ui_player_t *p)
                 u_text(96, ty, 112, &UI_S, sound_name(p->sound[ch]), heard ? C_SUB : C_DIM2, 0);
                 if (p->solo >> ch & 1u) u_pill(212, ((int32_t)pitch - 14) / 2, &UI_XS, "S", C_ACC, C_INK, C_ACC);
                 else if (p->mute >> ch & 1u) u_pill(212, ((int32_t)pitch - 14) / 2, &UI_XS, "M", C_DIM2, C_TXT, C_DIM2);
+            } else if (ch == p->nch) {          /* (US-85) one more part, always in sight: SELECT on to it, then a key */
+                if (p->add) cv_rrect(4, 0, 232, (int32_t)pitch, 5, C_LIFT);
+                u_text(16, ty, 200, &UI_S, "+ NEW PART", p->add ? C_ACC : C_DIM2, 0);
             }
             u_end();
         }

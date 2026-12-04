@@ -69,7 +69,7 @@ def test_34_3_switch_at_the_next_bar_footer_next_then_live_saved_once_stopped(tm
     assert live and play0 + BAR_MS - 5 <= live[0] <= play0 + BAR_MS + 15, f"LIVE: beta at alpha's bar 2 ({live}, {play0 + BAR_MS})"
     assert nxt[0] < live[0]
     assert (4, "beta") in at(log, live[0], live[0] + 50), "the header names it"
-    assert not strip(log, live[0], t + 2990, 3) and strip(log, live[0], t + 2990, 2), "3 strips now"
+    assert not [x for x in strip(log, live[0], t + 2990, 3) if "NEW PART" not in x] and strip(log, live[0], t + 2990, 2), "3 strips now (US-85: then `+ NEW PART`)"
     assert not [ms for ms in replies(log, 0x45) if t < ms < t + 3000], "never saved while playing"
     saved = [ms for ms in replies(log, 0x45) if ms >= t + 3000]
     assert len(saved) == 1 and saved[0] < t + 3100, "saved once stopped, told unasked"

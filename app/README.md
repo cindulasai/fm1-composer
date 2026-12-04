@@ -113,6 +113,8 @@ python3 -m http.server -d site 8000 # then open http://127.0.0.1:8000/
 
 ## Playing
 
+**Hold HOME** (0.6 s) on any screen for a help page: every control and what it does there, right now. SELECT turns its pages; the music plays on; let go and you are back where you were. A short press of HOME works as below.
+
 | Screen | Control | Does |
 | --- | --- | --- |
 | LIBRARY | SELECT | moves through the pieces, newest first, one at a time |
@@ -129,10 +131,11 @@ python3 -m http.server -d site 8000 # then open http://127.0.0.1:8000/
 | | hold SEL + OCT+ | adds a channel after the last (up to 8), selected: its role the first of DRUMS, BASS, CHORDS, LEAD, PAD, ARP, COUNTER, PERC the piece lacks, PRESETS picks its sound; fill it with STEPS, REC or EDIT. Full: `8 CHANNELS MAX`; no room in the piece: `PIECE FULL` |
 | | hold SEL + OCT- | removes the selected channel and its notes once you say yes (`REMOVE CH 3? PLAY = YES`; any other button keeps it). The channels after it move down one, their sounds, effects, mutes and solos with them; while playing, its notes let go at once. A song keeps at least 1 channel. Both are edits: SAVE keeps them, and the undo history starts again |
 | | KNOB1 (or SELECT) | picks a channel |
-| | PRESETS | changes that channel's sound within its category, heard at once (round at the category's ends). Each turn shows the category, the place and the sound large at the bottom, `PADS 3/6` over `SOFT PAD`, for 1.5 s; the footer then says `PADS 3/6  SOFT PAD` |
+| | PRESETS | changes that channel's sound within its category, heard at once (round at the category's ends). Each turn shows the category, the place, the sound's own number (of all 192, to find it again) and the sound large at the bottom, `PADS 3/18  #118` over `SOFT PAD`, for 2.5 s; the footer then says `PADS 3/18  #118  SOFT PAD` (in EDIT and STEPS too) |
 | | ALGORITHM (KEYS off, not recording) | the sound browser's category: KEYS, PADS, BASS, LEADS, BELLS, STRINGS, VOICES, FX, round; it lands on the sound you last used there (else its first). A DRUMS / PERC channel stays in DRUMS: its 35 kits. The sound id is what is saved, so pieces and saved choices are unchanged (US-72) |
 | | KNOB2 | tempo, 30 to 300 BPM |
-| | white keys F3 to F4 (1 to 8) | mute channel 1 to 8 |
+| | SELECT past the last part | **`+ NEW PART`**: the row under the parts; play a key and a new part is added (the first role the song lacks, its sound ready; PRESETS another), KEYS on, that key already playing in it; REC records into it |
+| | white keys F3 to F4 (1 to 8) | mute channel 1 to 8 (the footer says `DRUMS MUTED · ARP PLAYS KEYS`: to play notes, turn KEYS on with ARP) |
 | | hold SEL + white key | solo |
 | | keys F#4 to G5 (a piece with sections) | launch section 1 to 14: it starts at the next bar line (or where the playing section ends); stopped, it plays from that section; the playhead shows the section and the bar:beat in it (`VERSE1 3:2`), the strip under the channels lists them (playing amber, next white) |
 | | OCT+ / OCT- (more than 14 sections) | the keys launch sections 15 to 24 / 1 to 14 |
@@ -144,7 +147,7 @@ python3 -m http.server -d site 8000 # then open http://127.0.0.1:8000/
 | | hold A#3 | **BUILD**: a snare roll that speeds up bar by bar (quarters, eighths, sixteenths, thirty-seconds), the kick drops out, the sound opens up; `BUILD 2/4` shows large. Let go: the **DROP** on the next bar: everything back with a crash and a bar of extra punch (`DROP!`) |
 | | C#4 / D#4 | **KEY** down / up one semitone (−6 to +6), from the next bar; the drums never move. `KEY +2  D MAJ` shows large for a second (a song composed here names its key; any other piece: `KEY +2`) |
 | | (the black keys) | live only: nothing is written to the piece (SAVE keeps it as it was), STOP puts everything back (key 0). The footer reminds you on a playing piece: `BLACK KEYS: FILL BREAK BUILD  KEY - +`. With KEYS on they are KEYS' keys, as before |
-| | ARP | KEYS on / off: the 27 note keys play the selected channel's sound over the piece (instead of muting and launching), in the piece's key: text2midi's (from the brief, carried in the piece), else guessed from its notes. The white keys walk the scale, C4 = the root; the black keys are silent. The footer says it: `KEYS D DOR` |
+| | ARP | KEYS on / off (on a song composed here, KEYS picks its LEAD part if the drums were selected): the 27 note keys play the selected channel's sound over the piece (instead of muting and launching), in the piece's key: text2midi's (from the brief, carried in the piece), else guessed from its notes. The white keys walk the scale, C4 = the root; the black keys are silent. The footer says it: `KEYS D DOR` |
 | | OCT- / OCT+ (KEYS on) | the keys an octave down / up, 3 at most |
 | | ENV (KEYS on) | auto-chords: off, FOLLOW, TRIAD, 7TH, 9TH, SUS4, POWER (SLOOP's): a white key plays its degree's chord, up to 4 notes, voiced nearest the last one; the black keys, held before the white key, change it (SLOOP's CHORD+): F# minor / major third, G# + 7th, A# sus4, C# + 9th, D# inverted. **FOLLOW** (US-84) plays along on the chord the song is playing now (read from its CHORDS / PAD parts): the white keys walk that chord's notes up from C4, the black keys play the scale note between, and when the chord changes the keys change with it (a held note keeps sounding). It shows large where the position is: `FOLLOW · Am7`; a piece with no chord part: `FOLLOW: SCALE` (the keys play the scale) |
 | | ENV (KEYS off, a song composed here) | AGAIN: another song from the same NEW SONG choices, a new seed, opened playing (unsaved: asks first, ENV again makes it, any other button keeps this one; US-67) |

@@ -266,13 +266,16 @@ static uint32_t sound_turn(uint32_t ch, int32_t d)
  * piece opens or a channel is added / removed) */
 static uint8_t br_last[PIECE_MAX_CH][CAT_N];
 static char br_cat[24], br_txt[48];
-static void br_show(void)                       /* "PADS 3/6", and the footer "PADS 3/6  SOFT PAD" */
+#define BR_MS 2500u                             /* (US-85: 1.5 s was missed while turning) */
+static void br_show(void)                       /* "PADS 3/6  #118", and the footer "PADS 3/6  #118  SOFT PAD"; (US-85)
+                                                 * #n: the sound's own number of all, to find it again; the card in PLAYER,
+                                                 * the footer on every screen PRESETS turns a sound on */
 {
     uint32_t s = snd[sel], c = cat_of(s);
-    ui_fmt(br_cat, sizeof br_cat, "%s %u/%u", c < CAT_N ? CAT_NAME[c] : "?", cat_pos(s), cat_size(c));
+    ui_fmt(br_cat, sizeof br_cat, "%s %u/%u  #%u", c < CAT_N ? CAT_NAME[c] : "?", cat_pos(s), cat_size(c), s + 1u);
     ui_fmt(br_txt, sizeof br_txt, "%s  %s", br_cat, sound_name(s));
     set_status(br_txt);
-    br_big = (fm1_ms + 1500u) | 1u;
+    if (scr == 1u) br_big = (fm1_ms + BR_MS) | 1u;
 }
 static void br_forget(void) { __builtin_memset(br_last, 0, sizeof br_last); br_big = 0; }
 
@@ -339,11 +342,13 @@ static void voice_turn(int32_t dm, int32_t dg)
     voice_status(sel);
 }
 
+static uint32_t add_on;                         /* (US-85) PLAYER: the `+ NEW PART` row picked */
 static void sound_next(int32_t d)               /* PRESETS: the selected channel's next sound, heard at once */
 {
+    if (add_on) { add_on = 0; dirty |= D_STRIPS; }   /* (US-85: the sound is the part's, not the new row's) */
     snd[sel] = (uint8_t)sound_turn(sel, d);
     post(SC_SOUND, sel, snd[sel], 0);           /* (0: the role kept) */
-    if (scr == 1u) br_show();
+    br_show();                                  /* (US-85: EDIT, STEPS too: the footer) */
 }
 
 static void cat_next(int32_t d)                 /* (US-72) ALGORITHM in PLAYER: the selected channel's next category */
@@ -519,7 +524,7 @@ static void lv_take(void)
     lv_unsaved = 1;                             /* saved when playback stops (save_all); replaced before: not saved */
     edit_forget();
     rm_ask = 0;                                 /* (a removal asked of the old piece: forgotten) */
-    gen_made = ag_ask = 0;                      /* (US-67: not composed here) */
+    gen_made = ag_ask = add_on = 0;                      /* (US-67: not composed here) */
     lk_keys_off();
     lk_open(&pl_v);
     if (sel >= pl_v.nch) sel = 0;
@@ -606,7 +611,7 @@ static void piece_opened(uint32_t id)
     edited = discard = 0;
     ed_tick = 0;
     rm_ask = 0;
-    gen_made = ag_ask = 0;                      /* (US-67: set again by ns_generate when it composed this one) */
+    gen_made = ag_ask = add_on = 0;                      /* (US-67: set again by ns_generate when it composed this one) */
     if (gen_form) { gen_form = 0; pl_loop = 1; pl_ring = 0; }   /* (US-76: a SONG's play-once went with it) */
     rg_cancel();                                /* (US-71: a new take of the piece before: gone with it) */
     mo_reset();                                 /* (US-77: a morph waiting: gone with it) */
@@ -848,7 +853,9 @@ static void chan_add(void)
     chan_synth(n);
     sel = n;
     edited = 1;
-    ui_fmt(b, sizeof b, "CH %u ADDED: PRESETS PICKS ITS SOUND", n + 1u);
+    lk.on = 1;                                  /* (US-85) a part added is a part to play: the keys play it at once, in
+                                                 * its role's sound (PRESETS another), REC records them into it */
+    ui_fmt(b, sizeof b, "PART %u %s ADDED \xC2\xB7 KEYS PLAY IT", n + 1u, ROLE_NAME[r < ROLE_COUNT ? r : ROLE_OTHER]);
     set_status(b);
     dirty |= D_ALL;
 }
@@ -963,10 +970,19 @@ static const char *pf_big(uint32_t playing)
     return t;
 }
 
+#define ADD_SAY "PLAY A KEY: A NEW PART"
 static void player_input(uint32_t pressed, uint32_t keys)
 {
     int32_t d;
     uint32_t k;
+    if (add_on && (keys || (pressed & 1u << BTN_ARP))) {   /* (US-85) `+ NEW PART` picked: a key (or ARP) adds it, the
+                                                 * keys on, and that key already plays in it */
+        add_on = 0;
+        pressed &= ~(1u << BTN_ARP);
+        if (play_only()) return;
+        rg_settle();
+        chan_add();
+    } else if (add_on && pressed) { add_on = 0; dirty |= D_STRIPS; }
     if (rm_ask && (pressed & 1u << BTN_PLAY)) { k = rm_ask - 1u; rm_ask = 0; rg_settle(); chan_remove(k); return; }   /* yes (any
                                                  * other button: the main loop keeps it) */
     if (gen_made && !lk.on && (pressed & 1u << BTN_ENV)) { again(); return; }   /* (US-67) AGAIN (KEYS: ENV is the chord) */
@@ -1040,6 +1056,13 @@ static void player_input(uint32_t pressed, uint32_t keys)
     if (pressed & 1u << BTN_ARP) {              /* KEYS */
         lk.on ^= 1u;
         if (!lk.on) lk_keys_off();
+        else if (gen_made && ch_kit(sel)) {     /* (US-85) a song composed here opens on its drums: the keys play
+                                                 * along on its LEAD (else its first pitched part), not a kit */
+            uint32_t c, to = PIECE_MAX_CH;
+            for (c = 0; c < pl_v.nch; c++) if (role[c] == ROLE_LEAD) { to = c; break; }
+            for (c = 0; to == PIECE_MAX_CH && c < pl_v.nch; c++) if (!ch_kit(c)) to = c;
+            if (to < pl_v.nch) { sel = to; dirty |= D_STRIPS; }
+        }
         dirty |= D_POS;                         /* (US-67: ENV AGAIN shown only with KEYS off) */
         keys_status();
     }
@@ -1078,7 +1101,12 @@ static void player_input(uint32_t pressed, uint32_t keys)
         if (dm || dg) { rg_settle(); voice_turn(dm, dg); }
     }
     if ((d = fm1_enc_take(ENC_KNOB1) + fm1_enc_take(ENC_SELECT))) {
-        sel = (uint32_t)(((int32_t)sel + d) % (int32_t)pl_v.nch + (int32_t)pl_v.nch) % pl_v.nch;
+        int32_t m = (int32_t)pl_v.nch + (pl_v.nch < PIECE_MAX_CH && !play_only() && !rc.mode ? 1 : 0);   /* (US-85) the
+                                                 * `+ NEW PART` row: one more stop in the round, after the last part */
+        int32_t at = (((add_on ? (int32_t)pl_v.nch : (int32_t)sel) + d) % m + m) % m;
+        add_on = at == (int32_t)pl_v.nch;
+        if (add_on) set_status(ADD_SAY);
+        else sel = (uint32_t)at;
         if (br_big) br_show();                  /* (US-72: the browser up: now the channel picked) */
         dirty |= D_STRIPS;
     }
@@ -1118,7 +1146,12 @@ static void player_input(uint32_t pressed, uint32_t keys)
     for (k = 0; k < 8u; k++) {
         if (!(keys >> WHITE_KEY[k] & 1u) || k >= pl_v.nch) continue;
         if (fm1_in.buttons & 1u << BTN_SEL) { solo ^= 1u << k; player_solo(k, (int)(solo >> k & 1u)); }
-        else { mute ^= 1u << k; player_mute(k, (int)(mute >> k & 1u)); }
+        else {
+            static char mb[40];
+            mute ^= 1u << k; player_mute(k, (int)(mute >> k & 1u));
+            ui_fmt(mb, sizeof mb, mute >> k & 1u ? "%s MUTED \xC2\xB7 ARP PLAYS KEYS" : "%s ON", ROLE_NAME[role[k] < ROLE_COUNT ? role[k] : ROLE_OTHER]);
+            set_status(mb);                     /* (US-85) a white key mutes: said, and how to play the keys instead */
+        }
         dirty |= D_STRIPS;
     }
 }
@@ -2430,6 +2463,93 @@ static void library_input(uint32_t pressed, uint32_t keys)
     } else if (status_n != said && scr == 0) { lib_msg = status; dirty |= D_FOOT; }   /* (US-47: why it did not open) */
 }
 
+/* (US-85) HOME held HELP_MS on any screen: what every control does there, now (tools/tests/test_help.py holds each
+ * table to the controls its screen's input code reads). HOME acts when let go, so a hold only shows the help: the music
+ * plays on, the screen comes back as it was. Rows by importance; HP_GEN only on a song composed here, HP_STD on others */
+#define HELP_MS 600u
+enum { HP_ALL = 0, HP_GEN = 1, HP_STD = 2 };
+typedef struct { const char *ctl, *what; uint8_t when; } hp_row_t;
+static const hp_row_t HP_LIBRARY[] = {
+    {"SELECT", "PICK A SONG", 0}, {"PLAY", "OPEN AND PLAY", 0}, {"SAVE", "NEW SONG", 0}, {"ALGORITHM", "PAGE UP / DOWN", 0},
+    {"ARP", "ADD TO THE SET", 0}, {"SEQ", "PLAY THE SET", 0}, {"GLO", "CLEAR THE SET", 0}, {"FX", "DELETE THE SONG", 0},
+    {"REC", "MIDI OUT ON / OFF", 0}};
+static const hp_row_t HP_NEWSONG[] = {
+    {"PLAY", "COMPOSE IT", 0}, {"SELECT", "STYLE", 0}, {"ALGORITHM", "KEY AND MOOD", 0}, {"SEQ", "LOOP SONG EVOLVE", 0},
+    {"GLO", "SURPRISE ME", 0}, {"KNOB3", "LENGTH", 0}, {"KNOB2", "TEMPO", 0}, {"KNOB1", "HOW MANY PARTS", 0},
+    {"KNOB4", "PICK A PART", 0}, {"PRESETS", "ITS ROLE", 0}, {"REC", "PLAY YOUR IDEA", 0}, {"HOME", "BACK", 0}};
+static const hp_row_t HP_PLAYER[] = {
+    {"PLAY", "PLAY / STOP", 0}, {"+ NEW PART", "SELECT, THEN A KEY", 0}, {"ARP", "PLAY THE KEYS", 0},
+    {"SAVE", "KEEP THIS SONG", 0}, {"ENV", "COMPOSE AGAIN", HP_GEN},
+    {"GLO", "NEW TAKE OF PART", HP_GEN}, {"HOLD SEQ", "EVOLVE ON / OFF", 0}, {"SEQ", "LOOP THE SECTION", 0},
+    {"SELECT", "PICK A PART", 0}, {"PRESETS", "ITS SOUND", 0}, {"ALGORITHM", "SOUND TYPE", 0},
+    {"WHITE KEYS", "MUTE A PART", 0}, {"SEL + WHITE", "SOLO A PART", 0}, {"BLACK KEYS", "FILL BREAK BUILD", 0},
+    {"KNOB2", "TEMPO", 0}, {"KNOB3", "VOICE", 0}, {"KNOB4", "GLIDE, EVOLVE MOOD", 0}, {"HOLD SEL", "MORE KNOBS", 0},
+    {"REC", "RECORD", 0}, {"GLO", "REC: ADD / REPLACE", HP_STD}, {"EDIT", "EDIT NOTES", 0},
+    {"LFO", "STEPS", 0}, {"FX", "MIX", 0}, {"OCT - / +", "SECTION PAGE", 0}, {"SEL + OCT-", "DROP A PART", 0},
+    {"KNOB1", "PICK A PART", 0}, {"HOME", "LIBRARY", 0}};
+static const hp_row_t HP_KEYS[] = {
+    {"KEYS", "PLAY NOTES", 0}, {"ARP", "KEYS OFF", 0}, {"ENV", "CHORD, FOLLOW", 0}, {"KNOB3", "SCALE", 0},
+    {"KNOB4", "ROOT", 0}, {"OCT - / +", "OCTAVE", 0}, {"PLAY", "PLAY / STOP", 0}, {"REC", "RECORD", 0},
+    {"ALGORITHM", "REC GRID", 0}, {"SELECT", "PICK A PART", 0}, {"PRESETS", "ITS SOUND", 0}, {"SAVE", "KEEP THIS SONG", 0},
+    {"KNOB2", "TEMPO", 0}, {"HOME", "LIBRARY", 0}};
+static const hp_row_t HP_EDIT[] = {
+    {"KEYS", "ADD / DROP A NOTE", 0}, {"SELECT", "MOVE THE CURSOR", 0}, {"KNOB1", "GRID", 0}, {"KNOB2", "NOTE LENGTH", 0},
+    {"KNOB3", "VELOCITY", 0}, {"OCT - / +", "OCTAVE", 0}, {"FX", "UNDO", 0}, {"HOLD EDIT", "SHIFT, TRANSPOSE", 0},
+    {"PRESETS", "SOUND", 0}, {"PLAY", "PLAY / STOP", 0}, {"SAVE", "KEEP THIS SONG", 0}, {"HOME", "BACK", 0}};
+static const hp_row_t HP_MIX[] = {
+    {"KNOB1-4", "SET THIS PAGE", 0}, {"FX", "NEXT PAGE", 0}, {"SELECT", "NEXT CHANNEL", 0}, {"HOME", "BACK", 0}};
+static const hp_row_t HP_STEPS[] = {
+    {"KEYS", "ADD / DROP A NOTE", 0}, {"SELECT", "PICK A STEP", 0}, {"KNOB1", "PICK A PART", 0}, {"KNOB2", "NOTE LENGTH", 0},
+    {"KNOB3", "VELOCITY", 0}, {"KNOB4", "LOOP LENGTH", 0}, {"ALGORITHM", "SWING", 0}, {"ENV", "SLIDE", 0},
+    {"FX", "UNDO", 0}, {"SEQ", "LOOP THE SECTION", 0}, {"OCT - / +", "OCTAVE", 0}, {"PRESETS", "SOUND", 0},
+    {"HOME", "BACK", 0}};
+static uint32_t hp_t, hp_on, hp_pg, hp_draw;    /* HOME pressed at (| 1), the help shown, its page, to draw */
+static uint32_t help_rows(ui_help_t *out, const char **title)
+{
+    static const struct { const hp_row_t *r; uint32_t n; const char *t; } T[] = {
+        {HP_LIBRARY, sizeof HP_LIBRARY / sizeof *HP_LIBRARY, "LIBRARY"}, {HP_PLAYER, sizeof HP_PLAYER / sizeof *HP_PLAYER, "PLAYER"},
+        {HP_EDIT, sizeof HP_EDIT / sizeof *HP_EDIT, "EDIT"}, {HP_MIX, sizeof HP_MIX / sizeof *HP_MIX, "MIX"},
+        {HP_STEPS, sizeof HP_STEPS / sizeof *HP_STEPS, "STEPS"}, {HP_NEWSONG, sizeof HP_NEWSONG / sizeof *HP_NEWSONG, "NEW SONG"},
+        {HP_KEYS, sizeof HP_KEYS / sizeof *HP_KEYS, "KEYS"}};
+    uint32_t s = scr == 1u && lk.on ? 6u : scr < 6u ? scr : 0u, i, n = 0;
+    for (i = 0; i < T[s].n; i++) {
+        uint8_t w = T[s].r[i].when;
+        if ((w == HP_GEN && !gen_made) || (w == HP_STD && gen_made)) continue;
+        out[n].ctl = T[s].r[i].ctl; out[n].what = T[s].r[i].what; n++;
+    }
+    *title = T[s].t;
+    return n;
+}
+static void help_poll(uint32_t *pressed, uint32_t rel, uint32_t *keys)
+{
+    if (*pressed & 1u << BTN_HOME) { hp_t = fm1_ms | 1u; *pressed &= ~(1u << BTN_HOME); }
+    if (hp_t) {
+        if ((rel & 1u << BTN_HOME) || !(fm1_in.buttons >> BTN_HOME & 1u)) {   /* let go: a tap is HOME, a hold closes */
+            if (hp_on) dirty = D_ALL;
+            else *pressed |= 1u << BTN_HOME;
+            hp_t = hp_on = 0;
+        } else if (!hp_on && fm1_ms - (hp_t & ~1u) >= HELP_MS) { hp_on = hp_draw = 1; hp_pg = 0; }
+    }
+    if (hp_on) {                                /* the help takes every control but SELECT (its pages) */
+        static const uint8_t ENCS[6] = {ENC_ALGORITHM, ENC_KNOB1, ENC_KNOB2, ENC_KNOB3, ENC_KNOB4, ENC_PRESETS};
+        ui_help_t r[32];
+        const char *t;
+        int32_t d = fm1_enc_take(ENC_SELECT), k;
+        uint32_t pages = (help_rows(r, &t) + HELP_ROWS - 1u) / HELP_ROWS;
+        for (k = 0; k < 6; k++) (void)fm1_enc_take(ENCS[k]);
+        if (d && pages > 1u) { hp_pg = (uint32_t)(((int32_t)hp_pg + d) % (int32_t)pages + (int32_t)pages) % pages; hp_draw = 1; }
+        *pressed = 0;
+        *keys = 0;
+    }
+}
+static void help_show(void)
+{
+    ui_help_t r[32];
+    const char *t;
+    uint32_t n = help_rows(r, &t);
+    ui_help(t, r, n, hp_pg);
+}
+
 static void app_main(void)
 {
     uint32_t last_pos = 0xFFFFFFFFu, last_beat = 0xFFFFFFFFu, was_playing = 0, held = 0, last_sect = 0;
@@ -2468,6 +2588,7 @@ static void app_main(void)
         pressed = fm1_input_edges(&rel);
         keys = fm1_input_note_edges() | (fm1_in.notes & ~held);   /* (also a press shorter than a pass) */
         held = fm1_in.notes;
+        help_poll(&pressed, rel, &keys);        /* (US-85) HOME held: the help page; HOME itself when let go */
         if (splash_on) {                        /* 1.2 s, or until a button, a key, a knob or a transfer (before a screen takes them) */
             if (fm1_ms >= SPLASH_MS || pressed || keys || fm1_enc_any()) splash_on = 0;
         }
@@ -2512,7 +2633,7 @@ static void app_main(void)
                     player_stop();
                     while (player_playing()) platform_poll();
                     lk_midi_off();
-                    gen_made = ag_ask = 0;      /* (US-67: back in the PLAYER only through a piece opened or composed) */
+                    gen_made = ag_ask = add_on = 0;      /* (US-67: back in the PLAYER only through a piece opened or composed) */
                     rg_cancel();
                     scr = 0;
                     lib_msg = 0;
@@ -2577,7 +2698,10 @@ static void app_main(void)
         fl_poll();                              /* (US-84) KEYS FOLLOW: the chord sounding */
         pfb = scr == 1u ? pf_big(playing) : 0;  /* (US-83) the pads / the key, large while they last */
         if (!pfb && scr == 1u && lk.on && lk.follow && fl_txt[0]) pfb = fl_txt;   /* (US-84) `FOLLOW · Am7`, large */
-        if (dirty && !splash_on) {
+        if (hp_on) {                            /* (US-85) the help over the screen: drawn once a page; the screen's own
+                                                 * redraws wait, and it is drawn whole when HOME is let go */
+            if (hp_draw && !splash_on) { idle_ok = 1; help_show(); idle_ok = 0; hp_draw = 0; }
+        } else if (dirty && !splash_on) {
             idle_ok = 1;
             if (scr == 0) UI_TIMED("LIBRARY", ui_library(dirty, cur, &top, lib_msg, devprefs.midi_out));   /* (US-68: host mode times it) */
             else if (scr == 5u) {
@@ -2624,6 +2748,7 @@ static void app_main(void)
                     ui_fmt(k4, sizeof k4, "%u", (uint32_t)ch_rec(sel)[PIECE_CH_GLIDE]);
                     if (ev_on) { k4l = "EVOLVE"; ui_fmt(k4, sizeof k4, "%s", ev_pers_name(ev_pk)); }   /* (US-87) */
                 }
+                if (add_on && !k1l) { k1l = "NEW PART"; ui_fmt(k1, sizeof k1, "+"); }   /* (US-85) */
                 ui_evo_t eu;                    /* (US-88) EVOLVE's thinking */
                 if (ev_run) {
                     ev_view_t vw;
@@ -2644,7 +2769,7 @@ static void app_main(void)
                                  &pl_v, player_section(), player_queued(), sloop, rc.mode, player_playing(), k3l, k3, k4l, k4,
                                  long_id != LONG_NONE ? "PLAY ONLY" : 0, gen_made && !lk.on ? "ENV AGAIN" : 0,
                                  ev_run ? 3u : gen_made ? pl_loop ? 1u : gen_form ? 2u : 0u : 0u, pfb ? pfb : rg_big ? rg_msg : 0, br_big ? br_cat : 0,
-                                 k1l, k1, k2l, k2, ev_run ? &eu : 0};
+                                 k1l, k1, k2l, k2, ev_run ? &eu : 0, add_on};
                 ui_player(dirty, &p);
             }
             idle_ok = 0;

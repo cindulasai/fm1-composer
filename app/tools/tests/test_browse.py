@@ -57,26 +57,29 @@ def cards(log, a=0, b=10 ** 9):
     return out
 
 
+NUM = re.compile(r"  #\d+$")                    # (US-85) the card's sound number, held by test_85_*
+
+
 def shown(log, a=0, b=10 ** 9):
-    return [(cat, name) for _, cat, _, name, _ in cards(log, a, b)]
+    return [(NUM.sub("", cat), name) for _, cat, _, name, _ in cards(log, a, b)]
 
 
 def foot(log, a, b=10 ** 9):
-    return [t for y, t in at(log, a, b) if y == UI.FOOT]
+    return [re.sub(r"  #\d+  ", "  ", t) for y, t in at(log, a, b) if y == UI.FOOT]
 
 
 def test_72_4_algorithm_turns_the_category_presets_the_sound_in_it_back_lands_where_it_was(tmp_path):
     steps = [(50, f"btn {BTN['PLAY']}"), (200, f"enc {ENC['ALGORITHM']} 1"), (400, f"enc {ENC['PRESETS']} 2"),
              (600, f"enc {ENC['ALGORITHM']} -1"), (800, f"enc {ENC['ALGORITHM']} 1"), (850, "shot")]
-    (log, wav), t = library_with(tmp_path, ["br4"], steps, 3000, name="br4")
+    (log, wav), t = library_with(tmp_path, ["br4"], steps, 4000, name="br4")
     assert shown(log, t + 200, t + 260) == [("BELLS 1/39", "PLUCK")], cards(log, t + 200, t + 260)   # LEADS -> BELLS' first
     assert shown(log, t + 400, t + 460) == [("BELLS 3/39", "WIRE")]
     assert shown(log, t + 600, t + 660) == [("LEADS 1/19", "SAW LEAD")], "back: the lead's own sound"
     assert shown(log, t + 800, t + 860) == [("BELLS 3/39", "WIRE")], "and BELLS again: where it was left"
     assert all(cc == UI.ACC and nc == UI.TXT for _, _, cc, _, nc in cards(log)), "the category amber, the sound white"
     assert (UI.strip(0), "WIRE") in at(log, t + 800, t + 900)                 # the strip follows
-    assert not cards(log, t + 2400) and ("BELLS 3/39  WIRE") in foot(log, t + 2300), "1.5 s, then the knob bar again"
-    assert (192, "PART 1") in at(log, t + 2300) and (192, "PART 1") not in at(log, t + 810, t + 2200)
+    assert not cards(log, t + 3400) and ("BELLS 3/39  WIRE") in foot(log, t + 3300), "2.5 s (US-85), then the knob bar again"
+    assert (192, "PART 1") in at(log, t + 3300) and (192, "PART 1") not in at(log, t + 810, t + 3200)
     assert not [x for y, x in at(log, t) if x.endswith("..")], "nothing cut short"
     img = shot("br4", t + 850)
     px = [img.getpixel((x, y)) for x in range(240) for y in range(190, 240)]
@@ -167,7 +170,7 @@ def test_72_8_hostile_keys_on_or_recording_algorithm_is_the_grid_mashing_never_l
         got = cards(log, t + ms, t + ms + 149)
         assert got, (ms, ch)
         for _, cat, _, name, _ in got:
-            c, i, n = re.fullmatch(r"(\w+) (\d+)/(\d+)", cat).groups()
+            c, i, n = re.fullmatch(r"(\w+) (\d+)/(\d+)  #\d+", cat).groups()
             assert int(n) == len(m[c]) and 1 <= int(i) <= int(n) and cs[m[c][int(i) - 1]][1] == name, (ms, cat, name)
             assert (c == "DRUMS") == (roles[ch] == "drums"), (ms, ch, cat)
     assert "ERROR" not in log and not [x for y, x in at(log, t) if x.endswith("..")]

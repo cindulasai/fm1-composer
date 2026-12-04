@@ -151,8 +151,9 @@ def test_8_1_long_library_scrolls_with_the_cursor(tmp_path):
 def test_8_2_fewer_channels_draw_fewer_strips(tmp_path):
     lines, t = push(100, piece("trio", nch=3))
     log, _ = run_host(script(tmp_path, "trio", lines + [f"{t + 50} btn {BTN['PLAY']}"], t + 400))
-    ys = {y for y, txt in at(log, t + 50) if txt}
+    ys = {y for y, txt in at(log, t + 50) if txt and "NEW PART" not in txt}
     assert UI.strip(2) in ys and not ys & {UI.strip(c) for c in range(3, 8)}
+    assert [txt for y, txt in at(log, t + 50) if "NEW PART" in txt], "(US-85) the 4th row offers a new part"
 
 
 def test_8_1_audio_has_no_gaps(tmp_path):

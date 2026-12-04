@@ -18,6 +18,13 @@ sends them to the FM-1 over USB.
   every press, never the same one twice.
 - **Change it while it plays.** Morph the density, the chords or the groove; ask for a new take of one part (GLO);
   ENV composes another song in the same style.
+- **Play along and add to it.** Turn SELECT past the last part to `+ NEW PART` and play a key: a new part joins the
+  song with its sound ready and the keys playing it; REC records what you play. KEYS FOLLOW keeps your notes on the
+  chord sounding now; the black keys perform fills, breaks, builds and key changes.
+- **MIX on the FM-1.** Pages of four knobs: VOLUME, PAN, BASS, TREBLE; SPACE, ECHO, WIDTH, DRIVE; CUTOFF, RESONANCE.
+  Songs composed on the device come mixed for their style.
+- **Every control on screen.** Hold HOME on any screen for what each control does there, now; each press says what
+  it did; PRESETS shows the sound's own number (`#118`).
 - **192 sounds** in 9 categories: Felucca's and SLOOP's engines, 32 drum kits, sampled piano, strings, horns,
   vibes and flute, GRAIN pads, and word-singing voices.
 - **Play and edit**: sections you launch live, a piano roll, steps, recording, the keys or MIDI IN as a keyboard,
