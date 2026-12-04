@@ -99,11 +99,13 @@ def test_85_4_presets_shows_the_sounds_own_number_on_every_screen_it_turns(tmp_p
 def test_85_5_keys_on_a_song_composed_here_play_its_lead_a_white_key_says_it_mutes(tmp_path):
     lines = ["200 btn 9", "600 btn 12", "1500 btn 12",
              "2000 btn 10", "2500 keys 0x80", "2700 keys 0", "3000 btn 10", "3500 keys 0x1", "3600 keys 0",
-             "4000 keys 0x1", "4100 keys 0"]
-    log, _ = run_host(script(tmp_path, "help5", lines, 4500))
+             "4000 keys 0x1", "4100 keys 0",
+             "4300 enc 2 1", "4500 btn 10", "4700 keys 0x80", "4800 keys 0"]   # part 4 picked, KEYS: it stays
+    log, _ = run_host(script(tmp_path, "help5", lines, 5000))
     assert re.search(r"^ *25\d\d ms  KEY ON 2 60$", log, re.M), "the keys play part 3, the LEAD, not the drums"
     assert (UI.FOOT, "DRUMS MUTED · ARP PLAYS KEYS") in at(log, 3500, 3900)
-    assert (UI.FOOT, "DRUMS ON") in at(log, 4000, 4400)
+    assert (UI.FOOT, "DRUMS ON") in at(log, 4000, 4290)
+    assert re.search(r"^ *47\d\d ms  KEY ON 3 60$", log, re.M), "a pitched part picked by hand: KEYS keep it"
 
 
 def test_85_6_select_past_the_last_part_a_new_part_a_key_adds_it_and_plays_in_it(tmp_path):
