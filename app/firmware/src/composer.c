@@ -2745,7 +2745,7 @@ static void app_main(void)
                 ui_fx_t f = {status, sel, role[sel], snd[sel], fxpage, fxv[sel], long_id != LONG_NONE ? mx_lv[0] : ch_rec(sel)[PIECE_CH_VOL],
                              long_id != LONG_NONE ? mx_lv[1] : ch_rec(sel)[PIECE_CH_PAN], pl_v.nch, role,
                              {sv[0], sv[1], sv[2], sv[3], sv[4]},
-                             {gen_made ? (int32_t)mo_d * 250 : 0, gen_made && nc > 1u ? (int32_t)(mo_c * 1000u / (nc - 1u)) : 0, mac_e * 20, (int32_t)mac_s * 10},
+                             {gen_made ? (int32_t)mo_d * 250 : 0, nc > 1u ? (int32_t)(mo_c * 1000u / (nc - 1u)) : 0, mac_e * 20, (int32_t)mac_s * 10},
                              gen_made};
                 if (gen_made) {
                     ui_fmt(sv[0], 8, "%u/5", mo_d + 1u); ui_fmt(sv[1], 8, "%u/%u", mo_c + 1u, nc);
