@@ -8,7 +8,8 @@
  *   87.5 [unit] sound moves: brightness +-2, family same or adjacent, loudness jump <= 3 dB, the engine pool obeyed
  *   87.6 [hostile] a 1-channel piece, an EMPTY one, drums only, a 32 KB one, one with no key or style (Studio's)
  *   87.7 [unit] the profile table is the sounds' (names; loudness measured again within 1.5 dB)
- *   87.8 [unit] the personalities make different moves; the same song, the same moves (no outside randomness) */
+ *   87.8 [unit] the personalities make different moves; the same song, the same moves (no outside randomness)
+ *   95.1 [unit] (US-95) a part whose sound was picked by hand (ev_t.hand): no sound move, no chapter's sound there */
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -445,6 +446,32 @@ static void t88_2_digest(void)
     CHECK(dg == EV_DIGEST, "88.2: the moves are not US-87's");
 }
 
+static void t95_1_hand_picked_sounds_stay(void)
+{
+    static const uint8_t R4[4] = {ROLE_DRUMS, ROLE_BASS, ROLE_CHORDS, ROLE_LEAD}, S4[4] = {0, 5, 106, 3};
+    static ev_t e;
+    uint32_t hand, i, moved[4], other;
+    int n = build(cur, 4, R4, S4, 8, 64, 1);
+    CHECK(n > 0, "95.1 built");
+    for (hand = 0; hand < 3u; hand++) {
+        uint8_t mask = hand == 0 ? 0 : hand == 1 ? 0x0F : (uint8_t)(1u << 2);
+        memset(moved, 0, sizeof moved);
+        e.fits = 0;
+        ev_begin(&e, cur, 3, EP_CINEMA, 0);
+        e.hand = mask;
+        for (i = 0; i < 3000u; i++) {
+            ev_move_t m;
+            if (step(&e, &m) < 0) continue;
+            if ((m.kind == EK_SOUND || m.kind == EK_CHAPTER) && m.snd != EV_NONE && m.ch < 4u) moved[m.ch]++;
+        }
+        other = moved[0] + moved[1] + moved[3];
+        printf("95.1 hand %02X: sound moves per part %u %u %u %u\n", mask, moved[0], moved[1], moved[2], moved[3]);
+        if (mask == 0) CHECK(moved[2] > 0, "95.1 unpicked: the chords' sound moves");
+        else if (mask == 0x0F) CHECK(moved[0] + moved[1] + moved[2] + moved[3] == 0, "95.1 all picked: no sound moves");
+        else CHECK(moved[2] == 0 && other > 0, "95.1 chords picked: never moved (%u), the others still (%u)", moved[2], other);
+    }
+}
+
 int main(void)
 {
     setvbuf(stdout, 0, _IONBF, 0);
@@ -457,6 +484,7 @@ int main(void)
     t87_6_hostile();
     t87_8_personalities();
     t88_2_digest();
+    t95_1_hand_picked_sounds_stay();
     printf("%s: %d failures\n", fails ? "FAIL" : "OK", fails);
     return fails != 0;
 }

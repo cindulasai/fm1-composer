@@ -1041,7 +1041,7 @@ static uint32_t ev_ok(const ev_t *e, const ev_ctx_t *x, uint32_t k, uint32_t ch)
     case EK_LIFT: return ch == (e->mel != EV_NONE ? e->mel : 0u) && !nopitch &&
                          (e->lift ? e->lift_moves >= 4u : e->chapter >= 2u && e->chapter >= e->lift_chap + 3u);
     case EK_PHASE: return !kit && ch != e->mel && (r == ROLE_ARP || r == ROLE_COUNTER || r == ROLE_CHORDS || r == ROLE_PAD) && e->len >= EV_BAR;
-    case EK_SOUND: return !(nopitch) && e->snd[ch] < EV_NPROF && r < ROLE_COUNT && EV_SND_ROLE[r];
+    case EK_SOUND: return !(nopitch) && e->snd[ch] < EV_NPROF && r < ROLE_COUNT && EV_SND_ROLE[r] && !(e->hand >> ch & 1u);
     case EK_CHAPTER: return ch == 0 && e->chap_moves >= EV_TUNE[e->cur].chap;
     default: return 0;
     }

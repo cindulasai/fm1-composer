@@ -345,11 +345,21 @@ static void voice_turn(int32_t dm, int32_t dg)
 }
 
 static uint32_t add_on;                         /* (US-85) PLAYER: the `+ NEW PART` row picked */
+/* (US-95) a sound picked by hand while EVOLVE plays: the part's, kept when EVOLVE stops (the song it restores takes
+ * it), and EVOLVE never moves that part's sound again this session */
+static void ev_hand(uint32_t ch)
+{
+    if (!ev_run || ch >= PIECE_MAX_CH) return;
+    ev_snd0[ch] = snd[ch];
+    ev.hand |= (uint8_t)(1u << ch);
+    ev.snd[ch] = snd[ch];
+}
 static void sound_next(int32_t d)               /* PRESETS: the selected channel's next sound, heard at once */
 {
     if (add_on) { add_on = 0; dirty |= D_STRIPS; }   /* (US-85: the sound is the part's, not the new row's) */
     snd[sel] = (uint8_t)sound_turn(sel, d);
     post(SC_SOUND, sel, snd[sel], 0);           /* (0: the role kept) */
+    ev_hand(sel);
     br_show();                                  /* (US-85: EDIT, STEPS too: the footer) */
 }
 
@@ -361,6 +371,7 @@ static void cat_next(int32_t d)                 /* (US-72) ALGORITHM in PLAYER: 
         s = br_last[sel][to] ? br_last[sel][to] - 1u : cat_first(to);
         snd[sel] = (uint8_t)s;
         post(SC_SOUND, sel, s, 0);
+        ev_hand(sel);
     }
     br_show();
 }
@@ -842,6 +853,7 @@ static void chan_add(void)
         if (k == n) r = NS_ROLES[i];
     }
     if (n >= PIECE_MAX_CH) { set_status("8 CHANNELS MAX"); return; }
+    if (ev_run) ev_lost();                      /* (US-95) a part added while EVOLVE plays: STOP keeps the song as heard */
     if (rc.mode) rc_end(play_buf, ED_OK);
     player_hold();
     e = edit_chan_add(play_buf, r, 255u);
@@ -865,6 +877,7 @@ static void chan_remove(uint32_t k)
 {
     static char b[40];
     uint32_t n = pl_v.nch, j, f, lo;
+    if (ev_run) ev_lost();                      /* (US-95) a part removed while EVOLVE plays: STOP keeps the song as heard */
     if (rc.mode) rc_end(play_buf, ED_OK);
     player_hold();
     if (edit_chan_remove(play_buf, k)) { player_edited(); set_status("A SONG NEEDS 1 CHANNEL"); return; }
@@ -1007,7 +1020,7 @@ static void player_input(uint32_t pressed, uint32_t keys)
         rc_end(play_buf, ED_OK);
         pressed &= ~(1u << BTN_REC);
     }
-    if ((pressed & 1u << BTN_REC) && !play_only()) { rg_settle(); rc_arm(sel); }
+    if ((pressed & 1u << BTN_REC) && !play_only()) { rg_settle(); if (ev_run) ev_lost(); rc_arm(sel); }   /* (US-95: a take recorded kept) */
     if (pressed & 1u << BTN_GLO) {              /* (US-71) a piece composed here: a new take of the part; in a pass (or
                                                  * another piece) REC's OVERDUB / REPLACE, as before */
         if (gen_made && !rc.mode) regen();

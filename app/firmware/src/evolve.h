@@ -35,6 +35,7 @@ typedef struct {
     uint8_t nch, mel, chords, drums, nmotif;    /* channels; the melody, chords, drums parts (EV_NONE: none) */
     uint8_t chapter, chap_moves, lift_chap, lift_moves, migrate, chap_id;   /* chapters so far; the one now (its palette) */
     uint8_t mute, alive;                        /* parts EVOLVE has thinned out; the piece has notes */
+    uint8_t hand;                               /* (US-95) parts whose sound was picked by hand: no sound move there */
     uint8_t lo[8], hi[8], role[8], snd[8], vol[8], pan[8];   /* each part's register, role, sound, level, pan */
     uint8_t mp[EV_MOTIF];                       /* the motif: the melody's first notes (pitch, tick, length) */
     uint16_t md[EV_MOTIF];
