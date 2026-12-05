@@ -93,7 +93,7 @@
 | US-91 | FX's SONG page: MORPH in sight | 44 | done-self | 0 |
 | US-92 | The cheat sheet and the Hub card | 44 | done-self | 0 |
 | US-93 | Twelve heavy analog drones | 45 | done-self | 0 |
-| US-94 | ALGORITHM is the sound type with KEYS on | 46 | todo | 0 |
+| US-94 | ALGORITHM is the sound type with KEYS on | 46 | proven | 0 |
 
 ## Impediments
 - US-14, US-15: done-self: v3 Adversary FAILs were on criteria replaced by v4 (US-16, US-17, done); their remaining criteria (14.4 key file, 14.5 server, 15.5 emulator pin) were not re-reviewed fresh
