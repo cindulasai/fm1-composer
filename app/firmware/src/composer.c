@@ -1013,8 +1013,10 @@ static void player_input(uint32_t pressed, uint32_t keys)
         if (gen_made && !rc.mode) regen();
         else { rc.replace ^= 1u; rc_label(); }
     }
-    if ((d = fm1_enc_take(ENC_ALGORITHM))) {     /* (US-72) the sound's category; KEYS on or a REC pass: REC's grid */
-        if (lk.on || rc.mode) { rc.quant = (uint32_t)clamp((int32_t)rc.quant + d, 0, 4); rc_label(); }
+    if ((d = fm1_enc_take(ENC_ALGORITHM))) {     /* (US-72) the sound's category; a REC pass (its count-in too): REC's
+                                                 * grid. (US-94: KEYS on is the category too: a part just added picks
+                                                 * DRONES with the keys still on it) */
+        if (rc.mode) { rc.quant = (uint32_t)clamp((int32_t)rc.quant + d, 0, 4); rc_label(); }
         else { cat_next(d); dirty |= D_STRIPS; }
     }
     if (pressed & 1u << BTN_PLAY) {
@@ -2505,7 +2507,7 @@ static const hp_row_t HP_PLAYER[] = {
 static const hp_row_t HP_KEYS[] = {
     {"KEYS", "PLAY NOTES", 0}, {"ARP", "KEYS OFF", 0}, {"ENV", "CHORD, FOLLOW", 0}, {"KNOB3", "SCALE", 0},
     {"KNOB4", "ROOT", 0}, {"OCT - / +", "OCTAVE", 0}, {"PLAY", "PLAY / STOP", 0}, {"REC", "RECORD", 0},
-    {"ALGORITHM", "REC GRID", 0}, {"SELECT", "PICK A PART", 0}, {"PRESETS", "ITS SOUND", 0}, {"SAVE", "KEEP THIS SONG", 0},
+    {"ALGORITHM", "TYPE; IN REC: GRID", 0}, {"SELECT", "PICK A PART", 0}, {"PRESETS", "ITS SOUND", 0}, {"SAVE", "KEEP THIS SONG", 0},
     {"KNOB2", "TEMPO", 0}, {"HOME", "LIBRARY", 0}};
 static const hp_row_t HP_EDIT[] = {
     {"KEYS", "ADD / DROP A NOTE", 0}, {"SELECT", "MOVE THE CURSOR", 0}, {"KNOB1", "GRID", 0}, {"KNOB2", "NOTE LENGTH", 0},

@@ -53,9 +53,9 @@ def test_26_3_play_rec_a_phrase_stop_save_reboot_it_plays_back(tmp_path, host_bi
     lines, t = push(100, rec_piece())
     p0 = t + 50                                                   # LIBRARY: PLAY opens the piece and plays it
     steps = [(0, f"btn {BTN['PLAY']}"), (100, f"btn {BTN['ARP']}"),        # KEYS on
-             (150, f"enc {ENC['ALGORITHM']} 1"), (200, f"enc {ENC['ALGORITHM']} -1"),   # the grid: 1/8, back to 1/16
              (250, f"btn {BTN['GLO']}"), (300, f"btn {BTN['GLO']}"),       # REPLACE, back to OVERDUB
-             (1000, f"btn {BTN['REC']}")]                          # at tick ~192: bar 2 counts in, bar 3 records
+             (1000, f"btn {BTN['REC']}"),                          # at tick ~192: bar 2 counts in, bar 3 records
+             (1150, f"enc {ENC['ALGORITHM']} 1"), (1300, f"enc {ENC['ALGORITHM']} -1")]   # (US-94: in the count-in) the grid: 1/8, back to 1/16
     for ms, key, hold, _, _ in PHRASE:
         steps += [(ms, f"keys {1 << key}"), (ms + hold, "keys 0")]
     steps += [(6500, f"btn {BTN['PLAY']}"), (6700, f"btn {BTN['SAVE']}")]

@@ -2,7 +2,7 @@
 category (KEYS PADS BASS LEADS BELLS STRINGS VOICES DRONES FX, round; a drums channel stays in DRUMS, the 35 kits), landing
 on the sound used there last (else its first); PRESETS walks the sounds in it. Each turn shows `PADS 3/6` (amber) over
 the sound's name (white, large) where the knob bar and the footer are, 1.5 s; the footer then says `PADS 3/6  WIND`.
-KEYS on or a REC pass: ALGORITHM is REC's grid as before. The table and the walk: tests/synth_test.c (72.1-72.3)."""
+A REC pass (its count-in too): ALGORITHM is REC's grid; KEYS on, the category (US-94). The table and the walk: tests/synth_test.c (72.1-72.3)."""
 import re, shutil, subprocess, sys
 from conftest import APP, UI, run_host, screen_raw, wav_frames
 from test_ui import push, script, at, library_with, piece, shot
@@ -144,15 +144,37 @@ def test_72_7_a_role_default_sound_255_browses_from_its_default_ids_kept_through
     assert raw == data and [c.sound for c in decode(raw).channels] == [255, 117], "the piece as sent: no format change"
 
 
-def test_72_8_hostile_keys_on_or_recording_algorithm_is_the_grid_mashing_never_leaves_a_category(tmp_path):
+def test_72_8_hostile_recording_algorithm_is_the_grid_mashing_never_leaves_a_category(tmp_path):
+    """(US-94, replaces 72.8's KEYS half) KEYS on: ALGORITHM is the category; in the count-in: REC's grid, the sound kept"""
     steps = [(50, f"btn {BTN['PLAY']}"), (100, f"btn {BTN['ARP']}"), (150, f"enc {ENC['ALGORITHM']} 1"),
-             (250, f"btn {BTN['ARP']}"), (300, f"btn {BTN['REC']}"), (400, f"enc {ENC['ALGORITHM']} -1"),
-             (500, f"btn {BTN['REC']}"), (600, f"enc {ENC['ALGORITHM']} 1")]
+             (300, f"btn {BTN['REC']}"), (400, f"enc {ENC['ALGORITHM']} 1"), (450, f"enc {ENC['ALGORITHM']} -1"),
+             (500, f"btn {BTN['REC']}"), (600, f"enc {ENC['ALGORITHM']} -1")]
     (log, _), t = library_with(tmp_path, ["br8"], steps, 900, name="br8")
-    assert "REC 1/8 OVERDUB" in foot(log, t + 150, t + 249) and not cards(log, t + 100, t + 599), "KEYS on: REC's grid"
-    assert "REC 1/16 OVERDUB" in foot(log, t + 400, t + 499), "in the count-in: REC's grid"
-    assert {x for ms, y, xx, c, x in screen_raw(log) if t + 100 <= ms < t + 600 and y == UI.strip(0) and xx == 96} <= {"SAW LEAD"}
-    assert shown(log, t + 600, t + 660) == [("BELLS 1/39", "PLUCK")], "the pass over: the category again"
+    assert shown(log, t + 150, t + 210) == [("BELLS 1/39", "PLUCK")], "KEYS on: the category"
+    assert "REC 1/8 OVERDUB" in foot(log, t + 400, t + 449) and "REC 1/16 OVERDUB" in foot(log, t + 450, t + 499), \
+        "in the count-in: REC's grid"
+    assert not cards(log, t + 300, t + 599), "no category turned in the pass"
+    assert {x for ms, y, xx, c, x in screen_raw(log) if t + 300 <= ms < t + 600 and y == UI.strip(0) and xx == 96} <= {"PLUCK"}
+    got = shown(log, t + 600, t + 660)
+    assert got and got[-1][0].startswith("LEADS ") and got[-1][1] == "SAW LEAD", "the pass over: the category again"
+
+
+def test_94_1_a_part_just_added_picks_a_drone_with_the_keys_still_on_it(tmp_path):
+    """US-94: a song composed (4 parts), SELECT to `+ NEW PART`, a key: part 5 (PAD, SOFT PAD), KEYS on it; ALGORITHM
+    6 on: DRONES (not REC's grid); PRESETS 2 on: DIRT DRONE; the keys play it on part 5, heard"""
+    lines = ["200 btn 9", "600 btn 12", "3000 enc 0 4", "3500 keys 0x80", "3800 keys 0",
+             f"4000 enc {ENC['ALGORITHM']} {ORDER.index('DRONES') - ORDER.index('PADS')}", f"4300 enc {ENC['PRESETS']} 2",
+             "4600 keys 0x80", "5600 keys 0"]
+    log, wav = run_host(script(tmp_path, "nd94", lines, 6000))
+    assert (UI.FOOT, "PART 5 PAD ADDED \u00b7 KEYS PLAY IT") in at(log, 3500, 3700)
+    assert shown(log, 4000, 4060) == [("DRONES 1/12", "RAW DRONE")], "KEYS on: ALGORITHM is the category"
+    assert not [x for x in foot(log, 4000, 4299) if x.startswith("REC ")], "not REC's grid"
+    assert shown(log, 4300, 4360) == [("DRONES 3/12", "DIRT DRONE")]
+    assert re.search(r"^ *46\d\d ms  KEY ON 4 60$", log, re.M), "the keys still play part 5"
+    f = wav_frames(wav)
+    x = f[int(5.0 * 44100) * 2:int(5.6 * 44100) * 2]
+    assert max(abs(v) for v in x) > 250, "heard"
+
 
     cs = cats(tmp_path)
     m = members(cs)
