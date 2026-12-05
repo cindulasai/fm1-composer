@@ -95,7 +95,7 @@ S8. `./fm1c studio` opens COMPOSER Studio: left, text2midi's own window; I type 
 | F73 | EVOLVE keeps your hand: a sound picked while it plays stays when it stops and is never swapped by it; a part added or removed, or REC, keeps the song as heard on STOP | v47 | shipped |
 | F74 | PRESETS or ALGORITHM turned on the `+ NEW PART` row adds the part (as a key does) and the turn is the new part's | v47 | shipped |
 | F75 | (superseded by F76, US-98) PRESETS ran on through every category | v47 | shipped |
-| F76 | The knobs, everywhere (NEW SONG, playing, stopped): PRESETS the sound's type (KEYS .. FX; a drum part: DRUMS; in REC: the grid), ALGORITHM the sound in it; NEW SONG: a part's type (STYLE'S first: the plan) sets its role, the song is composed with the sound picked, EVOLVE and ENV keep it; the key and mood on OCT - / + | v47 | planned |
+| F76 | The knobs, everywhere (NEW SONG, playing, stopped): PRESETS the sound's type (KEYS .. FX; a drum part: DRUMS; in REC: the grid), ALGORITHM the sound in it; NEW SONG: a part's type (STYLE'S first: the plan) sets its role, the song is composed with the sound picked, EVOLVE and ENV keep it; the key and mood on OCT - / + | v47 | shipped |
 
 ## Design
 piece (`app/firmware/src/piece.h`, `app/tools/fm1c/piece.py`) — interface: `piece_check(buf,len)->err`, `piece_view(buf)->{name,tempo_x10,len_ticks,nch,ch[i]{role,sound,vol,pan,nev}}`, `piece_events(view,ch)->iter{tick,dur,pitch,vel}`; py `encode(Piece)->bytes`, `decode(bytes)->Piece` — hides: binary layout (LE, 96 PPQ, delta ticks), CRC32, version checks.
