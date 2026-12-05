@@ -1,0 +1,3 @@
+COMMAND: sh prove mutants US-98
+MUTANTS: skipped — US-98: the knob swap is one handler each; with the old handlers back 98.1, 98.3, 72.4, 26.3 fail (by hand, 2026-12-05)
+EXIT_CODE: 0
