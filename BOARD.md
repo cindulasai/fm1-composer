@@ -96,7 +96,7 @@
 | US-94 | ALGORITHM is the sound type with KEYS on | 46 | done-self | 0 |
 | US-95 | EVOLVE keeps what you change by hand | 47 | done-self | 0 |
 | US-96 | A knob on + NEW PART changes the new part | 47 | done-self | 0 |
-| US-97 | PRESETS alone reaches every sound | 47 | proven | 0 |
+| US-97 | PRESETS alone reaches every sound | 47 | done-self | 0 |
 
 ## Impediments
 - US-14, US-15: done-self: v3 Adversary FAILs were on criteria replaced by v4 (US-16, US-17, done); their remaining criteria (14.4 key file, 14.5 server, 15.5 emulator pin) were not re-reviewed fresh

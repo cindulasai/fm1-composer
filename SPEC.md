@@ -94,7 +94,7 @@ S8. `./fm1c studio` opens COMPOSER Studio: left, text2midi's own window; I type 
 | F72 | ALGORITHM is the sound type with KEYS on too (a part just added picks DRONES, the keys still on it); REC's grid only in a REC pass or its count-in | v46 | shipped |
 | F73 | EVOLVE keeps your hand: a sound picked while it plays stays when it stops and is never swapped by it; a part added or removed, or REC, keeps the song as heard on STOP | v47 | shipped |
 | F74 | PRESETS or ALGORITHM turned on the `+ NEW PART` row adds the part (as a key does) and the turn is the new part's | v47 | shipped |
-| F75 | PRESETS runs on through every category (ALGORITHM's order) instead of round inside one: PRESETS alone reaches any of the 204 sounds; ALGORITHM still jumps a category | v47 | planned |
+| F75 | PRESETS runs on through every category (ALGORITHM's order) instead of round inside one: PRESETS alone reaches any of the 204 sounds; ALGORITHM still jumps a category | v47 | shipped |
 
 ## Design
 piece (`app/firmware/src/piece.h`, `app/tools/fm1c/piece.py`) — interface: `piece_check(buf,len)->err`, `piece_view(buf)->{name,tempo_x10,len_ticks,nch,ch[i]{role,sound,vol,pan,nev}}`, `piece_events(view,ch)->iter{tick,dur,pitch,vel}`; py `encode(Piece)->bytes`, `decode(bytes)->Piece` — hides: binary layout (LE, 96 PPQ, delta ticks), CRC32, version checks.
