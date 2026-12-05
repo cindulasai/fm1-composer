@@ -1,7 +1,8 @@
 # COMPOSER 1.0.0-rc1 · beta
 
 A draft of the notes for the first release of COMPOSER on [The Firmware Hub](https://thefirmwarehub.com). Tag
-`v1.0.0-rc1`; package `composer.fwsc`, identity `FM-1_9266710`. Nothing has been tagged or submitted yet.
+`v1.0.0-rc1`; package `composer.fwsc`, identity `FM-1_9266710`. Tagged and released on GitHub; not yet submitted
+to the Hub (that is the owner's step: see Posting it on the Hub, below).
 
 ## What it is
 
@@ -25,8 +26,9 @@ sends them to the FM-1 over USB.
   Songs composed on the device come mixed for their style.
 - **Every control on screen.** Hold HOME on any screen for what each control does there, now; each press says what
   it did; PRESETS shows the sound's own number (`#118`).
-- **192 sounds** in 9 categories: Felucca's and SLOOP's engines, 32 drum kits, sampled piano, strings, horns,
-  vibes and flute, GRAIN pads, and word-singing voices.
+- **204 sounds** in 10 categories: Felucca's and SLOOP's engines, 32 drum kits, sampled piano, strings, horns,
+  vibes and flute, GRAIN pads, word-singing voices, and DRONES: 12 heavy, raw analog drones (detuned saws, sub,
+  sync, PWM, noise and resonance) that swell in and hold.
 - **Play and edit**: sections you launch live, a piano roll, steps, recording, the keys or MIDI IN as a keyboard,
   MIDI out to a DAW, per-part voice modes (POLY, MONO, LEGATO with glide, UNISON).
 - **COMPOSER Studio** (browser): a song from a sentence or a MIDI file, a mixer, the FM-1 emulated on the page, and
@@ -50,6 +52,18 @@ the Hub's shared workflow, and these notes.
 **If it does not start:** switch off, hold **OCT−** alone and switch on. COMPOSER's USB rescue starts (it says
 `COMPOSER USB RESCUE`) and waits for an installer: install COMPOSER again, V15 or any firmware from the Hub. If even
 that fails, follow the Hub's FM-1 rescue guide.
+
+## Posting it on the Hub (the owner's checklist)
+
+1. The GitHub release `v1.0.0-rc1` exists, with `composer.fwsc` and its build attestation ("Built from source on
+   GitHub"), made by the Hub's shared workflow `zvenson/fm1-build@v1`.
+2. `fmhub.json` at the repository root is current (what, play, cheat, image `docs/card.png`, sounds credits);
+   `app/tools/tests/test_hub.py` checks it against the Hub's rules.
+3. The live page works: <https://cindulasai.github.io/fm1-composer/> (the FM-1 emulated, running this firmware) and
+   <https://cindulasai.github.io/fm1-composer/cheat.html>.
+4. Submit the repository on [thefirmwarehub.com](https://thefirmwarehub.com) as its submission page asks, signed in
+   as `cindulasai`. The listing reads `fmhub.json`.
+5. Say it plainly in the listing and any post: tested in the emulator only, not yet on a real FM-1 (see Known limits).
 
 ## Known limits
 
