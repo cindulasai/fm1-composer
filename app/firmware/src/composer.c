@@ -252,14 +252,14 @@ static void set_tempo(uint32_t x10)               /* the player's and the delay'
     post(SC_TEMPO, 0, x10 & 255u, x10 >> 8);
 }
 
-/* PRESETS turned d clicks on channel ch: the next sound in its category (US-72, synth.c cat_walk); a drum channel
+/* PRESETS turned d clicks on channel ch: the next sound, on through every category (US-97, synth.c sound_walk); a drum channel
  * (DRUMS, PERC) walks DRUMS (the kits) only, the rest never it: a sound of the other kind goes to that kind's first */
 static uint32_t ch_kit(uint32_t ch) { return role[ch] == ROLE_DRUMS || role[ch] == ROLE_PERC; }
 static uint32_t sound_turn(uint32_t ch, int32_t d)
 {
     uint32_t kit = ch_kit(ch), s = snd[ch];
     if ((cat_of(s) == CAT_DRUMS) != kit) return cat_first(kit ? CAT_DRUMS : CAT_KEYS);
-    return cat_walk(s, d);
+    return sound_walk(s, d, kit);               /* (US-97: on through every category) */
 }
 
 /* (US-72, decision 99) the sound browser in PLAYER: ALGORITHM turns the selected channel's category, PRESETS the sound

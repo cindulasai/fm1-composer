@@ -91,18 +91,42 @@ def test_72_4_algorithm_turns_the_category_presets_the_sound_in_it_back_lands_wh
     assert a[:turn - 2000] == b[:turn - 2000] and a[turn + 4000:turn + 80000] != b[turn + 4000:turn + 80000], "heard at once"
 
 
-def test_72_5_algorithm_wraps_round_the_eight_presets_wraps_inside_one(tmp_path):
+def test_72_5_algorithm_wraps_round_the_nine_presets_runs_on_into_the_next(tmp_path):
+    """(US-97 replaces 72.5's PRESETS half: PRESETS no longer wraps inside a category, it runs on into the next)"""
     steps = [(50, f"btn {BTN['PLAY']}"), (200, f"enc {ENC['ALGORITHM']} 6"), (400, f"enc {ENC['PRESETS']} -1"),
              (600, f"enc {ENC['ALGORITHM']} -1"), (800, f"enc {ENC['ALGORITHM']} 1"), (1000, f"enc {ENC['ALGORITHM']} 9"),
              (1200, f"enc {ENC['PRESETS']} 21")]
     (log, _), t = library_with(tmp_path, ["br5"], steps, 1500, name="br5")
     assert shown(log, t + 200, t + 260) == [("KEYS 1/21", "SINE KEY")], "LEADS + 6: past DRONES and FX, round to KEYS (US-93: nine)"
-    assert shown(log, t + 400, t + 460) == [("KEYS 21/21", "FELT PNO")], "KEYS' first - 1: its last"
-    assert shown(log, t + 600, t + 660) == [("FX 1/10", "WIND")], "KEYS - 1: FX, the last of the nine"
-    assert shown(log, t + 800, t + 860) == [("KEYS 21/21", "FELT PNO")]
-    assert shown(log, t + 1000, t + 1060) == [("KEYS 21/21", "FELT PNO")], "a whole round (9): KEYS again"
-    assert shown(log, t + 1200, t + 1260) == [("KEYS 21/21", "FELT PNO")], "21 sounds on (US-73: 16 before the SWEET pack): round to it"
+    assert shown(log, t + 400, t + 460) == [("FX 10/10", "OCEAN")], "KEYS' first - 1: FX's last (US-97)"
+    assert shown(log, t + 600, t + 660) == [("DRONES 1/12", "RAW DRONE")], "FX - 1: DRONES"
+    assert shown(log, t + 800, t + 860) == [("FX 10/10", "OCEAN")], "back to FX: the sound last used there"
+    assert shown(log, t + 1000, t + 1060) == [("FX 10/10", "OCEAN")], "a whole round (9): FX again"
+    assert shown(log, t + 1200, t + 1260) == [("KEYS 21/21", "FELT PNO")], "21 on from FX's last: KEYS' first, then 20 more"
     assert not [c for c, _ in shown(log, t) if c.startswith("DRUMS")], "a pitched channel never reaches the kits"
+
+
+def test_97_2_presets_alone_reaches_any_sound_on_a_new_part(tmp_path):
+    """US-97: `+ NEW PART`, PRESETS on: SOFT PAD's PADS, then on into BASS, LEADS, ... with no ALGORITHM; back past
+    KEYS' first: FX's last. Every name shown is the catalog's in ALGORITHM's order"""
+    cs = cats(tmp_path)
+    m = members(cs)
+    walk = [sid for c in ORDER for sid in m[c]]
+    start = walk.index([i for i, (c, n) in enumerate(cs) if n == "SOFT PAD"][0])
+    lines = ["200 btn 9", "600 btn 12", "3000 enc 0 4", f"3500 enc {ENC['PRESETS']} 1"]
+    clicks = [1, 5, 20, 40, -100, 1]
+    at_ms, k = 3500, start + 1
+    want = [(3500, cs[walk[k % len(walk)]])]
+    for d in clicks[1:]:
+        at_ms += 300
+        lines.append(f"{at_ms} enc {ENC['PRESETS']} {d}")
+        k += d
+        want.append((at_ms, cs[walk[k % len(walk)]]))
+    log, _ = run_host(script(tmp_path, "np97", lines, at_ms + 400))
+    for ms, (c, n) in want:
+        got = shown(log, ms, ms + 100)
+        assert got and got[-1][1] == n and got[-1][0].startswith(c + " "), (ms, c, n, got)
+    assert len({c for _, (c, _) in want}) >= 4, "PRESETS alone crossed categories"
 
 
 def test_72_6_a_drums_channel_stays_in_drums_presets_walks_the_35_kits(tmp_path):

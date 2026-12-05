@@ -94,6 +94,7 @@ S8. `./fm1c studio` opens COMPOSER Studio: left, text2midi's own window; I type 
 | F72 | ALGORITHM is the sound type with KEYS on too (a part just added picks DRONES, the keys still on it); REC's grid only in a REC pass or its count-in | v46 | shipped |
 | F73 | EVOLVE keeps your hand: a sound picked while it plays stays when it stops and is never swapped by it; a part added or removed, or REC, keeps the song as heard on STOP | v47 | shipped |
 | F74 | PRESETS or ALGORITHM turned on the `+ NEW PART` row adds the part (as a key does) and the turn is the new part's | v47 | shipped |
+| F75 | PRESETS runs on through every category (ALGORITHM's order) instead of round inside one: PRESETS alone reaches any of the 204 sounds; ALGORITHM still jumps a category | v47 | planned |
 
 ## Design
 piece (`app/firmware/src/piece.h`, `app/tools/fm1c/piece.py`) — interface: `piece_check(buf,len)->err`, `piece_view(buf)->{name,tempo_x10,len_ticks,nch,ch[i]{role,sound,vol,pan,nev}}`, `piece_events(view,ch)->iter{tick,dur,pitch,vel}`; py `encode(Piece)->bytes`, `decode(bytes)->Piece` — hides: binary layout (LE, 96 PPQ, delta ticks), CRC32, version checks.
@@ -248,6 +249,7 @@ ui (`app/firmware/src/composer.c`, `ui.c`) — app_main/app_audio; screens LIBRA
 | 121 | US-94 (By: council, from the user's 2026-12-05 "when I adding new channel/part how to select a particular instrument like drone or flute"). A part added turns KEYS on (US-85), and with KEYS on ALGORITHM was REC's grid, so the new part could not leave its category: PRESETS walks inside one. Now ALGORITHM is the category unless a REC pass (or its count-in) runs; the grid is set after REC is pressed. Help: `ALGORITHM  TYPE; IN REC: GRID` | council | no |
 | 122 | US-95 (By: council, from the user's 2026-12-05 report: a drone picked by hand came back as the composed PADS / PIANO after PLAY). Cause: STOP ends EVOLVE by restoring the song as it was when EVOLVE began (decision 112), sounds included, so a hand pick made meanwhile was undone; and EVOLVE could swap that part's sound itself. Now a hand pick is written into the song STOP restores and marks the part (ev_t.hand: no sound move there this session); adding / removing a part or REC while EVOLVE plays keeps the song as heard (ev_lost, as a GLO take or MORPH already did). EVOLVE's own moves still undo on STOP unless SAVE | council | no |
 | 123 | US-96 (By: council, from the user's 2026-12-05 "when I come to the new part and turn preset knob I would rather expect it to change the highlighted one"). The `+ NEW PART` row highlighted, a PRESETS turn let the row go and changed the part above (US-85 had a key alone add it). Now PRESETS / ALGORITHM there add the part, then turn its sound / category: what is highlighted is what changes. Streamed or full: nothing changes (said) | council | no |
+| 124 | US-97 (By: user, 2026-12-05: "why a predefined preset, why can't I change whatever I wanted to have there ... give freedom to select any preset"). Replaces decision 99's PRESETS half (round inside the category). PRESETS now walks the whole catalog category by category; ALGORITHM stays the fast jump between categories; a new part still starts on its role's sound (SOFT PAD for a PAD), one turn from anything. Drum parts still only walk kits | user | no |
 
 ## Claims
 "better than SLOOP" → goal, not yet a claim: README states measured facts only (channels, engines, sounds, effects vs SLOOP 2.8.5's published numbers). README: "inspired by SLOOP".
@@ -328,4 +330,4 @@ ui (`app/firmware/src/composer.c`, `ui.c`) — app_main/app_audio; screens LIBRA
 - v44 — MORPH and the feel in sight: FX's SONG page (US-91)
 - v45 — DRONES: twelve heavy analog drones (US-93)
 - v46 — a part just added picks its sound type: ALGORITHM with KEYS on (US-94)
-- v47 — EVOLVE keeps what you change by hand (US-95); a knob on `+ NEW PART` adds and changes the new part (US-96)
+- v47 — EVOLVE keeps what you change by hand (US-95); a knob on `+ NEW PART` adds and changes the new part (US-96); PRESETS reaches every sound (US-97)
