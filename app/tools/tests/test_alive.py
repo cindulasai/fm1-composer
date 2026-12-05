@@ -9,6 +9,7 @@ from test_link import host_bin  # noqa: F401  (a fixture)
 from test_gen import gen_host, make_c  # noqa: F401  (a fixture)
 from test_new_song import run, pulled
 from test_surprise import BTN as SB, ENC, seeds, loud
+from test_browse import cats, members
 
 BTN = {**SB, "ENV": 4}
 FOOT = UI.FOOT
@@ -23,9 +24,9 @@ def foot(log, a, b):
 def test_70_1_select_style_algorithm_key_length_part_roles_then_play_composes_exactly_that(tmp_path, host_bin, gen_host):  # noqa: F811
     flash = tmp_path / "f.bin"
     steps = [(0, f"btn {BTN['SAVE']}"), (50, "btn 11"), (100, f"enc {ENC['STYLE']} 7"),              # FUNK
-             (200, f"enc {ENC['ALGORITHM']} 4"), (300, f"enc {ENC['KNOB3']} 8"),      # two keys up; 16 bars
+             (200, "btn 1"), (208, "btn 1"), (216, "btn 1"), (224, "btn 1"), (300, f"enc {ENC['KNOB3']} 8"),      # two keys up; 16 bars
              (400, f"enc {ENC['KNOB2']} -8"), (500, f"enc {ENC['KNOB4']} 1"),         # 100 BPM; part 2
-             (600, f"enc {ENC['PRESETS']} 3"), (700, f"btn {BTN['PLAY']}"),           # BASS -> ARP; composed
+             (600, f"enc {ENC['PRESETS']} 5"), (700, f"btn {BTN['PLAY']}"),           # (US-98) BELLS: ARP; composed
              (2500, f"btn {BTN['PLAY']}"), (2600, f"btn {BTN['SAVE']}")]
     log, t0 = run(tmp_path, "alive1", steps, 2800, flash=flash)
     assert (UI.NS_STYLE, "FUNK") in at(log, t0 + 100, t0 + 199)
@@ -37,7 +38,7 @@ def test_70_1_select_style_algorithm_key_length_part_roles_then_play_composes_ex
     assert knobs(log, t0 + 400, t0 + 499)[2] == ("LENGTH", "16")
     assert (UI.ns(1), "> 2 BASS") in at(log, t0 + 500, t0 + 599)                    # KNOB4: the part
     assert (UI.ns(1), "> 2 ARP") in at(log, t0 + 600, t0 + 699)                     # PRESETS: its role
-    assert (UI.NS_HINT, "KNOB4: PART    PRESETS: ROLE") in at(log, t0 + 600, t0 + 699)
+    assert [t for y, t in at(log, t0 + 600, t0 + 699) if y == UI.NS_HINT and t.startswith("PART 2: BELLS \u00b7 ")]
     made = f"FUNK {tonic} {mood[:3]} 100 BPM 16 BARS"
     assert foot(log, t0 + 700, t0 + 799) == [made]                                  # what was composed
     assert "LOOP" in [t for y, t in at(log, t0 + 700, t0 + 2400) if y == UI.CHIP]   # playing in a loop
@@ -45,7 +46,9 @@ def test_70_1_select_style_algorithm_key_length_part_roles_then_play_composes_ex
     n = int(full.split()[1])
     case = (7, int(mood == "MINOR"), KEYS.index(tonic), 100, 16, ["drums", "arp", "chords", "lead"], seeds(log)[n], "fm1")
     c, said = make_c(gen_host, tmp_path, case, full)
-    assert c == raw, said                                                          # gen_song's, byte for byte
+    snd = 48 + 16 * 1 + 1                                                          # (US-98) part 2's sound byte: the BELLS picked
+    assert raw[snd] in members(cats(tmp_path))["BELLS"] and len(c) == len(raw), said
+    assert c[:snd] + c[snd + 1:-4] == raw[:snd] + raw[snd + 1:-4], said           # gen_song's, byte for byte, but that (and its seal)
 
 
 def test_70_2_twenty_presses_twenty_pieces_no_seed_twice_across_a_power_cycle(tmp_path, gen_host):  # noqa: F811

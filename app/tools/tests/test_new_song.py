@@ -10,6 +10,7 @@ from test_edit_ui import song
 
 sys.path.insert(0, str(APP / "tools"))
 from fm1c.piece import Channel, Note, Piece, decode, encode  # noqa: E402
+SINE_KEY, STD_KIT = 8, 0                         # (US-98) KEYS' first (CHORDS' own sound is not a KEYS one); DRUMS' first kit
 
 BTN = {"HOME": 8, "SAVE": 9, "PLAY": 12, "LFO": 5}
 ENC = {"SELECT": 0, "KNOB1": 2, "KNOB2": 3, "KNOB3": 4, "PRESETS": 6, "PART": 5}   # (US-70: KNOB4 picks a part)
@@ -60,14 +61,17 @@ def test_38_1_set_up_screen_then_an_empty_piece_of_those_channels(tmp_path, host
                  (UI.ns(2), "  3 CHORDS"), (UI.ns(3), "  4 LEAD"), (FOOT, "PLAY MAKES IT  HOME CANCELS")):
         assert want in first, (want, first)                                   # the defaults
     assert (UI.ns(5), "  6 ARP") in at(log, t0 + 100, t0 + 199)                    # 6 channels: PAD, ARP added
-    assert (UI.ns(3), "> 4 OTHER") in at(log, t0 + 300, t0 + 399)                  # LEAD, one back: wraps to OTHER
-    assert (UI.ns(2), "> 3 PAD") in at(log, t0 + 500, t0 + 599)                     # CHORDS + 1: PAD
+    assert (UI.ns(3), "> 4 DRUMS") in at(log, t0 + 300, t0 + 399)                  # (US-98) STYLE'S, one back: DRUMS, the last type
+    assert (UI.ns(2), "> 3 CHORDS") in at(log, t0 + 500, t0 + 599)                  # STYLE'S + 1: KEYS, CHORDS
     assert (UI.RIGHT, "114 BPM") in at(log, t0 + 700, t0 + 799) and (UI.NS_LEN, "4 BARS  0:08") in at(log, t0 + 700, t0 + 799)
     player = at(log, t0 + 800, t0 + 999)
     assert (4, "NEW 1") in player and (UI.RIGHT, "114 BPM") in player and (UI.POS, "1:1") in player
     assert (FOOT, "EMPTY: FILL IT WITH STEPS OR REC") in player
-    roles = ("drums", "bass", "pad", "other", "pad", "arp")
-    assert pulled(tmp_path, host_bin, flash) == {"NEW 1": empty("NEW 1", 1140, 4, roles)}   # saved at once
+    roles = ("drums", "bass", "chords", "drums", "pad", "arp")
+    want = Piece("NEW 1", 1140, 4 * 384, [Channel(r, mode=AUTO) for r in roles])
+    want.channels[2].sound, want.channels[3].sound = SINE_KEY, STD_KIT                # (US-98: the types picked, their sounds kept)
+    got = pulled(tmp_path, host_bin, flash)
+    assert list(got) == ["NEW 1"] and decode(got["NEW 1"]) == want, decode(got["NEW 1"])   # saved at once
 
 
 def test_38_2_filled_with_steps_saved_newest_first_one_format(tmp_path, host_bin):

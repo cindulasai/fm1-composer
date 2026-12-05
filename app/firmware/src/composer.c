@@ -252,14 +252,14 @@ static void set_tempo(uint32_t x10)               /* the player's and the delay'
     post(SC_TEMPO, 0, x10 & 255u, x10 >> 8);
 }
 
-/* PRESETS turned d clicks on channel ch: the next sound, on through every category (US-97, synth.c sound_walk); a drum channel
+/* ALGORITHM turned d clicks on channel ch (US-98; PRESETS before): the next sound in its type (US-72, synth.c cat_walk); a drum channel
  * (DRUMS, PERC) walks DRUMS (the kits) only, the rest never it: a sound of the other kind goes to that kind's first */
 static uint32_t ch_kit(uint32_t ch) { return role[ch] == ROLE_DRUMS || role[ch] == ROLE_PERC; }
 static uint32_t sound_turn(uint32_t ch, int32_t d)
 {
     uint32_t kit = ch_kit(ch), s = snd[ch];
     if ((cat_of(s) == CAT_DRUMS) != kit) return cat_first(kit ? CAT_DRUMS : CAT_KEYS);
-    return sound_walk(s, d, kit);               /* (US-97: on through every category) */
+    return cat_walk(s, d);
 }
 
 /* (US-72, decision 99) the sound browser in PLAYER: ALGORITHM turns the selected channel's category, PRESETS the sound
@@ -1041,12 +1041,8 @@ static void player_input(uint32_t pressed, uint32_t keys)
         if (gen_made && !rc.mode) regen();
         else { rc.replace ^= 1u; rc_label(); }
     }
-    if ((d = fm1_enc_take(ENC_ALGORITHM))) {     /* (US-72) the sound's category; a REC pass (its count-in too): REC's
-                                                 * grid. (US-94: KEYS on is the category too: a part just added picks
-                                                 * DRONES with the keys still on it) */
-        if (rc.mode) { rc.quant = (uint32_t)clamp((int32_t)rc.quant + d, 0, 4); rc_label(); }
-        else { cat_next(d); dirty |= D_STRIPS; }
-    }
+    if ((d = fm1_enc_take(ENC_ALGORITHM))) { sound_next(d); dirty |= D_STRIPS; }   /* (US-98, decision 125) the sound,
+                                                 * in its type (PRESETS the type); KEYS on or off, playing or not */
     if (pressed & 1u << BTN_PLAY) {
         if (player_playing()) { player_stop(); set_status("STOPPED"); }
         else { player_play(); set_status(player_gone() ? GONE_SAY : "PLAYING"); }
@@ -1146,7 +1142,11 @@ static void player_input(uint32_t pressed, uint32_t keys)
         if (br_big) br_show();                  /* (US-72: the browser up: now the channel picked) */
         dirty |= D_STRIPS;
     }
-    if ((d = fm1_enc_take(ENC_PRESETS))) { sound_next(d); dirty |= D_STRIPS; }
+    if ((d = fm1_enc_take(ENC_PRESETS))) {        /* (US-98) the sound's type (category); a REC pass (its count-in
+                                                 * too): REC's grid (US-94's, moved with the type) */
+        if (rc.mode) { rc.quant = (uint32_t)clamp((int32_t)rc.quant + d, 0, 4); rc_label(); }
+        else { cat_next(d); dirty |= D_STRIPS; }
+    }
     if ((d = fm1_enc_take(ENC_KNOB2))) {
         int32_t t = (int32_t)tempo_x10 + d * 10;
         tempo_x10 = (uint32_t)(t < 300 ? 300 : t > 3000 ? 3000 : t);
@@ -1513,6 +1513,31 @@ static void steps_input(uint32_t pressed, uint32_t keys)
 static const uint8_t NS_ROLES[PIECE_MAX_CH] = {ROLE_DRUMS, ROLE_BASS, ROLE_CHORDS, ROLE_LEAD, ROLE_PAD, ROLE_ARP,
                                                ROLE_COUNTER, ROLE_PERC};
 static ns_t ns;
+/* (US-98, decision 125) NEW SONG, the picked part: PRESETS its sound's type, STYLE'S first (255: the style's palette
+ * picks, as before), then KEYS .. FX, DRUMS; ALGORITHM the sound in that type. A type picked sets the part's role (a
+ * kit: DRUMS, a drone: DRONE, ...): the song is composed for it and keeps the sound; back on STYLE'S, the plan's role */
+static const uint8_t CAT_ROLE[CAT_N] = {ROLE_CHORDS, ROLE_PAD, ROLE_BASS, ROLE_LEAD, ROLE_ARP, ROLE_PAD, ROLE_LEAD,
+                                        ROLE_DRONE, ROLE_FX, ROLE_DRUMS};
+static uint32_t ns_type(uint32_t pick, uint32_t base, int32_t d)   /* PRESETS: d types on, round (STYLE'S, KEYS .. DRUMS) */
+{
+    int32_t t = pick < sound_count ? (int32_t)sound_cat[pick] + 1 : 0, n = (int32_t)CAT_N + 1, step, k;
+    uint32_t s, def = sound_default(base);
+    for (; d; d -= step) {
+        step = d > 0 ? 1 : -1;
+        for (k = 0; k < n; k++) { t = (t + step + n) % n; if (!t || cat_size((uint32_t)t - 1u)) break; }   /* (an empty one passed) */
+    }
+    if (!t) return 255u;
+    s = def < sound_count && sound_cat[def] == (uint32_t)t - 1u ? def : cat_first((uint32_t)t - 1u);   /* (the role's own, else the first) */
+    return s;
+}
+static uint32_t ns_hand;                        /* (US-98) parts of the song composed last whose sound was picked */
+static void ns_picks(uint8_t *b)                /* the picked sounds into piece b (its CRC again) */
+{
+    uint32_t i, nch = b[5];
+    for (i = 0; i < nch && i < PIECE_MAX_CH && i < ns.n; i++)
+        if (ns.pick[i] < sound_count) b[PIECE_HDR + i * PIECE_CHREC + 1u] = ns.pick[i];
+    feel_seal(b);
+}
 static char ns_name[PIECE_NAME + 1];
 static char ns_msg[40];
 static uint32_t ns_ask, gen_rs = 0x2F6B3A91u;
@@ -1576,7 +1601,7 @@ static void newsong_open(void)
         ns.tempo_x10 = gen_style_tempo(ns.style - 1u) * 10u;
         ns.km = (ns.km & ~1u) | gen_style_mood(ns.style - 1u);
         if (ns.bars < ns_min_bars()) ns.bars = ns_min_bars();
-        for (i = 0; i < PIECE_MAX_CH; i++) ns.role[i] = NS_ROLES[i];
+        for (i = 0; i < PIECE_MAX_CH; i++) { ns.role[i] = ns.base[i] = NS_ROLES[i]; ns.pick[i] = 255u; }
     }
     ns_style_name();
     ns_ask = 0;
@@ -1650,6 +1675,7 @@ static void ns_generate(uint32_t how)
 #endif
     n = gen_song_bars(&o, seed, play_buf, sizeof play_buf, &bars);
     if (n > 0) feel_apply(play_buf, o.style, seed);   /* (US-74, decision 101: gen.c's piece, then the style's sounds, the feel) */
+    if (n > 0) ns_picks(play_buf);              /* (US-98) the sounds picked on NEW SONG, over the style's */
     if (n > 0 && ns.song == 1u) {                     /* (US-76) the arc; (US-83) the last chorus a semitone up */
         song_arc(play_buf, play_buf, seed, sizeof play_buf);
         song_lift(play_buf, play_buf, o.style);
@@ -1673,6 +1699,7 @@ static void ns_generate(uint32_t how)
     }
     edited = 1;                                 /* (not in the library: an edit, kept by SAVE, asked about by HOME) */
     gen_made = 1;                               /* (US-67: ENV composes another) */
+    for (ns_hand = 0, i = 0; i < ns.n; i++) if (ns.pick[i] < sound_count) ns_hand |= 1u << i;   /* (US-98: EVOLVE leaves them) */
     gen_o = o;                                  /* (US-71: GLO's new takes compose from these) */
     gen_o.name = 0;
     gen_o.work = 0;
@@ -1980,6 +2007,7 @@ static EV_NI void ev_start(void)
     for (ch = 0; ch < PIECE_MAX_CH; ch++) { ev_snd0[ch] = snd[ch]; ev_vol0[ch] = ch < pl_v.nch ? pl_v.ch[ch].vol : 100u; }
     ev.fits = ev_fits;
     ev_begin(&ev, play_buf, gen_made ? gen_o.style : EV_NONE, ev_pk, snd);
+    ev.hand = gen_made ? (uint8_t)ns_hand : 0;   /* (US-98) the sounds picked on NEW SONG: EVOLVE never moves them */
     ev_loop0 = pl_loop; ev_ring0 = pl_ring;
     pl_loop = 1; pl_ring = 0;                   /* (forever) */
     ev_run = 1; ev_prep = 0; ev_none = 0;
@@ -2330,8 +2358,9 @@ static void newsong_input(uint32_t pressed, uint32_t keys)
     }
     if ((d = fm1_enc_take(ENC_KNOB4)) != 0) { ns.sel = (uint32_t)clampi((int32_t)ns.sel + d, 0, (int32_t)ns.n - 1); dirty |= D_LIST; }
     if ((d = fm1_enc_take(ENC_PRESETS)) != 0) {
-        int32_t r = ((int32_t)ns.role[ns.sel] + d) % (int32_t)ROLE_COUNT;
-        ns.role[ns.sel] = (uint8_t)(r < 0 ? r + (int32_t)ROLE_COUNT : r);
+        uint32_t pk = ns_type(ns.pick[ns.sel], ns.base[ns.sel], d);   /* (US-98) its sound's type; STYLE'S */
+        ns.pick[ns.sel] = (uint8_t)pk;
+        ns.role[ns.sel] = pk < sound_count ? CAT_ROLE[sound_cat[pk]] : ns.base[ns.sel];
         dirty |= D_LIST;
     }
     if ((d = fm1_enc_take(ENC_KNOB2)) != 0) { ns.tempo_x10 = (uint32_t)clampi((int32_t)ns.tempo_x10 + d * 10, 400, 2400); dirty |= D_HEAD; }
@@ -2353,7 +2382,13 @@ static void newsong_input(uint32_t pressed, uint32_t keys)
         if (!st && idea.n) { idea.n = 0; set_status("IDEA CLEARED"); }   /* (US-82: EMPTY has no lead to state it) */
         dirty |= D_HEAD | D_LIST;
     }
-    if ((d = fm1_enc_take(ENC_ALGORITHM)) != 0) {   /* the key and mood: C MAJ, C MIN, C# MAJ .. B MIN */
+    if ((d = fm1_enc_take(ENC_ALGORITHM)) != 0) {   /* (US-98) the picked part's sound, in the type PRESETS set */
+        if (ns.pick[ns.sel] < sound_count) ns.pick[ns.sel] = (uint8_t)cat_walk(ns.pick[ns.sel], d);
+        else set_status("PRESETS FIRST: THE SOUND TYPE");
+        dirty |= D_LIST;
+    }
+    d = (pressed & 1u << BTN_OCT_UP ? 1 : 0) - (pressed & 1u << BTN_OCT_DOWN ? 1 : 0);
+    if (d) {                                    /* the key and mood: C MAJ, C MIN, C# MAJ .. B MIN (US-98: OCT - / +, ALGORITHM before) */
         int32_t k = ((int32_t)ns.km + d) % 24;
         ns.km = (uint32_t)(k < 0 ? k + 24 : k);
         dirty |= D_LIST;
@@ -2371,6 +2406,7 @@ static void newsong_input(uint32_t pressed, uint32_t keys)
         int i;
         for (k = 1u; k < 1000u; k++) { ui_fmt(ns_name, sizeof ns_name, "NEW %u", k); if (!ns_taken(ns_name)) break; }
         len = edit_blank(play_buf, ns.n, ns.role, ns.tempo_x10, ns.bars * PIECE_PPQ * 4u, ns_name);
+        ns_picks(play_buf);                     /* (US-98) EMPTY too: the sounds picked */
         id = lib_put(ns_name, play_buf, len);
         if (id < 0) { set_status(id == LIB_FULL ? "LIBRARY FULL" : "SAVE FAILED"); return; }   /* nothing made */
         if ((i = lib_find((uint32_t)id)) < 0 || open_piece((uint32_t)i)) return;
@@ -2519,14 +2555,15 @@ static const hp_row_t HP_LIBRARY[] = {
     {"ARP", "ADD TO THE SET", 0}, {"SEQ", "PLAY THE SET", 0}, {"GLO", "CLEAR THE SET", 0}, {"FX", "DELETE THE SONG", 0},
     {"REC", "MIDI OUT ON / OFF", 0}};
 static const hp_row_t HP_NEWSONG[] = {
-    {"PLAY", "COMPOSE IT", 0}, {"SELECT", "STYLE", 0}, {"ALGORITHM", "KEY AND MOOD", 0}, {"SEQ", "LOOP SONG EVOLVE", 0},
+    {"PLAY", "COMPOSE IT", 0}, {"SELECT", "STYLE", 0}, {"OCT - / +", "KEY AND MOOD", 0}, {"SEQ", "LOOP SONG EVOLVE", 0},
     {"GLO", "SURPRISE ME", 0}, {"KNOB3", "LENGTH", 0}, {"KNOB2", "TEMPO", 0}, {"KNOB1", "HOW MANY PARTS", 0},
-    {"KNOB4", "PICK A PART", 0}, {"PRESETS", "ITS ROLE", 0}, {"REC", "PLAY YOUR IDEA", 0}, {"HOME", "BACK", 0}};
+    {"KNOB4", "PICK A PART", 0}, {"PRESETS", "ITS SOUND TYPE", 0},
+    {"ALGORITHM", "THE SOUND", 0}, {"REC", "PLAY YOUR IDEA", 0}, {"HOME", "BACK", 0}};
 static const hp_row_t HP_PLAYER[] = {
     {"PLAY", "PLAY / STOP", 0}, {"+ NEW PART", "SELECT, THEN A KEY", 0}, {"ARP", "PLAY THE KEYS", 0},
     {"SAVE", "KEEP THIS SONG", 0}, {"ENV", "COMPOSE AGAIN", HP_GEN},
     {"GLO", "NEW TAKE OF PART", HP_GEN}, {"HOLD SEQ", "EVOLVE ON / OFF", 0}, {"SEQ", "LOOP THE SECTION", 0},
-    {"SELECT", "PICK A PART", 0}, {"PRESETS", "ITS SOUND", 0}, {"ALGORITHM", "SOUND TYPE", 0},
+    {"SELECT", "PICK A PART", 0}, {"PRESETS", "SOUND TYPE", 0}, {"ALGORITHM", "THE SOUND", 0},
     {"WHITE KEYS", "MUTE A PART", 0}, {"SEL + WHITE", "SOLO A PART", 0}, {"BLACK KEYS", "FILL BREAK BUILD", 0},
     {"KNOB2", "TEMPO", 0}, {"KNOB3", "VOICE", 0}, {"KNOB4", "GLIDE, EVOLVE MOOD", 0}, {"FX 4 TIMES", "MORPH THE SONG", 0},
     {"REC", "RECORD", 0}, {"GLO", "REC: ADD / REPLACE", HP_STD}, {"EDIT", "EDIT NOTES", 0},
@@ -2535,7 +2572,7 @@ static const hp_row_t HP_PLAYER[] = {
 static const hp_row_t HP_KEYS[] = {
     {"KEYS", "PLAY NOTES", 0}, {"ARP", "KEYS OFF", 0}, {"ENV", "CHORD, FOLLOW", 0}, {"KNOB3", "SCALE", 0},
     {"KNOB4", "ROOT", 0}, {"OCT - / +", "OCTAVE", 0}, {"PLAY", "PLAY / STOP", 0}, {"REC", "RECORD", 0},
-    {"ALGORITHM", "TYPE; IN REC: GRID", 0}, {"SELECT", "PICK A PART", 0}, {"PRESETS", "ITS SOUND", 0}, {"SAVE", "KEEP THIS SONG", 0},
+    {"PRESETS", "TYPE; IN REC: GRID", 0}, {"SELECT", "PICK A PART", 0}, {"ALGORITHM", "THE SOUND", 0}, {"SAVE", "KEEP THIS SONG", 0},
     {"KNOB2", "TEMPO", 0}, {"HOME", "LIBRARY", 0}};
 static const hp_row_t HP_EDIT[] = {
     {"KEYS", "ADD / DROP A NOTE", 0}, {"SELECT", "MOVE THE CURSOR", 0}, {"KNOB1", "GRID", 0}, {"KNOB2", "NOTE LENGTH", 0},

@@ -38,7 +38,7 @@ def loud(name, a_ms, b_ms):
 
 def test_66_1_generate_plays_save_keeps_it_pull_gives_the_same_piece(tmp_path, host_bin, gen_host):  # noqa: F811
     flash = tmp_path / "f.bin"
-    steps = [(0, f"btn {BTN['SAVE']}"), (50, "btn 11"), (100, f"enc {ENC['STYLE']} 3"), (150, f"enc {ENC['ALGORITHM']} 18"),
+    steps = [(0, f"btn {BTN['SAVE']}"), (50, "btn 11"), (100, f"enc {ENC['STYLE']} 3"), (150, "btn 0"), (158, "btn 0"), (166, "btn 0"), (174, "btn 0"), (182, "btn 0"), (190, "btn 0"),
              (200, f"btn {BTN['PLAY']}"), (2500, f"btn {BTN['SAVE']}"), (2600, f"btn {BTN['PLAY']}"),
              (2800, f"btn {BTN['HOME']}")]
     log, t0 = run(tmp_path, "gen1", steps, 3000, flash=flash)
@@ -82,9 +82,9 @@ def test_66_3_nothing_lost_silently(tmp_path, host_bin):
     piece composed, refused, or not saved for lack of room"""
     mine = song(name="mine")
     flash = tmp_path / "f.bin"
-    steps = [(0, f"btn {BTN['SAVE']}"), (30, "btn 11"), (50, f"enc {ENC['KNOB1']} -9"), (60, f"enc {ENC['PRESETS']} 4"),
+    steps = [(0, f"btn {BTN['SAVE']}"), (30, "btn 11"), (50, f"enc {ENC['KNOB1']} -9"), (60, f"enc {ENC['PRESETS']} -2"),
              (100, f"enc {ENC['STYLE']} 3"), (200, f"btn {BTN['PLAY']}"),           # TECHNO, FX alone: nothing to play
-             (300, f"enc {ENC['PRESETS']} -4"), (400, f"btn {BTN['PLAY']}"),        # DRUMS: composed
+             (300, f"enc {ENC['PRESETS']} 2"), (400, f"btn {BTN['PLAY']}"),        # DRUMS: composed
              (900, f"btn {BTN['HOME']}"), (1000, f"btn {BTN['PLAY']}"), (1100, f"btn {BTN['HOME']}")]
     log, t0 = run(tmp_path, "gen3", steps, 1300, pieces=[mine], flash=flash)
     refused = at(log, t0 + 200, t0 + 299)

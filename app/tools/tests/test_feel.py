@@ -72,7 +72,7 @@ def test_74_8_composed_song_kept_as_gen_host_fm1_makes_it_palette_sounds_distinc
 def test_74_9_presets_still_wins_over_the_palette(tmp_path, host_bin):  # noqa: F811
     cs = cats(tmp_path)
     m = members(cs)
-    extra = [(400, f"enc {ENC['KNOB1']} 2"), (600, f"enc {ENC['PRESETS']} 1")]   # channel 3 (the lead), PRESETS + 1
+    extra = [(400, f"enc {ENC['KNOB1']} 2"), (600, f"enc {ENC['ALGORITHM']} 1")]   # channel 3 (the lead), ALGORITHM + 1 (US-98)
     log, t0, flash = compose(tmp_path, "feel9", 6, extra)
     (full, raw), = pulled(tmp_path, host_bin, flash).items()
     lead = [ch for ch in decode(raw).channels if ch.role == "lead"][0].sound

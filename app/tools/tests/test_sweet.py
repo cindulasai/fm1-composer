@@ -90,8 +90,8 @@ def test_73_8_hostile_ids_past_the_catalog_play_the_default_a_drums_part_never_l
     lines, t = push(100, encode(Piece("bad", 1200, 4 * 384, chans)))
     steps = [(50, f"btn {BTN['PLAY']}"), (100, f"enc {ENC['KNOB1']} 2"), (200, f"enc {ENC['PRESETS']} 1")]
     for k in range(20):
-        steps += [(300 + 60 * k, f"enc {ENC['PRESETS']} {(-1) ** k * (k * 13 % 61 + 1)}")]
-    steps += [(1600, f"enc {ENC['ALGORITHM']} 5")]
+        steps += [(300 + 60 * k, f"enc {ENC['ALGORITHM']} {(-1) ** k * (k * 13 % 61 + 1)}")]
+    steps += [(1600, f"enc {ENC['PRESETS']} 5")]
     log, _ = run_host(script(tmp_path, "sw8", lines + [f"{t + ms} {w}" for ms, w in steps], t + 2000))
     s = at(log, t + 50, t + 99)
     assert (UI.strip(0), "SAW LEAD") in s and (UI.strip(1), "SQR BASS") in s and (UI.strip(3), "SOFT PAD") in s, \
@@ -155,8 +155,8 @@ def test_75_10_hostile_ids_past_187_the_default_a_drums_part_on_grain_walks_the_
     lines, t = push(100, encode(Piece("bad2", 1200, 4 * 384, chans)))
     steps = [(50, f"btn {BTN['PLAY']}"), (100, f"enc {ENC['KNOB1']} 2"), (200, f"enc {ENC['PRESETS']} 1")]
     for k in range(20):
-        steps += [(300 + 60 * k, f"enc {ENC['PRESETS']} {(-1) ** k * (k * 17 % 61 + 1)}")]
-    steps += [(1600, f"enc {ENC['ALGORITHM']} 5")]
+        steps += [(300 + 60 * k, f"enc {ENC['ALGORITHM']} {(-1) ** k * (k * 17 % 61 + 1)}")]
+    steps += [(1600, f"enc {ENC['PRESETS']} 5")]
     log, _ = run_host(script(tmp_path, "sw10", lines + [f"{t + ms} {w}" for ms, w in steps], t + 2000))
     s = at(log, t + 50, t + 99)
     assert (UI.strip(0), "SAW LEAD") in s and (UI.strip(1), "SQR BASS") in s and (UI.strip(3), "SOFT PAD") in s, \

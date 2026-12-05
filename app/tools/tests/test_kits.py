@@ -25,8 +25,8 @@ def test_21_3_presets_on_a_drum_channel_turns_through_35_kits(tmp_path):
     kits = names[:3] + names[40:72]
     assert kits[:3] == ["STD KIT", "TIGHT KIT", "BOOM KIT"]
     steps = [(50, f"btn {BTN['PLAY']}"), (100, f"enc {ENC['SELECT']} 2")]       # channel 3: drums (STD KIT)
-    steps += [(200 + 40 * i, f"enc {ENC['PRESETS']} 1") for i in range(35)]
-    steps += [(200 + 40 * 35, f"enc {ENC['PRESETS']} -1")]
+    steps += [(200 + 40 * i, f"enc {ENC['ALGORITHM']} 1") for i in range(35)]
+    steps += [(200 + 40 * 35, f"enc {ENC['ALGORITHM']} -1")]
     (log, wav), t = library_with(tmp_path, ["kits"], steps, 4000, name="kits35")
     y3 = UI.strip(2)
     seen = []
@@ -43,8 +43,8 @@ def test_21_3_presets_elsewhere_skips_the_kits(tmp_path):
     names = catalog(tmp_path)
     assert names.index("SAW LEAD") == 3 and names[:3] == ["STD KIT", "TIGHT KIT", "BOOM KIT"]
     leads = [names[i] for i in members(cats(tmp_path))["LEADS"]]              # (US-72: PRESETS walks the lead's LEADS)
-    steps = [(50, f"btn {BTN['PLAY']}"), (200, f"enc {ENC['PRESETS']} -1"), (300, f"enc {ENC['PRESETS']} 1"),
-             (400, f"enc {ENC['PRESETS']} 37")]                                   # channel 1: lead
+    steps = [(50, f"btn {BTN['PLAY']}"), (200, f"enc {ENC['ALGORITHM']} -1"), (300, f"enc {ENC['ALGORITHM']} 1"),
+             (400, f"enc {ENC['ALGORITHM']} 37")]                                   # channel 1: lead
     (log, _), t = library_with(tmp_path, ["lead"], steps, 700, name="lead1")
     seen = [txt for ms, y, txt in screen(log) if y == UI.strip(0) and ms >= t + 200 and txt in names]
     assert leads[0] == "SAW LEAD" and seen[0] == leads[-1], "SAW LEAD turned down: round to LEADS' last"

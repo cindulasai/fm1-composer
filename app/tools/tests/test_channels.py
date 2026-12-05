@@ -14,7 +14,7 @@ sys.path.insert(0, str(APP / "tools"))
 from fm1c.piece import Channel, Note, Piece, Section, decode, encode  # noqa: E402
 
 BTN = {"OCT_DOWN": 0, "OCT_UP": 1, "SEL": 3, "LFO": 5, "HOME": 8, "SAVE": 9, "PLAY": 12}
-ENC = {"PRESETS": 6}
+ENC = {"PRESETS": 6, "ALGORITHM": 1}            # (US-98: ALGORITHM the sound)
 FOOT = UI.FOOT
 AUTO = 1
 
@@ -51,7 +51,7 @@ def three(name="three"):
 
 def test_39_2_add_pick_its_sound_fill_it_remove_another_save(tmp_path, host_bin):
     flash = tmp_path / "f.bin"
-    steps = [*add_keys(0), (100, f"enc {ENC['PRESETS']} 1"),
+    steps = [*add_keys(0), (100, f"enc {ENC['ALGORITHM']} 1"),
              (200, f"btn {BTN['LFO']}"), (300, "keys 128"), (360, "keys 0"), (500, f"btn {BTN['LFO']}"),
              (600, "enc 0 -3"), *remove_keys(700), (800, f"btn {BTN['HOME']}"),           # asked, then kept
              *remove_keys(900), (1000, f"btn {BTN['PLAY']}"), (1100, f"btn {BTN['SAVE']}")]
@@ -107,13 +107,13 @@ def test_39_3_a_live_send_waiting_holds_for_the_stop(tmp_path):
 
 
 def test_39_3_a_role_turned_back_to_the_first_is_lead(tmp_path):
-    """NEW SONG (the channels' roles, turned with PRESETS): COUNTER turned back one is LEAD, the first role, not past
-    the end of the list"""
+    """NEW SONG (US-98: PRESETS the part's sound type, its role following): KEYS makes part 4 CHORDS; turned back one,
+    STYLE'S, it is the plan's LEAD again"""
     from test_new_song import ENC as NS_ENC, run as ns_run
     steps = [(0, f"btn {BTN['SAVE']}"), (100, f"enc {NS_ENC['PART']} 3"),              # row 4: LEAD (KNOB4)
-             (200, f"enc {NS_ENC['PRESETS']} 1"), (300, f"enc {NS_ENC['PRESETS']} -1")]   # COUNTER, then back
+             (200, f"enc {NS_ENC['PRESETS']} 1"), (300, f"enc {NS_ENC['PRESETS']} -1")]   # KEYS, then back
     log, t0 = ns_run(tmp_path, "nsrole", steps, 400)
-    assert "> 4 COUNTER" in [t for _, t in at(log, t0 + 200, t0 + 299)]
+    assert "> 4 CHORDS" in [t for _, t in at(log, t0 + 200, t0 + 299)]
     assert "> 4 LEAD" in [t for _, t in at(log, t0 + 300, t0 + 399)], at(log, t0 + 300, t0 + 399)
 
 

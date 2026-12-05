@@ -378,7 +378,7 @@ static uint32_t cat_first(uint32_t c)           /* its first sound (sound_count:
     for (i = 0; i < sound_count && sound_cat[i] != c; i++) {}
     return i;
 }
-static uint32_t cat_walk(uint32_t s, int32_t d) /* PRESETS: d sounds on in s's category, round at its ends */
+static uint32_t cat_walk(uint32_t s, int32_t d) /* ALGORITHM (US-98): d sounds on in s's category, round at its ends */
 {
     int32_t i = (int32_t)s, n = (int32_t)sound_count, step;
     if (s >= sound_count) return s;
@@ -401,26 +401,6 @@ static uint32_t cat_turn(uint32_t c, int32_t d, uint32_t kit)   /* ALGORITHM: d 
         }
     }
     return (uint32_t)i;
-}
-
-/* (US-97) PRESETS: d sounds on through the whole catalog, category by category in ALGORITHM's order: past a category's
- * last sound, the next category's first; before its first, the previous one's last. A kit channel walks DRUMS round
- * (cat_turn keeps it there); a pitched channel never reaches DRUMS */
-static uint32_t sound_walk(uint32_t s, int32_t d, uint32_t kit)
-{
-    int32_t step, n = (int32_t)sound_count, i;
-    uint32_t c, to;
-    if (s >= sound_count) return s;
-    for (; d; d -= step) {
-        step = d > 0 ? 1 : -1;
-        c = sound_cat[s];
-        for (i = (int32_t)s + step; i >= 0 && i < n && sound_cat[i] != c; i += step) {}
-        if (i >= 0 && i < n) { s = (uint32_t)i; continue; }
-        to = cat_turn(c, step, kit);            /* (off the category's end: the next one, entered at its near end) */
-        for (i = step > 0 ? 0 : n - 1; i >= 0 && i < n && sound_cat[i] != to; i += step) {}
-        if (i >= 0 && i < n) s = (uint32_t)i;
-    }
-    return s;
 }
 
 /* -------------------------------------------------------------- the channels --- */

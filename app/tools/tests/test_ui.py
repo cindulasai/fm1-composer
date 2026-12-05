@@ -9,7 +9,7 @@ from fm1c.piece import Piece, Channel, Note, encode  # noqa: E402
 
 ROLES = ["lead", "bass", "drums", "pad", "chords", "counter", "arp", "fx"]
 BTN = {"SEL": 3, "HOME": 8, "SAVE": 9, "PLAY": 12}
-ENC = {"SELECT": 0, "KNOB1": 2, "KNOB2": 3, "PRESETS": 6}
+ENC = {"SELECT": 0, "ALGORITHM": 1, "KNOB1": 2, "KNOB2": 3, "PRESETS": 6}   # (US-98: ALGORITHM the sound)
 
 
 AMBER = UI.ACC
@@ -84,7 +84,7 @@ def test_8_2_player_strips_and_bar_beat(tmp_path):
 
 def test_8_3_sound_change_heard_and_saved_across_reboot(tmp_path):
     flash = str(tmp_path / "flash.bin")
-    keys = [(50, f"btn {BTN['PLAY']}"), (600, f"enc {ENC['KNOB1']} 1"), (650, f"enc {ENC['PRESETS']} 5"),
+    keys = [(50, f"btn {BTN['PLAY']}"), (600, f"enc {ENC['KNOB1']} 1"), (650, f"enc {ENC['ALGORITHM']} 5"),
             (800, "keys 0x10"), (850, "keys 0x0"),
             (900, f"btn {BTN['SAVE']}"), (1500, f"btn {BTN['PLAY']}")]
     (log, wav), t = library_with(tmp_path, ["keep"], keys, 2500, name="save1", env={"HOST_FLASH": flash})
@@ -196,7 +196,7 @@ def test_8_2_select_tempo_and_sound_turns_exactly(tmp_path):
     names = catalog(tmp_path)
     k = names.index("STD KIT")
     keys = [(50, f"btn {BTN['PLAY']}"), (200, f"enc {ENC['SELECT']} 2"), (300, f"enc {ENC['KNOB2']} 3"),
-            (400, f"enc {ENC['PRESETS']} 1"), (500, f"enc {ENC['PRESETS']} -2")]
+            (400, f"enc {ENC['ALGORITHM']} 1"), (500, f"enc {ENC['ALGORITHM']} -2")]
     (log, _), t = library_with(tmp_path, ["turns"], keys, 800)
     y3 = UI.strip(2)
     s = screen_full(log)

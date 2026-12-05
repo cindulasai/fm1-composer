@@ -230,12 +230,13 @@ static void ui_splash(const char *ver)
 /* NEW SONG (US-38): the set-up of an empty piece; US-66: or of one composed here (style: 0 EMPTY, else gen.c's
  * style + 1; km: key * 2 + mood). US-70: what plays first, large and bright, each with the control that sets it in
  * small capitals at the right: the STYLE (SELECT), the key and mood (ALGORITHM), the length in bars and m:ss at this
- * tempo with LOOP (a composed piece plays in a loop); then the parts, two columns of four (KNOB4 picks, PRESETS sets
- * its role); EMPTY (the last style) says what it makes, `A BLANK GRID` */
+ * tempo with LOOP (a composed piece plays in a loop); then the parts, two columns of four (KNOB4 picks, PRESETS its
+ * sound: US-98); EMPTY (the last style) says what it makes, `A BLANK GRID` */
 #include "idea.h"                              /* (US-82) */
 typedef struct {
     uint32_t n, sel, tempo_x10, bars, style, km, song;
-    uint8_t role[PIECE_MAX_CH];
+    uint8_t role[PIECE_MAX_CH];                 /* (US-98: as composed: the sound picked's role, else base's) */
+    uint8_t base[PIECE_MAX_CH], pick[PIECE_MAX_CH];   /* (US-98) the plan's role; the sound picked (255: the style's) */
     const char *status, *style_name;
     uint32_t ic, ic_bar, big;                   /* (US-82) your idea: being played (1 the count-in: ic_bar beats left;
                                                  * 2 playing: ic_bar the bar 0, 1), or just played (big) */
@@ -298,7 +299,7 @@ static void ui_newsong(uint32_t dirty, const ns_t *s)
         ns_line(28, s->style_name, C_ACC, "SELECT");
         if (s->style) ui_fmt(b, sizeof b, "%s %s", NS_KEY[s->km / 2u % 12u], s->km & 1u ? "MINOR" : "MAJOR");
         else ui_fmt(b, sizeof b, "A BLANK GRID");   /* (EMPTY says what it makes; PARTS on the knob bar) */
-        ns_line(50, b, C_TXT, s->style ? "ALGORITHM" : 0);
+        ns_line(50, b, C_TXT, s->style ? "OCT - / +" : 0);   /* (US-98: ALGORITHM before) */
         ui_fmt(b, sizeof b, "%u BAR%s  %u:%c%c", s->bars, s->bars == 1u ? "" : "S", secs / 60u, '0' + secs % 60u / 10u, '0' + secs % 10u);
         u_begin(0, 72, 240, 24, C_BG);
         u_text(10, 2, 160, &UI_M, b, C_TXT, 0);
@@ -331,7 +332,12 @@ static void ui_newsong(uint32_t dirty, const ns_t *s)
         if (s->style && s->idea) {             /* (US-82) your idea set, in amber, and how it goes */
             u_text(10, 0, 100, &UI_S, "YOUR IDEA", C_ACC, 0);
             u_text(110, 0, 120, &UI_S, "HOLD REC CLEARS", C_TXT, 2);
-        } else u_text(0, 1, 240, &UI_XS, "KNOB4: PART    PRESETS: ROLE", C_SUB, 1);
+        } else {                                /* (US-98) the part's sound: picked (amber), or the style's */
+            uint32_t pk = s->pick[s->sel];
+            if (pk < sound_count) ui_fmt(b, sizeof b, "PART %u: %s \xC2\xB7 %s", s->sel + 1u, CAT_NAME[sound_cat[pk]], sound_name(pk));
+            else ui_fmt(b, sizeof b, "PART %u: STYLE'S \xC2\xB7 PRESETS: TYPE", s->sel + 1u);
+            u_text(0, 1, 240, &UI_XS, b, pk < sound_count ? C_ACC : C_SUB, 1);
+        }
         u_end();
     }
     if (dirty & (D_ALL | D_LIST | D_HEAD)) {

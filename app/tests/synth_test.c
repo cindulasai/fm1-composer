@@ -1532,39 +1532,11 @@ static void test_72_3_a_single_sound_category_an_empty_one_and_ids_past_the_cata
           "72.3 nothing walked from an id that is not a sound");
 }
 
-/* US-97: PRESETS on through the whole catalog: every pitched sound once, category after category in ALGORITHM's order
- * (each category's sounds in its own order), back the same way; a kit channel round DRUMS only; ids past the catalog kept */
-static void test_97_1_presets_walk_every_sound_category_by_category(void)
-{
-    uint32_t s0 = cat_first(CAT_KEYS), s, k, n = 0, c, seen[SOUND_MAX], cats_in = 0, last_cat = CAT_N;
-    memset(seen, 0, sizeof seen);
-    for (c = 0; c < CAT_N; c++) if (c != CAT_DRUMS) n += cat_size(c);
-    for (s = s0, k = 0; k < n; k++) {
-        CHECK(sound_cat[s] != CAT_DRUMS && !seen[s], "97.1 step %u: %s pitched, once", k, sound_name(s));
-        seen[s] = 1;
-        if (sound_cat[s] != last_cat) {
-            CHECK(sound_cat[s] == (last_cat == CAT_N ? CAT_KEYS : cat_turn(last_cat, 1, 0)), "97.1 %s: the next category", sound_name(s));
-            CHECK(cat_pos(s) == 1u, "97.1 %s: a category entered at its first", sound_name(s));
-            last_cat = sound_cat[s]; cats_in++;
-        }
-        CHECK(sound_walk(sound_walk(s, 1, 0), -1, 0) == s, "97.1 %s: back the same way", sound_name(s));
-        s = sound_walk(s, 1, 0);
-    }
-    CHECK(s == s0 && cats_in == CAT_N - 1u, "97.1 %u sounds, %u categories, round to KEYS' first", n, cats_in);
-    CHECK(sound_walk(s0, -1, 0) == sound_walk(s0, (int32_t)n - 1, 0) && cat_of(sound_walk(s0, -1, 0)) == CAT_FX, "97.1 before KEYS: FX's last");
-    CHECK(sound_walk(s0, 3, 0) == sound_walk(sound_walk(s0, 1, 0), 2, 0), "97.1 3 clicks = 1 + 2");
-    for (s = cat_first(CAT_DRUMS), k = 0; k < 80u; k++, s = sound_walk(s, k % 3u ? 1 : -2, 1))
-        CHECK(sound_cat[s] == CAT_DRUMS, "97.1 a kit channel stays in DRUMS (%s)", sound_name(s));
-    CHECK(sound_walk(SOUND_MAX + 3u, 1, 0) == SOUND_MAX + 3u, "97.1 an id past the catalog kept");
-    printf("97.1 PRESETS: %u pitched sounds in %u categories, one walk\n", n, cats_in);
-}
-
 int main(void)
 {
     test_72_1_every_sound_in_exactly_one_category_kits_only_in_drums();
     test_72_2_presets_walk_one_category_algorithm_turns_round();
     test_72_3_a_single_sound_category_an_empty_one_and_ids_past_the_catalog();
-    test_97_1_presets_walk_every_sound_category_by_category();
     test_4_4_render_before_init_is_silent();
     test_4_1_budget_and_stealing();
     test_4_1_mono_and_retrigger();

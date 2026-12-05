@@ -13,7 +13,7 @@ def sounds(log, a, b):
 
 
 def test_95_2_a_sound_picked_in_evolve_stays_when_play_stops_it_and_plays_again(tmp_path):
-    lines = ["200 btn 9", "600 btn 12", "3000 enc 0 3", "3300 enc 1 7",   # composed, EVOLVE; part 4; KEYS -> DRONES
+    lines = ["200 btn 9", "600 btn 12", "3000 enc 0 3", "3300 enc 6 7",   # composed, EVOLVE; part 4; KEYS -> DRONES
              "4000 btn 12", "5000 btn 12"]                                # STOP, PLAY again
     log, _ = run_host(script(tmp_path, "evh2", lines, 6000))
     assert "PIANO" in sounds(log, 600, 3000), "part 4 on PIANO, composed"

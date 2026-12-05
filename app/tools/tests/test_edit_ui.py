@@ -11,7 +11,7 @@ sys.path.insert(0, str(APP / "tools"))
 from fm1c.piece import Piece, Channel, Note, encode, decode  # noqa: E402
 
 BTN = {"OCT-": 0, "OCT+": 1, "FX": 2, "EDIT": 6, "HOME": 8, "SAVE": 9, "PLAY": 12}
-ENC = {"SELECT": 0, "KNOB1": 2, "KNOB2": 3, "KNOB3": 4, "PRESETS": 6}
+ENC = {"SELECT": 0, "ALGORITHM": 1, "KNOB1": 2, "KNOB2": 3, "KNOB3": 4, "PRESETS": 6}   # (US-98)
 TWO = [Note(0, 60, 24, 100), Note(96, 64, 48, 90)]
 
 
@@ -98,7 +98,7 @@ def test_11_3_length_velocity_and_undo(tmp_path):
 def test_11_4_save_replaces_the_piece_and_keeps_the_choices(tmp_path, host_bin):
     names = catalog(tmp_path)
     flash = str(tmp_path / "flash.bin")
-    steps = [(50, f"btn {BTN['HOME']}"), (100, f"enc {ENC['PRESETS']} 1"), *key(130, 0), (200, f"btn {BTN['EDIT']}"),
+    steps = [(50, f"btn {BTN['HOME']}"), (100, f"enc {ENC['ALGORITHM']} 1"), *key(130, 0), (200, f"btn {BTN['EDIT']}"),
              *key(300, 9), (500, f"btn {BTN['SAVE']}")]
     (log, _), t0 = run(tmp_path, [song()], steps, 900, name="esave1", env={"HOST_FLASH": flash})
     assert (UI.FOOT, "SAVED") in at(log, t0 + 500)

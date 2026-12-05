@@ -73,7 +73,7 @@ def in_order(got, want):
 
 def test_82_6_rec_count_in_six_notes_your_idea_large_key_set_play_composes_on_it(tmp_path, host_bin, gen_host):  # noqa: F811
     flash = tmp_path / "f.bin"
-    steps = POP120 + [(150, f"enc {ENC['ALGORITHM']} 5"), (4000, "shot")] + play(TUNE) + [(9500, f"btn {BTN['PLAY']}"), (11500, f"btn {BTN['PLAY']}"),
+    steps = POP120 + [(150, "btn 1"), (158, "btn 1"), (166, "btn 1"), (174, "btn 1"), (182, "btn 1"), (4000, "shot")] + play(TUNE) + [(9500, f"btn {BTN['PLAY']}"), (11500, f"btn {BTN['PLAY']}"),
                                                                           (11700, f"btn {BTN['SAVE']}")]
     log, t0 = run(tmp_path, "idea6", steps, 11900, flash=flash)
     assert (UI.NS_COUNT, "D MINOR") in at(log, t0 + 150, t0 + 299)                   # (ALGORITHM moved off C MAJOR)
@@ -113,7 +113,7 @@ def test_82_6_rec_count_in_six_notes_your_idea_large_key_set_play_composes_on_it
 
 def test_82_7_no_notes_nothing_changes_rec_in_the_count_in_ends_it(tmp_path, host_bin, gen_host):  # noqa: F811
     flash = tmp_path / "f.bin"
-    steps = POP120 + [(150, f"enc {ENC['ALGORITHM']} 3"), (1000, f"btn {BTN['REC']}"), (1500, f"btn {BTN['REC']}"),
+    steps = POP120 + [(150, "btn 1"), (158, "btn 1"), (166, "btn 1"), (1000, f"btn {BTN['REC']}"), (1500, f"btn {BTN['REC']}"),
                       (8000, f"btn {BTN['PLAY']}"), (9500, f"btn {BTN['PLAY']}"), (9700, f"btn {BTN['SAVE']}")]
     log, t0 = run(tmp_path, "idea7", steps, 9900, flash=flash)
     assert foot(log, t0 + 1000, t0 + 1100) == ["NO NOTES: REC TO TRY AGAIN"]          # REC in the count-in: over, nothing
@@ -174,7 +174,7 @@ def test_82_10_rec_held_a_second_or_empty_clears_it(tmp_path, host_bin, gen_host
     log, t0 = run(tmp_path, "idea10", steps, 18400, flash=flash)
     assert len(ideas(log)) == 2
     assert "IDEA CLEARED" in foot(log, t0 + 7900, t0 + 8100)                         # held 1 s: cleared, nothing kept
-    assert (UI.NS_HINT, "KNOB4: PART    PRESETS: ROLE") in at(log, t0 + 8000, t0 + 8999)
+    assert (UI.NS_HINT, "PART 1: STYLE'S \u00b7 PRESETS: TYPE") in at(log, t0 + 8000, t0 + 8999)
     assert "PLAY · REC YOUR IDEA · GLO SURPRISE" not in foot(log, t0 + 7900, t0 + 8100)
     assert loud("idea10", t0 + 8100, t0 + 8900) < 50                                 # (the count-in it began: stopped)
     (full, raw), = pulled(tmp_path, host_bin, flash).items()
