@@ -1,0 +1,3 @@
+COMMAND: sh prove mutants US-95
+MUTANTS: skipped — US-95: three lines: without ev_hand 95.2 fails, without chan_add's ev_lost 95.3 fails, without evolve.c's hand check 95.1 fails (run by hand, 2026-12-05)
+EXIT_CODE: 0
