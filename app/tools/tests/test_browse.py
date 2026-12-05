@@ -222,3 +222,21 @@ def test_72_9_every_sound_is_shown_whole_with_its_place(tmp_path):   # (US-73: 1
     assert got[:drums_first] + got[drums_first + 1:] == want, [g for g in got if g not in want][:5]
     assert {n for _, n in got} == {n for _, n in cs} and len(want) == len(cs) == 204
     assert not [x for y, x in at(log, t) if x.endswith("..")], "every name whole"
+
+
+def test_96_1_presets_or_algorithm_on_the_new_part_row_adds_it_and_changes_it_never_the_part_above(tmp_path):
+    """US-96: a song composed (4 parts; part 4 CHORDS on PIANO), SELECT to `+ NEW PART`: PRESETS 1 on adds part 5 (PAD)
+    on the next pad after SOFT PAD; in a second run ALGORITHM 6 on adds it on DRONES' RAW DRONE. Part 4 keeps PIANO"""
+    from test_evolve_hand import sounds
+    part4_y = 118                                            # (part 4's row in EVOLVE's PLAYER)
+    pads = [n for c, n in cats(tmp_path) if c == "PADS"]
+    for knob, d, want in (("PRESETS", 1, ("PADS 2/18", pads[(pads.index("SOFT PAD") + 1) % len(pads)])),
+                          ("ALGORITHM", ORDER.index("DRONES") - ORDER.index("PADS"), ("DRONES 1/12", "RAW DRONE"))):
+        lines = ["200 btn 9", "600 btn 12", "3000 enc 0 4", f"3500 enc {ENC[knob]} {d}"]
+        log, _ = run_host(script(tmp_path, f"np96{knob}", lines, 4300))
+        raw = [(y, x, t) for ms, y, x, c, t in screen_raw(log) if ms >= 3500]
+        assert [t for y, x, t in raw if x == 16 and t == "5"], (knob, "part 5 added")
+        assert shown(log, 3500, 3600)[-1] == want, (knob, shown(log, 3500, 3600))
+        assert [t for y, x, t in raw if x == 96 and t == want[1]], (knob, "part 5's strip")
+        p4 = [t for y, x, t in raw if x == 96 and y == part4_y]
+        assert set(p4) <= {"PIANO"} and "PIANO" in sounds(log, 600, 3000), (knob, "part 4 keeps PIANO", p4)

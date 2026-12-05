@@ -354,9 +354,22 @@ static void ev_hand(uint32_t ch)
     ev.hand |= (uint8_t)(1u << ch);
     ev.snd[ch] = snd[ch];
 }
+static void chan_add(void);
+/* (US-96) a turn of PRESETS or ALGORITHM on the `+ NEW PART` row: the part is added (as a key adds it) and the turn is
+ * its, never the part above's; 0: none added (streamed, or the piece full: said), the turn goes nowhere */
+static int add_by_turn(void)
+{
+    uint32_t n = pl_v.nch;
+    add_on = 0;
+    dirty |= D_STRIPS;
+    if (play_only()) return 0;
+    rg_settle();
+    chan_add();
+    return sel == n;
+}
 static void sound_next(int32_t d)               /* PRESETS: the selected channel's next sound, heard at once */
 {
-    if (add_on) { add_on = 0; dirty |= D_STRIPS; }   /* (US-85: the sound is the part's, not the new row's) */
+    if (add_on && !add_by_turn()) return;
     snd[sel] = (uint8_t)sound_turn(sel, d);
     post(SC_SOUND, sel, snd[sel], 0);           /* (0: the role kept) */
     ev_hand(sel);
@@ -365,7 +378,9 @@ static void sound_next(int32_t d)               /* PRESETS: the selected channel
 
 static void cat_next(int32_t d)                 /* (US-72) ALGORITHM in PLAYER: the selected channel's next category */
 {
-    uint32_t s = snd[sel], c = cat_of(s), to = cat_turn(c, d, ch_kit(sel));
+    uint32_t s, c, to;
+    if (add_on && !add_by_turn()) return;       /* (US-96) on `+ NEW PART`: the new part's category */
+    s = snd[sel]; c = cat_of(s); to = cat_turn(c, d, ch_kit(sel));
     if (c < CAT_N) br_last[sel][c] = (uint8_t)(s + 1u);
     if (to != c) {                              /* (a drums channel stays in DRUMS: only shown) */
         s = br_last[sel][to] ? br_last[sel][to] - 1u : cat_first(to);
