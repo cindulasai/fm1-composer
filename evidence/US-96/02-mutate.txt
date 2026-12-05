@@ -1,0 +1,3 @@
+COMMAND: sh prove mutants US-96
+MUTANTS: skipped — US-96: one guard twice: with the old one (the row let go, the turn the part above's) 96.1 fails (run by hand, 2026-12-05)
+EXIT_CODE: 0
