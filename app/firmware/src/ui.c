@@ -618,7 +618,8 @@ static EV_NI void ui_evo_top(uint32_t dirty, const ui_player_t *p)
     if (dirty & (D_ALL | D_POS)) ui_time(PL_POS_Y + 30u, p);   /* (US-99) the time row, each beat */
     if (!(dirty & (D_ALL | D_POS | D_SECT)) && ck == card_k) return;
     card_k = ck;
-    u_begin(0, PL_POS_Y, 240, 28, C_BG);        /* (US-99) one line, not two large ones: the parts stay in sight */
+    u_begin(0, PL_POS_Y, 240, 30, C_BG);        /* (US-99) one line, not two large ones: the parts stay in sight; 30: down to the
+                                                 * time row, so the PLAYER's slider knob left there is cleared */
     if (p->big) u_text(4, 5, 232, &UI_M, p->big, C_ACC, 1);   /* (US-71 / US-83: a take, the pads, said there) */
     else if (c) {                                /* the move */
         f = text_w(&UI_M, c) <= 206 ? &UI_M : text_w(&UI_S, c) <= 206 ? &UI_S : &UI_XS;

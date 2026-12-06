@@ -1,0 +1,3 @@
+COMMAND: sh prove mutants US-100
+MUTANTS: skipped — US-100: one canvas height; with 28 back 100.1 fails on the dash's very pixels (by hand, 2026-12-05)
+EXIT_CODE: 0

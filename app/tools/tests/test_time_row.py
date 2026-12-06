@@ -56,3 +56,17 @@ def test_99_2_player_counts_down_the_seconds_left_round_again_in_a_loop_env_agai
     assert [t for ms, x, t in pos if t == "ENV AGAIN"], "the hint stays on the row, whole"
     assert [t for ms, x, t in pos if re.fullmatch(r"(\w+ )?\d+:\d", t) and x == 6], "the position, left"
     assert not [t for ms, x, t in pos if t.endswith("..")], "nothing cut"
+
+
+def test_100_1_evolve_turned_on_over_the_player_leaves_no_trace_of_its_slider(tmp_path):
+    """the PLAYER's slider knob (y 49..57) under EVOLVE's card: the card's canvas reaches the time row (y 58), so the two
+    rows between them are background, not a dash left over (seen on the emulator, 2026-12-05)"""
+    from PIL import Image
+    from conftest import APP
+    steps = EVOLVE + [(6000, "shot")]           # (NEW SONG on EVOLVE: its first frame drawn as the PLAYER's, slider and all)
+    log, t0 = run(tmp_path, "tr4", steps, 6500)
+    assert [t for ms, y, x, c, t in screen_raw(log) if t0 + 300 < ms < t0 + 6000 and t.startswith("NEXT IN ")], "EVOLVE on"
+    im = Image.open(APP / f"build/host/tr4-{t0 + 6000}.ppm").convert("RGB")
+    stray = [(x, y) for y in (UI.POS + 28, UI.POS + 29) for x in range(240)
+             if any(abs(a - b) > 10 for a, b in zip(im.getpixel((x, y)), (10, 11, 14)))]
+    assert not stray, stray[:10]
