@@ -52,6 +52,9 @@ static const char *gen_style_name(uint32_t s)
     return s < 12u ? N[s] : 0;
 }
 static const char *sound_name(uint32_t id) { (void)id; return ""; }
+static const uint32_t sound_count = 0;          /* (US-98 footer: the type and the sound; none here) */
+static const char *const CAT_NAME[1] = {""};
+static const uint8_t sound_cat[1] = {0};
 #define PL_NONE 255u
 #include "edit.c"
 #include "steps.c"                              /* (STEPS draws its rows) */
