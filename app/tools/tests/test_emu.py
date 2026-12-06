@@ -54,7 +54,7 @@ def usb_script(pieces, t=1500, gap=100):
     return ";".join(out), t
 
 
-def emu(tmp, ms, usb=None, keys=None, flash=None, cut=None, strict=False, wav=False):
+def emu(tmp, ms, usb=None, keys=None, flash=None, cut=None, strict=False, wav=False, chip=None):
     """one headless fm1-live run; (report text, LCD as RGB565 bytes, USB audio samples or None)"""
     work = tmp / "run"
     (work / "work").mkdir(parents=True, exist_ok=True)
@@ -72,6 +72,8 @@ def emu(tmp, ms, usb=None, keys=None, flash=None, cut=None, strict=False, wav=Fa
         env["FM1_BENCH_KEYS"] = keys
     if flash:
         args += ["--flash", str(flash)]
+    if chip:
+        args += ["--flash-chip", chip]                       # (US-102: p25q80, uc25hq80)
     if cut:
         env["FM1_FLASH_CUT"] = str(cut)
     if strict:
@@ -389,7 +391,7 @@ def test_88_8_the_real_firmware_shows_evolves_thinking_as_host_mode_draws_it(tmp
         bg = at(ref, 120, 239)
         top = px(lcd, range(28, 78))
         if ms == 10500:
-            assert top.count(card) > 8000, ("the move card", top.count(card))
+            assert top.count(card) > 4500, ("the move card (US-99: one line, 28 px)", top.count(card))
             band = lambda y0: Counter(c for c in px(lcd, range(y0 + 2, y0 + 11)) if c not in (bg, card)).most_common(1)
             lit = [y0 for y0 in range(80, 132, 13) if band(y0) and band(y0)[0][1] > 1200]   # (a row: 13 px, its fill)
             assert len(lit) == 1, ("one part lit", lit)
@@ -519,7 +521,7 @@ BTN_FX = "FX"
 def fx_all_up(t):
     """(US-89: the pages) encoder turns and FX presses (emulator FM1_BENCH_KEYS, host lines) setting, on all 8 channels
     from the FX screen, BASS and TREBLE to +12 (MIX: KNOB3, KNOB4; both shelves running), then SPACE, ECHO, WIDTH, DRIVE
-    to 127 (EFFECTS: KNOB1..4), FX three times back to MIX (US-91: SONG the 4th page), SELECT the next; the last channel left on EFFECTS. Each turn
+    to 127 (EFFECTS: KNOB1..4), FX four times back to MIX (US-91, US-101: ADSR the 4th page, SONG the 5th), SELECT the next; the last channel left on EFFECTS. Each turn
     played out before the next (fm1-emu moves a contact every 2 ms: a detent takes 8 ms, so 128 detents ~1 s)"""
     emu_k, host_k, at = [], [], t
 
@@ -545,7 +547,8 @@ def fx_all_up(t):
         if ch < 7:
             fx()
             fx()
-            fx()                                  # (US-91: FILTER, SONG, then MIX)
+            fx()
+            fx()                                  # (US-91, US-101: FILTER, ADSR, SONG, then MIX)
             turn(ENC_SELECT, 1)
     return emu_k, host_k, at
 
@@ -622,3 +625,34 @@ from test_unison import test_60_4_strict_timing_densest_piece_every_channel_unis
 from test_live_send import test_34_6_strict_timing_live_switch_on_the_densest_piece  # noqa: E402,F401  (run here by tests/emu_e2e.sh)
 from test_release import test_61_2_oct_minus_at_power_on_is_the_usb_rescue_answering_as_fm1_000  # noqa: E402,F401  (run here by tests/emu_e2e.sh)
 from test_hub import test_86_7_strict_timing_densest_piece_all_singing_or_all_grain  # noqa: E402,F401  (run here by tests/emu_e2e.sh)
+
+
+@emu_only
+@pytest.mark.parametrize("chip", ["p25q80", "uc25hq80"])
+def test_102_2_the_real_firmware_on_a_store_of_random_bytes_boots_composes_saves_code_and_key_mac_untouched(tmp_path, chip):
+    """US-102 (safe to install on any FM-1: whatever another firmware left in 0x97000..0xFCFFF): the CI-built firmware
+    on a flash whose whole store (library, staging, blobs, settings) is random bytes boots, composes (SAVE, PLAY),
+    saves (SAVE), and after a power cycle shows its library (not the empty one); every byte below 0x97000 (the boot
+    head, its code) and from 0xFD000 (key_mac) as before; on both flash parts FM-1s ship with"""
+    import random
+    (tmp_path / "a").mkdir(), (tmp_path / "b").mkdir(), (tmp_path / "c").mkdir()
+    f0 = tmp_path / "f0.bin"
+    emu(tmp_path / "a", 1500, flash=f0, chip=chip)                          # an image holding this firmware
+    img = bytearray(f0.read_bytes())
+    assert len(img) == 1 << 20
+    rnd = random.Random(102)
+    img[0x97000:0xFD000] = bytes(rnd.getrandbits(8) for _ in range(0xFD000 - 0x97000))
+    before = bytes(img)
+    fj = tmp_path / "junk.bin"
+    fj.write_bytes(before)
+    keys = "1600:SAVE,1650:SAVE^,2600:PLAY,2650:PLAY^,9000:PLAY,9050:PLAY^,9500:SAVE,9550:SAVE^"
+    r1, _, _ = emu(tmp_path, 11000, keys=keys, flash=fj, chip=chip)
+    assert int(re.search(r"flash: (\d+) erases / programs", r1)[1]) > 0, r1[-500:]   # composed and saved over the junk
+    _, lcd, _ = emu(tmp_path / "b", 2500, flash=fj, chip=chip)                       # power back on: the library
+    after = fj.read_bytes()
+    assert after[:0x97000] == before[:0x97000], "the boot head and the code untouched"
+    assert after[0xFD000:] == before[0xFD000:], "key_mac and the globals' tail untouched"
+    f1 = tmp_path / "f1.bin"
+    f1.write_bytes(f0.read_bytes())
+    _, empty, _ = emu(tmp_path / "c", 2500, flash=f1, chip=chip)                     # the same firmware, an empty library
+    assert lcd != empty, "the saved song is in the library after the power cycle"

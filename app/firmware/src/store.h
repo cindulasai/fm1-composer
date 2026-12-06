@@ -51,6 +51,11 @@
 #if !BOARD_SMK37
 _Static_assert(LIB_AT == FL_DATA_LO && LIB_AT + LIB_SECT * 0x1000u == FL_DATA_HI, "library: exactly FL_DATA");
 _Static_assert(LIB_AT + LIB_SECT * 0x1000u <= FL_OTA_LO, "library: clear of the updater's staging");
+/* (US-102) never COMPOSER's own code (below the VM, 0x93000), never key_mac (0xFF000): every window the app may erase */
+_Static_assert(!FL_RANGE_OK(0x00000u, 1u) && !FL_RANGE_OK(0x04000u, 0x1000u) && !FL_RANGE_OK(FL_PLAIN_LO - 0x1000u, 0x1000u) &&
+               !FL_RANGE_OK(0xFF000u, 1u) && !FL_RANGE_OK(0xFD000u, 0x1000u), "the app's flash allow-list reaches code or key_mac");
+_Static_assert(BLOBS_AT >= FL_OTA_HI && BLOBS_AT + NBLOB * 0x1000u <= SETTINGS_AT && SETTINGS_AT + 0x1000u <= 0xFF000u,
+               "blobs, settings: clear of the staging and key_mac");
 #endif
 
 #if BOARD_SMK37

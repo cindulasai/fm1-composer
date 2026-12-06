@@ -1,0 +1,3 @@
+COMMAND: sh prove mutants US-102
+MUTANTS: skipped — US-102: compile-time constants and an emulator run; settings widened by a sector: 102.1 fails on FC000+2000 and FD000 (by hand, 2026-12-05); the loader's assert with one bound flipped stops the build (by hand)
+EXIT_CODE: 0

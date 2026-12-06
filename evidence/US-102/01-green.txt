@@ -1,0 +1,32 @@
+COMMAND: cd app && FM1_EMU_RUN=1 FM1_LIVE=/Users/bot/Claude/Projects/fm1-composer/vendor/fm1-emu/fm1-live FM1_FWSC=/private/tmp/claude-502/-Users-bot-Claude-Projects-text2midi-v2/f9610c42-9e33-416e-9f3e-6f8deb25d4e1/scratchpad/relrc2/composer.fwsc sh tests/mutant_gate.sh tests/flash_guard_test.c tests/flash_id_test.c tests/bootguard_test.c tools/tests/test_emu.py
+        steps. (The card's words and the parts' sounds follow the seed, whose salt is the clock at the first compose
+        (decision 97): fm1-emu's clock is not host mode's, so those are host-tested: test_evolve 88.x; CI a13c7f2)"""
+        keys = "1600:SAVE,1650:SAVE^,1900:PLAY,1950:PLAY^"                       # (US-90: EVOLVE, the first time)
+        p = tmp_path / "evo88.txt"
+        p.write_text("1600 btn 9\n1900 btn 12\n10500 shot\n16000 shot\n16100 end\n")
+        log = run_host(p)[0]
+        assert re.search(r"^ *\d+ ms  EVOLVE 1 \d+ \d+ \S", log, re.M), "host mode: the first move"
+        edge = [(y * 240 + x) * 3 for y in list(range(0, 24)) + list(range(182, 238)) for x in range(0, 240)]
+        at = lambda im, x, y: im[(y * 240 + x) * 3:(y * 240 + x) * 3 + 3]
+        card = at(rgb565(APP / "build/host/evo88-10500.ppm"), 120, 30)              # (the move card's fill, host mode's)
+        px = lambda im, ys: [im[(y * 240 + x) * 3:(y * 240 + x) * 3 + 3] for y in ys for x in range(4, 236)]
+        for ms in (10500, 16000):
+            (tmp_path / str(ms)).mkdir()
+            _, lcd, _ = emu(tmp_path / str(ms), ms, keys=keys)
+            ref = rgb565(APP / f"build/host/evo88-{ms}.ppm")
+            assert all(lcd[i:i + 3] == ref[i:i + 3] for i in edge), f"the header, knob bar and footer at {ms} ms, as host mode"
+            bg = at(ref, 120, 239)
+            top = px(lcd, range(28, 78))
+            if ms == 10500:
+>               assert top.count(card) > 8000, ("the move card", top.count(card))
+E               AssertionError: ('the move card', 5495)
+E               assert 5495 > 8000
+E                +  where 5495 = <built-in method count of list object at 0x1085bf300>(b'\x05\n\x06')
+E                +    where <built-in method count of list object at 0x1085bf300> = [b'\x01\x02\x01', b'\x01\x02\x01', b'\x01\x02\x01', b'\x01\x02\x01', b'\x03\x06\x03', b'\x04\x08\x05', ...].count
+
+tools/tests/test_emu.py:394: AssertionError
+=========================== short test summary info ============================
+FAILED tools/tests/test_emu.py::test_88_8_the_real_firmware_shows_evolves_thinking_as_host_mode_draws_it
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 13 passed in 367.03s (0:06:07)
+EXIT_CODE: 1

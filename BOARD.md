@@ -101,7 +101,7 @@
 | US-99 | EVOLVE card one line; seconds left and a slider while playing | 48 | done-self | 0 |
 | US-100 | EVOLVE card leaves no trace of the PLAYER slider | 48 | done-self | 0 |
 | US-101 | FX's ADSR page: attack, decay, sustain, release per part | 49 | done-self | 0 |
-| US-102 | Brick safety: flash allow-list edges, another firmware's leftovers | 49 | todo | 0 |
+| US-102 | Brick safety: flash allow-list edges, another firmware's leftovers | 49 | proven | 0 |
 
 ## Impediments
 - US-14, US-15: done-self: v3 Adversary FAILs were on criteria replaced by v4 (US-16, US-17, done); their remaining criteria (14.4 key file, 14.5 server, 15.5 emulator pin) were not re-reviewed fresh

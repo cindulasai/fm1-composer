@@ -31,6 +31,12 @@
 #else
 #define FL_RANGE_OK(off, n) (FL_IN(off, n, 0x4000u, 0x93000u) || FL_IN(off, n, 0x93000u, 0xFC000u))
 #endif
+#include "fm1_flash_map.h"
+#if !BOARD_SMK37                                /* (US-102) never the boot head, the settings sector or key_mac */
+_Static_assert(!FL_RANGE_OK(0x0u, 1u) && !FL_RANGE_OK(0x3000u, 0x1000u) && !FL_RANGE_OK(0x3FFFu, 2u) &&
+               !FL_RANGE_OK(0xFC000u, 1u) && !FL_RANGE_OK(0xFF000u, 0x1000u) && !FL_RANGE_OK(0xFFFFF000u, 0x2000u) &&
+               FL_RANGE_OK(0x4000u, 0x1000u), "the update loader's flash window");
+#endif
 #include "fm1_flash.h"
 #include "../src/libc.c"
 #include "../src/usb.c"

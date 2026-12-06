@@ -1,0 +1,2 @@
+COMMAND: cd app && FM1_EMU_RUN=1 FM1_LIVE=/Users/bot/Claude/Projects/fm1-composer/vendor/fm1-emu/fm1-live FM1_FWSC=/private/tmp/claude-502/-Users-bot-Claude-Projects-text2midi-v2/f9610c42-9e33-416e-9f3e-6f8deb25d4e1/scratchpad/fw101/composer.fwsc sh tests/mutant_gate.sh tests/flash_guard_test.c tests/flash_id_test.c tests/bootguard_test.c tools/tests/test_emu.py
+EXIT_CODE: 0
