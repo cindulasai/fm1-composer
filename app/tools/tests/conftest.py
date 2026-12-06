@@ -52,8 +52,9 @@ class UI:
     KB_LAB, KB_VAL = 192, 205                  # the knob bar: labels over values, cells 60 px wide from x 2
     FOOT = 224                                 # the status line
     POS, SECT = 28, 60                         # PLAYER: bar:beat, the section pills
-    ACC, TXT, SUB, DIM, REC, PLAY = (rgb565(255, 176, 32), rgb565(242, 242, 238), rgb565(150, 156, 168),
-                                     rgb565(86, 92, 104), rgb565(255, 72, 72), rgb565(90, 170, 255))
+    ACC, TXT, SUB, DIM, REC, PLAY = (rgb565(255, 176, 32), rgb565(230, 231, 228), rgb565(186, 191, 202),
+                                     rgb565(156, 162, 174), rgb565(255, 72, 72), rgb565(90, 170, 255))
+    # (US-103: TXT off-white, SUB brighter, DIM = inactive text is C_LAB (7.7:1), was C_DIM2 (86, 92, 104), now marks only)
     INK = rgb565(28, 20, 4)                    # text on an amber chip / pill (the playing section)
     LIB_ROWS = 4                               # (US-68: four rows, then the picked piece's card)
     CARD_VAL, CARD_LAB, CARD_POS, CARD_TAG = 130, 149, 164, 166   # LIBRARY's card: figures, their names, N/M + size, hint

@@ -243,7 +243,7 @@ def footer_px(text):
     src = gen_studio_font.SRC.read_text()
     S, XS = gen_studio_font.arrays(src, "UI_S"), gen_studio_font.arrays(src, "UI_XS")
     rgb = lambda r, g, b: (r >> 3) << 11 | (g >> 2) << 5 | b >> 3
-    bg, sub = rgb(10, 11, 14), rgb(150, 156, 168)
+    bg, sub = rgb(10, 11, 14), rgb(186, 191, 202)   # (US-103)
     def mix(a, b, t):
         return (((a >> 11) * (15 - t) + (b >> 11) * t) // 15) << 11 | ((((a >> 5) & 63) * (15 - t) + ((b >> 5) & 63) * t) // 15) << 5 \
             | ((a & 31) * (15 - t) + (b & 31) * t) // 15

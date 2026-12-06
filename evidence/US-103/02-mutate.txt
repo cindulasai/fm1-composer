@@ -1,0 +1,3 @@
+COMMAND: sh prove mutants US-103
+MUTANTS: skipped — US-103: colour constants and a generated font, held by number (103.1-103.3) and by the screen tour pixel for pixel (test_look); by hand: C_LAB back to (86, 92, 104) fails 103.1, UI_XS back to weight 600 fails 103.2, PF_HINT's old wording fails 103.3
+EXIT_CODE: 0

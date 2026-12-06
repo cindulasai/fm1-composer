@@ -948,7 +948,7 @@ static void sel_let_go(void)
  * -6..+6, kits never moved). Said large in the position's place while held (`FILL`, `BREAK`, `BUILD 2/4`, `DROP!`
  * for a beat, `KEY +2  D MAJ` 1 s). Stopped, another piece: all off, the key 0 */
 static const uint8_t PF_KEY[5] = {1, 3, 5, 8, 10};   /* F#3 G#3 A#3 C#4 D#4: fm1_in.notes bits */
-#define PF_HINT "BLACK KEYS: FILL BREAK BUILD  KEY - +"
+#define PF_HINT "BLACK: FILL BREAK BUILD  KEY - +"
 #define PF_HINT_MS 4000u                        /* a playing piece's plain line ("PLAYING", the song's) this long: the hint */
 static uint32_t pf_sn, pf_st, pf_hint;
 static char ns_msg[40];                         /* (NEW SONG's line for a song composed, below) */
@@ -1222,7 +1222,7 @@ static void mix_level(uint32_t at, int32_t d)   /* MIX's VOLUME / PAN: the chann
     } else to = clampi((int32_t)v + d, 0, 127);
     if (long_id != LONG_NONE) {                 /* (streamed: heard, the piece unchanged) */
         mx_lv[at - PIECE_CH_VOL] = (uint8_t)to;
-        set_status("TOO LONG TO EDIT: HEARD, NOT KEPT");
+        set_status("TOO LONG: HEARD, NOT KEPT");
     } else {
         edit_mark();
         if (edit_chan(play_buf, sel, at, (uint32_t)to) == ED_OK) { edited = 1; discard = 0; }
@@ -1611,7 +1611,7 @@ static uint32_t gs_take(uint32_t *n, uint32_t style)   /* (style: gen's + 1, kep
 static gen_idea_t idea;                         /* (US-82) the idea set on NEW SONG (n 0: none; never kept in flash) */
 static void ns_hint(void)
 {
-    set_status(!ns.style ? "PLAY MAKES IT  HOME CANCELS" : idea.n ? "GLO SURPRISE \xC2\xB7 WITH YOUR IDEA" : "PLAY \xC2\xB7 REC YOUR IDEA \xC2\xB7 GLO SURPRISE");
+    set_status(!ns.style ? "PLAY MAKES IT  HOME CANCELS" : idea.n ? "GLO SURPRISE \xC2\xB7 WITH YOUR IDEA" : "PLAY \xC2\xB7 REC AN IDEA \xC2\xB7 GLO SURPRISE");
 }
 static void newsong_open(void)
 {
@@ -1791,7 +1791,7 @@ static void again(void)
             return;
         }
     }
-    if ((edited || lv_unsaved) && !ag_ask) { ag_ask = 1; set_status("UNSAVED: ENV AGAIN FOR A NEW SONG"); return; }
+    if ((edited || lv_unsaved) && !ag_ask) { ag_ask = 1; set_status("UNSAVED: ENV AGAIN = NEW SONG"); return; }
     ag_ask = 0;
     ns_generate(NS_AGAIN);
     while (gen_made && pl_want_run && !player_playing()) platform_poll();   /* (started before the main loop looks:
@@ -1932,7 +1932,7 @@ static void mo_back(void)                       /* not made: the settings back t
 static void mo_turn(int32_t dd, int32_t dc, int32_t dg)
 {
     uint32_t nc = gen_morph_nchords(&gen_o);
-    if (!gen_made) { set_status("MORPH: ONLY FOR SONGS MADE HERE"); return; }
+    if (!gen_made) { set_status("MORPH: SONGS MADE HERE ONLY"); return; }
     if (dd) { mo_d = (uint32_t)clampi((int32_t)mo_d + dd, 0, 4); ui_fmt(rg_msg, sizeof rg_msg, "DENSITY %u/5", mo_d + 1u); }
     if (dc) { mo_c = (uint32_t)clampi((int32_t)mo_c + dc, 0, (int32_t)nc - 1); ui_fmt(rg_msg, sizeof rg_msg, "CHORDS %u/%u", mo_c + 1u, nc); }
     if (dg) { mo_g = (uint32_t)clampi((int32_t)mo_g + dg, 0, GEN_MORPH_GROOVES - 1); ui_fmt(rg_msg, sizeof rg_msg, "GROOVE %u/%u", mo_g + 1u, GEN_MORPH_GROOVES); }
@@ -2294,7 +2294,7 @@ static void ic_done(void)                       /* the idea played: kept, its ke
     idea = ic_got;
     ic_line();
     ic.big = (fm1_ms + IC_BIG_MS) | 1u;
-    set_status("PLAY BUILDS ON IT \xC2\xB7 HOLD REC CLEARS");
+    set_status("PLAY USES IT \xC2\xB7 HOLD REC CLEARS");
 #ifdef DINGHY_HOST
     printf("%6u ms  IDEA %u key %u mood %u:", fm1_ms, (uint32_t)idea.n, (uint32_t)idea.key, (uint32_t)idea.mood);
     for (i = 0; i < idea.n; i++) printf(" %u@%u+%u", (uint32_t)idea.v[i].pitch, (uint32_t)idea.v[i].step, (uint32_t)idea.v[i].len);

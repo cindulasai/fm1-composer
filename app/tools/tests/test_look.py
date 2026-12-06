@@ -158,7 +158,7 @@ def test_55_5_long_names_are_cut_to_their_boxes_and_a_scroll_bar_shows_where_you
     assert text_w("UI_M", rows[0][1]) <= 206 < text_w("UI_M", long)                         # (US-68: no size on the row)
     im = ppm("long", t + 200)                                                                 # 7 pieces, 4 shown: the bar
     bar = [im.getpixel((234, y)) for y in range(28, 28 + 4 * 24 - 2)]                         # (US-68: four rows)
-    lit = [near(p, (150, 156, 168)) for p in bar]
+    lit = [near(p, (186, 191, 202)) for p in bar]   # (US-103: C_SUB)
     assert lit[0] and not lit[-1] and 0.5 < sum(lit) / len(lit) < 0.65, sum(lit) / len(lit)  # the top 4 of 7
     h = head(log, t + 401, t + 1400)
     assert h["title"].endswith("..") and h["right"] == "123.4 BPM", h
@@ -328,9 +328,11 @@ def test_55_5_a_knob_value_too_long_for_its_cell_is_drawn_smaller_and_stays_in_i
     lines += [f"{t+500+k*40} enc {ENC['KNOB3']} 1" for k in range(20)]
     p = tmp_path / "vals.txt"; p.write_text("\n".join(lines + [f"{t+1400} end"]) + "\n")
     log, _ = run_host(p)
-    at = [(ms, x) for ms, y, x, c, txt in screen_full(log) if y == UI.KB_VAL and txt == "CHROMA.."]
+    at = [(ms, x, txt) for ms, y, x, c, txt in screen_full(log) if y == UI.KB_VAL and txt.startswith("CHROM") and txt.endswith("..")]
     assert at, sorted({txt for ms, y, x, c, txt in screen_full(log) if y == UI.KB_VAL})
-    assert text_w("UI_S", "CHROMA..") > 58 >= text_w("UI_XS", "CHROMA..")      # (only the small font fits)
+    cut = at[0][2]                                              # ("CHROMA.." before US-103's heavier small font, "CHROM.." now)
+    assert text_w("UI_S", "CHROMATIC") > 56 and text_w("UI_XS", cut) <= 56    # (too wide for the knob font in its 56 px box: the small one)
+    at = [(ms, x) for ms, x, _ in at]
     ms, x = at[0]
     p.write_text("\n".join(lines + [f"{ms+5} shot", f"{ms+30} end"]) + "\n")
     run_host(p)

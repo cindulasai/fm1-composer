@@ -18,7 +18,7 @@ BTN = {"FX": 2, "HOME": 8, "SAVE": 9, "PLAY": 12}
 ENC = {"SELECT": 0, "ALGORITHM": 1, "KNOB4": 5}
 ROLES = ("lead", "bass", "drums", "pad", "chords", "counter", "arp", "fx")
 LIB_AT, LIB_SECT, SECTOR = 0x97000, 73, 4096
-SUB, LIFT = (150, 156, 168), (40, 43, 52)
+SUB, LIFT = (186, 191, 202), (40, 43, 52)   # (US-103: SUB brighter)
 
 
 def tune(name, nch=1, bars=1, tempo_x10=1200):

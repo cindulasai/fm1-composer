@@ -16,7 +16,7 @@ from fm1c import link  # noqa: E402
 
 BTN = {**SB, "ENV": 4, "SEQ": 11}
 FOOT, HINT = UI.FOOT, UI.POS + 3                # (US-99: the hint 3 px down on the position row)
-ASK = "UNSAVED: ENV AGAIN FOR A NEW SONG"
+ASK = "UNSAVED: ENV AGAIN = NEW SONG"
 MADE = "TECHNO A MIN 130 BPM 8 BARS"
 TECHNO = [(0, f"btn {BTN['SAVE']}"), (50, "btn 11"), (100, f"enc {ENC['STYLE']} 3"), (150, "btn 0"), (158, "btn 0"), (166, "btn 0"), (174, "btn 0"), (182, "btn 0"), (190, "btn 0"),
           (200, f"btn {BTN['PLAY']}")]                                   # NEW SONG: TECHNO, A MIN, 4 parts: composed

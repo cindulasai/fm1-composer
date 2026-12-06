@@ -77,7 +77,7 @@ def test_82_6_rec_count_in_six_notes_your_idea_large_key_set_play_composes_on_it
                                                                           (11700, f"btn {BTN['SAVE']}")]
     log, t0 = run(tmp_path, "idea6", steps, 11900, flash=flash)
     assert (UI.NS_COUNT, "D MINOR") in at(log, t0 + 150, t0 + 299)                   # (ALGORITHM moved off C MAJOR)
-    assert "PLAY · REC YOUR IDEA · GLO SURPRISE" in foot(log, t0, t0 + 299)    # what REC, PLAY, GLO do here
+    assert "PLAY · REC AN IDEA · GLO SURPRISE" in foot(log, t0, t0 + 299)    # what REC, PLAY, GLO do here
     cnt = foot(log, t0 + 300, t0 + GO - 10)
     assert cnt == ["PLAY YOUR IDEA  4", "PLAY YOUR IDEA  4 3", "PLAY YOUR IDEA  4 3 2", "PLAY YOUR IDEA  4 3 2 1"], cnt
     beats = [t for y, t in at(log, t0 + 300, t0 + GO - 10) if y == BIG]
@@ -96,7 +96,7 @@ def test_82_6_rec_count_in_six_notes_your_idea_large_key_set_play_composes_on_it
     assert [int(n.split("@")[1].split("+")[0]) for n in notes.split(",")] == [0, 2, 4, 6, 8, 10], notes   # on the grid
     shown = at(log, ms, ms + 100)
     assert (BIG, "YOUR IDEA") in shown and (BIG2, "6 NOTES · C MAJOR") in shown and (UI.NS_COUNT, "C MAJOR") in shown
-    assert "PLAY BUILDS ON IT · HOLD REC CLEARS" in foot(log, ms, ms + 100)
+    assert "PLAY USES IT · HOLD REC CLEARS" in foot(log, ms, ms + 100)
     later = [(y, x, c, t) for m, y, x, c, t in screen_raw(log) if ms + 2400 < m < t0 + 9400]
     assert (UI.NS_HINT - 1, 10, UI.ACC, "YOUR IDEA") in later and (UI.NS_HINT - 1, 110, UI.TXT, "HOLD REC CLEARS") in later
     assert "GLO SURPRISE · WITH YOUR IDEA" in foot(log, ms + 2400, t0 + 9400)   # the large card gone, the line amber
@@ -175,7 +175,7 @@ def test_82_10_rec_held_a_second_or_empty_clears_it(tmp_path, host_bin, gen_host
     assert len(ideas(log)) == 2
     assert "IDEA CLEARED" in foot(log, t0 + 7900, t0 + 8100)                         # held 1 s: cleared, nothing kept
     assert (UI.NS_HINT, "PART 1: STYLE'S \u00b7 PRESETS: TYPE") in at(log, t0 + 8000, t0 + 8999)
-    assert "PLAY · REC YOUR IDEA · GLO SURPRISE" not in foot(log, t0 + 7900, t0 + 8100)
+    assert "PLAY · REC AN IDEA · GLO SURPRISE" not in foot(log, t0 + 7900, t0 + 8100)
     assert loud("idea10", t0 + 8100, t0 + 8900) < 50                                 # (the count-in it began: stopped)
     (full, raw), = pulled(tmp_path, host_bin, flash).items()
     assert raw == gh(gen_host, tmp_path, 0, 0, 0, 120, 8, seeds(log)[int(full.split()[1])], full)   # composed as without it
