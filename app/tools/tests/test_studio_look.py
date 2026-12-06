@@ -16,6 +16,7 @@ REF = Path(__file__).parent / "look"                      # the scrolled panel's
 TOKENS = ["--c-bg", "--c-surface", "--c-surface-2", "--c-line", "--c-text", "--c-muted", "--c-accent", "--c-accent-ink",
           "--c-thumb", "--c-radius", "--c-radius-sm", "--c-font"]
 LIGHT_BG = (243, 241, 236)                                # --c-bg, light
+DARK_BG = (22, 23, 25)                                    # --c-bg, dark
 
 
 @pytest.fixture(scope="module")
@@ -206,7 +207,7 @@ def test_40_4_readme_screenshot_retaken_in_the_new_look(png):
     data = (ROOT / png).read_bytes()
     assert data[:8] == b"\x89PNG\r\n\x1a\n" and len(data) < 400_000
     im = Image.open(io.BytesIO(data)).convert("RGB")
-    assert all(abs(a - b) <= 2 for a, b in zip(im.getpixel((2, 2)), LIGHT_BG))           # Studio's desk, light
+    assert all(abs(a - b) <= 2 for a, b in zip(im.getpixel((2, 2)), DARK_BG))            # Studio's desk, dark (the user's pick, 2026-12-05)
 
 
 
