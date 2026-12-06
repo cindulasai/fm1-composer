@@ -30,7 +30,8 @@ def test_61_2_oct_minus_at_power_on_is_the_usb_rescue_answering_as_fm1_000(tmp_p
     play = f"{t + 300}:PLAY,{t + 350}:PLAY^"
     report, normal_lcd, s = emu(tmp_path / "normal", t + 2500, usb=usb, keys=play, wav=True)   # the control: no OCT-
     ids = identities(report)
-    assert ids == [build.identity(build.identity_base())] * 2, ids     # the dev build's, from app/IDENTITY
+    base = build.identity_base()                # app/IDENTITY's: + 00 (dev) or + XY (a release, e.g. FM-1_9266710)
+    assert len(ids) == 2 and ids[0] == ids[1] and re.fullmatch(re.escape(base) + r"\d\d", ids[0]), ids
     assert replies(report)[-1] == 0x45, "the app took the piece"
     assert rms(s, len(s) // 2 - 44100) > 300, "and played it"
 
