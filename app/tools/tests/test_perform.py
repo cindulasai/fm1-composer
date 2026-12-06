@@ -5,7 +5,7 @@ position is (`FILL`, `BREAK`, `BUILD 2/4`, `DROP!`, `KEY +1  C# MAJ`); a stop cl
 channel's notes. MIDI out (US-69) shows what plays: part N on channel N, the drums on 10. song_lift itself:
 tests/song_test.c (83.7)."""
 import re
-from conftest import UI, wav_frames, APP
+from conftest import UI, LEFT, wav_frames, APP
 from test_ui import at, shot, piece, rms
 from test_link import host_bin  # noqa: F401  (a fixture)
 from test_gen import gen_host, make_c  # noqa: F401  (a fixture)
@@ -45,7 +45,7 @@ def clock(log):
 
 
 def big(log, a, b=10 ** 9):
-    return [t for y, t in at(log, a, b) if y == UI.POS]
+    return [t for y, t in at(log, a, b) if y == UI.POS and not LEFT.fullmatch(t)]   # (US-99: not the seconds left)
 
 
 def foot(log, a, b=10 ** 9):

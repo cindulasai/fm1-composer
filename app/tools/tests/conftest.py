@@ -177,3 +177,7 @@ def pw_browser():
         b = p.chromium.launch()
         yield b
         b.close()
+
+
+import re as _re
+LEFT = _re.compile(r"-\d+:\d\d")                # (US-99) the seconds left, on the position row: not the position

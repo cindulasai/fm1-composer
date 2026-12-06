@@ -280,7 +280,8 @@ very busy one is made a few bars shorter, and says so), only major or minor, and
 Tested in host mode and against Studio on a computer only; it has not yet run on a real FM-1.
 
 The player shows each channel's role (LEAD, BASS, DRUMS…), its sound and M / S, with the position as
-bar:beat. There are 204 sounds: 40 from six Felucca engines plus COMPOSER's own drum kits, then SLOOP's (copied
+bar:beat, the seconds left (`-0:42`: till the song ends, or plays round again in a loop; the section's end with its
+loop on) and a slider of the song under them (US-99; it shows where you are, it does not seek). There are 204 sounds: 40 from six Felucca engines plus COMPOSER's own drum kits, then SLOOP's (copied
 unchanged): 32 synthesized kits (ids 40–71), FM6's DX7 patches (72–79), PHYS physical models (plucked strings, bells,
 bars, drum heads, sitar: 80–105), DIGITAL 4-operator FM keys and mallets (106–127) and VOICE sung vowels (128–134),
 then three recorded instruments played by SLOOP's SAMPLE engine (`engines/eng_sample.c`, IMA ADPCM): **PIANO** (a
@@ -341,10 +342,10 @@ a new chapter begins (`CHAPTER 2: DREAMY`) and the sounds drift toward its palet
 regularly, and a key lift always returns.
 
 The screen shows what it is doing (US-88). The header: `EVOLVE`, the personality at work (`GROW`, amber) and the
-chapter (`WARM`). Where the position was, each change appears on a card for 4 seconds, in two large lines (`BASS
-ECHOES` / `THE MELODY`), with a bar in the part's colour; that part's row lights up in its colour for a moment, and a
+chapter (`WARM`). Where the position was, each change appears on a card for 4 seconds, on one line (`BASS
+ECHOES THE MELODY`; US-99: small enough to keep the parts in sight), with a bar in the part's colour; that part's row lights up in its colour for a moment, and a
 sound change shows on its row as `SOFT FLUTE -> FLUTE`. Then the card says what comes: `NEXT IN 4 BARS` and the part
-(`BASS`, in its colour); in the bar before a change it names the part that change is for. The footer says what to
+(`BASS`, in its colour), on the same line; under it, the time played, a slider and the seconds left (`1:12`, `-0:48`); in the bar before a change it names the part that change is for. The footer says what to
 press: `SAVE KEEPS THIS · HOLD SEQ STOP` (KNOB4's personality is on the knob bar).
 
 SAVE while it evolves keeps this moment as a new piece in the library: `POP 12 EVO 1` (the next free number for that

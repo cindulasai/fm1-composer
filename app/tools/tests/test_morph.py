@@ -5,7 +5,7 @@ sections), PRESETS GROOVE (1/8 as composed, then a new bass line and lead). Said
 (bar 1, no stop, no gap), as GLO's new take does; stopped, a section looping or a SONG: at once. The settings as
 composed give back the song's very bytes. gen_morph itself: tests/morph_test.c (77.1-77.4)."""
 import os, re, subprocess
-from conftest import UI
+from conftest import UI, LEFT
 from test_ui import at
 from test_link import host_bin  # noqa: F401  (a fixture)
 from test_gen import gen_host, make_c  # noqa: F401  (a fixture)
@@ -32,7 +32,7 @@ def morphs(log):
 
 
 def big(log, a, b=10 ** 9):
-    return [t for y, t in at(log, a, b) if y == UI.POS]
+    return [t for y, t in at(log, a, b) if y == UI.POS and not LEFT.fullmatch(t)]   # (US-99: not the seconds left)
 
 
 def morphed(gen_host, tmp_path, case, name, d, c=0, g=0):  # noqa: F811

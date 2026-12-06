@@ -1,0 +1,32 @@
+COMMAND: cd app && FM1_LIVE=/nonexistent sh tests/mutant_gate.sh tools/tests/test_time_row.py tools/tests/test_evolve.py tools/tests/test_ui.py tools/tests/test_look.py
+E       Exception: Connection closed while reading from the driver
+
+/Users/bot/Claude/Projects/fm1-composer/.venv/lib/python3.14/site-packages/playwright/_impl/out_of_process.py:87: Exception
+---------------------------- Captured stderr setup -----------------------------
+node:internal/modules/cjs/loader:1607
+  throw err;
+  ^
+
+Error: Cannot find module '/var/folders/9k/ry2jpry5791d4vht2ctjslj40000gp/T/cmux-claude-node-options/restore-node-options.cjs'
+Require stack:
+- internal/preload
+    at Module._resolveFilename (node:internal/modules/cjs/loader:1603:15)
+    at wrapResolveFilename (node:internal/modules/cjs/loader:1145:27)
+    at defaultResolveImplForCJSLoading (node:internal/modules/cjs/loader:1169:10)
+    at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1196:12)
+    at Module._load (node:internal/modules/cjs/loader:1370:5)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:261:19)
+    at Module.require (node:internal/modules/cjs/loader:1713:12)
+    at node:internal/modules/cjs/loader:2269:12
+    at loadPreloadModules (node:internal/process/pre_execution:823:5)
+    at initializeModuleLoaders (node:internal/process/pre_execution:318:5) {
+  code: 'MODULE_NOT_FOUND',
+  requireStack: [ 'internal/preload' ]
+}
+
+Node.js v26.13.1
+=========================== short test summary info ============================
+ERROR tools/tests/test_look.py::test_55_7_studio_reads_the_new_status_line_off_the_screen_long_names_cut_as_the_fm1_cuts[slow evening rain at sea]
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+35 passed, 1 error in 268.49s (0:04:28)
+EXIT_CODE: 1

@@ -1,7 +1,7 @@
 """US-8: COMPOSER's screens through host mode: pieces pushed over SysEx (the real transfer path), buttons, encoders
 and keys from a script; asserted on the screen text the firmware draws and the sound it makes."""
 import struct, sys
-from conftest import APP, UI, lib_card, run_host, screen, screen_full, wav_frames
+from conftest import APP, UI, LEFT, lib_card, run_host, screen, screen_full, wav_frames
 
 sys.path.insert(0, str(APP / "tools"))
 from fm1c import link  # noqa: E402
@@ -78,7 +78,7 @@ def test_8_2_player_strips_and_bar_beat(tmp_path):
     for c, role in enumerate(ROLES):
         assert (UI.strip(c), role.upper() if role != "counter" else "COUNTER") in s, role
     assert (UI.strip(2), "STD KIT") in s and (UI.strip(0), "SAW LEAD") in s and (UI.strip(1), "SQR BASS") in s
-    beats = [txt for y, txt in s if y == UI.POS]
+    beats = [txt for y, txt in s if y == UI.POS and not LEFT.fullmatch(txt)]   # (US-99: not the seconds left)
     assert beats[:6] == ["1:1", "1:2", "1:3", "1:4", "2:1", "2:2"], beats[:8]
 
 

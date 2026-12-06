@@ -559,6 +559,41 @@ static EV_NI uint16_t ui_mix(uint16_t a, uint32_t k)  /* k/16 of colour a over C
     return (uint16_t)(r << 11 | g << 5 | b);
 }
 static uint32_t ui_hash(uint32_t h, const char *s) { while (s && *s) h = (h ^ (uint8_t)*s++) * 16777619u; return h * 31u; }
+/* (US-99) the playing song's time: from the start of the song (of the section, its loop on) to here, and what is left
+ * of it (the song ends, or plays round again, or the section repeats), counted down in seconds; frac 0..256 */
+static void ui_clock(const ui_player_t *p, uint32_t *el, uint32_t *lf, uint32_t *frac)
+{
+    uint32_t a = 0, e = p->v->len_ticks, pos = p->pos, t = p->tempo_x10 ? 4u * p->tempo_x10 : 4800u;
+    if (p->sloop && p->sec < p->v->nsect) { a = piece_sect_start(p->v, p->sec); e = piece_sect_end(p->v, p->sec); }
+    if (pos < a) pos = a;
+    if (pos > e) pos = e;
+    *el = (pos - a) * 25u / t;                  /* (ticks to seconds: 60 / 96 PPQ = 25 / 4, over the tempo) */
+    *lf = ((e - pos) * 25u + t - 1u) / t;
+    *frac = e > a ? (pos - a) / ((e - a) / 256u + 1u) : 0u;
+    if (*frac > 256u) *frac = 256u;
+}
+static void ui_mmss(char *b, uint32_t n, const char *pre, uint32_t s) { ui_fmt(b, n, "%s%u:%u%u", pre, s / 60u, s % 60u / 10u, s % 10u); }
+static void ui_slider(int32_t x0, int32_t x1, int32_t y, uint32_t frac)   /* a 4 px track, amber to here, a knob */
+{
+    int32_t k = x0 + (int32_t)(frac * (uint32_t)(x1 - x0) / 256u);
+    cv_rrect(x0, y, x1 - x0, 4, 2, C_LINE2);
+    if (k > x0 + 1) cv_rrect(x0, y, k - x0, 4, 2, C_ACC);
+    cv_rrect(k - 4 < 0 ? 0 : k - 4, y - 2, 8, 8, 4, C_TXT);
+}
+static void ui_time(uint32_t y, const ui_player_t *p)   /* (EVOLVE) 1:12 ---o------ -2:40 */
+{
+    char l[12], r[12];
+    uint32_t el, lf, fr;
+    int32_t lw, rw;
+    ui_clock(p, &el, &lf, &fr);
+    ui_mmss(l, sizeof l, "", el); ui_mmss(r, sizeof r, "-", lf);
+    lw = text_w(&UI_S, l); rw = text_w(&UI_S, r);
+    u_begin(0, y, 240, 20, C_BG);
+    u_text(6, 2, lw + 2, &UI_S, l, C_SUB, 0);
+    u_text(234 - rw, 2, rw + 2, &UI_S, r, C_TXT, 0);
+    ui_slider(14 + lw, 226 - rw, 8, fr);
+    u_end();
+}
 static EV_NI void ui_evo_top(uint32_t dirty, const ui_player_t *p)
 {
     static uint32_t head_k, card_k;
@@ -566,8 +601,8 @@ static EV_NI void ui_evo_top(uint32_t dirty, const ui_player_t *p)
     const char *c = p->big ? p->big : ev->card;
     uint32_t hk = ui_hash(ui_hash(1u, ev->pers), ev->chapter),
              ck = ui_hash(ui_hash(ui_hash(2u + (p->big != 0), c), ev->next), c ? "" : "N") + ev->bars * 7u + ev->card_c + ev->next_c;
-    char l1[40], l2[40];
-    int32_t x, i, cut = -1, best = 999;
+    char l1[40];
+    int32_t x, i;
     const felucca_font_t *f;
     if ((dirty & (D_ALL | D_HEAD)) || hk != head_k) {
         head_k = hk;
@@ -580,34 +615,23 @@ static EV_NI void ui_evo_top(uint32_t dirty, const ui_player_t *p)
         for (i = 0; i < 10; i++) { int32_t hh = 12 - i * 6 / 5; cv_rect(224 + i, 7 + (12 - hh) / 2, 1, hh, C_ACC); }   /* (playing) */
         u_end();
     }
+    if (dirty & (D_ALL | D_POS)) ui_time(PL_POS_Y + 30u, p);   /* (US-99) the time row, each beat */
     if (!(dirty & (D_ALL | D_POS | D_SECT)) && ck == card_k) return;
     card_k = ck;
-    u_begin(0, PL_POS_Y, 240, 50, C_BG);
-    if (p->big) u_text(4, 10, 232, &UI_L, p->big, C_ACC, 1);   /* (US-71 / US-83: a take, the pads, said there) */
-    else if (c) {                                /* the move: two lines that balance, large when they fit */
-        for (i = 0; c[i]; i++)
-            if (c[i] == ' ') {
-                int32_t a, b2;
-                ui_fmt(l1, sizeof l1, "%s", c); l1[i] = 0;
-                a = text_w(&UI_L, l1); b2 = text_w(&UI_L, c + i + 1);
-                if ((a > b2 ? a : b2) < best) { best = a > b2 ? a : b2; cut = i; }
-            }
-        ui_fmt(l1, sizeof l1, "%s", c);
-        l2[0] = 0;
-        if (cut >= 0) { l1[cut] = 0; ui_fmt(l2, sizeof l2, "%s", c + cut + 1); }
-        f = (cut >= 0 ? best : text_w(&UI_L, c)) <= 208 ? &UI_L : &UI_M;
-        cv_rrect(4, 0, 232, 50, 8, C_LIFT);
-        cv_rrect(11, 8, 4, 34, 2, ev->card_c);
-        x = f == &UI_L ? 0 : 5;
-        if (!l2[0]) x = f == &UI_L ? 11 : 15;
-        u_text(22, x, 210, f, l1, C_TXT, 0);
-        if (l2[0]) u_text(22, x + (f == &UI_L ? 23 : 21), 210, f, l2, C_TXT, 0);
+    u_begin(0, PL_POS_Y, 240, 28, C_BG);        /* (US-99) one line, not two large ones: the parts stay in sight */
+    if (p->big) u_text(4, 5, 232, &UI_M, p->big, C_ACC, 1);   /* (US-71 / US-83: a take, the pads, said there) */
+    else if (c) {                                /* the move */
+        f = text_w(&UI_M, c) <= 206 ? &UI_M : text_w(&UI_S, c) <= 206 ? &UI_S : &UI_XS;
+        cv_rrect(4, 0, 232, 28, 7, C_LIFT);
+        cv_rrect(11, 7, 4, 14, 2, ev->card_c);
+        u_text(22, (28 - (int32_t)f->h) / 2, 210, f, c, C_TXT, 0);
     } else if (ev->next[0]) {                    /* then: what comes, and when */
         ui_fmt(l1, sizeof l1, "NEXT IN %u BAR%s", ev->bars, ev->bars == 1u ? "" : "S");
-        cv_rrect(11, 8, 4, 34, 2, ev->next_c);
-        u_text(22, 2, 210, &UI_M, l1, C_TXT, 0);
-        u_text(22, 21, 210, text_w(&UI_L, ev->next) <= 210 ? &UI_L : &UI_M, ev->next, ev->next_c, 0);
-    } else u_text(4, 10, 232, &UI_L, "LISTENING", C_TXT, 1);
+        cv_rrect(11, 7, 4, 14, 2, ev->next_c);
+        x = text_w(&UI_S, l1);
+        u_text(22, 7, x + 2, &UI_S, l1, C_SUB, 0);
+        u_text(30 + x, 5, 206 - x, text_w(&UI_M, ev->next) <= 204 - x ? &UI_M : &UI_S, ev->next, ev->next_c, 0);
+    } else u_text(4, 5, 232, &UI_M, "LISTENING", C_TXT, 1);
     u_end();
 }
 
@@ -653,8 +677,10 @@ static void ui_player(uint32_t dirty, const ui_player_t *p)
         else u_head(p->playing ? p->loop == 3u ? "EVOLVE" : p->loop == 2u ? "SONG" : p->loop ? "LOOP" : "PLAY" : "STOP",   /* (US-87: 3) */ p->playing ? C_ACC : C_LIFT, p->playing ? C_INK : C_SUB, p->name, b,
                     p->playing ? 1 : 2);
     }
-    if (!ev && (dirty & (D_ALL | D_POS | D_SECT))) {
-        u_begin(0, PL_POS_Y, 240, 28, C_BG);
+    if (!ev && (dirty & (D_ALL | D_POS | D_SECT))) {   /* (US-99) the position, what is left in seconds, a slider */
+        char r[12];
+        uint32_t el, lf, fr;
+        int32_t rw, hw = 0;
         if (p->sec != PL_NONE && p->sec < p->v->nsect) {
             char n[PIECE_SNAME + 1];
             uint32_t tt = p->pos - piece_sect_start(p->v, p->sec);
@@ -663,12 +689,20 @@ static void ui_player(uint32_t dirty, const ui_player_t *p)
         } else {
             ui_fmt(b, sizeof b, "%u:%u", p->pos / (4u * PIECE_PPQ) + 1u, p->pos / PIECE_PPQ % 4u + 1u);
         }
-        if (p->big) u_text(4, 0, 232, &UI_L, p->big, C_ACC, 1);   /* (US-71) a new take: said where the eye is */
-        else if (p->hint) {                     /* (US-67) a button's meaning: the position moves left to make room */
-            int32_t hw = text_w(&UI_S, p->hint);
-            u_text(4, 0, 232 - hw - 8, &UI_L, b, C_TXT, 0);
-            u_text(236 - hw, 8, hw, &UI_S, p->hint, C_SUB, 2);
-        } else u_text(4, 0, 232, &UI_L, b, C_TXT, 1);
+        ui_clock(p, &el, &lf, &fr);
+        ui_mmss(r, sizeof r, "-", lf);
+        rw = text_w(&UI_M, r);
+        u_begin(0, PL_POS_Y, 240, 30, C_BG);
+        if (p->big) u_text(6, 0, 220 - rw, &UI_M, p->big, C_ACC, 0);   /* (US-71) a new take: said where the eye is */
+        else {
+            if (p->hint) {                      /* (US-67) a button's meaning, left of the time */
+                hw = text_w(&UI_S, p->hint) + 10;
+                u_text(234 - rw - hw, 3, hw, &UI_S, p->hint, C_SUB, 0);
+            }
+            u_text(6, 0, 222 - rw - hw, &UI_M, b, C_TXT, 0);
+        }
+        u_text(234 - rw, 0, rw + 2, &UI_M, r, C_TXT, 0);
+        ui_slider(6, 234, 23, fr);
         u_end();
     }
     if (!ev && p->v->nsect && (dirty & (D_ALL | D_SECT))) ui_sections(p, PL_SECT_Y);

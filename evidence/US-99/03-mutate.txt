@@ -1,0 +1,3 @@
+COMMAND: sh prove mutants US-99
+MUTANTS: skipped — US-99: drawing only; with the time row not drawn 99.1 fails (by hand, 2026-12-05)
+EXIT_CODE: 0

@@ -33,7 +33,7 @@ def cards(log, a=0, b=10 ** 9):
     """(US-88) each drawing of the move card / NEXT IN in [a, b]: [(ms, its lines joined by a space)]"""
     got = {}
     for ms, y, x, c, t in screen_raw(log):
-        if a <= ms <= b and x == 22 and UI.POS <= y < UI.POS + 50:
+        if a <= ms <= b and x >= 22 and UI.POS <= y < UI.POS + 28:   # (US-99: one line, the part right of NEXT IN)
             got.setdefault(ms, []).append(t)
     return [(ms, " ".join(v)) for ms, v in sorted(got.items())]
 
