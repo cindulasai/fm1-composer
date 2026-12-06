@@ -29,7 +29,7 @@ def value(f):
     return f.locator(BOX).input_value()
 
 
-WAIT = 10000                                                                   # a condition's deadline (ms): generous, a busy computer
+WAIT = 30000                                                                   # a condition's deadline (ms): generous, a busy computer (CI's 2-core runner timed 51.2 out at 10 s twice: 47593509354)
 
 
 def drawn(f):
