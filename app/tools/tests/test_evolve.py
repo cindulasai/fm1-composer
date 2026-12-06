@@ -157,6 +157,7 @@ def test_88_1_evolves_flash_thumb2_os_is_within_30_kb(tmp_path):
         import pytest
         pytest.skip("no git history here (main before US-87)")
     subprocess.run(["tar", "-x", "-C", str(base)], input=arc.stdout, check=True)
+    shutil.copy(APP / "firmware/gen/ui_font.h", base / "app/firmware/gen/ui_font.h")   # (US-103: the fonts are not EVOLVE)
 
     def flash(app):
         o = tmp_path / f"{app.parent.name}.o"

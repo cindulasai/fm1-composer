@@ -183,7 +183,7 @@ def test_71_6_a_new_take_is_unsaved_env_asks_as_before_save_keeps_it(tmp_path, h
                       (2000, f"btn {BTN['SAVE']}"), (2200, f"btn {BTN['HOME']}")]
     log, t0 = run(tmp_path, "regen6", steps, 2400, flash=flash)
     assert "SAVED" in foot(log, t0 + 1100, t0 + 1199) and foot(log, t0 + 1300, t0 + 1399) == ["NEW DRUMS"]
-    assert foot(log, t0 + 1500, t0 + 1599) == ["UNSAVED: ENV AGAIN = NEW SONG"]
+    assert foot(log, t0 + 1500, t0 + 1599) == ["UNSAVED: ENV AGAIN FOR A NEW SONG"]
     assert len(seeds(log)) == 1                                                    # (nothing composed again)
     assert "SAVED" in foot(log, t0 + 2000, t0 + 2199)
     assert (UI.lib(0), "> " + [t for y, t in at(log, t0 + 300, t0 + 400) if y == 4][0]) in at(log, t0 + 2200)   # left at once

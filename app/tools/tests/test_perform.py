@@ -19,7 +19,7 @@ ENC = {"STYLE": 0, "SELECT": 0, "KNOB1": 2, "KNOB2": 3, "KNOB3": 4}
 FILL, BREAK, BUILD, KDN, KUP = 1 << 1, 1 << 3, 1 << 5, 1 << 8, 1 << 10      # F#3 G#3 A#3 C#4 D#4: fm1_in.notes bits
 # MIDI OUT on in LIBRARY (REC), NEW SONG (SAVE), PLAY composes POP (the first style: a fresh flash) at 300 ms
 POP = [(0, f"btn {BTN['REC']}"), (100, f"btn {BTN['SAVE']}"), (200, "btn 11"), (300, f"btn {BTN['PLAY']}")]
-HINT = "BLACK: FILL BREAK BUILD  KEY - +"
+HINT = "BLACK KEYS: FILL BREAK BUILD  KEY - +"
 
 
 def hold(ms, keys, until):

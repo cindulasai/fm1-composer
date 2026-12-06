@@ -77,7 +77,7 @@ export async function savedLibraries(idb = indexedDB) {
 // C_SUB blended onto C_BG) ----
 const GLYPHS = new Map([UI_S, UI_XS].map((f) => [f, Uint8Array.from(atob(f.data), (c) => c.charCodeAt(0))]));
 const rgb = (r, g, b) => (r >> 3) << 11 | (g >> 2) << 5 | (b >> 3);
-const BG = rgb(10, 11, 14), SUB = rgb(150, 156, 168), FOOT_Y = 224, BOX_X = 4, BOX_W = 232;
+const BG = rgb(10, 11, 14), SUB = rgb(186, 191, 202), FOOT_Y = 224, BOX_X = 4, BOX_W = 232;
 const mix = (a, b, t) => ((((a >> 11) * (15 - t) + (b >> 11) * t) / 15 | 0) << 11) | (((((a >> 5) & 63) * (15 - t) + ((b >> 5) & 63) * t) / 15 | 0) << 5)
   | ((((a & 31) * (15 - t) + (b & 31) * t) / 15) | 0);   // gfx.c mix565
 

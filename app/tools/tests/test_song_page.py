@@ -36,7 +36,7 @@ def test_91_2_a_pushed_piece_the_morphs_say_so_the_feel_still_works(tmp_path):
     log, _ = run_host(script(tmp_path, "sp2", lines, t + 1400))
     assert ("-", UI.SUB) in drawn(log, t + 250, t + 490, GROOVE_Y), "no GROOVE to turn: a dim dash"
     assert [x for x, c in drawn(log, t + 250, t + 490, UI.FX_VAL)][-4:] == ["-", "-", "0", "0"]
-    assert (UI.FOOT, "MORPH: SONGS MADE HERE ONLY") in at(log, t + 500, t + 790)
+    assert (UI.FOOT, "MORPH: ONLY FOR SONGS MADE HERE") in at(log, t + 500, t + 790)
     assert "-3" in [x for x, c in drawn(log, t + 800, t + 900, UI.FX_VAL)] and (UI.FOOT, "ENERGY -3") in at(log, t + 800, t + 900)
     pan = [x for x, c in drawn(log, t + 1100, t + 1300, UI.FX_VAL)]
     assert pan and pan[1].startswith("L"), ("FX again: MIX, KNOB2 pans the channel, as drawn", pan)

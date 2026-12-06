@@ -74,11 +74,11 @@ def test_78_4_the_labels_are_whole_large_and_inside_their_cells_at_1x(tmp_path):
     k = knobs(log, 1150, 1250)
     assert [l for l, _ in k] == ["DENSITY", "CHORDS", "ENERGY", "SWING"], k
     bg = im.getpixel((1, UI.KB_LAB + 6))
-    for cell in range(4):
-        for y0, h in ((UI.KB_LAB, 11), (UI.KB_VAL, 14)):
-            lit = [x for x in range(240) for y in range(y0, y0 + h)
-                   if max(abs(a - b) for a, b in zip(im.getpixel((x, y)), bg)) > 60 and cell * 60 - 6 <= x < cell * 60 + 66]
-            assert lit and min(lit) > cell * 60 and max(lit) < cell * 60 + 60, (cell, y0, lit and (min(lit), max(lit)))
+    for y0, h in ((UI.KB_LAB, 11), (UI.KB_VAL, 14)):             # (US-103: a label may run to its cell's edge, never over it)
+        lit = {x for x in range(240) for y in range(y0, y0 + h) if max(abs(a - b) for a, b in zip(im.getpixel((x, y)), bg)) > 60}
+        for cell in range(4):
+            assert {x for x in lit if cell * 60 < x < cell * 60 + 60}, (cell, y0)          # each cell's text drawn
+        assert not lit & {0, 60, 120, 180, 239}, (y0, sorted(lit & {0, 60, 120, 180, 239}))   # none on a rule or the edge
     vals = [(x, txt) for ms, y, x, c, txt in screen_raw(log) if y == UI.KB_VAL and 1150 <= ms <= 1250]
     assert all(".." not in t for _, t in vals), vals                                     # nothing cut
     EVID.mkdir(parents=True, exist_ok=True)
