@@ -68,7 +68,7 @@ S8. `./fm1c studio` opens COMPOSER Studio: left, text2midi's own window; I type 
 | F48 | UNISON (four detuned voices on one note) and note priority LAST / LOW / HIGH (MONO, LEGATO, UNISON) per part, set on the FM-1 and saved in the piece | v18 | shipped |
 | F49 | Release readiness: tested rescue path, install / restore guide, release checklist | v18 | shipped |
 | F50 | SURPRISE on the FM-1: text2midi's composer inside the firmware; NEW SONG's STYLE knob and PLAY / GLO compose an up-to-8-part song on the device, the same notes Studio makes of the same choices | v19 | shipped |
-| F51 | AGAIN: in PLAYER, one press (ENV) composes another song from the same choices with a new seed, nothing unsaved lost | v20 | planned |
+| F51 | AGAIN: in PLAYER, one press (ENV) composes another song from the same choices with a new seed, nothing unsaved lost | v20 | shipped |
 | F52 | LIBRARY at a glance on the FM-1: the picked piece's parts, bars, BPM and length (m:ss), LONG / MADE HERE, its place N/M and the free space without opening it; ALGORITHM moves a page of pieces | v21 | planned |
 | F53 | MIDI out of the playing piece: while COMPOSER plays (PLAYER, setlists, long pieces, pieces composed on the device), each part's notes also go out as USB MIDI (part N on channel N, the first drums part on 10), with mutes / solos, all-notes-off at a stop, the next piece or a mute, and MIDI clock + start / stop; LIBRARY's REC turns it on / off, kept through a power cycle | v22 | planned |
 | F54 | Composing on the FM-1 feels alive: SELECT picks the style, ALGORITHM key and mood, a LENGTH knob (bars and m:ss), every PLAY / GLO / ENV a new seed never used before with variety within the style, and the song plays in a loop | v23 | planned |
@@ -268,18 +268,18 @@ ui (`app/firmware/src/composer.c`, `ui.c`) — app_main/app_audio; screens LIBRA
 - Count button presses, not one bit per button a pass: at full load (every effect on 8 parts) a pass that redraws a page outlasts 250 ms, so two quick FX taps turn one page (found by emu 18.9, CI 47372988657; the test now taps 700 ms apart)
 - Flaky (mitigated 2026-12-01): test_studio_t2m 16.4 — hit CI once (e35b94a, 10 s wait for sound after Play); now `heard()`: transport runs first, then sound within 30 s, failure says which half. Reopen with its message if it recurs.
 - **User's Studio wishlist (2026-11-24, to drill into stories together before specs; user: "best of the best", production / professional quality, free, made for creators publishing AI songs):**
-  - B1 Modern 2026 look for Studio (https://cindulasai.github.io/fm1-composer/): keep today's simplicity, drop the dated 1990s feel (scrollbars, controls, typography, spacing); polished, professional
-  - B2 Left side becomes a light DAW: per-channel volume faders, mute/solo, pan; per-channel graphic EQ; per-channel effects; a master volume beside Play
-  - B3 Transport: play from anywhere (click the timeline / piano roll to seek), loop a region, position display
-  - B4 Edit the AI result: change notes/parts on top of the generation; regenerate one portion (a bar range) of one layer/channel only, keeping the rest
-  - B5 Mobile: the same Studio experience on a phone browser (touch-friendly composing, responsive layout); no separate native app needed unless research says otherwise (US-59)
-  - B6 soundcraft (https://getartcraft.com/apps/soundcraft): researched (local note research/soundcraft.md) — MIT OR Apache-2.0 (GPL-compatible), Rust + egui + WebAssembly DAW, no AI, no mobile; reuse its DSP (EQ/effects/mixer) with notices, borrow its track-strip/timeline ideas in HTML; do not rebuild what can be reused
-  - B7 Seamless push to the FM-1 emulator: everything made in Studio stays fully tweakable on the FM-1 (adding / removing channels on the device: v12, decision 60; the rest open)
-  - B8 Beautify COMPOSER's home screen (LIBRARY) on the FM-1: a better way to browse and pick songs
-  - B9 Performance + reliability first (user, 2026-11-24): faster than today everywhere (Studio, Send, emulator), no flaky paths (US-57: flaky tests fixed)
+  - B1 [shipped: F37] Modern 2026 look for Studio (https://cindulasai.github.io/fm1-composer/): keep today's simplicity, drop the dated 1990s feel (scrollbars, controls, typography, spacing); polished, professional
+  - B2 [shipped: F38, F46] Left side becomes a light DAW: per-channel volume faders, mute/solo, pan; per-channel graphic EQ; per-channel effects; a master volume beside Play
+  - B3 [shipped: F39] Transport: play from anywhere (click the timeline / piano roll to seek), loop a region, position display
+  - B4 [shipped: F40] Edit the AI result: change notes/parts on top of the generation; regenerate one portion (a bar range) of one layer/channel only, keeping the rest
+  - B5 [shipped: phone layout, decision 90] Mobile: the same Studio experience on a phone browser (touch-friendly composing, responsive layout); no separate native app needed unless research says otherwise (US-59)
+  - B6 [shipped: F38] soundcraft (https://getartcraft.com/apps/soundcraft): researched (local note research/soundcraft.md) — MIT OR Apache-2.0 (GPL-compatible), Rust + egui + WebAssembly DAW, no AI, no mobile; reuse its DSP (EQ/effects/mixer) with notices, borrow its track-strip/timeline ideas in HTML; do not rebuild what can be reused
+  - B7 [shipped: F32, F36] Seamless push to the FM-1 emulator: everything made in Studio stays fully tweakable on the FM-1 (adding / removing channels on the device: v12, decision 60; the rest open)
+  - B8 [shipped: F52] Beautify COMPOSER's home screen (LIBRARY) on the FM-1: a better way to browse and pick songs
+  - B9 [ongoing, every story] Performance + reliability first (user, 2026-11-24): faster than today everywhere (Studio, Send, emulator), no flaky paths (US-57: flaky tests fixed)
 - Choir (decision 57): a CC0 choir sample set, or SLOOP's VOICE engine as an 'aah' pad; more sample sets (vibes, bass) in the flash v11 leaves
-- Energy + swing macros, setlists chaining pieces, takes switched live (decision 50; after v12 per decision 60)
-- Longer songs: play saved pieces straight from flash (XIP) so one piece can use most of the 292 KB library (~45,000 notes), and pack notes tighter (~3–4 bytes, ~8–10k notes per 32 KB); the 32 KB / ~5,000-note cap is COMPOSER's RAM budget (decision 11), not the FM-1's
+- [setlists shipped: F42] Energy + swing macros, setlists chaining pieces, takes switched live (decision 50; after v12 per decision 60)
+- [streamed long pieces shipped: F43; XIP / tighter packing open] Longer songs: play saved pieces straight from flash (XIP) so one piece can use most of the 292 KB library (~45,000 notes), and pack notes tighter (~3–4 bytes, ~8–10k notes per 32 KB); the 32 KB / ~5,000-note cap is COMPOSER's RAM budget (decision 11), not the FM-1's
 - From the SLOOP reconciliation (research/sloop-reconcile.md §4): the remaining ranked gaps (MONO / LEGATO + glide + SLIDE and part tools shipped in v9, US-30 / US-31; UNISON + note priority in v18, US-60); GRAIN engine
 - Second core for more voices: after a real-device test (decision 28)
 - Versus SLOOP (isod89/sloop-fm1, a mature live groovebox): COMPOSER wins on AI arrangements from plain English, an 8-part arrangement player, and Studio in the browser. To close the gaps, most valuable first: one-click install from the browser; more sounds and engines (FM6 / DX7 patches, physical models); a setlist that chains pieces; piano-roll editing in Studio before pushing; per-channel filter and effects; MIDI out of the playing piece
@@ -289,7 +289,7 @@ ui (`app/firmware/src/composer.c`, `ui.c`) — app_main/app_audio; screens LIBRA
 - Describe-in-words on the Mac (text2midi LLM path) from `fm1c`
 - Own 4-op FM engine (FM sounds on an FM synth)
 - Custom FM-1-shaped generator if fit reductions are frequent
-- Song chaining / playlist; MIDI out of the sequence; clock sync
+- [chaining shipped: F42; MIDI out: F53; clock sync open] Song chaining / playlist; MIDI out of the sequence; clock sync
 - SMK-37 build; Firmware Hub listing; real-device test pass (owner) — US-61 readiness
 
 ## Versions
