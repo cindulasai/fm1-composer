@@ -58,7 +58,7 @@ def test_93_5_the_studio_table_and_the_readme_name_them():
     assert sounds.DRONE_FIRST == FIRST and len(sounds.NAMES) == FIRST + N
     rd = (APP / "README.md").read_text()
     assert "204 sounds" in rd and "DRONES" in rd and all(n in rd for n in NAMES)
-    assert "204\n  sounds" in (APP.parent / "README.md").read_text()
+    assert re.search(r"\b204\s+sounds", (APP.parent / "README.md").read_text())
 
 
 def test_93_6_each_drone_in_the_provenance_as_original():

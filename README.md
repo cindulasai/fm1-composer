@@ -2,56 +2,115 @@
 
 ### ▶ Try it now: **[COMPOSER Studio, live in your browser](https://cindulasai.github.io/fm1-composer/)**: no install, no device
 
-[![COMPOSER Studio: text2midi writes the music on the left, the FM-1 emulator plays it on the right](docs/studio.png)](https://cindulasai.github.io/fm1-composer/)
+**COMPOSER** is free firmware that turns the M-VAVE FM-1 into a song-writing synth. Press two buttons and it writes
+a whole song: drums, bass, chords and melody, each with its own sound. Then it plays it, and keeps changing it while it
+plays so it never gets boring. Change any part's sound, mix it, play along on the keys and save what you like.
 
-Describe a piece in a sentence (*"slow lo-fi in D minor, 70 bpm, warm keys and a lazy beat"*) and an AI writes a
-full multi-part arrangement. One click sends it into an emulated M-VAVE FM-1 running **COMPOSER**, this repo's
-firmware, and it plays on the device: every part with its own synth sound, drums from 32 kits, effects, sections you
-launch live.
+![COMPOSER on the FM-1: EVOLVE changing the song as it plays, with the time left and a slider](docs/evolve.png)
 
-## Try it in three steps
+## Get it
 
-1. Open **[COMPOSER Studio](https://cindulasai.github.io/fm1-composer/)**. Type a description, or pick one of
-   text2midi's example pieces in the list (the examples need no AI key; for your own pieces you paste your own key,
-   and it stays in your browser).
-2. Press **Send to FM-1 →**. The piece goes in over the FM-1's MIDI IN and appears at the top of its LIBRARY.
-3. Press **PLAY** on the FM-1 (or Space). Then make it yours:
+- **Download:** [the latest release](https://github.com/cindulasai/fm1-composer/releases/latest) (`composer.fwsc`),
+  built and signed by The Firmware Hub's own build workflow. How to install it: [app/README.md](app/README.md#installing-on-a-real-fm-1).
+- **No FM-1?** Try it in the browser in [COMPOSER Studio](https://cindulasai.github.io/fm1-composer/): an emulated FM-1
+  runs the same firmware.
+- **Cheat sheet:** [every control on one page](https://cindulasai.github.io/fm1-composer/cheat.html). On the FM-1,
+  **hold HOME** on any screen for the same list.
 
-| On the FM-1 | What you get |
+**Status:** developed and tested in the fm1-emu emulator only; it has not yet run on a real FM-1.
+
+## Your first song
+
+1. Press **SAVE**. The NEW SONG screen opens.
+2. Turn **SELECT** to pick a style (POP, ROCK, LOFI, JAZZ, TECHNO, AMBIENT and 12 more). Press **OCT -** / **OCT +** for
+   the key and mood (major or minor).
+3. Press **PLAY**. COMPOSER writes the song and plays it.
+
+That's it. Every new song is a little different. Want to choose more first? Read on.
+
+## The controls
+
+**On NEW SONG** (before the song is written):
+
+| Control | What it does |
 | --- | --- |
-| **KNOB1** + **ALGORITHM** + **PRESETS** | pick a part, a category (KEYS, PADS, BASS, LEADS, BELLS, STRINGS, VOICES, DRONES, FX, DRUMS), then a sound in it (SLOOP's engines: FM, wavetable, analog, plucked, sampled, drums) |
-| white keys | mute parts; hold **SEL** for solo; the upper keys launch sections (verse, hook…) at the next bar |
-| **ARP** | play the keys yourself over the piece, locked to its key, with auto-chords (**ENV**) |
-| **EDIT** / **LFO** | a piano roll / a step sequencer for any part, with undo |
-| **REC** | record what you play into a part, overdub or replace |
-| **FX** | reverb, delay, chorus, filter, drive per part |
-| **SAVE** | keeps your sounds, edits and mix with the piece |
+| **SELECT** | the style |
+| **OCT - / +** | the key and mood |
+| **KNOB1** | how many parts (1 to 8) |
+| **KNOB2** / **KNOB3** | tempo / length |
+| **KNOB4** | pick a part |
+| **PRESETS** | that part's sound type: KEYS, PADS, BASS, LEADS, BELLS, STRINGS, VOICES, DRONES, FX, DRUMS (or STYLE'S: let the style choose) |
+| **ALGORITHM** | the sound in that type (PADS: SOFT PAD, WIND…; STRINGS: KOTO, TANPURA, SILK STR…) |
+| **SEQ** | LOOP (plays round), SONG (plays once, with an ending) or EVOLVE (keeps growing) |
+| **GLO** | surprise me: random choices |
+| **REC** | play your idea on the keys and the song is built from it |
+| **PLAY** | write the song and play it |
 
-The full guide, every control and the Mac / Linux tool: **[app/README.md](app/README.md)**.
+**While a song plays** (or after you stop it):
 
-## On the FM-1
+| Control | What it does |
+| --- | --- |
+| **PLAY** | play / stop |
+| **SELECT** or **KNOB1** | pick a part |
+| **PRESETS** / **ALGORITHM** | that part's sound type / the sound: change it any time |
+| **white keys** | mute a part (hold **SEL** for solo) |
+| **black keys** | fill, break, build, key change: live, on the beat |
+| **ENV** | write a new song with the same choices |
+| **GLO** | new notes for the picked part only |
+| **hold SEQ** | EVOLVE on / off |
+| **FX** | the mixer, a page per press: MIX, EFFECTS, FILTER, SONG |
+| **ARP** | play the keys yourself, locked to the song's key, with auto-chords |
+| **REC** | record what you play into a part |
+| **EDIT** / **LFO** | a piano roll / a step sequencer |
+| **SAVE** | keep the song in your library (up to 8 parts, with your sounds and mix) |
+| **HOME** | your library |
+
+The screen always says where you are: the part, its sound, the position and the **seconds left**, with a slider of
+the song.
+
+## EVOLVE: a song that keeps growing
+
+Turn EVOLVE on (SEQ on NEW SONG, or hold SEQ while a song plays) and every few bars one thing changes: the melody is
+turned around or ornamented, the chords get richer, the drums switch feel, a part moves to a related sound. The screen
+says what just changed and what comes next.
+
+- **KNOB4** picks how it grows: GROW (builds up), DREAM (slower, softer), REMIX (chopped, with builds and drops),
+  JAZZ (richer chords), CINEMA (big sound changes), MINIMAL (rare, slow changes) or AUTO (moves through them all).
+- **Chapters** (WARM, DREAMY, ELECTRIC, CINEMATIC, BRIGHT) come on their own and slowly change the colour of the sounds.
+- **SAVE** keeps the moment you like as a new song. EVOLVE goes on.
+- **Hold SEQ** again: your original song comes back exactly as it was.
+
+It is rule-based composing (classic techniques like inversion, call and response, reharmonisation), not AI: the same
+song evolves the same way every time.
+
+## On the FM-1's screen
 
 ![COMPOSER on the FM-1's screen: the start screen, LIBRARY, the player, FX, STEPS and the piano roll](docs/fm1-screens.png)
 
-COMPOSER's screens are calm dark cards with one amber accent for where you are. Every screen has a chip naming it, a
-knob bar saying what KNOB 1 to 4 do there, and a status line that always fits. Each part keeps its own colour
-(lead orange, bass blue, drums red…) everywhere, and the text is the Inter typeface, smoothed. It starts with
-COMPOSER's mark for a moment; any button goes straight to your library.
+Calm dark screens with one amber accent for where you are. Each part keeps its own colour everywhere (lead orange,
+bass blue, drums red…), and a bar at the bottom always says what the four knobs do.
 
-## What's in this repo
+## COMPOSER Studio: compose from a sentence
 
-- **COMPOSER**: community firmware for the M-VAVE FM-1 that plays a library of up to 8-part pieces made on your
-  computer. Its synth engines, effects and drum kits come from the SLOOP firmware, reused with provenance. 204
-  sounds, the SWEET pack's 37 among them: presets from [Skiff](https://github.com/illuminus5/skiff) by illuminus5 and
-  [JIANT](https://github.com/juanjiant-bit/JIANT) by Juan Ignacio Antonucci (both GPL-3.0) and COMPOSER's own; then
-  SWEET pack 2: recorded vibes and flute and ten GRAIN pads (SLOOP's granular engine; presets from Skiff, SLOOP and
-  COMPOSER's own); then five singing voices that sing words on the notes (JIANT's VOICE words: English, scat, Japanese,
-  a Spanish choir and a lullaby); then twelve heavy analog drones (DRONES).
-- **COMPOSER Studio**: the page above. text2midi's window and the [fm1-emu](https://github.com/joakimeriksson/fm1-emu)
-  emulator side by side, joined by a virtual MIDI cable. Run it locally with `app/fm1c studio`.
-- **fm1c**: the command-line tool that converts MIDI (or has text2midi compose it), fits it to the FM-1 and pushes it
-  over USB.
+[![COMPOSER Studio: text2midi writes the music on the left, the FM-1 emulator plays it on the right](docs/studio.png)](https://cindulasai.github.io/fm1-composer/)
 
-**Status:** developed and tested in the fm1-emu emulator only; not yet run on a real FM-1.
+## Try it in three steps
+
+1. Open **[COMPOSER Studio](https://cindulasai.github.io/fm1-composer/)**. Describe a piece (*"slow lo-fi in D minor,
+   70 bpm, warm keys and a lazy beat"*) and an AI writes it, or pick one of the examples (no AI key needed; for your
+   own pieces you paste your own key, and it stays in your browser).
+2. Press **Send to FM-1 →**. The piece appears at the top of the emulated FM-1's LIBRARY.
+3. Press **PLAY** on the FM-1 (or Space) and change it with the controls above.
+
+## What's inside
+
+- **204 sounds** in 10 types: synth engines, effects and 32 drum kits from the SLOOP firmware (reused with provenance),
+  presets from [Skiff](https://github.com/illuminus5/skiff) by illuminus5 and [JIANT](https://github.com/juanjiant-bit/JIANT)
+  by Juan Ignacio Antonucci (both GPL-3.0), recorded piano, vibes and flute, ten GRAIN pads, five voices that sing
+  words on the notes, and twelve heavy analog drones.
+- **18 styles**, written on the FM-1 itself from text2midi's music knowledge (chord progressions, grooves, instruments).
+- **fm1c**: a command-line tool that turns any MIDI file into an FM-1 song and sends it over USB.
+
+The full guide (every control, every screen, fm1c, building, installing): **[app/README.md](app/README.md)**.
 
 Licence: GPL-3.0-only ([LICENSING.md](LICENSING.md)).

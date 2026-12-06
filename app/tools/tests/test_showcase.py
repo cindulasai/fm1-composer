@@ -133,7 +133,7 @@ def test_32_3_readme_leads_with_the_live_studio():
     text = (ROOT / "README.md").read_text()
     lead = text.split("\n## ")[0]
     assert LIVE in lead.split("\n", 3)[2]                                              # the line under the title
-    assert f"[![" in lead and f"](docs/studio.png)]({LIVE})" in lead                    # screenshot links to it
+    assert "](docs/evolve.png)" in lead and f"](docs/studio.png)]({LIVE})" in text     # the FM-1 first; Studio's picture links to it
     assert "## Try it in three steps" in text and "Send to FM-1" in text and "emulator only" in text
     for target in re.findall(r"\]\((?!https?://)([^)#]+)", text):
         assert (ROOT / target).exists(), target
