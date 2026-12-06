@@ -336,4 +336,4 @@ ui (`app/firmware/src/composer.c`, `ui.c`) — app_main/app_audio; screens LIBRA
 - v45 — DRONES: twelve heavy analog drones (US-93)
 - v46 — a part just added picks its sound type: ALGORITHM with KEYS on (US-94)
 - v47 — EVOLVE keeps what you change by hand (US-95); a knob on `+ NEW PART` adds and changes the new part (US-96); PRESETS reaches every sound (US-97); PRESETS picks the sound type, ALGORITHM the sound, before, while and after playing (US-98)
-- v48 — smaller EVOLVE card, the seconds left and a slider on the PLAYER (US-99)
+- v48 — smaller EVOLVE card, the seconds left and a slider on the PLAYER (US-99); no slider trace under the card (US-100)
