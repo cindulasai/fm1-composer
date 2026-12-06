@@ -1,0 +1,3 @@
+COMMAND: sh prove mutants US-101
+MUTANTS: skipped — US-101: wiring across four files; with the override not read in env_tick 101.3 fails (by hand, 2026-12-05)
+EXIT_CODE: 0

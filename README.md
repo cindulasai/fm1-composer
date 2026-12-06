@@ -58,7 +58,7 @@ That's it. Every new song is a little different. Want to choose more first? Read
 | **ENV** | write a new song with the same choices |
 | **GLO** | new notes for the picked part only |
 | **hold SEQ** | EVOLVE on / off |
-| **FX** | the mixer, a page per press: MIX, EFFECTS, FILTER, SONG |
+| **FX** | the mixer, a page per press: MIX, EFFECTS, FILTER, ADSR (attack, decay, sustain, release), SONG |
 | **ARP** | play the keys yourself, locked to the song's key, with auto-chords |
 | **REC** | record what you play into a part |
 | **EDIT** / **LFO** | a piano roll / a step sequencer |

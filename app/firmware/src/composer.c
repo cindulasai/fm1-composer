@@ -88,6 +88,7 @@ static void post(uint32_t op, uint32_t ch, uint32_t a, uint32_t b);
 #include "prefs.c"                              /* each piece's choices, in blob 0 */
 _Static_assert(sizeof prefs <= SECTOR_MAX, "prefs fit a blob");
 _Static_assert(sizeof fxprefs <= SECTOR_MAX, "the effects fit a blob");
+_Static_assert(sizeof envprefs <= SECTOR_MAX, "(US-101) the envelopes fit a blob");
 _Static_assert(PREF_FXN == FX_N, "prefs keep every effect");
 _Static_assert(sizeof devprefs <= SECTOR_MAX, "the FM-1's settings fit a blob");
 
@@ -157,8 +158,10 @@ static int32_t ed_octs;
 static uint8_t role[PIECE_MAX_CH], snd[PIECE_MAX_CH];
 static uint8_t fxv[PIECE_MAX_CH][FX_N];          /* FX: each channel's effects; (US-89) the page shown: MIX EFFECTS FILTER */
 static uint32_t fxpage;
-#define FX_PAGES 4u                             /* (US-91) MIX, EFFECTS, FILTER, SONG */
-#define FX_SONG 3u
+#define FX_PAGES 5u                             /* (US-91) MIX, EFFECTS, FILTER, (US-101) ADSR, SONG */
+#define FX_ENV 3u
+#define FX_SONG 4u
+static uint8_t envv[PIECE_MAX_CH][4];          /* (US-101) each part's ATTACK DECAY SUSTAIN RELEASE: 0 its sound's, else value + 1 */
 static uint8_t mx_lv[2];                        /* (US-89) a streamed piece: its VOLUME, PAN as turned (heard, not kept) */
 static uint32_t sloop, spage;                   /* PLAYER: section loop on; the sections the keys launch (14 a page) */
 static int32_t mac_e;                           /* (US-45) ENERGY -50..+50, SWING 0..100: performance only, never saved */
@@ -541,6 +544,8 @@ static void lv_take(void)
         role[ch] = lv_tab[ch].role;
         snd[ch] = lv_tab[ch].snd;
         for (k = 0; k < FX_N; k++) fxv[ch][k] = lv_tab[ch].fx[k];
+        __builtin_memset(envv[ch], 0, 4);       /* (US-101) the next piece: its sounds' own envelopes */
+        while (synth_env_post(ch, envv[ch])) platform_poll();
     }
     mute = pl_nx_mute;
     solo = pl_nx_solo;
@@ -663,6 +668,8 @@ static void piece_opened(uint32_t id)
             else fx_defaults(role[ch], fxv[ch]);
             for (k = 0; k < FX_N; k++) fxv[ch][k] = (uint8_t)fx_clamp(k, fxv[ch][k]);
             while (synth_fx_post(ch, fxv[ch])) platform_poll();
+            envpref_get(id, ch, envv[ch]);      /* (US-101: none kept, or a piece not in the library: its sounds' own) */
+            while (synth_env_post(ch, envv[ch])) platform_poll();
         }
     }
     mute = pf ? pf->mute : 0u;
@@ -759,7 +766,9 @@ static void save_prefs(void)
 {
     pref_put(loaded_id, tempo_x10, snd, mute);
     fxpref_put(loaded_id, (const uint8_t (*)[FX_N])fxv);
-    set_status(blob_save(0, &prefs, sizeof prefs) || blob_save(1, &fxprefs, sizeof fxprefs) ? "SAVE FAILED" : "SAVED");
+    envpref_put(loaded_id, (const uint8_t (*)[4])envv);
+    set_status(blob_save(0, &prefs, sizeof prefs) || blob_save(1, &fxprefs, sizeof fxprefs) || blob_save(4, &envprefs, sizeof envprefs)
+               ? "SAVE FAILED" : "SAVED");
 }
 
 /* SAVE: an edited piece first (a new entry, then the old one deleted: a power cut between keeps both), then the
@@ -855,6 +864,7 @@ static void chan_synth(uint32_t ch)             /* channel ch's set-up to the sy
     post(SC_SOUND, ch, snd[ch], role[ch] + 1u);
     voice_post(ch);                             /* (and its level, as the piece has it now) */
     while (synth_fx_post(ch, fxv[ch])) platform_poll();
+    while (synth_env_post(ch, envv[ch])) platform_poll();   /* (US-101) */
     player_mute(ch, (int)(mute >> ch & 1u));
     player_solo(ch, (int)(solo >> ch & 1u));
 }
@@ -878,6 +888,7 @@ static void chan_add(void)
     snd[n] = (uint8_t)sound_default(r);
     br_forget();
     fx_defaults(r, fxv[n]);
+    __builtin_memset(envv[n], 0, 4);            /* (US-101: its sound's own envelope) */
     mute &= ~(1u << n); solo &= ~(1u << n);
     chan_synth(n);
     sel = n;
@@ -901,7 +912,9 @@ static void chan_remove(uint32_t k)
     for (j = k; j + 1u < n; j++) {
         role[j] = role[j + 1u]; snd[j] = snd[j + 1u];
         for (f = 0; f < FX_N; f++) fxv[j][f] = fxv[j + 1u][f];
+        for (f = 0; f < 4u; f++) envv[j][f] = envv[j + 1u][f];
     }
+    __builtin_memset(envv[n - 1u], 0, 4);
     role[n - 1u] = pl_v.ch[n - 1u].role;        /* (piece_view: an unused channel) */
     snd[n - 1u] = (uint8_t)sound_default(role[n - 1u]);
     fx_defaults(role[n - 1u], fxv[n - 1u]);
@@ -1193,7 +1206,7 @@ static void player_input(uint32_t pressed, uint32_t keys)
 }
 
 /* US-89 (SPEC decision 114) FX: the selected channel's MIX, pages of four knobs, all heard at once: MIX (VOLUME PAN
- * BASS TREBLE), EFFECTS (SPACE ECHO WIDTH DRIVE), FILTER (CUTOFF RESONANCE). FX the next page (FILTER: MIX again),
+ * BASS TREBLE), EFFECTS (SPACE ECHO WIDTH DRIVE), FILTER (CUTOFF RESONANCE), (US-101) ADSR, SONG. FX the next page (SONG: MIX again),
  * SELECT the channel (the page kept), HOME / LFO back to PLAYER; PLAY and SAVE as in PLAYER. VOLUME and PAN are the
  * piece's own (its channel record: an edit, SAVE keeps it; a streamed piece: heard, not kept), the rest saved with
  * the piece's effects (blob 1) as before */
@@ -1217,6 +1230,9 @@ static void mix_level(uint32_t at, int32_t d)   /* MIX's VOLUME / PAN: the chann
     }
     post(SC_MIX, sel, mx_lv[0], mx_lv[1]);
 }
+/* (US-101) the ENVELOPE page: a sound shaped by ADSR (not a kit, not FM6's own envelopes); part ch's value k now */
+static int env_own(uint32_t id) { return id < sound_count && !sounds[id].e->oneshot && !sounds[id].e->ownenv; }
+static uint32_t env_at(uint32_t ch, uint32_t k) { return envv[ch][k] ? envv[ch][k] - 1u : sounds[snd[ch]].pr->env[k]; }
 static void fx_input(uint32_t pressed)
 {
     static const uint8_t KNOB[4] = {ENC_KNOB1, ENC_KNOB2, ENC_KNOB3, ENC_KNOB4};
@@ -1239,6 +1255,16 @@ static void fx_input(uint32_t pressed)
         mx_lv[0] = ch_rec(sel)[PIECE_CH_VOL]; mx_lv[1] = ch_rec(sel)[PIECE_CH_PAN];
         dirty = D_ALL;
         set_status("");
+    }
+    if (fxpage == FX_ENV) {                     /* (US-101) ATTACK DECAY SUSTAIN RELEASE, from the sound's own */
+        for (k = 0; k < 4u; k++) {
+            if (!(d = fm1_enc_take(KNOB[k]))) continue;
+            if (!env_own(snd[sel])) { set_status(sounds[snd[sel]].e->oneshot ? "A KIT: EACH DRUM SHAPES ITSELF" : "THIS SOUND SHAPES ITSELF"); continue; }
+            envv[sel][k] = (uint8_t)(clampi((int32_t)env_at(sel, k) + d, 0, 127) + 1);
+            while (synth_env_post(sel, envv[sel])) platform_poll();
+            dirty |= D_STRIPS;
+        }
+        return;
     }
     for (k = 0; k < 4u; k++) {
         uint32_t f = FX_PAGE[fxpage][k];
@@ -1696,6 +1722,8 @@ static void ns_generate(uint32_t how)
         mix_fx(role[i], o.style, fxv[i]);
 #endif
         while (synth_fx_post(i, fxv[i])) platform_poll();
+        __builtin_memset(envv[i], 0, 4);        /* (US-101) a new song: the sounds' own envelopes */
+        while (synth_env_post(i, envv[i])) platform_poll();
     }
     edited = 1;                                 /* (not in the library: an edit, kept by SAVE, asked about by HOME) */
     gen_made = 1;                               /* (US-67: ENV composes another) */
@@ -2565,7 +2593,7 @@ static const hp_row_t HP_PLAYER[] = {
     {"GLO", "NEW TAKE OF PART", HP_GEN}, {"HOLD SEQ", "EVOLVE ON / OFF", 0}, {"SEQ", "LOOP THE SECTION", 0},
     {"SELECT", "PICK A PART", 0}, {"PRESETS", "SOUND TYPE", 0}, {"ALGORITHM", "THE SOUND", 0},
     {"WHITE KEYS", "MUTE A PART", 0}, {"SEL + WHITE", "SOLO A PART", 0}, {"BLACK KEYS", "FILL BREAK BUILD", 0},
-    {"KNOB2", "TEMPO", 0}, {"KNOB3", "VOICE", 0}, {"KNOB4", "GLIDE, EVOLVE MOOD", 0}, {"FX 4 TIMES", "MORPH THE SONG", 0},
+    {"KNOB2", "TEMPO", 0}, {"KNOB3", "VOICE", 0}, {"KNOB4", "GLIDE, EVOLVE MOOD", 0}, {"FX 5 TIMES", "MORPH THE SONG", 0},
     {"REC", "RECORD", 0}, {"GLO", "REC: ADD / REPLACE", HP_STD}, {"EDIT", "EDIT NOTES", 0},
     {"LFO", "STEPS", 0}, {"FX", "MIX", 0}, {"OCT - / +", "SECTION PAGE", 0}, {"SEL + OCT-", "DROP A PART", 0},
     {"KNOB1", "PICK A PART", 0}, {"HOME", "LIBRARY", 0}};
@@ -2579,7 +2607,8 @@ static const hp_row_t HP_EDIT[] = {
     {"KNOB3", "VELOCITY", 0}, {"OCT - / +", "OCTAVE", 0}, {"FX", "UNDO", 0}, {"HOLD EDIT", "SHIFT, TRANSPOSE", 0},
     {"PRESETS", "SOUND", 0}, {"PLAY", "PLAY / STOP", 0}, {"SAVE", "KEEP THIS SONG", 0}, {"HOME", "BACK", 0}};
 static const hp_row_t HP_MIX[] = {
-    {"KNOB1-4", "SET THIS PAGE", 0}, {"FX", "NEXT PAGE", 0}, {"SELECT", "NEXT CHANNEL", 0}, {"PRESETS", "GROOVE (SONG)", 0},
+    {"KNOB1-4", "SET THIS PAGE", 0}, {"FX", "NEXT PAGE", 0}, {"SELECT", "NEXT CHANNEL", 0}, {"ADSR PAGE", "SHAPE EACH NOTE", 0},
+    {"PRESETS", "GROOVE (SONG)", 0},
     {"HOME", "BACK", 0}};
 static const hp_row_t HP_STEPS[] = {
     {"KEYS", "ADD / DROP A NOTE", 0}, {"SELECT", "PICK A STEP", 0}, {"KNOB1", "PICK A PART", 0}, {"KNOB2", "NOTE LENGTH", 0},
@@ -2641,6 +2670,7 @@ static void app_main(void)
     lib_mount();
     if (blob_load(0, &prefs, sizeof prefs) || prefs.magic != PREF_MAGIC) prefs_reset();
     fxprefs_load();                             /* (US-89: an FXP1 blob made over) */
+    envprefs_load();                            /* (US-101) */
     if (blob_load(3, &devprefs, sizeof devprefs)) devprefs_reset();
     devprefs_check();
     player_midi(devprefs.midi_out);             /* (US-69) MIDI OUT as last set */
@@ -2808,12 +2838,14 @@ static void app_main(void)
                 ui_steps(dirty, &u);
             } else if (scr == 3) {
                 static char sv[5][8];           /* (US-91) the SONG page: DENSITY CHORDS ENERGY SWING, GROOVE */
+                uint8_t ev4[4];                 /* (US-101) the ENVELOPE page, as heard */
+                for (uint32_t ek = 0; ek < 4u; ek++) ev4[ek] = (uint8_t)env_at(sel, ek);
                 uint32_t nc = gen_made ? gen_morph_nchords(&gen_o) : 1u;
                 ui_fx_t f = {status, sel, role[sel], snd[sel], fxpage, fxv[sel], long_id != LONG_NONE ? mx_lv[0] : ch_rec(sel)[PIECE_CH_VOL],
                              long_id != LONG_NONE ? mx_lv[1] : ch_rec(sel)[PIECE_CH_PAN], pl_v.nch, role,
                              {sv[0], sv[1], sv[2], sv[3], sv[4]},
                              {gen_made ? (int32_t)mo_d * 250 : 0, nc > 1u ? (int32_t)(mo_c * 1000u / (nc - 1u)) : 0, mac_e * 20, (int32_t)mac_s * 10},
-                             gen_made};
+                             gen_made, ev4, !env_own(snd[sel])};
                 if (gen_made) {
                     ui_fmt(sv[0], 8, "%u/5", mo_d + 1u); ui_fmt(sv[1], 8, "%u/%u", mo_c + 1u, nc);
                     ui_fmt(sv[4], 8, "%u/%u", mo_g + 1u, GEN_MORPH_GROOVES);

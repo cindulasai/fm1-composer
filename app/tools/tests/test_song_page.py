@@ -14,11 +14,11 @@ def drawn(log, a, b, y=None):
 
 def test_91_1_a_song_composed_here_fx_four_times_song_page_knobs_morph_it(tmp_path):
     lines = [f"200 btn {SAVE}", f"600 btn {PLAY}",                         # composed, playing (EVOLVE)
-             f"2000 btn {FX}", f"2100 btn {FX}", f"2200 btn {FX}", f"2300 btn {FX}",
+             f"2000 btn {FX}", f"2100 btn {FX}", f"2200 btn {FX}", f"2250 btn {FX}", f"2300 btn {FX}",   # (US-101: 5th)
              "2600 enc 2 1", "3200 enc 4 5", "3600 enc 5 10", "4000 enc 6 1"]
     log, _ = run_host(script(tmp_path, "sp1", lines, 9000))
     page = [t for t, c in drawn(log, 2300, 2590)]
-    assert "SONG" in page and "4/4" in page and "GROOVE · PRESETS" in page, page
+    assert "SONG" in page and "5/5" in page and "GROOVE · PRESETS" in page, page
     val = [t for t, c in drawn(log, 2300, 2590, UI.FX_VAL)][-4:]
     assert val[0] == "3/5" and re.fullmatch(r"1/\d+", val[1]) and val[2:] == ["0", "0"], val
     assert ("1/8", UI.ACC) in drawn(log, 2300, 2590, GROOVE_Y), "GROOVE large, amber"
@@ -31,7 +31,7 @@ def test_91_1_a_song_composed_here_fx_four_times_song_page_knobs_morph_it(tmp_pa
 
 def test_91_2_a_pushed_piece_the_morphs_say_so_the_feel_still_works(tmp_path):
     lines, t = push(100, piece("trio", nch=3))
-    lines += [f"{t + 50} btn {PLAY}"] + [f"{t + 100 + 50 * k} btn {FX}" for k in range(4)] + \
+    lines += [f"{t + 50} btn {PLAY}"] + [f"{t + 130 + 30 * k} btn {FX}" for k in range(5)] + \
              [f"{t + 500} enc 2 1", f"{t + 800} enc 4 -3", f"{t + 1000} btn {FX}", f"{t + 1100} enc 3 -10"]
     log, _ = run_host(script(tmp_path, "sp2", lines, t + 1400))
     assert ("-", UI.SUB) in drawn(log, t + 250, t + 490, GROOVE_Y), "no GROOVE to turn: a dim dash"

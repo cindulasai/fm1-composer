@@ -57,7 +57,7 @@ def window(shots, name):
 def test_55_1_every_screen_opens_with_its_header(tmp_path):
     log, shots = tour(tmp_path)
     want = {"1-library": ("LIBRARY", "COMPOSER", "3 PIECES"), "2-player-playing": ("PLAY", "funk classic suite", "108 BPM"),
-            "3-fx": ("FX", "MIX \u00b7 1 LEAD", "1/4"), "4-edit": ("EDIT", "1 LEAD", "BAR 1  1/16"), "5-steps": ("STEPS", "1 LEAD", "1-16"),
+            "3-fx": ("FX", "MIX \u00b7 1 LEAD", "1/5"), "4-edit": ("EDIT", "1 LEAD", "BAR 1  1/16"), "5-steps": ("STEPS", "1 LEAD", "1-16"),
             "2b-player-stopped": ("STOP", "funk classic suite", "108 BPM"), "7-newsong": ("NEW SONG", None, "116 BPM")}
     for shot, (chip, title, right) in want.items():
         h = head(log, 0, shots[shot])

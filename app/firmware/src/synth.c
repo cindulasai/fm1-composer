@@ -467,6 +467,11 @@ static void voice_apply(uint32_t ch)
     t->p[P_DETUNE] = m == V_UNISON ? UNI_DETUNE : 0;
 }
 
+/* (US-101) a part's ENVELOPE page: ATTACK DECAY SUSTAIN RELEASE over its sound's own (0: the sound's, else value + 1),
+ * kept when the part's sound changes (as its effects are); an engine with its own envelopes (FM6) or a kit ignores it */
+static uint8_t ch_env[NPART][4];
+static uint32_t env_v(uint32_t ch, uint32_t k) { return ch_env[ch][k] ? ch_env[ch][k] - 1u : chs[ch].pr->env[k]; }
+
 static void synth_sound(uint32_t ch, uint32_t id)
 {
     chan_t *c;
@@ -486,8 +491,8 @@ static void synth_sound(uint32_t ch, uint32_t id)
     for (k = 0; k < NVOICE; k++) vlast[ch][k] = 0;
     __builtin_memset(t, 0, sizeof *t);
     for (k = 0; k < 8u; k++) t->p[P_E0 + k] = c->pr->e[k];
-    t->p[P_ATK] = c->pr->env[0];
-    t->p[P_REL] = c->pr->env[3];
+    t->p[P_ATK] = (int16_t)env_v(ch, 0);
+    t->p[P_REL] = (int16_t)env_v(ch, 3);
     voice_apply(ch);
     eng_loaded(t, c->e);
 }
@@ -1015,18 +1020,17 @@ static void synth_all_off(void)
 /* the envelope, once a block: Q24 in v->env, returns Q15 */
 static int32_t env_tick(uint32_t ch, voice_t *v)
 {
-    const preset_t *pr = chs[ch].pr;
-    int32_t sus = (int32_t)pr->env[2] << 17;    /* 0..127 -> Q24 */
+    int32_t sus = (int32_t)env_v(ch, 2) << 17;  /* 0..127 -> Q24 (US-101: the part's, else its sound's) */
     switch (v->stage) {
     case 1:
-        v->env += ENV_ATK[pr->env[0] & 127u];
+        v->env += ENV_ATK[env_v(ch, 0) & 127u];
         if (v->env >= 1 << 24) { v->env = 1 << 24; v->stage = 2; }
         break;
     case 2:
-        v->env = sus + (int32_t)((int64_t)(v->env - sus) * ENV_K[pr->env[1] & 127u] >> 16);
+        v->env = sus + (int32_t)((int64_t)(v->env - sus) * ENV_K[env_v(ch, 1) & 127u] >> 16);
         break;
     case 3:
-        v->env = (int32_t)((int64_t)v->env * ENV_K[pr->env[3] & 127u] >> 16);
+        v->env = (int32_t)((int64_t)v->env * ENV_K[env_v(ch, 3) & 127u] >> 16);
         if (v->env < (1 << 24) / 2000) { v->env = 0; v->stage = 0; v->active = 0; v->gate = 0; }
         break;
     case 4:
@@ -1150,7 +1154,7 @@ static void synth_render(int32_t *out, uint32_t n)
 }
 
 /* ---------------------------------------------- the main loop's changes --- */
-enum { SC_SOUND, SC_LEVEL, SC_CH_OFF, SC_ALL_OFF, SC_NOTE_ON, SC_NOTE_OFF, SC_FX, SC_TEMPO, SC_LIVE_ON, SC_LIVE_OFF, SC_VOICE, SC_MIX };
+enum { SC_SOUND, SC_LEVEL, SC_CH_OFF, SC_ALL_OFF, SC_NOTE_ON, SC_NOTE_OFF, SC_FX, SC_TEMPO, SC_LIVE_ON, SC_LIVE_OFF, SC_VOICE, SC_MIX, SC_ENV };
 typedef struct { uint8_t op, ch, a, b; } synth_cmd_t;
 static synth_cmd_t sq[32];
 static volatile uint32_t sq_w, sq_r;            /* one writer each: main loop sq_w, audio sq_r */
@@ -1175,6 +1179,24 @@ static int synth_fx_post(uint32_t ch, const uint8_t *v)
     return synth_post(SC_FX, ch, 0, 0);
 }
 
+/* (US-101, main loop) a part's envelope (4 values, 0: its sound's, else value + 1) in one queued change, as the effects */
+static volatile uint8_t env_stage[NPART][4];
+static int synth_env_post(uint32_t ch, const uint8_t *v)
+{
+    uint32_t k;
+    if (ch >= NPART) return 0;
+    for (k = 0; k < 4u; k++) env_stage[ch][k] = v[k] > 128u ? 128u : v[k];
+    return synth_post(SC_ENV, ch, 0, 0);
+}
+static void synth_env(uint32_t ch)              /* (audio) the staged envelope taken; attack, release as the engines see them */
+{
+    uint32_t k;
+    if (ch >= NPART) return;
+    for (k = 0; k < 4u; k++) ch_env[ch][k] = env_stage[ch][k];
+    trk[ch].p[P_ATK] = (int16_t)env_v(ch, 0);
+    trk[ch].p[P_REL] = (int16_t)env_v(ch, 3);
+}
+
 static void synth_apply(void)                   /* in the audio interrupt, before rendering */
 {
     uint32_t k;
@@ -1193,6 +1215,7 @@ static void synth_apply(void)                   /* in the audio interrupt, befor
         case SC_LIVE_OFF: synth_live_off(c->ch, c->a); break;
         case SC_VOICE: synth_voice(c->ch, c->a, c->b); break;
         case SC_MIX: synth_mix(c->ch, c->a, c->b); break;   /* (US-89) */
+        case SC_ENV: synth_env(c->ch); break;           /* (US-101) */
         default: break;
         }
         sq_r++;

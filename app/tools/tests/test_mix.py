@@ -94,7 +94,8 @@ def test_89_6_auto_mix_on_a_composed_pop_and_cinema_by_role_and_style_no_clip(tm
         steps = [(0, f"btn {BTN['SAVE']}"), (50, f"enc {ENC['SELECT']} {sel}"), (100, f"enc {ENC['KNOB1']} 4"), (300, f"btn {BTN['PLAY']}"),
                  (3000, f"btn {BTN['FX']}")]
         for ch in range(8):
-            steps += [(3050 + 100 * ch, f"btn {BTN['FX']}"), (3080 + 100 * ch, f"btn {BTN['FX']}"), (3090 + 100 * ch, f"btn {BTN['FX']}"), (3095 + 100 * ch, f"btn {BTN['FX']}"),
+            steps += [(3050 + 100 * ch, f"btn {BTN['FX']}"), (3080 + 100 * ch, f"btn {BTN['FX']}"), (3090 + 100 * ch, f"btn {BTN['FX']}"), (3093 + 100 * ch, f"btn {BTN['FX']}"),
+                      (3096 + 100 * ch, f"btn {BTN['FX']}"),   # (US-101: five pages)
                       (3099 + 100 * ch, f"enc {ENC['SELECT']} 1")]
         log, t0 = run(tmp_path, f"mix6{style}", steps, 9000)
         seen = 0
@@ -155,9 +156,9 @@ def test_89_8_hostile_knobs_spun_on_every_page_and_channel_a_one_channel_piece(t
         assert x in ("C", "-") or re.fullmatch(r"[LR]([1-9]|[1-4]\d|50)", x) or (x.lstrip("+-").isdigit() and -50 <= int(x) <= 127), x
     log1, _, t1 = session(tmp_path, "mix8b", [held("one", 1)], [(50, f"btn {BTN['PLAY']}"), (200, f"btn {BTN['FX']}"),
                           (300, f"enc {ENC['SELECT']} 3"), (400, f"btn {BTN['FX']}"), (500, f"btn {BTN['FX']}"), (600, f"btn {BTN['FX']}"),
-                          (700, f"btn {BTN['FX']}")], 1000)   # (US-91: SONG, then MIX)
+                          (700, f"btn {BTN['FX']}"), (750, f"btn {BTN['FX']}")], 1000)   # (US-101: ADSR, SONG, then MIX)
     assert fx_page(log1, t1 + 300, t1 + 399)[:2] == ("FX 1 LEAD", "MIX")
-    assert [fx_page(log1, t1 + a, t1 + a + 99)[1] for a in (400, 500, 700)] == ["EFFECTS", "FILTER", "MIX"]
+    assert [fx_page(log1, t1 + a, t1 + a + 49)[1] for a in (400, 500, 600, 750)] == ["EFFECTS", "FILTER", "ADSR", "MIX"]
 
 
 def test_89_10_each_page_header_knob_names_values_and_footer_as_drawn(tmp_path):
@@ -166,14 +167,16 @@ def test_89_10_each_page_header_knob_names_values_and_footer_as_drawn(tmp_path):
     `FX NEXT PAGE · SELECT CHANNEL` in white on every page; SELECT: `MIX · 2 BASS`"""
     from test_ui import piece
     steps = [(50, f"btn {BTN['PLAY']}"), (200, f"btn {BTN['FX']}"), (300, f"btn {BTN['FX']}"), (400, f"btn {BTN['FX']}"),
-             (500, f"btn {BTN['FX']}"), (600, f"btn {BTN['FX']}"), (700, f"enc {ENC['SELECT']} 1")]   # (US-91: SONG 4th)
-    log, _, t = session(tmp_path, "mix10", [piece("all8")], steps, 900)
+             (500, f"btn {BTN['FX']}"), (600, f"btn {BTN['FX']}"), (700, f"btn {BTN['FX']}"),
+             (800, f"enc {ENC['SELECT']} 1")]   # (US-91: SONG; US-101: ADSR 4th, SONG 5th)
+    log, _, t = session(tmp_path, "mix10", [piece("all8")], steps, 1000)
     rows = [(int(m[1]), int(m[2]), int(m[3]), int(m[4], 16), m[5])
             for m in re.finditer(r"^ *(\d+) ms  SCREEN (\d+) (\d+) ([0-9A-F]{4}) ?(.*)$", log, re.M)]
-    want = [("MIX", "1/4", ["VOLUME", "PAN", "BASS", "TREBLE"]), ("EFFECTS", "2/4", ["SPACE", "ECHO", "WIDTH", "DRIVE"]),
-            ("FILTER", "3/4", ["CUTOFF", "RESONANCE"]), None, ("MIX", "1/4", ["VOLUME", "PAN", "BASS", "TREBLE"])]
-    song = [r for r in rows if t + 500 <= r[0] <= t + 599]
-    assert "SONG" in [x for *_, x in song] and "4/4" in [x for *_, x in song], "(US-91) the 4th page: SONG"
+    want = [("MIX", "1/5", ["VOLUME", "PAN", "BASS", "TREBLE"]), ("EFFECTS", "2/5", ["SPACE", "ECHO", "WIDTH", "DRIVE"]),
+            ("FILTER", "3/5", ["CUTOFF", "RESONANCE"]), ("ADSR", "4/5", ["ATTACK", "DECAY", "SUSTAIN", "RELEASE"]), None,
+            ("MIX", "1/5", ["VOLUME", "PAN", "BASS", "TREBLE"])]
+    song = [r for r in rows if t + 600 <= r[0] <= t + 699]
+    assert "SONG" in [x for *_, x in song] and "5/5" in [x for *_, x in song], "(US-91) the 5th page (US-101): SONG"
     assert [x for ms, y, xx, c, x in song if y == UI.FX_LAB][-4:] == ["DENSITY", "CHORDS", "ENERGY", "SWING"]
     assert [x for ms, y, xx, c, x in song if y == UI.FOOT][-1] == "FX NEXT PAGE \u00b7 PRESETS GROOVE"
     for i, w in enumerate(want):
@@ -193,5 +196,5 @@ def test_89_10_each_page_header_knob_names_values_and_footer_as_drawn(tmp_path):
         assert kn == [f"KNOB{k + 1}" for k in range(len(names))], (page, kn)
         foot = [(x, c) for ms, y, xx, c, x in txt if y == UI.FOOT]
         assert foot and foot[-1][0] == "FX NEXT PAGE · SELECT CHANNEL" and foot[-1][1] == UI.TXT, (page, foot)      # (C_TXT: near-white)
-    sel = [x for ms, y, xx, c, x in rows if t + 700 <= ms and x.startswith("MIX ·")]
+    sel = [x for ms, y, xx, c, x in rows if t + 800 <= ms and x.startswith("MIX ·")]
     assert sel and sel[-1] == "MIX · 2 BASS", sel

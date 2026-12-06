@@ -12,7 +12,7 @@ SCREENS = [("HP_NEWSONG", "NEW SONG", "SAVE in LIBRARY. Compose a song."),
            ("HP_PLAYER", "PLAYER", "A song playing. Change it, play along, add parts."),
            ("HP_KEYS", "PLAYER with KEYS on", "ARP turns the keys into an instrument."),
            ("HP_LIBRARY", "LIBRARY", "Your songs."),
-           ("HP_MIX", "FX: MIX, EFFECTS, FILTER, SONG", "FX in PLAYER. FX again turns the page."),
+           ("HP_MIX", "FX: MIX, EFFECTS, FILTER, ADSR, SONG", "FX in PLAYER. FX again turns the page."),
            ("HP_EDIT", "EDIT", "EDIT in PLAYER. Notes on a grid."),
            ("HP_STEPS", "STEPS", "LFO in PLAYER. A step sequencer.")]
 NOTE = {"HP_GEN": " (a song composed here)", "HP_STD": " (other songs)"}

@@ -155,6 +155,58 @@ static void fxpref_put(uint32_t id, const uint8_t (*v)[PREF_FXN])
     fxprefs.magic = FXP_MAGIC;
 }
 
+/* (US-101) each piece's ENVELOPE page (ATTACK DECAY SUSTAIN RELEASE a part; 0: the sound's own, else value + 1), by
+ * piece id, in blob 4 ("ENV1"): as the effects, more entries than the library holds pieces, the one saved longest ago
+ * gives way; an entry or a blob that does not read as these: the sounds' own envelopes. 74 entries of 38 B */
+#define ENVP_MAGIC 0x31564E45u                  /* "ENV1" */
+#define NENVP 74u
+typedef struct { uint32_t id; uint16_t stamp; uint8_t v[PIECE_MAX_CH][4]; } __attribute__((packed)) envpref_t;
+static struct { uint32_t magic, stamp; envpref_t p[NENVP]; } envprefs;
+
+static void envprefs_load(void)
+{
+    if (blob_load(4, &envprefs, sizeof envprefs) || envprefs.magic != ENVP_MAGIC) {
+        __builtin_memset(&envprefs, 0, sizeof envprefs);
+        envprefs.magic = ENVP_MAGIC;
+    }
+}
+/* piece id's part ch: its four values into u (0 each: none kept); a value past 128 reads as 128 (127, the most) */
+static void envpref_get(uint32_t id, uint32_t ch, uint8_t *u)
+{
+    uint32_t i, k;
+    for (k = 0; k < 4u; k++) u[k] = 0;
+    if (ch >= PIECE_MAX_CH) return;
+    for (i = 0; i < NENVP; i++)
+        if (envprefs.p[i].stamp && envprefs.p[i].id == id)
+            for (k = 0; k < 4u; k++) u[k] = envprefs.p[i].v[ch][k] > 128u ? 128u : envprefs.p[i].v[ch][k];
+}
+static void envpref_put(uint32_t id, const uint8_t (*v)[4])
+{
+    envpref_t *p = 0;
+    uint32_t i, k, any = 0;
+    for (i = 0; i < PIECE_MAX_CH * 4u; i++) any |= v[i / 4u][i % 4u];
+    for (i = 0; i < NENVP && !p; i++) if (envprefs.p[i].stamp && envprefs.p[i].id == id) p = &envprefs.p[i];
+    if (!any && !p) return;                     /* (nothing set and nothing kept: no entry spent) */
+    if (!p) {
+        p = &envprefs.p[0];
+        for (i = 0; i < NENVP; i++) {
+            if (!envprefs.p[i].stamp) { p = &envprefs.p[i]; break; }
+            if (envprefs.p[i].stamp < p->stamp) p = &envprefs.p[i];
+        }
+    }
+    if (envprefs.stamp >= 0xFFFEu) {            /* (16-bit stamps: renumbered from 1, oldest first, before they wrap) */
+        uint32_t lo = 0xFFFFu;
+        for (k = 0; k < NENVP; k++) if (envprefs.p[k].stamp && envprefs.p[k].stamp < lo) lo = envprefs.p[k].stamp;
+        for (k = 0; k < NENVP; k++) if (envprefs.p[k].stamp) envprefs.p[k].stamp = (uint16_t)(envprefs.p[k].stamp - lo + 1u);
+        envprefs.stamp = 0;
+        for (k = 0; k < NENVP; k++) if (envprefs.p[k].stamp > envprefs.stamp) envprefs.stamp = envprefs.p[k].stamp;
+    }
+    p->id = id;
+    p->stamp = (uint16_t)++envprefs.stamp;
+    for (i = 0; i < PIECE_MAX_CH; i++) for (k = 0; k < 4u; k++) p->v[i][k] = v[i][k] > 128u ? 128u : v[i][k];
+    envprefs.magic = ENVP_MAGIC;
+}
+
 /* (US-69) the FM-1's own settings, not a piece's, in blob 3: MIDI OUT (off unless turned on). A blob that does not
  * read as these (none yet, another size, a value out of range) reads as the defaults */
 #define DEV_MAGIC 0x31564544u                   /* "DEV1" */

@@ -775,19 +775,27 @@ typedef struct {
     const char *song[5];                        /* (US-91) the SONG page: DENSITY CHORDS ENERGY SWING as shown, GROOVE */
     int32_t sbar[4];                            /* their bars, 0..1000 (ENERGY -1000..1000, from the middle) */
     uint32_t made;                              /* a song composed here (else the morphs show "-") */
+    const uint8_t *env;                         /* (US-101) the ENVELOPE page: ATTACK DECAY SUSTAIN RELEASE as heard, 0..127 */
+    uint32_t env_lock;                          /* its sound shapes itself (a kit, FM6): "-" */
 } ui_fx_t;
 #define UI_FX_HINT "FX NEXT PAGE \xC2\xB7 SELECT CHANNEL"
 #define UI_SONG_HINT "FX NEXT PAGE \xC2\xB7 PRESETS GROOVE"
-static const char *const FX_PAGE_NAME[4] = {"MIX", "EFFECTS", "FILTER", "SONG"};
-static const char *const FX_KNOB_NAME[4][4] = {{"VOLUME", "PAN", "BASS", "TREBLE"}, {"SPACE", "ECHO", "WIDTH", "DRIVE"},
-                                              {"CUTOFF", "RESONANCE", "", ""}, {"DENSITY", "CHORDS", "ENERGY", "SWING"}};
+static const char *const FX_PAGE_NAME[5] = {"MIX", "EFFECTS", "FILTER", "ADSR", "SONG"};
+static const char *const FX_KNOB_NAME[5][4] = {{"VOLUME", "PAN", "BASS", "TREBLE"}, {"SPACE", "ECHO", "WIDTH", "DRIVE"},
+                                              {"CUTOFF", "RESONANCE", "", ""}, {"ATTACK", "DECAY", "SUSTAIN", "RELEASE"},
+                                              {"DENSITY", "CHORDS", "ENERGY", "SWING"}};
 /* knob k of page pg: its value as shown, where its bar ends (0..1000), from the middle or not */
 static void fx_cell(const ui_fx_t *f, uint32_t pg, uint32_t k, char *b, uint32_t max, int32_t *bar, int *mid)
 {
     static const uint8_t F[3][4] = {{0, 0, FX_BASS, FX_TREB}, {FX_REV, FX_DLY, FX_CHO, FX_DRIVE}, {FX_CUT, FX_RESO, 0, 0}};
     uint32_t fx;
     *mid = 0;
-    if (pg == 3u) { ui_fmt(b, max, "%s", f->song[k]); *bar = f->sbar[k]; *mid = k == 2u; return; }   /* (US-91) */
+    if (pg == 4u) { ui_fmt(b, max, "%s", f->song[k]); *bar = f->sbar[k]; *mid = k == 2u; return; }   /* (US-91) */
+    if (pg == 3u) {                             /* (US-101) the envelope: as heard, or "-" (the sound shapes itself) */
+        if (f->env_lock) { ui_fmt(b, max, "-"); *bar = 0; return; }
+        ui_fmt(b, max, "%u", f->env[k]); *bar = (int32_t)f->env[k] * 1000 / 127;
+        return;
+    }
     fx = F[pg][k];
     if (!pg && k == 0u) { ui_fmt(b, max, "%u", f->vol); *bar = (int32_t)f->vol * 1000 / 127; return; }
     if (!pg && k == 1u) {
@@ -811,10 +819,10 @@ static void fx_cell(const ui_fx_t *f, uint32_t pg, uint32_t k, char *b, uint32_t
 static void ui_fx(uint32_t dirty, const ui_fx_t *f)
 {
     char b[40];
-    uint32_t k, pg = f->page < 4u ? f->page : 0u, r = f->role < ROLE_COUNT ? f->role : ROLE_OTHER, nk = pg == 2u ? 2u : 4u;
+    uint32_t k, pg = f->page < 5u ? f->page : 0u, r = f->role < ROLE_COUNT ? f->role : ROLE_OTHER, nk = pg == 2u ? 2u : 4u;
     if (dirty & D_ALL) u_clear();
-    if (pg == 3u && (dirty & (D_ALL | D_HEAD | D_STRIPS))) {   /* (US-91) the SONG page: the whole song, no channel */
-        u_head("FX", C_ACC, C_INK, "SONG", "4/4", 0);
+    if (pg == 4u && (dirty & (D_ALL | D_HEAD | D_STRIPS))) {   /* (US-91) the SONG page: the whole song, no channel */
+        u_head("FX", C_ACC, C_INK, "SONG", "5/5", 0);
         u_begin(0, 30, 240, 50, C_BG);          /* GROOVE: PRESETS, large, where the channels are on the other pages */
         u_text(8, 2, 224, &UI_S, "GROOVE \xC2\xB7 PRESETS", C_TXT, 1);
         u_text(8, 20, 224, &UI_L, f->song[4], f->made ? C_ACC : C_SUB, 1);
@@ -822,7 +830,7 @@ static void ui_fx(uint32_t dirty, const ui_fx_t *f)
         r = ROLE_LEAD;
     } else if (dirty & (D_ALL | D_HEAD)) {
         ui_fmt(b, sizeof b, "%s \xC2\xB7 %u %s", FX_PAGE_NAME[pg], f->ch + 1u, ROLE_NAME[r]);
-        ui_fmt(b + 32, 8, "%u/4", pg + 1u);
+        ui_fmt(b + 32, 8, "%u/5", pg + 1u);
         u_head("FX", C_ACC, C_INK, b, b + 32, 0);
         u_begin(0, 30, 240, 50, C_BG);          /* the channels: SELECT moves the amber one */
         for (k = 0; k < f->nch && k < PIECE_MAX_CH; k++) {
@@ -863,7 +871,7 @@ static void ui_fx(uint32_t dirty, const ui_fx_t *f)
             u_end();
         }
     }
-    if (dirty & (D_ALL | D_FOOT)) u_foot(f->status && f->status[0] ? f->status : pg == 3u ? UI_SONG_HINT : UI_FX_HINT, C_TXT);
+    if (dirty & (D_ALL | D_FOOT)) u_foot(f->status && f->status[0] ? f->status : pg == 4u ? UI_SONG_HINT : UI_FX_HINT, C_TXT);
 }
 
 static const char *const NOTE_NAME[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
