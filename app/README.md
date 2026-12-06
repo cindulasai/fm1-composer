@@ -464,8 +464,10 @@ Felucca's / SLOOP's installer, needs the `mido` and `python-rtmidi` from Quick s
 `gh run download -n composer-fwsc -D build`. It answers the updater as `FM-1_9266700` (the base in `app/IDENTITY`
 plus `00`) and calls itself version 0.0, a development build. A tag `vX.Y` makes a GitHub release with
 `composer.fwsc` (identity: the base plus `XY`; `v1.0.0-rc1`: `FM-1_9266710`), built and signed by The Firmware Hub's
-shared workflow (`.github/workflows/release.yml`, US-86), but none has been made and there is no Hub listing yet, so
-the Hub cannot install COMPOSER for you. The first release's notes: `../docs/RELEASE-1.0.0-rc1.md`.
+shared workflow (`.github/workflows/release.yml`, US-86). The newest: [v1.0.0-rc2](https://github.com/cindulasai/fm1-composer/releases/tag/v1.0.0-rc2)
+(identity `FM-1_9266710`; check it with `gh attestation verify composer.fwsc --repo cindulasai/fm1-composer
+--signer-workflow zvenson/fm1-build/.github/workflows/build.yml`). COMPOSER is not listed on The Firmware Hub yet, so
+the Hub cannot install it for you: use `tools/fm1_install.py` below. The first release's notes: `../docs/RELEASE-1.0.0-rc1.md`.
 
 **The identity (for the release).** It lives in one place: the last line of `app/IDENTITY` (today `FM-1_92667`:
 9, then 2667, "COMP" on a phone's keys). US-86 checked every identity it makes (dev and every release X.Y) against The
@@ -473,7 +475,9 @@ Firmware Hub's catalogue of 2026-12-02 (`tools/tests/fixtures/hub_ids.json`, `te
 firmware answers as one of them. Confirm with `python3 tools/build.py --release X.Y --print-identity`, then push a tag
 `vX.Y` on a green commit: CI builds that release and publishes it (RELEASE.md).
 
-**Before you install.** Save your work from the firmware you are on, with that firmware's own backup. COMPOSER keeps
+**Before you install.** Save the whole flash first: [M-Flasher](https://github.com/jvitkauskas/m-flasher) (macOS,
+Windows, Linux) puts the FM-1 in the chip's download mode (its **DOWNLOAD MODE** button), backs up all 1 MiB and can
+restore it byte for byte. Save your work from the firmware you are on, with that firmware's own backup too. COMPOSER keeps
 its library in flash 0x97000-0xDFFFF, where Felucca, SLOOP and the firmwares built on them keep their projects:
 COMPOSER does not read their data (it starts with an empty LIBRARY), and its first save writes over it.
 
