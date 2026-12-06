@@ -8,5 +8,6 @@
   "cheat": "https://cindulasai.github.io/fm1-composer/cheat.html",
   "image": "docs/card.png",
   "color": "#FFA500",
-  "sounds": "CC0: Versilian Studios' VCSL (PIANO, VIBES) and VSCO-2 CE (STRGS, HORNS, FLUTE) recordings, from SLOOP's CC0 sets; each file's source in app/assets/samples-cc0/ATTRIBUTION.txt. Drums, synths and singing voices are made in code"
+  "sounds": "CC0: Versilian Studios' VCSL (PIANO, VIBES) and VSCO-2 CE (STRGS, HORNS, FLUTE) recordings, from SLOOP's CC0 sets; each file's source in app/assets/samples-cc0/ATTRIBUTION.txt. Drums, synths and singing voices are made in code",
+  "verify": "hub-763cd68c"
 }
