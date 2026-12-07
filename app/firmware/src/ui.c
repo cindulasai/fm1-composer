@@ -45,9 +45,9 @@ enum { D_ALL = 1, D_LIST = 2, D_HEAD = 4, D_POS = 8, D_FOOT = 16, D_STRIPS = 32,
 #define PL_ROW 20u                              /* (US-107) a part's row: UI_S, 18 px */
 #define FX_Y 30u
 #define FX_H 26u
-#define NS_Y 94u                                /* (US-70) NEW SONG's parts: two columns of four */
-#define NS_H 19u
-#define NS_W 116u
+#define NS_Y 44u                                /* (US-110) NEW SONG's parts: one column of up to 8, 18 px rows */
+#define NS_H 18u
+#define NS_W 232u
 #define ROLL_X 24u
 #define ROLL_Y 26u
 #define ROLL_W 13u                              /* a step */
@@ -328,29 +328,17 @@ static void ui_newsong(uint32_t dirty, const ns_t *s)
         u_head("NEW SONG", s->ic == 2u ? C_REC : C_ACC, C_INK, "", b, 0);   /* (US-82: red while your idea is played) */
     }
     if (dirty & (D_ALL | D_LIST | D_HEAD)) {
-        /* (US-107, the user: "font size can be reduced in the song param selection screen .. too much and too
-         * senseless"): three slim UI_S lines, each with its control's name small at the right; the parts get the room */
-        static const uint32_t NY[2] = {32, 52};
-        uint32_t k;
-        for (k = 0; k < 2u; k++) {
-            const char *ctl = k ? s->style ? "OCT - / +" : 0 : "SELECT";
-            int32_t cw = ctl ? text_w(&UI_XS, ctl) : 0;
-            if (k && s->style) ui_fmt(b, sizeof b, "%s %s", NS_KEY[s->km / 2u % 12u], s->km & 1u ? "MINOR" : "MAJOR");
-            else if (k) ui_fmt(b, sizeof b, "A BLANK GRID");   /* (EMPTY says what it makes; PARTS on the knob bar) */
-            u_begin(0, NY[k], 240, 20, C_BG);
-            u_text(10, 1, 216 - cw, &UI_S, k ? b : s->style_name, k ? C_TXT : C_ACC, 0);
-            if (ctl) u_text(230 - cw, 3, cw, &UI_XS, ctl, C_LAB, 2);
-            u_end();
-        }
-        ui_fmt(b, sizeof b, "%u BAR%s \xC2\xB7 %u:%c%c", s->bars, s->bars == 1u ? "" : "S", secs / 60u, '0' + secs % 60u / 10u, '0' + secs % 10u);
-        u_begin(0, 72, 240, 20, C_BG);
-        u_text(10, 1, 140, &UI_S, b, C_TXT, 0);
-        if (s->style) {                         /* (US-76) LOOP or SONG, SEQ sets it */
-            const char *f = s->song == 2u ? "EVOLVE" : s->song ? "SONG" : "LOOP";   /* (US-87: EVOLVE) */
-            int32_t px = 236 - text_w(&UI_XS, f) - 14;
-            u_pill(px, 0, &UI_XS, f, s->song ? C_ACC : C_BG, s->song ? C_INK : C_ACC, C_ACC);
-            u_text(px - text_w(&UI_XS, "SEQ") - 6, 2, text_w(&UI_XS, "SEQ"), &UI_XS, "SEQ", C_LAB, 0);
-        }
+        /* (US-110, the user: "BOOMBAP and C MINOR 8 BARS hh:mm SEQ EVOLVE etc.. all of those should be reduced so
+         * that all 8 parts can fit in single display"): one slim line, `BOOMBAP · C MINOR · 0:17`, the LOOP / SONG /
+         * EVOLVE pill at its right (SEQ sets it); the bars are on the knob bar (LENGTH), the tempo in the header */
+        const char *f = s->song == 2u ? "EVOLVE" : s->song ? "SONG" : "LOOP";   /* (US-76, US-87) */
+        int32_t px = s->style ? 236 - text_w(&UI_XS, f) - 14 : 236, room = px - 14;
+        if (s->style) ui_fmt(b, sizeof b, "%s \xC2\xB7 %s %s \xC2\xB7 %u:%c%c", s->style_name, NS_KEY[s->km / 2u % 12u],
+                             s->km & 1u ? "MINOR" : "MAJOR", secs / 60u, '0' + secs % 60u / 10u, '0' + secs % 10u);
+        else ui_fmt(b, sizeof b, "%s \xC2\xB7 A BLANK GRID", s->style_name);   /* (EMPTY says what it makes) */
+        u_begin(0, 23, 240, 20, C_BG);
+        u_text(8, 2, room, u_fit(b, room, 1), b, C_ACC, 0);
+        if (s->style) u_pill(px, 1, &UI_XS, f, s->song ? C_ACC : C_BG, s->song ? C_INK : C_ACC, C_ACC);
         u_end();
     }
     if ((dirty & (D_ALL | D_LIST | D_HEAD | D_POS)) && (s->ic || (s->big && s->idea))) {   /* (US-82) */
@@ -360,8 +348,7 @@ static void ui_newsong(uint32_t dirty, const ns_t *s)
         ns_overlay(s, k);
     } else if (dirty & (D_ALL | D_LIST | D_HEAD)) {
         for (i = 0; i < PIECE_MAX_CH; i++) {
-            uint32_t x = i / 4u * NS_W + 4u;
-            u_begin(x, NS_Y + i % 4u * NS_H, NS_W, NS_H, C_BG);
+            u_begin(4, NS_Y + i * NS_H, NS_W, NS_H, C_BG);
             if (i < s->n) {
                 if (i == s->sel) cv_rrect(0, 0, (int32_t)NS_W - 4, (int32_t)NS_H - 1, 6, C_LIFT);
                 cv_rrect(6, 6, 4, 8, 2, role_c(s->role[i]));
@@ -370,6 +357,7 @@ static void ui_newsong(uint32_t dirty, const ns_t *s)
             }
             u_end();
         }
+        if (s->n < PIECE_MAX_CH) {              /* (US-110: 8 parts fill the screen: then no hint) */
         u_begin(0, 171, 240, 17, C_BG);
         if (s->style && s->idea) {             /* (US-82) your idea set, in amber, and how it goes */
             u_text(10, 0, 100, &UI_S, "YOUR IDEA", C_ACC, 0);
@@ -381,6 +369,7 @@ static void ui_newsong(uint32_t dirty, const ns_t *s)
             u_text(0, 1, 240, &UI_XS, b, pk < sound_count ? C_ACC : C_SUB, 1);
         }
         u_end();
+        }
     }
     if (dirty & (D_ALL | D_LIST | D_HEAD)) {
         ui_fmt(nn, sizeof nn, "%u", s->n);
@@ -777,12 +766,15 @@ static void ui_player(uint32_t dirty, const ui_player_t *p)
     char b[40], t[8], pt[16];
     const ui_evo_t *ev = p->rec ? 0 : p->evo;  /* (US-88) */
     uint32_t ch, r, items = p->nch < PIECE_MAX_CH ? p->nch + 1u : p->nch,
-             y0 = ev ? UI_EVO_H + 2u : p->v->nsect ? PL_SECT_Y + 18u : PL_SECT_Y + 1u,
+             y0 = ev ? 2u : p->v->nsect ? PL_SECT_Y + 18u : PL_SECT_Y + 1u,   /* (US-110: EVOLVE: no top line) */
              pitch = (UI_KB_Y - y0) / (items ? items : 1u), rows = items;   /* (US-109) every part in sight, rows as tall
                                                  * as the room gives (20 px at most, 17 with sections and 8 parts) */
-    if (pitch > PL_ROW) pitch = PL_ROW;
+    if (pitch > (ev ? 22u : PL_ROW)) pitch = ev ? 22u : PL_ROW;   /* (US-110: EVOLVE's rows taller, the top theirs) */
     if (dirty & D_ALL) u_clear();
-    if (ev) ui_evo_top(dirty, p);               /* (US-88) one thin line, all the parts under it */
+    /* (US-110, the user: "unneccessary stuff in the top like EVOLVE GROW WARM that can be removed completely .. remove
+     * NEXT IN 5 BARS line from top .. just flash it for few seconds in the bottom"): EVOLVE draws no top line; the
+     * move just made flashes on the footer (composer.c) and the parts take the whole screen */
+    if (ev) (void)ui_evo_top;
     else if (dirty & (D_ALL | D_HEAD | D_POS)) {   /* the header: the song, what is left of it (the tempo is on the knob bar) */
         uint32_t el, lf, fr;
         char tm[12];

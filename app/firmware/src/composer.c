@@ -2904,6 +2904,14 @@ static void app_main(void)
                 const char *say = pf_hint == 1u ? PF_HINT : status;
                 if (gen_made && !lk.on && pf_plain(status) && (pf_hint == 2u || (status != ns_msg && status[0] && !pf_hint)))
                     say = "PLAYING \xC2\xB7 ENV AGAIN";   /* (US-67 / US-109: AGAIN said where to press is said) */
+                if (ev_run) {                   /* (US-110) EVOLVE's top line gone: what it just did flashes here */
+                    static const char *ev_said;
+                    static uint32_t ev_said_at;     /* (a new move: the same buffer, a new time) */
+                    const char *b2 = pfb ? pfb : rg_big ? rg_msg : 0;
+                    if (b2) say = b2;
+                    else if (eu.card) say = eu.card;
+                    if (say != ev_said || (say == eu.card && ev_card != ev_said_at)) { ev_said = say; ev_said_at = ev_card; dirty |= D_FOOT; }
+                }
                 ui_player_t p = {title, say, pl_v.nch, sel, mute, solo, tempo_x10, player_pos(), role, snd,
                                  &pl_v, player_section(), player_queued(), sloop, rc.mode, player_playing(), k3l, k3, k4l, k4,
                                  long_id != LONG_NONE ? "PLAY ONLY" : 0, gen_made && !lk.on ? "ENV AGAIN" : 0,
