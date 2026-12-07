@@ -1,7 +1,7 @@
 """US-52: delete a piece from LIBRARY on the FM-1 (host mode). FX on the selected piece asks in the footer
 (`DELETE name? FX = YES`), FX again deletes it from flash (`DELETED name`); any other input cancels and does nothing
 else. The setlist and the open piece let go of it. (The power cut mid-delete: lib_test.c, test_52_4.)"""
-from conftest import UI, lib_rows, run_host, screen_full
+from conftest import UI, lib_rows, run_host, screen_full, LEFT
 from test_ui import script
 from test_link import host_bin  # noqa: F401  (the fixture)
 from test_new_song import fm1c
@@ -123,7 +123,7 @@ def test_52_3_the_open_piece_deleted_nothing_points_at_it(tmp_path):
              (800, f"btn {BTN['PLAY']}"), (1000, f"btn {BTN['SAVE']}"), (1200, f"btn {BTN['PLAY']}")]
     (log, _), t0 = lib(tmp_path, "open1", steps, 1600, flash=flash)
     assert foot(log, t0 + 600, t0 + 799)[-1] == "DELETED high"
-    title = [t for ms, y, x, _, t in screen_full(log) if t0 + 800 <= ms < t0 + 1000 and y == UI.TITLE]
+    title = [t for ms, y, x, _, t in screen_full(log) if t0 + 800 <= ms < t0 + 1000 and y == UI.TITLE and not LEFT.fullmatch(t)]
     assert "mid" in title, title
     log = reboot(tmp_path, "open1b", flash)
     assert count(log) == "2 PIECES" and names(log) == ["mid", "low"]

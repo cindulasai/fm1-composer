@@ -8,7 +8,7 @@ US-80, the singing voices (ids 187..191, eng_sing.c): reached in VOICES and hear
 assets/sing by the generator and nothing else (80.11), the provenance and credits (80.12); the engine, rows, words,
 cost and renders: tests/sweet_test.c 80.1-80.8; the palettes: tests/feel_test.c 80.9."""
 import re, shutil, sys
-from conftest import APP, UI, run_host
+from conftest import APP, UI, run_host, fx_steps, fx_sounds
 from test_ui import push, script, at
 from test_link import host_bin  # noqa: F401  (the fixture: xfer.c + lib.c on this computer)
 from test_cli import fm1c
@@ -47,7 +47,7 @@ def test_73_6_every_new_sound_reached_in_its_category_shown_whole_and_heard(tmp_
     for ms, card, name in turns:
         got = shown(log, t + ms, t + ms + 100)
         assert got and got[-1] == (card, name), (card, name, got)
-        assert (UI.strip(0), name) in at(log, t + ms, t + ms + 600), f"the strip shows {name}"
+        assert (211, name) in at(log, t + ms, t + ms + 600), f"the card shows {name}"   # (US-109: the sound on the card)
         x = f[int((t + ms + 550) / 1000 * 44100) * 2:int((t + ms + 2150) / 1000 * 44100) * 2]
         assert max(abs(v) for v in x) > 250, f"{name} heard"   # (DARK STRS swells over 4.9 s: ~450 by then)
     assert not [x for y, x in at(log, t) if x.endswith("..")], "every name whole"
@@ -62,15 +62,13 @@ def test_73_7_an_old_piece_keeps_its_sounds_by_id_through_save_and_reboot(tmp_pa
     flash = str(tmp_path / "flash.bin")
     lines, t = push(100, data)
     steps = [(50, f"btn {BTN['PLAY']}"), (150, f"btn {BTN['PLAY']}"), (400, f"btn {BTN['SAVE']}")]
-    log, _ = run_host(script(tmp_path, "sw7", lines + [f"{t + ms} {w}" for ms, w in steps], t + 700), env={"HOST_FLASH": flash})
+    log, _ = run_host(script(tmp_path, "sw7", lines + [f"{t + ms} {w}" for ms, w in steps] + fx_steps(t + 600, 8), t + 1500),
+                      env={"HOST_FLASH": flash})
     v25 = sounds.NAMES[:FIRST]
-    s = at(log, t + 50, t + 399)
-    for ch, sid in enumerate(old):
-        assert (UI.strip(ch), v25[sid]) in s, (ch, v25[sid])
+    assert fx_sounds(log, t + 600, 8) == [v25[sid] for sid in old], fx_sounds(log, t + 600, 8)   # (US-109: read on FX)
     assert "SAVED" in foot(log, t + 400)
-    log2, _ = run_host(script(tmp_path, "sw7b", [f"100 btn {BTN['PLAY']}"], 500), env={"HOST_FLASH": flash})
-    back = at(log2, 100)
-    assert all((UI.strip(ch), v25[sid]) in back for ch, sid in enumerate(old)), "the same sounds after a power cycle"
+    log2, _ = run_host(script(tmp_path, "sw7b", [f"100 btn {BTN['PLAY']}"] + fx_steps(400, 8), 1300), env={"HOST_FLASH": flash})
+    assert fx_sounds(log2, 400, 8) == [v25[sid] for sid in old], "the same sounds after a power cycle"
     fl = tmp_path / "xflash.bin"
     shutil.copy(flash, fl)
     port = f"exec:{host_bin} {fl}"
@@ -93,9 +91,10 @@ def test_73_8_hostile_ids_past_the_catalog_play_the_default_a_drums_part_never_l
         steps += [(300 + 60 * k, f"enc {ENC['ALGORITHM']} {(-1) ** k * (k * 13 % 61 + 1)}")]
     steps += [(1600, f"enc {ENC['PRESETS']} 5")]
     log, _ = run_host(script(tmp_path, "sw8", lines + [f"{t + ms} {w}" for ms, w in steps], t + 2000))
-    s = at(log, t + 50, t + 99)
-    assert (UI.strip(0), "SAW LEAD") in s and (UI.strip(1), "SQR BASS") in s and (UI.strip(3), "SOFT PAD") in s, \
-        "204, 230, 254: not sounds, the role's default (US-75: 175 is VIBES now; US-80: 187..191 sing; US-93: 192..203 drones)"
+    fx, _ = run_host(script(tmp_path, "sw8fx", lines + [f"{t + 50} btn {BTN['PLAY']}"] + fx_steps(t + 200, 4), t + 700))
+    got = fx_sounds(fx, t + 200, 4)                            # (US-109: each part's sound, read on FX)
+    assert got[0] == "SAW LEAD" and got[1] == "SQR BASS" and got[3] == "SOFT PAD", \
+        ("204, 230, 254: not sounds, the role's default (US-75: 175 is VIBES now; US-80: 187..191 sing; US-93: 192..203 drones)", got)
     assert shown(log, t + 200, t + 260) == [("DRUMS 1/35", "STD KIT")], "the drums part on a SWEET sound (150): PRESETS -> the kits"
     got = shown(log, t + 200)
     assert got and all(c.startswith("DRUMS ") and n in kits and n not in new for c, n in got), got
@@ -137,7 +136,7 @@ def test_75_9_every_new_sound_reached_in_its_category_shown_whole_and_heard(tmp_
     for ms, card, name in turns:
         got = shown(log, t + ms, t + ms + 100)
         assert got and got[-1] == (card, name), (card, name, got)
-        assert (UI.strip(0), name) in at(log, t + ms, t + ms + 600), f"the strip shows {name}"
+        assert (211, name) in at(log, t + ms, t + ms + 600), f"the card shows {name}"   # (US-109: the sound on the card)
         x = f[int((t + ms + 550) / 1000 * 44100) * 2:int((t + ms + 2150) / 1000 * 44100) * 2]
         assert max(abs(v) for v in x) > 250, f"{name} heard"
     assert not [x for y, x in at(log, t) if x.endswith("..")], "every name whole"
@@ -158,11 +157,12 @@ def test_75_10_hostile_ids_past_187_the_default_a_drums_part_on_grain_walks_the_
         steps += [(300 + 60 * k, f"enc {ENC['ALGORITHM']} {(-1) ** k * (k * 17 % 61 + 1)}")]
     steps += [(1600, f"enc {ENC['PRESETS']} 5")]
     log, _ = run_host(script(tmp_path, "sw10", lines + [f"{t + ms} {w}" for ms, w in steps], t + 2000))
-    s = at(log, t + 50, t + 99)
-    assert (UI.strip(0), "SAW LEAD") in s and (UI.strip(1), "SQR BASS") in s and (UI.strip(3), "SOFT PAD") in s, \
-        "204, 255, 254: not sounds, the role's default (US-80: 187..191 sing; US-93: 192..203 drones)"
+    fx, _ = run_host(script(tmp_path, "sw10fx", lines + [f"{t + 50} btn {BTN['PLAY']}"] + fx_steps(t + 200, 7), t + 1000))
+    got = fx_sounds(fx, t + 200, 7)                            # (US-109: each part's sound, read on FX)
+    assert got[0] == "SAW LEAD" and got[1] == "SQR BASS" and got[3] == "SOFT PAD", \
+        ("204, 255, 254: not sounds, the role's default (US-80: 187..191 sing; US-93: 192..203 drones)", got)
     for ch, sid in ((4, 174), (5, 137), (6, 160)):              # v27's ids: v27's names
-        assert (UI.strip(ch), sounds.NAMES[sid]) in s, (ch, sounds.NAMES[sid])
+        assert got[ch] == sounds.NAMES[sid], (ch, sounds.NAMES[sid], got)
     assert shown(log, t + 200, t + 260) == [("DRUMS 1/35", "STD KIT")], "a drums part on GRAIN (180): PRESETS -> the kits"
     got = shown(log, t + 200)
     assert got and all(c.startswith("DRUMS ") and n in kits and n not in new for c, n in got), got
@@ -176,9 +176,8 @@ def test_75_11_eight_parts_on_grain_at_once_all_play_none_falls_silent(tmp_path)
     data = encode(Piece("grain8", 1200, 8 * 384, [Channel(r, notes, sound=s) for r, s in zip(roles, grain)]))
     lines, t = push(100, data)
     log, wav = run_host(script(tmp_path, "sw11", lines + [f"{t + 50} btn {BTN['PLAY']}"], t + 4300))
-    s = at(log, t + 50, t + 600)
-    for ch, sid in enumerate(grain):
-        assert (UI.strip(ch), sounds.NAMES[sid]) in s, (ch, sounds.NAMES[sid])
+    fx, _ = run_host(script(tmp_path, "sw11fx", lines + [f"{t + 50} btn {BTN['PLAY']}"] + fx_steps(t + 200, 8), t + 1100))
+    assert fx_sounds(fx, t + 200, 8) == [sounds.NAMES[sid] for sid in grain], fx_sounds(fx, t + 200, 8)   # (US-109: on FX)
     f = wav_frames(wav)
     for k in range(3):                                         # each 2 s of it heard, never pinned at full scale
         x = f[int((t + 600 + 1000 * k) / 1000 * 44100) * 2:int((t + 1600 + 1000 * k) / 1000 * 44100) * 2]
@@ -234,7 +233,7 @@ def test_80_10_every_singer_reached_in_voices_shown_whole_and_heard(tmp_path):
         got = shown(log, t + ms, t + ms + 100)
         assert got and got[-1] == (card, name), (card, name, got)
         assert card.endswith(f"/{len(m['VOICES'])}") and len(m["VOICES"]) == 20
-        assert (UI.strip(0), name) in at(log, t + ms, t + ms + 600), f"the strip shows {name}"
+        assert (211, name) in at(log, t + ms, t + ms + 600), f"the card shows {name}"   # (US-109: the sound on the card)
         x = f[int((t + ms + 550) / 1000 * 44100) * 2:int((t + ms + 2150) / 1000 * 44100) * 2]
         assert max(abs(v) for v in x) > 250, f"{name} heard"
     assert not [x for y, x in at(log, t) if x.endswith("..")], "every name whole"

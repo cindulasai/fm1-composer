@@ -33,7 +33,7 @@ def test_107_3_the_tour_draws_no_fixed_text_cut(tmp_path):
     log, shots = tour(tmp_path)
     fixed = {UI.KB_LAB, UI.KB_VAL, UI.FOOT, UI.FX_LAB, UI.FX_KNOB}
     cut = sorted({(y, x, t) for ms, y, x, c, t in screen_full(log)
-                  if t.endswith("..") and (y in fixed or (y == UI.CHIP and x == 13))})
+                  if t.endswith("..") and (y in fixed or (y in (UI.CHIP, UI.PCHIP) and x == 13))})
     assert not cut, cut
     played = [t for ms, y, x, c, t in screen_full(log) if ms <= shots["2-player-playing"] and y in (UI.TITLE, UI.TITLE + 1, UI.RIGHT) and 13 < x < 100]
     assert "funk classic suite" in played, played[-5:]

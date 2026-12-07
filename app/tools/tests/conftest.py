@@ -194,3 +194,18 @@ def pw_browser():
 
 import re as _re
 LEFT = _re.compile(r"-\d+:\d\d")                # (US-99) the seconds left, on the position row: not the position
+
+
+def fx_steps(t, n):
+    """(US-109) script lines that show each of n parts' sounds: FX at t (the picked part, which should be part 1), then
+    SELECT +1 every 100 ms; read them with fx_sounds. The PLAYER's rows name the role, the sound is on FX and the card"""
+    return [f"{t} btn 2"] + [f"{t + 100 * k} enc 0 1" for k in range(1, n)]
+
+
+def fx_sounds(log, t, n):
+    """the sound FX showed for each part after fx_steps(t, n): [name or None]"""
+    out = []
+    for k in range(n):
+        got = [txt for ms, y, txt in screen(log) if t + 100 * k <= ms < t + 100 * k + 100 and y == UI.FX_SOUND and txt]
+        out.append(got[-1] if got else None)
+    return out

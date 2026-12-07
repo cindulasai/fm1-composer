@@ -29,7 +29,7 @@ def foot(log, a, b=10 ** 9):
 
 
 def chips(log, a, b=10 ** 9):
-    return [t for y, t in at(log, a, b) if y == UI.CHIP]
+    return [t for y, t in at(log, a, b) if y in (UI.CHIP, UI.PCHIP)]
 
 
 def form(log, a, b=10 ** 9):
@@ -88,7 +88,7 @@ def test_76_8_song_is_gen_host_song_byte_for_byte_loop_is_unchanged(tmp_path, ho
 def test_76_9_song_plays_through_once_rings_out_and_stops(tmp_path):
     log, t0 = run(tmp_path, "song9", SONG, END + 3000)
     assert "SONG" in chips(log, t0 + 300, t0 + 1000) and "LOOP" not in chips(log, t0 + 300)
-    stop = [ms for ms, y, t in screen(log) if y == UI.CHIP and t == "STOP" and ms > t0 + 1000]
+    stop = [ms for ms, y, t in screen(log) if y in (UI.CHIP, UI.PCHIP) and t == "STOP" and ms > t0 + 1000]
     pos = [(ms, t) for ms, y, t in screen(log) if y == UI.POS and not LEFT.fullmatch(t) and t0 + 2600 < ms < stop[0]]   # (past its 2-bar intro)
     assert not [ms for ms, t in pos if t.startswith("INTRO")], pos[-5:]              # never round again
     assert pos[-1][1].startswith("OUTRO"), pos[-5:]                                 # it got to the outro's end
@@ -132,5 +132,5 @@ def test_76_10_glo_and_env_keep_working_in_a_song(tmp_path, host_bin, gen_host):
     log, t0 = run(tmp_path, "song10b", steps, 1100 + 12000 + 1000)
     assert len(seeds(log)) == 2
     assert "SONG" in chips(log, t0 + 1200, t0 + 2000)
-    stop = [ms for ms, y, t in screen(log) if y == UI.CHIP and t == "STOP" and ms > t0 + 1200]
+    stop = [ms for ms, y, t in screen(log) if y in (UI.CHIP, UI.PCHIP) and t == "STOP" and ms > t0 + 1200]
     assert stop and abs(stop[0] - (t0 + 1100 + 12000)) < 400, stop[:1]               # and it too plays once

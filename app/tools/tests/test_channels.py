@@ -57,10 +57,10 @@ def test_39_2_add_pick_its_sound_fill_it_remove_another_save(tmp_path, host_bin)
              *remove_keys(900), (1000, f"btn {BTN['PLAY']}"), (1100, f"btn {BTN['SAVE']}")]
     (log, _), t0 = run(tmp_path, "ch2", three(), steps, 1300, flash=flash)
     assert (FOOT, "PART 4 DRUMS: KEYS PLAY IT") in at(log, t0, t0 + 99)   # (US-85: KEYS on)
-    row = [txt for y, txt in at(log, t0, t0 + 99) if y in (UI.strip(3, True), UI.strip(3, True) + 1)]   # (its number a row lower)
-    assert ">4" in row and "DRUMS" in row and "STD KIT" in row, row          # selected; the first role the piece lacks
-    kit = [txt for y, txt in at(log, t0 + 100, t0 + 199) if y == UI.strip(3, True) and txt not in ("", ">4", "DRUMS")]
-    assert kit and kit[0] != "STD KIT", kit                                   # PRESETS: its sound
+    row = [txt.lstrip(">") for y, txt in at(log, t0, t0 + 99) if y in (UI.strip(3, True, 4), UI.strip(3, True, 4) + 2)]
+    assert "4" in row and "DRUMS" in row, row                                 # selected; the first role the piece lacks
+    kit = [txt for y, txt in at(log, t0 + 100, t0 + 199) if y == 211 and txt]   # (US-109: the sound on the browser card)
+    assert kit and kit[-1] != "STD KIT", kit                                  # ALGORITHM: its next sound
     assert (4, "4 DRUMS *") in at(log, t0 + 200, t0 + 499)              # STEPS fills the new channel
     assert (FOOT, "REMOVE CH 1? PLAY = YES") in at(log, t0 + 700, t0 + 799)
     assert (FOOT, "KEPT CH 1") in at(log, t0 + 800, t0 + 899)

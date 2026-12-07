@@ -3,7 +3,7 @@ KNOB3 the LENGTH (bars and m:ss at the tempo), KNOB4 picks a part and PRESETS it
 from a seed never used before (a count kept in flash, through a bijection), with the brief's own variety drawn from
 it (gen_vary); a composed piece plays in a loop until stopped. 70.4 (C == Rust on varied briefs) is test_gen.py."""
 import re
-from conftest import APP, UI, knobs, screen, wav_frames
+from conftest import APP, UI, knobs, screen, wav_frames, LEFT
 from test_ui import at
 from test_link import host_bin  # noqa: F401  (a fixture)
 from test_gen import gen_host, make_c  # noqa: F401  (a fixture)
@@ -41,7 +41,7 @@ def test_70_1_select_style_algorithm_key_length_part_roles_then_play_composes_ex
     assert [t for y, t in at(log, t0 + 600, t0 + 699) if y == UI.NS_HINT and t.startswith("PART 2: BELLS \u00b7 ")]
     made = f"FUNK {tonic} {mood[:3]} 100 BPM 16 BARS"
     assert foot(log, t0 + 700, t0 + 799) == [made]                                  # what was composed
-    assert "LOOP" in [t for y, t in at(log, t0 + 700, t0 + 2400) if y == UI.CHIP]   # playing in a loop
+    assert "LOOP" in [t for y, t in at(log, t0 + 700, t0 + 2400) if y in (UI.CHIP, UI.PCHIP)]   # playing in a loop
     (full, raw), = pulled(tmp_path, host_bin, flash).items()
     n = int(full.split()[1])
     case = (7, int(mood == "MINOR"), KEYS.index(tonic), 100, 16, ["drums", "arp", "chords", "lead"], seeds(log)[n], "fm1")
@@ -75,7 +75,7 @@ def test_70_2_twenty_presses_twenty_pieces_no_seed_twice_across_a_power_cycle(tm
     assert min(b) > max(a)                                                          # the count goes on after power-up
     every = list(a.values()) + list(b.values())
     assert len(set(every)) == 20                                                    # no seed twice
-    names = [t for log in (log1, log2) for ms, y, t in screen(log) if y == 4]
+    names = [t for log in (log1, log2) for ms, y, t in screen(log) if y == 4 and not LEFT.fullmatch(t)]
     assert len({n for n in names if n.split()[-1].isdigit()}) == 20, names          # 20 pieces, each its own name
     pieces = {make_c(gen_host, tmp_path, (3, 1, 9, 130, 8, ["drums", "bass", "chords", "lead"], s, "fm1"), "T 1")[0]
               for s in every}
@@ -88,7 +88,7 @@ def test_70_3_a_composed_piece_loops_without_a_gap_and_stop_stops(tmp_path):
              (14300, f"btn {BTN['PLAY']}")]
     log, t0 = run(tmp_path, "alive3", steps, 15300)
     assert (UI.NS_LEN, "6 BARS \xb7 0:06") in at(log, t0 + 200, t0 + 299)
-    start = min(ms for ms, y, t in screen(log) if y == UI.CHIP and t == "LOOP")
+    start = min(ms for ms, y, t in screen(log) if y in (UI.CHIP, UI.PCHIP) and t == "LOOP")
     pos = [(ms, t) for ms, y, t in screen(log) if y == UI.POS and ms > t0 + 300]
     again = [ms for ms, t in pos if t.endswith(" 1:1") and ms > t0 + 6000]
     assert again and again[0] < t0 + 6600, pos[-20:]                                # past 6 bars: bar 1 again
@@ -104,7 +104,7 @@ def test_70_3_a_composed_piece_loops_without_a_gap_and_stop_stops(tmp_path):
         assert max(seg) > 1000
     assert loud("alive3", t0 + 6400, t0 + 14200) > 1000                            # still playing, twice round
     assert loud("alive3", t0 + 14500, t0 + 15300) < 50                             # STOP: silence
-    assert "STOP" in [t for y, t in at(log, t0 + 14300, t0 + 14500) if y == UI.CHIP] and start < t0 + 1000
+    assert "STOP" in [t for y, t in at(log, t0 + 14300, t0 + 14500) if y in (UI.CHIP, UI.PCHIP)] and start < t0 + 1000
 
 
 def test_70_5_longest_densest_is_cut_and_says_so_plays_loops_knobs_while_composing(tmp_path):

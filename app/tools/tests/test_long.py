@@ -198,7 +198,7 @@ def test_48_3_edits_on_a_long_piece_are_refused_nothing_changed(tmp_path, port):
     for ms, _ in tries[1:4] + [tries[5], tries[8], tries[10], tries[12]]:
         fs = foot(log, 100 + ms, 100 + ms + 150)
         assert fs and fs[-1] == "TOO LONG TO EDIT: PLAY ONLY", (ms, fs)
-    chips = {t for ms, y, x, c, t in screen_raw(log) if y == UI.CHIP and ms > 300}
+    chips = {t for ms, y, x, c, t in screen_raw(log) if y in (UI.CHIP, UI.PCHIP) and ms > 300}
     assert not chips & {"EDIT", "STEPS", "IN", "REC"}, chips                         # never left the PLAYER
     assert "UNSAVED \xb7 HOME AGAIN: DROP IT" not in foot(log) and lib_rows(log, 2500)[0] == (True, "dense")
     out = tmp_path / "back.f1p"
@@ -220,7 +220,7 @@ def test_48_3_a_live_send_of_a_short_piece_onto_a_long_one(tmp_path):
     assert {c for ms, c, p, v in on if live[0] + 50 <= ms <= t0 + 3400} == {0, 1, 2}, "beta's 3 channels play"
     heads = [t for ms, y, x, c, t in screen_raw(log) if y == UI.RIGHT and ms > live[0]]
     assert heads and not any("PLAY ONLY" in h for h in heads), heads
-    chips = [t for ms, y, x, c, t in screen_raw(log) if y == UI.CHIP and ms >= t0 + 3500]
+    chips = [t for ms, y, x, c, t in screen_raw(log) if y in (UI.CHIP, UI.PCHIP) and ms >= t0 + 3500]
     assert "EDIT" in chips, "the short piece edits again"
 
 

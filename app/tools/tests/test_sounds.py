@@ -177,12 +177,13 @@ def test_22_5_composed_suite_brief_shows_the_mapped_sounds_on_the_player(tmp_pat
     want = [("drums", "STD KIT"), ("bass", "ROUND BASS"), ("lead", "WOOD BARS"), ("chords", "NYLON PICK")]
     assert [(c.role, N[c.sound]) for c in piece.channels] == want
     lines, t = push(100, data)
-    (log, _) = run_host(script(tmp_path, "us22_bossa", lines + [f"{t + 50} btn {BTN['PLAY']}"], t + 1500))
-    s = at(log, t + 50)
+    from conftest import fx_steps, fx_sounds
+    (log, _) = run_host(script(tmp_path, "us22_bossa", lines + [f"{t + 50} btn {BTN['PLAY']}"] + fx_steps(t + 600, 4), t + 1500))
+    s = at(log, t + 50, t + 590)
     assert piece.sections
-    for c, (role, sound) in enumerate(want):
-        assert (UI.strip(c, bool(piece.sections)), role.upper()) in s and (UI.strip(c, bool(piece.sections)), sound) in s, (role, sound)
-    assert not {txt for y, txt in s} & {"SQR BASS", "SAW LEAD", "SINE KEY"}     # (no role defaults)
+    for c, (role, sound) in enumerate(want):                    # (US-109: the role on its row, the sound on FX)
+        assert (UI.strip(c, True, len(want)), role.upper()) in s, (role, s[:12])
+    assert fx_sounds(log, t + 600, 4) == [sound for _, sound in want], fx_sounds(log, t + 600, 4)   # (no role defaults)
 
 
 # ---- 22.6 ----

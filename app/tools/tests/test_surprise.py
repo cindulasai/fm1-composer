@@ -3,7 +3,7 @@ gen.c), ALGORITHM the key and mood; PLAY composes the piece (text2midi's compose
 not saved, named "<STYLE> <seed>"; GLO (SURPRISE) picks the style, key, mood and tempo too. SAVE keeps it; HOME asks
 first, as for any edit."""
 import re, subprocess, sys
-from conftest import APP, UI, screen, wav_frames
+from conftest import APP, UI, screen, wav_frames, LEFT
 from test_ui import at
 from test_link import host_bin  # noqa: F401  (a fixture)
 from test_gen import gen_host, make_c  # noqa: F401  (a fixture)
@@ -89,7 +89,7 @@ def test_66_3_nothing_lost_silently(tmp_path, host_bin):
              (900, f"btn {BTN['HOME']}"), (1000, f"btn {BTN['PLAY']}"), (1100, f"btn {BTN['HOME']}")]
     log, t0 = run(tmp_path, "gen3", steps, 1300, pieces=[mine], flash=flash)
     refused = at(log, t0 + 200, t0 + 299)
-    assert (FOOT, "NOTHING TO PLAY: ADD A PART") in refused and not [t for y, t in refused if y == 4]   # stays, says why
+    assert (FOOT, "NOTHING TO PLAY: ADD A PART") in refused and not [t for y, t in refused if y == 4 and not LEFT.fullmatch(t)]   # stays, says why
     assert (FOOT, "UNSAVED \xb7 HOME AGAIN: DROP IT") in at(log, t0 + 900, t0 + 999)               # HOME asks
     assert (FOOT, "UNSAVED \xb7 HOME AGAIN: DROP IT") not in at(log, t0 + 1100) and (UI.RIGHT, "1 PIECE") in at(log, t0 + 1100)
     assert pulled(tmp_path, host_bin, flash) == {"mine": mine}                    # nothing saved unasked

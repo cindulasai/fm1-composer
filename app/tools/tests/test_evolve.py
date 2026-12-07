@@ -158,6 +158,9 @@ def test_88_1_evolves_flash_thumb2_os_is_within_30_kb(tmp_path):
         pytest.skip("no git history here (main before US-87)")
     subprocess.run(["tar", "-x", "-C", str(base)], input=arc.stdout, check=True)
     shutil.copy(APP / "firmware/gen/ui_font.h", base / "app/firmware/gen/ui_font.h")   # (US-103: the fonts are not EVOLVE)
+    fonts = re.findall(r"static const felucca_font_t (UI_\w+) =", (APP / "firmware/gen/ui_font.h").read_text())
+    with open(base / "app/firmware/src/composer.c", "a") as f:   # (US-109: every font kept in the base too, used or not)
+        f.write("\n__attribute__((used)) static const void *const KEEP_FONTS[] = {%s};\n" % ", ".join("&" + n for n in fonts))
 
     def flash(app):
         o = tmp_path / f"{app.parent.name}.o"

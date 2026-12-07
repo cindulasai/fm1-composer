@@ -157,7 +157,7 @@ def test_77_11_song_mode_a_morph_is_heard_at_once_with_the_arc(tmp_path, host_bi
     assert (d, c, g) == (1, 0, 0) and n > 0
     assert re.search(r"^ *\d+ ms  REGEN NOW$", log, re.M) and not switches(log)    # at once: a SONG never loops
     assert "DENSITY 2/5 PLAYING" in foot(log, ms, ms + 100)
-    assert "SONG" in [t for y, t in at(log, ms) if y == UI.CHIP]                    # still a SONG
+    assert "SONG" in [t for y, t in at(log, ms) if y in (UI.CHIP, UI.PCHIP)]                    # still a SONG
     case = case_of(log, t0, full)
     assert raw == morphed(gen_host, tmp_path, case, full, 1)                       # gen_morph, felt, the arc
 

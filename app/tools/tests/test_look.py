@@ -2,7 +2,7 @@
 long names cut to their boxes, anti-aliased text, read off the SCREEN lines and the screen's pixels."""
 import re, sys
 import pytest
-from conftest import APP, UI, knobs, lib_rows, run_host, screen_raw as screen_full, rgb565
+from conftest import APP, UI, knobs, lib_rows, run_host, screen_raw as screen_full, rgb565, LEFT
 
 sys.path.insert(0, str(APP / "tools"))
 import screens  # noqa: E402  (the screen tour: pieces, buttons, encoders)
@@ -37,11 +37,11 @@ def head(log, t0, t1):
     h = {}
     for ms, y, x, c, txt in screen_full(log):
         if t0 <= ms <= t1:
-            if y == UI.CHIP and x == 13:
-                h["chip"] = txt
-            elif (y == UI.TITLE or y == UI.RIGHT and x < 100) and x > 13:   # (US-106: a long one in UI_S, 2 px lower)
+            if y in (UI.CHIP, UI.PCHIP) and x == 13:   # (US-109: the PLAYER's slim header, its chip at y 5)
+                h = {"chip": txt}
+            elif 13 < x < 150 and (y in (UI.TITLE, UI.TITLE + 1) or y == UI.RIGHT and x < 100):   # (a long one smaller, lower)
                 h["title"], h["tx"], h["tf"] = txt, x, "UI_M" if y == UI.TITLE else "UI_S"
-            elif y == UI.RIGHT and x > 100:
+            elif x >= 150 and y in (UI.RIGHT, UI.TITLE):
                 h["right"] = txt
     return h
 
@@ -56,12 +56,14 @@ def window(shots, name):
 
 def test_55_1_every_screen_opens_with_its_header(tmp_path):
     log, shots = tour(tmp_path)
-    want = {"1-library": ("LIBRARY", "COMPOSER", "3 PIECES"), "2-player-playing": ("PLAY", "funk classic suite", "108 BPM"),
+    left = "-0:3"                               # (US-109: the PLAYER's figure is the seconds left; the tempo is on the knob bar)
+    want = {"1-library": ("LIBRARY", None, "3 PIECES"), "2-player-playing": ("PLAY", "funk classic suite", left),
             "3-fx": ("FX", "MIX \u00b7 1 LEAD", "1/5"), "4-edit": ("EDIT", "1 LEAD", "BAR 1  1/16"), "5-steps": ("STEPS", "1 LEAD", "1-16"),
-            "2b-player-stopped": ("STOP", "funk classic suite", "108 BPM"), "7-newsong": ("NEW SONG", None, "116 BPM")}
+            "2b-player-stopped": ("STOP", "funk classic suite", left), "7-newsong": ("NEW SONG", None, "116 BPM")}
     for shot, (chip, title, right) in want.items():
         h = head(log, 0, shots[shot])
-        assert h["chip"] == chip and h["right"] == right, (shot, h)
+        assert h["chip"] == chip and h["right"].startswith(right) and (right != left or LEFT.fullmatch(h["right"])), (shot, h)
+        assert title or "title" not in h, (shot, h)
         if title:
             assert h["title"].rstrip(".") and title.startswith(h["title"].rstrip(".")), (shot, h)
 
@@ -100,7 +102,7 @@ def test_55_3_only_the_picked_row_is_amber_and_the_chip_shows_play_stop_rec(tmp_
                 last[y] = c == UI.ACC
         return [last[y] for y in sorted(last)]
     t0, t1 = window(shots, "2-player-playing")
-    assert amber(28, 0, t1, [UI.strip(c, True) for c in range(6)]) == [True] + [False] * 5
+    assert amber(30, 0, t1, [UI.strip(c, True, 6) for c in range(6)]) == [True] + [False] * 5   # (US-109: role at x 30)
     fxv = [(x, c) for ms, y, x, c, txt in screen_full(log) if window(shots, "3-fx")[0] <= ms <= shots["3-fx"] and y == UI.FX_VAL]
     assert [x for x, _ in fxv][-4:] == [2, 62, 122, 182] and all(c == UI.ACC for _, c in fxv), fxv   # (US-89) the 4 values, amber
     assert amber(20, 0, shots["7-newsong"], [UI.ns(i) for i in range(4)]) == [True] + [False] * 3
@@ -110,7 +112,7 @@ def test_55_3_only_the_picked_row_is_amber_and_the_chip_shows_play_stop_rec(tmp_
     lines += [f"{t + 100} btn {BTN['PLAY']}", f"{t + 500} btn {BTN['REC']}",                # REC while it plays
               f"{t + 600} shot", f"{t + 6000} shot"]
     log = run(tmp_path, "rec", lines, t + 6100)
-    chips = [txt for ms, y, x, c, txt in screen_full(log) if y == UI.CHIP and x == 13 and ms > t + 500]
+    chips = [txt for ms, y, x, c, txt in screen_full(log) if y in (UI.CHIP, UI.PCHIP) and x == 13 and ms > t + 500]
     assert "IN" in chips and "REC" in chips and chips.index("IN") < chips.index("REC"), chips
     assert near(ppm("rec", t + 6000).getpixel((9, 13)), (255, 72, 72))                        # REC: red
 
@@ -119,9 +121,13 @@ def test_55_4_each_part_keeps_its_roles_colour_on_every_screen(tmp_path):
     log, shots = tour(tmp_path)
     roles = ["lead", "chords", "bass", "drums", "pad", "arp"]
     im = ppm("tour", shots["2-player-playing"])
-    for ch, r in enumerate(roles):                                                            # PLAYER: the marker
-        y = 80 + ch * 13 + 6
-        assert near(im.getpixel((10, y)), ROLE_RGB[r]), (r, im.getpixel((10, y)))
+    def hue(px):                                # (US-108: the light, bright or dim, is its role's colour)
+        n = sum(px) or 1
+        return min(ROLE_RGB, key=lambda k: sum((a / n - b / sum(ROLE_RGB[k])) ** 2 for a, b in zip(px, ROLE_RGB[k])))
+    for ch, r in enumerate(roles):                                                            # PLAYER: the light
+        top, h = UI.row(ch, True, 6)
+        px = im.getpixel((10, top + h // 2))
+        assert max(px) > 40 and hue(px) == r, (r, px)
     im = ppm("tour", shots["5-steps"])
     for ch, r in enumerate(roles):                                                            # STEPS: the row's tick, its notes
         y = 28 + ch * 13

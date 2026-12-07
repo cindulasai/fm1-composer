@@ -67,7 +67,7 @@ def test_26_3_play_rec_a_phrase_stop_save_reboot_it_plays_back(tmp_path, host_bi
                  "REC IN 1", "RECORDING 1/16 OVERDUB", "REC OFF: 4 NOTES", "SAVED"):
         assert want in foot, (want, foot)
     assert foot.index("REC IN 1") < foot.index("RECORDING 1/16 OVERDUB") < foot.index("REC OFF: 4 NOTES") < foot.index("SAVED")
-    marks = [(ms, txt) for ms, y, x, c, txt in screen_full(log) if y == UI.CHIP and x == 13 and txt in ("IN", "REC")]   # the header's red chip
+    marks = [(ms, txt) for ms, y, x, c, txt in screen_full(log) if y in (UI.CHIP, UI.PCHIP) and x == 13 and txt in ("IN", "REC")]   # the header's red chip
     assert any(txt == "IN" and p0 + 1000 <= ms < p0 + 4000 for ms, txt in marks), "the count-in shows"
     assert any(txt == "REC" and p0 + 3900 <= ms <= p0 + 4200 for ms, txt in marks), "REC shows while recording"
     f = wav_frames(wav)

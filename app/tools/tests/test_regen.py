@@ -4,7 +4,7 @@ it was; while it plays, the new take takes over where the piece loops (bar 1, no
 `NEW BASS` (the part's role) large where the position is. On a piece not composed here, and during a REC pass, GLO
 is REC's OVERDUB / REPLACE as before. gen_part itself: tests/gen_test.c (71.1, 71.7)."""
 import os, re, subprocess, sys
-from conftest import APP, UI, knobs, wav_frames
+from conftest import APP, UI, knobs, wav_frames, LEFT
 from test_ui import at
 from test_link import host_bin  # noqa: F401  (a fixture)
 from test_gen import gen_host, make_c  # noqa: F401  (a fixture)
@@ -186,7 +186,7 @@ def test_71_6_a_new_take_is_unsaved_env_asks_as_before_save_keeps_it(tmp_path, h
     assert foot(log, t0 + 1500, t0 + 1599) == ["UNSAVED: ENV AGAIN = NEW"]
     assert len(seeds(log)) == 1                                                    # (nothing composed again)
     assert "SAVED" in foot(log, t0 + 2000, t0 + 2199)
-    assert (UI.lib(0), "> " + [t for y, t in at(log, t0 + 300, t0 + 400) if y == 4][0]) in at(log, t0 + 2200)   # left at once
+    assert (UI.lib(0), "> " + [t for y, t in at(log, t0 + 300, t0 + 400) if y == 4 and not LEFT.fullmatch(t)][0]) in at(log, t0 + 2200)   # left at once
     (full, raw), = pulled(tmp_path, host_bin, flash).items()
     (_, c, take, _), = regens(log)
     assert c == 0 and decode(raw).channels[0].notes                                # the new take, kept
