@@ -188,7 +188,7 @@ def test_34_4_library_full_plays_live_then_says_so_and_keeps_it(tmp_path):
     assert (FOOT, "LIBRARY FULL") in at(log, t + 3000, t + 3290)
     full = re.findall(r"^ *(\d+) ms  SYSEX out F07D46317F", log, re.M)
     assert [int(ms) for ms in full if int(ms) >= t + 3000], "the sender is told: full"
-    assert (FOOT, "UNSAVED \xC2\xB7 HOME AGAIN: DROP IT") in at(log, t + 3300), "kept, playing-only (not in LIBRARY)"
+    assert (FOOT, "UNSAVED \xb7 HOME AGAIN: DROP IT") in at(log, t + 3300), "kept, playing-only (not in LIBRARY)"
     assert (4, "beta") in at(log, t + 2000, t + 2990)
 
 
@@ -222,7 +222,7 @@ def test_34_7_unsaved_edits_without_save_stay_open_after_stop(tmp_path):
     assert "NEXT AT STOP: beta" in [txt for ms, txt in foot(log, t + 600, t + 4490)]
     assert not [txt for ms, txt in foot(log, t + 600) if txt.startswith("LIVE")]
     assert [ms for ms in replies(log, 0x45) if t + 4500 <= ms < t + 4600], "beta saved once stopped"
-    assert (FOOT, "UNSAVED \xC2\xB7 HOME AGAIN: DROP IT") in at(log, t + 4800), "alpha's edit still there"
+    assert (FOOT, "UNSAVED \xb7 HOME AGAIN: DROP IT") in at(log, t + 4800), "alpha's edit still there"
 
 
 def test_34_7_without_unsaved_edits_it_still_switches_at_the_bar(tmp_path):
@@ -235,19 +235,19 @@ def test_34_7_without_unsaved_edits_it_still_switches_at_the_bar(tmp_path):
 
 # ---- the footer as pixels: Studio reads it off fm1-emu's screen (34.5) ----
 def footer_px(text):
-    """the status line's RGB565 pixels (240 x UI_S.h, from row 224) as ui.c u_foot draws text there: UI_S, or UI_XS when too
+    """the status line's RGB565 pixels (240 x 17 rows, from row 223) as ui.c u_foot draws text there: UI_S, or UI_XS when too
     long for it, then cut with "..", C_SUB blended onto C_BG (gfx.c mix565), from the firmware's own fonts"""
     sys.path.insert(0, str(APP / "tools"))
     import base64, gen_studio_font
     src = gen_studio_font.SRC.read_text()
-    S, XS = gen_studio_font.arrays(src, "UI_S"), gen_studio_font.arrays(src, "UI_XS")
+    S, XS, XN = (gen_studio_font.arrays(src, n) for n in ("UI_S", "UI_XS", "UI_XN"))
     rgb = lambda r, g, b: (r >> 3) << 11 | (g >> 2) << 5 | b >> 3
-    bg, sub = rgb(10, 11, 14), rgb(186, 191, 202)   # (US-103)
+    bg, sub = rgb(0, 0, 0), rgb(240, 244, 255)   # (US-107)
     def mix(a, b, t):
         return (((a >> 11) * (15 - t) + (b >> 11) * t) // 15) << 11 | ((((a >> 5) & 63) * (15 - t) + ((b >> 5) & 63) * t) // 15) << 5 \
             | ((a & 31) * (15 - t) + (b & 31) * t) // 15
     ks = [(ord(c) if 32 <= ord(c) <= 126 else 63) - 32 for c in text]
-    f = XS if sum(S["adv"][k] for k in ks) > 232 else S
+    f = next(g for g in (S, XS, XN) if sum(g["adv"][k] for k in ks) <= 232 or g is XN)   # (ui.c u_fit)
     if sum(f["adv"][k] for k in ks) > 232:
         keep, acc, dot = [], 0, ord(".") - 32
         for k in ks:
@@ -267,10 +267,10 @@ def footer_px(text):
                 if v and 0 <= px < 240:
                     out[y * 240 + px] = mix(out[y * 240 + px], sub, v)
         x += f["adv"][k]
-    return out
+    return out[:(240 - 223) * 240]                  # (on the screen: rows 223..239)
 
 
-FOOT_ROWS = slice(224 * 240, (224 + 15) * 240)  # (the status line's text rows: UI_S.h from row 224)
+FOOT_ROWS = slice(223 * 240, 240 * 240)         # (the status line's text rows, from row 223 to the screen's end)
 
 
 def lcd16(rgb):
@@ -306,7 +306,7 @@ def test_34_5_studio_reads_the_footer_off_the_screen_host_drawn(tmp_path, pw_bro
         const name = m.screenName(Uint8Array.from(piece));
         return [name, m.footerSays(lcd, `LIVE: ${name}`), m.footerSays(lcd, `NEXT: ${name}`), m.footerSays(lcd, 'LIVE: Beta Dub 8'),
                 m.footerSays(null, 'x'), Array.from(m.footerPixels('LIVE: Beta Dub 7'))]; }""", [px, list(beta("Beta Dub 7"))])
-    assert got[:5] == ["Beta Dub 7", True, False, False, False] and got[5] == footer_px("LIVE: Beta Dub 7")
+    assert got[:5] == ["Beta Dub 7", True, False, False, False] and got[5][:(240 - 223) * 240] == footer_px("LIVE: Beta Dub 7")
     page.close()
 
 
@@ -402,7 +402,7 @@ let screen = null, script = [];
 const watchers = new Set();
 window.__shown = [];
 window.__show = (text) => {
-  const l = new Uint16Array(240 * 240); l.set(footerPixels(text), 224 * 240); screen = l;
+  const l = new Uint16Array(240 * 240); l.set(footerPixels(text).subarray(0, 17 * 240), 223 * 240); screen = l;
   window.__shown.push([Date.now(), text]);
   for (const w of watchers) w(screen);
 };

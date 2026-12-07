@@ -57,13 +57,13 @@ def test_38_1_set_up_screen_then_an_empty_piece_of_those_channels(tmp_path, host
     log, t0 = run(tmp_path, "ns1", steps, 1000, flash=flash)
     assert (UI.NS_STYLE, "POP") in at(log, t0, t0 + 49)                          # (US-70) never EMPTY at first
     first = at(log, t0 + 50, t0 + 99)
-    for want in ((UI.CHIP, "NEW SONG"), (UI.RIGHT, "116 BPM"), (UI.NS_LEN, "8 BARS  0:17"), (UI.NS_STYLE, "EMPTY"), (UI.NS_COUNT, "A BLANK GRID"), (UI.ns(0), "> 1 DRUMS"), (UI.ns(1), "  2 BASS"),
+    for want in ((UI.CHIP, "NEW SONG"), (UI.RIGHT, "116 BPM"), (UI.NS_LEN, "8 BARS \xb7 0:17"), (UI.NS_STYLE, "EMPTY"), (UI.NS_COUNT, "A BLANK GRID"), (UI.ns(0), "> 1 DRUMS"), (UI.ns(1), "  2 BASS"),
                  (UI.ns(2), "  3 CHORDS"), (UI.ns(3), "  4 LEAD"), (FOOT, "PLAY MAKES IT  HOME CANCELS")):
         assert want in first, (want, first)                                   # the defaults
     assert (UI.ns(5), "  6 ARP") in at(log, t0 + 100, t0 + 199)                    # 6 channels: PAD, ARP added
     assert (UI.ns(3), "> 4 DRUMS") in at(log, t0 + 300, t0 + 399)                  # (US-98) STYLE'S, one back: DRUMS, the last type
     assert (UI.ns(2), "> 3 CHORDS") in at(log, t0 + 500, t0 + 599)                  # STYLE'S + 1: KEYS, CHORDS
-    assert (UI.RIGHT, "114 BPM") in at(log, t0 + 700, t0 + 799) and (UI.NS_LEN, "4 BARS  0:08") in at(log, t0 + 700, t0 + 799)
+    assert (UI.RIGHT, "114 BPM") in at(log, t0 + 700, t0 + 799) and (UI.NS_LEN, "4 BARS \xb7 0:08") in at(log, t0 + 700, t0 + 799)
     player = at(log, t0 + 800, t0 + 999)
     assert (4, "NEW 1") in player and (UI.RIGHT, "114 BPM") in player and (UI.POS, "1:1") in player
     assert (FOOT, "EMPTY: FILL WITH STEPS / REC") in player
@@ -129,7 +129,7 @@ def test_38_3_an_empty_piece_plays_silent_and_loops_its_length(tmp_path):
     w = wav_frames(APP / "build/host/nsplay.wav")                                # an empty piece played: silence
     seg = w[int((t0 + 500) / 1000 * 44100) * 2:int((t0 + 2900) / 1000 * 44100) * 2]
     assert seg and max(abs(v) for v in seg) < 50, max(abs(v) for v in seg)
-    assert (UI.RIGHT, "240 BPM") in at(log, t0 + 200, t0 + 299) and (UI.NS_LEN, "1 BAR  0:01") in at(log, t0 + 200, t0 + 299)               # clamped: 240, 1 bar
+    assert (UI.RIGHT, "240 BPM") in at(log, t0 + 200, t0 + 299) and (UI.NS_LEN, "1 BAR \xb7 0:01") in at(log, t0 + 200, t0 + 299)               # clamped: 240, 1 bar
     pos = [txt for ms, y, txt in screen(log) if y == UI.POS and ms >= t0 + 400]
     assert "1:4" in pos and pos.index("1:4") < len(pos) - 1 - pos[::-1].index("1:1"), pos   # back to 1:1: it loops
     assert (FOOT, "PLAYING") in at(log, t0 + 400, t0 + 499) and not any("1:5" in p or "2:" in p for p in pos)

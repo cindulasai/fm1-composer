@@ -2,7 +2,7 @@
 it: each piece takes over at the end of the one before (a live send, no gap); the last plays once (SET DONE). Kept
 across a power-off (blob 2)."""
 import sys
-from conftest import APP, run_host, wav_frames
+from conftest import APP, UI, run_host, wav_frames
 from test_ui import push, script, at
 from test_live import peak_at
 from test_link import host_bin  # noqa: F401  (the fixture)
@@ -13,7 +13,7 @@ from fm1c.piece import Channel, Note, Piece, encode  # noqa: E402
 
 BTN = {"GLO": 7, "HOME": 8, "PLAY": 12, "ARP": 10, "SEQ": 11}
 SELECT = 0
-FOOT = 224                                                   # (conftest UI.FOOT)
+FOOT = UI.FOOT
 PITCH = {"low": 57, "mid": 69, "high": 81}                   # A3, A4, A5: each piece one note, heard apart
 
 

@@ -2898,7 +2898,10 @@ static void app_main(void)
                     eu.pulse = !on ? 0u : age < 500u ? 2u : age < 1200u ? 1u : 0u;
                     eu.osnd = on ? ev_osnd : 255u; eu.nsnd = ev_mv.snd;
                 }
-                ui_player_t p = {title, pf_hint ? PF_HINT : status, pl_v.nch, sel, mute, solo, tempo_x10, player_pos(), role, snd,
+                const char *say = pf_hint ? PF_HINT : status;
+                if (gen_made && !lk.on && status != ns_msg && status[0] && pf_plain(status))
+                    say = pf_hint ? PF_HINT : "PLAYING \xC2\xB7 ENV AGAIN";   /* (US-67 / US-109: AGAIN said where to press is said) */
+                ui_player_t p = {title, say, pl_v.nch, sel, mute, solo, tempo_x10, player_pos(), role, snd,
                                  &pl_v, player_section(), player_queued(), sloop, rc.mode, player_playing(), k3l, k3, k4l, k4,
                                  long_id != LONG_NONE ? "PLAY ONLY" : 0, gen_made && !lk.on ? "ENV AGAIN" : 0,
                                  ev_run ? 3u : gen_made ? pl_loop ? 1u : gen_form ? 2u : 0u : 0u, pfb ? pfb : rg_big ? rg_msg : 0, br_big ? br_cat : 0,

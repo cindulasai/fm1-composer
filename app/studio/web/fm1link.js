@@ -1,6 +1,6 @@
 // COMPOSER's transfer SysEx (as app/tools/fm1c/link.py writes it): PUT, the 256-byte chunks, COMMIT. And the FM-1's
 // footer read off its screen (US-34: a piece sent while it plays shows NEXT: <name>, then LIVE: <name>).
-import { UI_S, UI_XS } from './font.js';
+import { UI_S, UI_XS, UI_XN } from './font.js';
 const CRC = new Uint32Array(256).map((_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
 export function crc32(b) { let c = ~0; for (const x of b) c = CRC[(c ^ x) & 255] ^ (c >>> 8); return ~c >>> 0; }
 
@@ -73,11 +73,11 @@ export async function savedLibraries(idb = indexedDB) {
   } finally { db.close(); }
 }
 
-// ---- the FM-1's status line (firmware/src/ui.c u_foot: UI_S, or UI_XS when too long for it, centred in x 4..236 at row 224,
+// ---- the FM-1's status line (firmware/src/ui.c u_foot: UI_S, else UI_XS, else UI_XN (u_fit), centred in x 4..236 at row 223,
 // C_SUB blended onto C_BG) ----
-const GLYPHS = new Map([UI_S, UI_XS].map((f) => [f, Uint8Array.from(atob(f.data), (c) => c.charCodeAt(0))]));
+const GLYPHS = new Map([UI_S, UI_XS, UI_XN].map((f) => [f, Uint8Array.from(atob(f.data), (c) => c.charCodeAt(0))]));
 const rgb = (r, g, b) => (r >> 3) << 11 | (g >> 2) << 5 | (b >> 3);
-const BG = rgb(10, 11, 14), SUB = rgb(186, 191, 202), FOOT_Y = 224, BOX_X = 4, BOX_W = 232;
+const BG = rgb(0, 0, 0), SUB = rgb(240, 244, 255), FOOT_Y = 223, BOX_X = 4, BOX_W = 232;   // (US-107 colours, US-109 row)
 const mix = (a, b, t) => ((((a >> 11) * (15 - t) + (b >> 11) * t) / 15 | 0) << 11) | (((((a >> 5) & 63) * (15 - t) + ((b >> 5) & 63) * t) / 15 | 0) << 5)
   | ((((a & 31) * (15 - t) + (b & 31) * t) / 15) | 0);   // gfx.c mix565
 
@@ -91,7 +91,8 @@ export function screenName(piece) {
 export function footerPixels(text) {
   const glyph = (ch) => { const c = ch.charCodeAt(0); return (c < 32 || c > 126 ? 63 : c) - 32; };   // (both fonts: 32..126)
   let ks = [...text].map(glyph);
-  const f = ks.reduce((n, k) => n + UI_S.adv[k], 0) > BOX_W ? UI_XS : UI_S, w = 240, out = new Uint16Array(w * UI_S.h).fill(BG);
+  const fits = (g) => ks.reduce((n, k) => n + g.adv[k], 0) <= BOX_W;
+  const f = fits(UI_S) ? UI_S : fits(UI_XS) ? UI_XS : UI_XN, w = 240, out = new Uint16Array(w * UI_S.h).fill(BG);
   const width = (a) => a.reduce((n, k) => n + f.adv[k], 0);
   if (width(ks) > BOX_W) {
     const dot = glyph('.'), dots = 2 * f.adv[dot], keep = [];
@@ -117,6 +118,7 @@ export function footerPixels(text) {
 export function footerSays(lcd, text) {
   if (!lcd || lcd.length !== 240 * 240) return false;
   const want = footerPixels(text);
-  for (let i = 0; i < want.length; i++) if (lcd[FOOT_Y * 240 + i] !== want[i]) return false;
+  const n = Math.min(want.length, (240 - FOOT_Y) * 240);   // (the font's last row is past the screen's)
+  for (let i = 0; i < n; i++) if (lcd[FOOT_Y * 240 + i] !== want[i]) return false;
   return true;
 }

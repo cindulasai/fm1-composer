@@ -200,7 +200,7 @@ def test_48_3_edits_on_a_long_piece_are_refused_nothing_changed(tmp_path, port):
         assert fs and fs[-1] == "TOO LONG TO EDIT: PLAY ONLY", (ms, fs)
     chips = {t for ms, y, x, c, t in screen_raw(log) if y == UI.CHIP and ms > 300}
     assert not chips & {"EDIT", "STEPS", "IN", "REC"}, chips                         # never left the PLAYER
-    assert "UNSAVED \xC2\xB7 HOME AGAIN: DROP IT" not in foot(log) and lib_rows(log, 2500)[0] == (True, "dense")
+    assert "UNSAVED \xb7 HOME AGAIN: DROP IT" not in foot(log) and lib_rows(log, 2500)[0] == (True, "dense")
     out = tmp_path / "back.f1p"
     assert fm1c("pull", ids(port)[0], "-o", out, "--port", port).returncode == 0 and out.read_bytes() == data
     assert "1 piece, " in fm1c("list", "--port", port).stdout                       # nothing added or changed

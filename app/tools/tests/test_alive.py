@@ -33,8 +33,8 @@ def test_70_1_select_style_algorithm_key_length_part_roles_then_play_composes_ex
     key = [t for y, t in at(log, t0 + 200, t0 + 299) if y == UI.NS_COUNT][-1]       # e.g. "E MINOR"
     tonic, mood = key.split()
     assert tonic in KEYS and mood in ("MAJOR", "MINOR")
-    assert (UI.NS_LEN, "16 BARS  0:36") in at(log, t0 + 300, t0 + 399)              # 16 bars at FUNK's 108: 0:35.6
-    assert (UI.NS_LEN, "16 BARS  0:38") in at(log, t0 + 400, t0 + 499) and (UI.RIGHT, "100 BPM") in at(log, t0 + 400, t0 + 499)
+    assert (UI.NS_LEN, "16 BARS \xb7 0:36") in at(log, t0 + 300, t0 + 399)              # 16 bars at FUNK's 108: 0:35.6
+    assert (UI.NS_LEN, "16 BARS \xb7 0:38") in at(log, t0 + 400, t0 + 499) and (UI.RIGHT, "100 BPM") in at(log, t0 + 400, t0 + 499)
     assert knobs(log, t0 + 400, t0 + 499)[2] == ("LENGTH", "16")
     assert (UI.ns(1), "> 2 BASS") in at(log, t0 + 500, t0 + 599)                    # KNOB4: the part
     assert (UI.ns(1), "> 2 ARP") in at(log, t0 + 600, t0 + 699)                     # PRESETS: its role
@@ -87,7 +87,7 @@ def test_70_3_a_composed_piece_loops_without_a_gap_and_stop_stops(tmp_path):
              (200, f"enc {ENC['KNOB3']} -9"), (300, f"btn {BTN['PLAY']}"),         # 6 bars (its sections): 6 s
              (14300, f"btn {BTN['PLAY']}")]
     log, t0 = run(tmp_path, "alive3", steps, 15300)
-    assert (UI.NS_LEN, "6 BARS  0:06") in at(log, t0 + 200, t0 + 299)
+    assert (UI.NS_LEN, "6 BARS \xb7 0:06") in at(log, t0 + 200, t0 + 299)
     start = min(ms for ms, y, t in screen(log) if y == UI.CHIP and t == "LOOP")
     pos = [(ms, t) for ms, y, t in screen(log) if y == UI.POS and ms > t0 + 300]
     again = [ms for ms, t in pos if t.endswith(" 1:1") and ms > t0 + 6000]
@@ -115,7 +115,7 @@ def test_70_5_longest_densest_is_cut_and_says_so_plays_loops_knobs_while_composi
              (250, f"enc {ENC['KNOB2']} 100"),
              (300, f"btn {BTN['PLAY']}")] + [(301 + i // 3, w) for i, w in enumerate(twist * 3)]
     log, t0 = run(tmp_path, "alive5", steps, 300 + 66000)
-    assert (UI.NS_LEN, "64 BARS  1:04") in at(log, t0 + 250, t0 + 299)
+    assert (UI.NS_LEN, "64 BARS \xb7 1:04") in at(log, t0 + 250, t0 + 299)
     msg = foot(log, t0 + 300, t0 + 399)
     cut = [m for m in msg if m.startswith("CUT TO ")]
     assert cut and cut[0].endswith(" BARS: 32 KB IS FULL"), msg                    # said, not silently shorter

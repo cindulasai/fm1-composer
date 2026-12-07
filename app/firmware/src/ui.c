@@ -175,6 +175,13 @@ static void u_head_slim(const char *chip, uint16_t chip_c, uint16_t chip_t, cons
 }
 
 /* the knob bar: what KNOB 1..4 (or the buttons named) do here, a label over a value; "" leaves a cell empty */
+/* (US-109) the largest of S, XS, XN (13 px, narrower) that draws s whole in w px; UI_XN past that (u_text cuts it) */
+static const felucca_font_t *u_fit(const char *s, int32_t w, int big)
+{
+    if (big && text_w(&UI_S, s) <= w) return &UI_S;
+    return text_w(&UI_XS, s) <= w ? &UI_XS : &UI_XN;
+}
+
 static void u_knobs(const char *const lab[4], const char *const val[4])
 {
     uint32_t i;
@@ -183,8 +190,8 @@ static void u_knobs(const char *const lab[4], const char *const val[4])
     for (i = 0; i < 4u; i++) {
         if (!lab[i][0]) continue;
         if (i) cv_rect((int32_t)(i * 60u), 6, 1, 24, C_CARD);
-        u_text((int32_t)(i * 60u) + 2, 1, 58, &UI_XS, lab[i], C_LAB, 1);   /* (US-103: 58, up to the next rule) */
-        u_text((int32_t)(i * 60u) + 2, 15, 58, text_w(&UI_S, val[i]) > 58 ? &UI_XS : &UI_S, val[i], C_TXT, 1);   /* (a long one, smaller;
+        u_text((int32_t)(i * 60u) + 2, 1, 58, u_fit(lab[i], 58, 0), lab[i], C_LAB, 1);   /* (US-103: 58, up to the next rule) */
+        u_text((int32_t)(i * 60u) + 2, 15, 58, u_fit(val[i], 58, 1), val[i], C_TXT, 1);   /* (a long one, smaller;
                                                  * US-106: 58, as the label) */
     }
     u_end();
@@ -193,7 +200,7 @@ static void u_knobs(const char *const lab[4], const char *const val[4])
 static void u_foot(const char *s, uint16_t c)
 {
     u_begin(0, UI_FOOT_Y, 240, 240u - UI_FOOT_Y, C_BG);
-    u_text(4, 1, 232, text_w(&UI_S, s) > 232 ? &UI_XS : &UI_S, s, c, 1);   /* (a long one smaller, so it stays whole) */
+    u_text(4, 1, 232, u_fit(s, 232, 1), s, c, 1);   /* (a long one smaller, so it stays whole) */
     u_end();
 }
 
@@ -217,7 +224,7 @@ static void ui_help(const char *title, const ui_help_t *r, uint32_t n, uint32_t 
         u_begin(0, UI_HEAD_H + 4u + i * HELP_RH, 240, HELP_RH, C_BG);
         if (i & 1u) cv_rrect(4, 0, 232, (int32_t)HELP_RH - 1, 5, C_CARD);
         u_text(10, 5, 82, &UI_XS, h->ctl, C_ACC, 0);
-        u_text(96, 2, 136, text_w(&UI_S, h->what) > 136 ? &UI_XS : &UI_S, h->what, C_TXT, 0);   /* (US-106: whole, smaller) */
+        u_text(96, 2, 136, u_fit(h->what, 136, 1), h->what, C_TXT, 0);   /* (US-106: whole, smaller) */
         u_end();
     }
     u_foot(pages > 1u ? "SELECT MORE \xC2\xB7 LET GO OF HOME" : "LET GO OF HOME TO CLOSE", C_TXT);
@@ -353,7 +360,7 @@ static void ui_newsong(uint32_t dirty, const ns_t *s)
                 if (i == s->sel) cv_rrect(0, 0, (int32_t)NS_W - 4, (int32_t)NS_H - 1, 6, C_LIFT);
                 cv_rrect(6, 6, 4, 8, 2, role_c(s->role[i]));
                 ui_fmt(b, sizeof b, "%u %s", i + 1u, ROLE_NAME[s->role[i]]);
-                u_text(16, 1, (int32_t)NS_W - 20, text_w(&UI_S, b) > (int32_t)NS_W - 20 ? &UI_XS : &UI_S, b, i == s->sel ? C_ACC : C_TXT, 0);
+                u_text(16, 1, (int32_t)NS_W - 20, u_fit(b, (int32_t)NS_W - 20, 1), b, i == s->sel ? C_ACC : C_TXT, 0);
             }
             u_end();
         }
@@ -561,7 +568,8 @@ typedef struct {
     uint32_t playing;
     const char *k3l, *k3v, *k4l, *k4v;          /* what KNOB 3 / 4 set now (the voice, or KEYS' scale and root) */
     const char *tag;                            /* (US-48) beside the name: "PLAY ONLY" (a streamed piece), or 0 */
-    const char *hint;                           /* (US-67) right of the position: "ENV AGAIN" (a piece composed here), or 0 */
+    const char *hint;                           /* (US-67) "ENV AGAIN" (a piece composed here; US-109: composer.c says it in
+                                                 * the footer, `PLAYING · ENV AGAIN`), or 0 */
     uint32_t loop;                              /* (US-70) a piece composed here, playing in a loop: the chip says LOOP;
                                                  * (US-76) 2: a SONG, played through once: SONG */
     const char *big;                            /* (US-71) in the position's place, large and amber: "NEW BASS", or 0 */
@@ -653,7 +661,7 @@ static EV_NI void ui_evo_top(uint32_t dirty, const ui_player_t *p)
     u_begin(0, 0, 240, UI_EVO_H + 2u, C_BG);    /* (+2: the PLAYER's progress line under it goes too) (no chip: the line's whole width for the words; STYLE on the knob bar and the
                                                  * footer's HOLD SEQ STOPS say EVOLVE is on) */
     x = 8; room = 228;
-    if (p->big) u_text(x, 2, room, text_w(&UI_S, p->big) <= room ? &UI_S : &UI_XS, p->big, C_ACC, 0);   /* (a take, the pads) */
+    if (p->big) u_text(x, 2, room, u_fit(p->big, room, 1), p->big, C_ACC, 0);   /* (a take, the pads) */
     else if (c) {                               /* the move just heard */
         cv_rrect(x, 5, 4, 12, 2, ev->card_c);
         f = text_w(&UI_S, c) <= room - 10 ? &UI_S : &UI_XS;
@@ -950,7 +958,7 @@ static void ui_fx(uint32_t dirty, const ui_fx_t *f)
                 if (k) cv_rect(x, half ? 0 : 10, 1, half ? 40 : 54, C_CARD);
                 if (!half) {
                     int32_t lx = k ? x - 1 : 0, lw = k ? cw + 2 : cw + 1;   /* (US-107: the whole cell: SUSTAIN whole) */
-                    u_text(lx, 10, lw, text_w(&UI_S, FX_KNOB_NAME[pg][k]) > lw ? &UI_XS : &UI_S, FX_KNOB_NAME[pg][k], C_LAB, 1);
+                    u_text(lx, 10, lw, u_fit(FX_KNOB_NAME[pg][k], lw, 1), FX_KNOB_NAME[pg][k], C_LAB, 1);
                     u_text(x + 2, 34, cw - 4, &UI_L, b, C_ACC, 1);
                     continue;
                 }

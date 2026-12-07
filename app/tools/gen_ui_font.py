@@ -10,7 +10,7 @@ TTF, OUT = APP / "tools/fonts/InterVariable.ttf", APP / "firmware/gen/ui_font.h"
 # (name, px, weight, extra letter spacing px). US-103 (the user, 2026-12-06: "so hard on the eyes"): the two small sizes
 # heavier (thin strokes blur on a 1.54" LCD): was XS 11/600, S 13/500. A pixel larger (12 / 14 px) and +1 px spacing
 # were tried: labels such as COUNTER and SUSTAIN no longer fit their 56 px knob cells, so the size stays
-FONTS = [("UI_XS", 13, 700, 0), ("UI_S", 15, 650, 0), ("UI_M", 19, 650, 0), ("UI_L", 26, 700, 0), ("UI_XL", 36, 700, 0)]
+FONTS = [("UI_XN", 13, 560, -1), ("UI_XS", 13, 700, 0), ("UI_S", 15, 650, 0), ("UI_M", 19, 650, 0), ("UI_L", 26, 700, 0), ("UI_XL", 36, 700, 0)]
 FIRST, LAST = 32, 126
 
 

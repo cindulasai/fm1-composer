@@ -9,7 +9,7 @@ from conftest import wav_frames
 SRC = (APP / "firmware/src/composer.c").read_text()
 BTN = {"SEL": 3, "HOME": 8, "SAVE": 9, "ARP": 10, "PLAY": 12}
 ENC = {"SELECT": 0, "KNOB1": 2, "PRESETS": 6}
-ROW_Y = [30 + i * 21 for i in range(9)]          # ui.c ui_help: UI_HEAD_H + 4 + i * HELP_RH
+ROW_Y = [34 + i * 21 for i in range(9)]          # ui.c ui_help: UI_HEAD_H (30) + 4 + i * HELP_RH
 
 
 def table(name):
@@ -61,7 +61,7 @@ def test_85_2_hold_home_shows_the_help_the_music_plays_on_the_screen_comes_back(
                                                                          # asked, then again: LIBRARY)
              "6000 btndown 8", "7000 btnup 8"]                           # LIBRARY's help
     log, wav = run_host(script(tmp_path, "help2", lines, 7500))
-    help_at = [(ms, t) for ms, y, x, c, t in screen_raw(log) if y == 6 and t == "HELP"]
+    help_at = [(ms, t) for ms, y, x, c, t in screen_raw(log) if y == UI.CHIP and t == "HELP"]
     assert help_at and 3590 <= help_at[0][0] <= 3700, "the help 0.6 s into the hold, not before"
     got = at(log, 3590, 3990)
     assert (4, "PLAYER") in got and (UI.FOOT, "SELECT MORE · LET GO OF HOME") in got, got
@@ -71,8 +71,8 @@ def test_85_2_hold_home_shows_the_help_the_music_plays_on_the_screen_comes_back(
     f = wav_frames(wav)
     assert rms(f, 3.6, 3.95) > 300, "the music plays on under the help"
     assert not [t for y, t in at(log, 4000, 4900) if t == "LIBRARY"], "let go of a hold: still the PLAYER"
-    assert [t for y, t in at(log, 4000, 4100) if y == 6 and t in ("EVOLVE", "LOOP", "PLAY")], "the PLAYER drawn again"
-    assert (UI.FOOT, "UNSAVED \xC2\xB7 HOME AGAIN: DROP IT") in at(log, 5200, 5400), "a short press is HOME, on its release"
+    assert [t for y, t in at(log, 4000, 4100) if y == UI.PCHIP and t in ("EVOLVE", "LOOP", "PLAY")], "the PLAYER drawn again"
+    assert (UI.FOOT, "UNSAVED \xb7 HOME AGAIN: DROP IT") in at(log, 5200, 5400), "a short press is HOME, on its release"
     assert (4, "LIBRARY") in at(log, 6590, 6990) and ("PICK A SONG", UI.TXT) in rows(log, 6590, 6990), "LIBRARY's help"
 
 
@@ -80,8 +80,8 @@ def test_85_3_select_turns_the_help_pages_other_knobs_do_nothing(tmp_path):
     lines = ["200 btn 9", "600 btn 12", "1500 btn 12",                   # composed, stopped
              "2000 btndown 8", "2800 enc 0 1", "3200 enc 0 1", "3600 enc 2 3", "3700 enc 6 2", "4000 btnup 8"]
     log, _ = run_host(script(tmp_path, "help3", lines, 4500))
-    assert (6, "1/3") in [(y, t) for y, t in at(log, 2600, 2790)]
-    assert (6, "2/3") in [(y, t) for y, t in at(log, 2800, 3190)] and (6, "3/3") in [(y, t) for y, t in at(log, 3200, 3590)]
+    assert (UI.RIGHT, "1/3") in [(y, t) for y, t in at(log, 2600, 2790)]
+    assert (UI.RIGHT, "2/3") in [(y, t) for y, t in at(log, 2800, 3190)] and (UI.RIGHT, "3/3") in [(y, t) for y, t in at(log, 3200, 3590)]
     assert ("LIBRARY", UI.TXT) in rows(log, 3200, 3590), "page 3 ends with HOME: LIBRARY"
     assert not [t for y, t in at(log, 3600, 3990) if "#" in t or "PART" in t], "KNOB1 / PRESETS under the help: nothing"
 

@@ -26,8 +26,9 @@ def seeds(log):
 
 
 def title(log, a, b):
-    """the PLAYER's piece name (the line at y 4)"""
-    return [txt for y, txt in at(log, a, b) if y == 4]
+    """the PLAYER's piece name (the header's line at y 4, left of the time)"""
+    from conftest import screen_raw
+    return [txt for ms, y, x, c, txt in screen_raw(log) if a <= ms <= b and y == 4 and x < 140]
 
 
 def loud(name, a_ms, b_ms):
@@ -45,7 +46,7 @@ def test_66_1_generate_plays_save_keeps_it_pull_gives_the_same_piece(tmp_path, h
     set_up = at(log, t0 + 100, t0 + 199)
     assert (UI.NS_STYLE, "TECHNO") in set_up                                       # SELECT's style
     assert (UI.NS_COUNT, "A MINOR") in set_up and (UI.RIGHT, "130 BPM") in set_up   # TECHNO: its 130, minor
-    assert (UI.NS_LEN, "8 BARS  0:15") in set_up
+    assert (UI.NS_LEN, "8 BARS \xb7 0:15") in set_up
     player = at(log, t0 + 200, t0 + 299)
     assert (FOOT, "TECHNO A MIN 130 BPM 8 BARS") in player                        # what was composed
     name = title(log, t0 + 200, t0 + 299)[0]
@@ -74,7 +75,7 @@ def test_66_2_surprise_twice_two_songs(tmp_path):
     assert one and two and one != two and f1 and f2, (one, two, f1, f2)
     assert any(t.endswith(" BARS") and " BPM " in t for t in f1 + f2)
     assert loud("gen2", t0 + 400, t0 + 1400) > 1000 and loud("gen2", t0 + 2100, t0 + 3100) > 1000   # both play
-    assert any(t == "UNSAVED \xC2\xB7 HOME AGAIN: DROP IT" for _, t in at(log, t0 + 1500, t0 + 1599))
+    assert any(t == "UNSAVED \xb7 HOME AGAIN: DROP IT" for _, t in at(log, t0 + 1500, t0 + 1599))
 
 
 def test_66_3_nothing_lost_silently(tmp_path, host_bin):
@@ -89,8 +90,8 @@ def test_66_3_nothing_lost_silently(tmp_path, host_bin):
     log, t0 = run(tmp_path, "gen3", steps, 1300, pieces=[mine], flash=flash)
     refused = at(log, t0 + 200, t0 + 299)
     assert (FOOT, "NOTHING TO PLAY: ADD A PART") in refused and not [t for y, t in refused if y == 4]   # stays, says why
-    assert (FOOT, "UNSAVED \xC2\xB7 HOME AGAIN: DROP IT") in at(log, t0 + 900, t0 + 999)               # HOME asks
-    assert (FOOT, "UNSAVED \xC2\xB7 HOME AGAIN: DROP IT") not in at(log, t0 + 1100) and (UI.RIGHT, "1 PIECE") in at(log, t0 + 1100)
+    assert (FOOT, "UNSAVED \xb7 HOME AGAIN: DROP IT") in at(log, t0 + 900, t0 + 999)               # HOME asks
+    assert (FOOT, "UNSAVED \xb7 HOME AGAIN: DROP IT") not in at(log, t0 + 1100) and (UI.RIGHT, "1 PIECE") in at(log, t0 + 1100)
     assert pulled(tmp_path, host_bin, flash) == {"mine": mine}                    # nothing saved unasked
 
 
@@ -102,6 +103,6 @@ def test_66_3_library_full_the_piece_stays_unsaved(tmp_path, host_bin):
              (300, f"btn {BTN['PLAY']}"), (400, f"btn {BTN['SAVE']}"), (500, f"btn {BTN['HOME']}")]
     log, t0 = run(tmp_path, "gen4", steps, 700, pieces=big, flash=flash)
     assert (FOOT, "LIBRARY FULL") in at(log, t0 + 400, t0 + 499)
-    assert (FOOT, "UNSAVED \xC2\xB7 HOME AGAIN: DROP IT") in at(log, t0 + 500)        # still an edit: HOME asks
+    assert (FOOT, "UNSAVED \xb7 HOME AGAIN: DROP IT") in at(log, t0 + 500)        # still an edit: HOME asks
     got = pulled(tmp_path, host_bin, flash)
     assert sorted(got) == sorted([f"big{k}" for k in range(9)] + ["small"]) and all(got[decode(p).name] == p for p in big)

@@ -171,7 +171,7 @@ def test_77_12_a_morph_is_unsaved_home_asks_save_keeps_it(tmp_path, host_bin):  
     (ms, d, c, g, n), = morphs(log)
     assert (d, n > 0) == (3, True) and re.search(r"REGEN NOW", log)               # stopped: at once
     assert "DENSITY 4/5" in foot(log, ms, ms + 100)
-    assert set(foot(log, t0 + 1800, t0 + 1899)) == {"UNSAVED \xC2\xB7 HOME AGAIN: DROP IT"}
+    assert set(foot(log, t0 + 1800, t0 + 1899)) == {"UNSAVED \xb7 HOME AGAIN: DROP IT"}
     assert "SAVED" in foot(log, t0 + 2000, t0 + 2199)
     assert len(seeds(log)) == 1
     (full, raw), = pulled(tmp_path, host_bin, flash).items()
