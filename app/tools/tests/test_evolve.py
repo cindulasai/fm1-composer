@@ -94,7 +94,7 @@ def test_87_10_player_seq_held_evolves_short_seq_still_loops_a_section_knob4_per
     assert "DREAM" in head(log, t0 + 3000, t0 + 19000)
     assert [t for t in foot(log, t0 + 5000, t0 + 5100) if t.startswith("SECTION LOOP") or t == "NO SECTIONS"]
     assert moves(log) and "EVOLVE START DREAM" not in log                          # (it started as AUTO's GROW)
-    assert "EVOLVE OFF: THE SONG AS IT WAS" in foot(log, t0 + 20550, t0 + 20800)
+    assert "EVOLVE OFF: SONG AS IT WAS" in foot(log, t0 + 20550, t0 + 20800)
     assert "EVOLVE END after" in log and "LOOP" in chips(log, t0 + 20800, t0 + 22000)
     kb = [t for y, t in at(log, t0 + 3000, t0 + 19000)]
     assert "DREAM" in kb                                                           # KNOB4's bar: the personality

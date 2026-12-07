@@ -16,7 +16,7 @@ from fm1c import link  # noqa: E402
 
 BTN = {**SB, "ENV": 4, "SEQ": 11}
 FOOT, HINT = UI.FOOT, UI.POS + 3                # (US-99: the hint 3 px down on the position row)
-ASK = "UNSAVED: ENV AGAIN FOR A NEW SONG"
+ASK = "UNSAVED: ENV AGAIN = NEW"
 MADE = "TECHNO A MIN 130 BPM 8 BARS"
 TECHNO = [(0, f"btn {BTN['SAVE']}"), (50, "btn 11"), (100, f"enc {ENC['STYLE']} 3"), (150, "btn 0"), (158, "btn 0"), (166, "btn 0"), (174, "btn 0"), (182, "btn 0"), (190, "btn 0"),
           (200, f"btn {BTN['PLAY']}")]                                   # NEW SONG: TECHNO, A MIN, 4 parts: composed
@@ -49,7 +49,7 @@ def test_67_1_saved_one_press_a_new_song_same_knobs_saved_one_kept_new_one_unsav
     assert parts(log, t0 + 1800, t0 + 1899) == parts(log, t0 + 200, t0 + 299) == sorted(r.upper() for r in ROLES)
     assert (HINT, "ENV AGAIN") in at(log, t0 + 1800, t0 + 1899)
     assert loud("again1", t0 + 2100, t0 + 3400) > 1000                              # it plays
-    assert (FOOT, "UNSAVED: HOME AGAIN TO DISCARD") in at(log, t0 + 3500, t0 + 3599)   # the new one: not saved
+    assert (FOOT, "UNSAVED \xC2\xB7 HOME AGAIN: DROP IT") in at(log, t0 + 3500, t0 + 3599)   # the new one: not saved
     assert (UI.RIGHT, "1 PIECE") in at(log, t0 + 3600)
     got = pulled(tmp_path, host_bin, flash)
     assert len(got) == 1                                                            # the saved one, still there
@@ -80,7 +80,7 @@ def test_67_2_unsaved_asks_first_again_composes_another_button_keeps_it(tmp_path
     assert (FOOT, "SECTION LOOP ON") not in at(log, t0 + 3800, t0 + 4799)          # SEQ did nothing else
     assert loud("again2", t0 + 3900, t0 + 4700) > 1000                             # playing on
     assert foot(log, t0 + 4800, t0 + 4899) == [ASK] and foot(log, t0 + 4900, t0 + 4999) == ["KEPT THIS SONG"]
-    assert foot(log, t0 + 5000, t0 + 5099) == ["UNSAVED: HOME AGAIN TO DISCARD"]   # (HOME's own question after)
+    assert foot(log, t0 + 5000, t0 + 5099) == ["UNSAVED \xC2\xB7 HOME AGAIN: DROP IT"]   # (HOME's own question after)
     assert pulled(tmp_path, host_bin, flash) == {}                                 # nothing saved unasked
 
 
@@ -129,7 +129,7 @@ def test_67_3_twenty_presses_on_a_composed_piece_no_crash_no_slot_leaked(tmp_pat
     log, t0 = run(tmp_path, "again3c", steps, 3100, pieces=[mine], flash=flash)
     assert foot(log, t0 + 1300, t0 + 2699).count(MADE) == 10                       # compose, ask, compose, ask, ..
     assert foot(log, t0 + 1300, t0 + 2699).count(ASK) == 10
-    assert foot(log, t0 + 2700, t0 + 2899) == ["KEPT THIS SONG", "UNSAVED: HOME AGAIN TO DISCARD"]
+    assert foot(log, t0 + 2700, t0 + 2899) == ["KEPT THIS SONG", "UNSAVED \xC2\xB7 HOME AGAIN: DROP IT"]
     assert (UI.RIGHT, "2 PIECES") in at(log, t0 + 2900)
     got = pulled(tmp_path, host_bin, flash)
     assert len(got) == 2 and got["mine"] == mine                                   # the saved one, mine: no more

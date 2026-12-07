@@ -133,7 +133,7 @@ def test_11_6_edits_while_playing_unsaved_and_full(tmp_path):
     assert (UI.FOOT, "STOP TO EDIT") in at(log, t0 + 150, t0 + 299)
     assert not amber(cell(shot(tmp_path.name, t0 + 400), 0, 62))       # nothing changed while playing
     assert (UI.FOOT, "STOP TO EDIT") in at(log, t0 + 230, t0 + 299) and "C4  LEN 1/16  VEL 100" in info(log, t0 + 300, t0 + 499)
-    assert (UI.FOOT, "UNSAVED: HOME AGAIN TO DISCARD") in at(log, t0 + 800, t0 + 899)
+    assert (UI.FOOT, "UNSAVED \xC2\xB7 HOME AGAIN: DROP IT") in at(log, t0 + 800, t0 + 899)
     assert (4, "COMPOSER") in at(log, t0 + 900, t0 + 999)               # the second HOME leaves
     assert not amber(cell(shot(tmp_path.name, t0 + 1300), 0, 62))      # and the edit is gone
 

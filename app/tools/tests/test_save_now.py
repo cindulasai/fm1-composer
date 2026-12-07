@@ -1,6 +1,6 @@
 """US-104 (the user, 2026-12-06: "when I compose one music and save it it doesnt save properly.. you need to ensure
 that it works very very reliably"). A song composed on the FM-1 plays at once, in a loop; SAVE pressed then only said
-`SAVES WHEN STOPPED`: a power cut lost it, and HOME asked `UNSAVED: HOME AGAIN TO DISCARD`. Now SAVE keeps it at
+`SAVES WHEN STOPPED`: a power cut lost it, and HOME asked `UNSAVED \xC2\xB7 HOME AGAIN: DROP IT`. Now SAVE keeps it at
 once, playing or not, on every screen; it plays on. Each case ends in a power cycle (HOST_FLASH) and a USB pull."""
 from conftest import UI
 from test_ui import at
@@ -62,7 +62,7 @@ def test_104_5_library_full_while_playing_says_so_plays_on_and_home_still_asks(t
                   pieces=[*big, seed()], flash=flash)
     assert [t for t in foot(log, t0 + 1500, t0 + 1700) if t.startswith("LIBRARY FULL")], foot(log, t0 + 1400, t0 + 1800)
     assert loud("save104e", t0 + 1700, t0 + 2150) > 1000, "it plays on"
-    assert "UNSAVED: HOME AGAIN TO DISCARD" in foot(log, t0 + 2200, t0 + 2800), "not kept, so not dropped without a word"
+    assert "UNSAVED \xC2\xB7 HOME AGAIN: DROP IT" in foot(log, t0 + 2200, t0 + 2800), "not kept, so not dropped without a word"
     assert len(kept(tmp_path, host_bin, flash)) == 10, "nothing written"
 
 

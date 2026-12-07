@@ -96,7 +96,7 @@ def test_82_6_rec_count_in_six_notes_your_idea_large_key_set_play_composes_on_it
     assert [int(n.split("@")[1].split("+")[0]) for n in notes.split(",")] == [0, 2, 4, 6, 8, 10], notes   # on the grid
     shown = at(log, ms, ms + 100)
     assert (BIG, "YOUR IDEA") in shown and (BIG2, "6 NOTES · C MAJOR") in shown and (UI.NS_COUNT, "C MAJOR") in shown
-    assert "PLAY BUILDS ON IT · HOLD REC CLEARS" in foot(log, ms, ms + 100)
+    assert "PLAY USES IT · HOLD REC CLEARS" in foot(log, ms, ms + 100)
     later = [(y, x, c, t) for m, y, x, c, t in screen_raw(log) if ms + 2400 < m < t0 + 9400]
     assert (UI.NS_HINT - 1, 10, UI.ACC, "YOUR IDEA") in later and (UI.NS_HINT - 1, 110, UI.TXT, "HOLD REC CLEARS") in later
     assert "GLO SURPRISE · WITH YOUR IDEA" in foot(log, ms + 2400, t0 + 9400)   # the large card gone, the line amber

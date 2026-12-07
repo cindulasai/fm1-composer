@@ -188,7 +188,7 @@ def test_34_4_library_full_plays_live_then_says_so_and_keeps_it(tmp_path):
     assert (FOOT, "LIBRARY FULL") in at(log, t + 3000, t + 3290)
     full = re.findall(r"^ *(\d+) ms  SYSEX out F07D46317F", log, re.M)
     assert [int(ms) for ms in full if int(ms) >= t + 3000], "the sender is told: full"
-    assert (FOOT, "UNSAVED: HOME AGAIN TO DISCARD") in at(log, t + 3300), "kept, playing-only (not in LIBRARY)"
+    assert (FOOT, "UNSAVED \xC2\xB7 HOME AGAIN: DROP IT") in at(log, t + 3300), "kept, playing-only (not in LIBRARY)"
     assert (4, "beta") in at(log, t + 2000, t + 2990)
 
 
@@ -223,7 +223,7 @@ def test_34_7_unsaved_edits_without_save_stay_open_after_stop(tmp_path):
     assert "NEXT AT STOP: beta" in [txt for ms, txt in foot(log, t + 600, t + 4490)]
     assert not [txt for ms, txt in foot(log, t + 600) if txt.startswith("LIVE")]
     assert [ms for ms in replies(log, 0x45) if t + 4500 <= ms < t + 4600], "beta saved once stopped"
-    assert (FOOT, "UNSAVED: HOME AGAIN TO DISCARD") in at(log, t + 4800), "alpha's edit still there"
+    assert (FOOT, "UNSAVED \xC2\xB7 HOME AGAIN: DROP IT") in at(log, t + 4800), "alpha's edit still there"
 
 
 def test_34_7_without_unsaved_edits_it_still_switches_at_the_bar(tmp_path):

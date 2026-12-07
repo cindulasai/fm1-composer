@@ -166,7 +166,7 @@ def test_94_1_a_part_just_added_picks_a_drone_with_the_keys_still_on_it(tmp_path
              f"4000 enc {ENC['PRESETS']} {ORDER.index('DRONES') - ORDER.index('PADS')}", f"4300 enc {ENC['ALGORITHM']} 2",
              "4600 keys 0x80", "5600 keys 0"]
     log, wav = run_host(script(tmp_path, "nd94", lines, 6000))
-    assert (UI.FOOT, "PART 5 PAD ADDED \u00b7 KEYS PLAY IT") in at(log, 3500, 3700)
+    assert (UI.FOOT, "PART 5 PAD: KEYS PLAY IT") in at(log, 3500, 3700)
     assert shown(log, 4000, 4060) == [("DRONES 1/12", "RAW DRONE")], "KEYS on: ALGORITHM is the category"
     assert not [x for x in foot(log, 4000, 4299) if x.startswith("REC ")], "not REC's grid"
     assert shown(log, 4300, 4360) == [("DRONES 3/12", "DIRT DRONE")]

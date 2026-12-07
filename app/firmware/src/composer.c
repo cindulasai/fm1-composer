@@ -794,7 +794,7 @@ static void save_all(void)
         static char b[40];
         uint32_t ch;
         for (ch = 0; ch < pl_v.nch && pc_u32(ch_rec(ch) + 8); ch++) {}
-        if (ch < pl_v.nch) { ui_fmt(b, sizeof b, "SAVED \xC2\xB7 PART %u EMPTY: REC FILLS IT", ch + 1u); set_status(b); }
+        if (ch < pl_v.nch) { ui_fmt(b, sizeof b, "SAVED \xC2\xB7 PART %u EMPTY: USE REC", ch + 1u); set_status(b); }
     }
 }
 
@@ -901,7 +901,7 @@ static void chan_add(void)
     edited = 1;
     lk.on = 1;                                  /* (US-85) a part added is a part to play: the keys play it at once, in
                                                  * its role's sound (PRESETS another), REC records them into it */
-    ui_fmt(b, sizeof b, "PART %u %s ADDED \xC2\xB7 KEYS PLAY IT", n + 1u, ROLE_NAME[r < ROLE_COUNT ? r : ROLE_OTHER]);
+    ui_fmt(b, sizeof b, "PART %u %s: KEYS PLAY IT", n + 1u, ROLE_NAME[r < ROLE_COUNT ? r : ROLE_OTHER]);
     set_status(b);
     dirty |= D_ALL;
 }
@@ -954,7 +954,7 @@ static void sel_let_go(void)
  * -6..+6, kits never moved). Said large in the position's place while held (`FILL`, `BREAK`, `BUILD 2/4`, `DROP!`
  * for a beat, `KEY +2  D MAJ` 1 s). Stopped, another piece: all off, the key 0 */
 static const uint8_t PF_KEY[5] = {1, 3, 5, 8, 10};   /* F#3 G#3 A#3 C#4 D#4: fm1_in.notes bits */
-#define PF_HINT "BLACK KEYS: FILL BREAK BUILD  KEY - +"
+#define PF_HINT "BLACK: FILL BREAK BUILD KEY-+"
 #define PF_HINT_MS 4000u                        /* a playing piece's plain line ("PLAYING", the song's) this long: the hint */
 static uint32_t pf_sn, pf_st, pf_hint;
 static char ns_msg[40];                         /* (NEW SONG's line for a song composed, below) */
@@ -982,7 +982,7 @@ static void pf_input(uint32_t keys)
     for (k = 0; k < 5u; k++) {
         int32_t want;
         if (!(keys >> PF_KEY[k] & 1u)) continue;
-        if (!player_playing()) { set_status("PLAY FIRST: BLACK KEYS PERFORM"); continue; }
+        if (!player_playing()) { set_status("PLAY FIRST, THEN BLACK KEYS"); continue; }
         if (k == 0u && pl_drum == PL_NONE) { set_status("NO DRUMS"); continue; }
         if (k < 3u) { player_pad_tap(k); continue; }
         want = pf_key + (k == 3u ? -1 : 1);
@@ -1225,7 +1225,7 @@ static void mix_level(uint32_t at, int32_t d)   /* MIX's VOLUME / PAN: the chann
     } else to = clampi((int32_t)v + d, 0, 127);
     if (long_id != LONG_NONE) {                 /* (streamed: heard, the piece unchanged) */
         mx_lv[at - PIECE_CH_VOL] = (uint8_t)to;
-        set_status("TOO LONG TO EDIT: HEARD, NOT KEPT");
+        set_status("TOO LONG: HEARD, NOT KEPT");
     } else {
         edit_mark();
         if (edit_chan(play_buf, sel, at, (uint32_t)to) == ED_OK) { edited = 1; discard = 0; }
@@ -1781,7 +1781,7 @@ static void again(void)
 {
     if (xf_state != XS_IDLE) { ag_ask = 0; set_status("BUSY: A PIECE IS ARRIVING"); return; }
     if (rc.mode) { rc_end(play_buf, ED_OK); ag_ask = 0; return; }   /* (a pass: this press ends it, as REC would) */
-    if ((edited || lv_unsaved) && !ag_ask) { ag_ask = 1; set_status("UNSAVED: ENV AGAIN FOR A NEW SONG"); return; }
+    if ((edited || lv_unsaved) && !ag_ask) { ag_ask = 1; set_status("UNSAVED: ENV AGAIN = NEW"); return; }
     ag_ask = 0;
     ns_generate(NS_AGAIN);
     while (gen_made && pl_want_run && !player_playing()) platform_poll();   /* (started before the main loop looks:
@@ -1870,7 +1870,7 @@ static void regen(void)
 #endif
     if (n == GEN_ENOPART) { set_status("ONLY FOR PARTS MADE HERE"); return; }
     if (n == GEN_EEMPTY) { set_status("NO OTHER TAKE OF THIS PART"); return; }
-    if (n < 0) { set_status("TOO MANY NOTES FOR A NEW TAKE"); return; }
+    if (n < 0) { set_status("TOO MANY NOTES FOR A TAKE"); return; }
     was = pc_u32(play_buf + 40);
     off = pc_u32(c + 12);
     oe = pl_v.ch[k].nev * PIECE_EV;
@@ -1922,7 +1922,7 @@ static void mo_back(void)                       /* not made: the settings back t
 static void mo_turn(int32_t dd, int32_t dc, int32_t dg)
 {
     uint32_t nc = gen_morph_nchords(&gen_o);
-    if (!gen_made) { set_status("MORPH: ONLY FOR SONGS MADE HERE"); return; }
+    if (!gen_made) { set_status("MORPH: SONGS MADE HERE ONLY"); return; }
     if (dd) { mo_d = (uint32_t)clampi((int32_t)mo_d + dd, 0, 4); ui_fmt(rg_msg, sizeof rg_msg, "DENSITY %u/5", mo_d + 1u); }
     if (dc) { mo_c = (uint32_t)clampi((int32_t)mo_c + dc, 0, (int32_t)nc - 1); ui_fmt(rg_msg, sizeof rg_msg, "CHORDS %u/%u", mo_c + 1u, nc); }
     if (dg) { mo_g = (uint32_t)clampi((int32_t)mo_g + dg, 0, GEN_MORPH_GROOVES - 1); ui_fmt(rg_msg, sizeof rg_msg, "GROOVE %u/%u", mo_g + 1u, GEN_MORPH_GROOVES); }
@@ -2069,7 +2069,7 @@ static EV_NI void ev_toggle(void)
     if (play_only()) return;
     ev_on ^= 1u;
     if (ev_on) set_status(player_playing() ? "EVOLVE ON" : "EVOLVE ON: PLAY STARTS IT");
-    else set_status("EVOLVE OFF: THE SONG AS IT WAS");
+    else set_status("EVOLVE OFF: SONG AS IT WAS");
     dirty |= D_ALL;
 }
 static EV_NI void ev_turn(int32_t d)                  /* KNOB4: AUTO, GROW, DREAM, REMIX, JAZZ, CINEMA, MINIMAL */
@@ -2181,7 +2181,7 @@ static EV_NI void ev_poll(void)                       /* (main loop) */
         ev_len = ev_make(&ev, play_buf, ev_olen ? xf_buf + sizeof xf_buf - ev_olen : 0, ev_olen, xf_buf, sizeof xf_buf - ev_olen, &ev_mv);
         if (ev_len < 0) {
             ev_since = 0;
-            if (!ev_none++) set_status("EVOLVE: NOTHING TO GROW FROM");
+            if (!ev_none++) set_status("EVOLVE: NOTHING TO GROW");
             return;
         }
         ev_prep = 1;
@@ -2284,7 +2284,7 @@ static void ic_done(void)                       /* the idea played: kept, its ke
     idea = ic_got;
     ic_line();
     ic.big = (fm1_ms + IC_BIG_MS) | 1u;
-    set_status("PLAY BUILDS ON IT \xC2\xB7 HOLD REC CLEARS");
+    set_status("PLAY USES IT \xC2\xB7 HOLD REC CLEARS");
 #ifdef DINGHY_HOST
     printf("%6u ms  IDEA %u key %u mood %u:", fm1_ms, (uint32_t)idea.n, (uint32_t)idea.key, (uint32_t)idea.mood);
     for (i = 0; i < idea.n; i++) printf(" %u@%u+%u", (uint32_t)idea.v[i].pitch, (uint32_t)idea.v[i].step, (uint32_t)idea.v[i].len);
@@ -2402,7 +2402,7 @@ static void newsong_input(uint32_t pressed, uint32_t keys)
     }
     if ((d = fm1_enc_take(ENC_ALGORITHM)) != 0) {   /* (US-98) the picked part's sound, in the type PRESETS set */
         if (ns.pick[ns.sel] < sound_count) ns.pick[ns.sel] = (uint8_t)cat_walk(ns.pick[ns.sel], d);
-        else set_status("PRESETS FIRST: THE SOUND TYPE");
+        else set_status("PRESETS FIRST: SOUND TYPE");
         dirty |= D_LIST;
     }
     d = (pressed & 1u << BTN_OCT_UP ? 1 : 0) - (pressed & 1u << BTN_OCT_DOWN ? 1 : 0);
@@ -2431,7 +2431,7 @@ static void newsong_input(uint32_t pressed, uint32_t keys)
         cur = (uint32_t)i;
         scr = 1;
         dirty = D_ALL;
-        set_status("EMPTY: FILL IT WITH STEPS OR REC");
+        set_status("EMPTY: FILL WITH STEPS / REC");
     }
 }
 
@@ -2732,7 +2732,7 @@ static void app_main(void)
                 else steps_input(pressed, keys);
             } else if (pressed & 1u << BTN_HOME) {
                 lk_keys_off();                  /* (only the PLAYER plays the keys) */
-                if ((edited || lv_unsaved) && !discard) { discard = 1; set_status("UNSAVED: HOME AGAIN TO DISCARD"); }
+                if ((edited || lv_unsaved) && !discard) { discard = 1; set_status("UNSAVED \xC2\xB7 HOME AGAIN: DROP IT"); }
                 else {
                     player_stop();
                     while (player_playing()) platform_poll();

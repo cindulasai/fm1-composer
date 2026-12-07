@@ -45,7 +45,7 @@ def test_98_2_the_pick_stays_through_evolve_and_env_style_s_gives_the_plan_back(
             f"1100 enc {ALGORITHM} 1", "1300 btn 12"]
     log, _ = run_host(script(tmp_path, "nsp3", back, 3000))
     assert "PART 3: STYLE'S · PRESETS: TYPE" in foot(log, 1000, 1100) and [t for y, x, t in raw(log, 1000, 1100) if t == "3 CHORDS"]
-    assert [t for y, t in at(log, 1100, 1300) if t == "PRESETS FIRST: THE SOUND TYPE"], "STYLE'S: ALGORITHM says what first"
+    assert [t for y, t in at(log, 1100, 1300) if t == "PRESETS FIRST: SOUND TYPE"], "STYLE'S: ALGORITHM says what first"
     assert not {"RAW DRONE", "DIRT DRONE"} & set(sounds(log, 1300, 3000)), "STYLE'S: the style's sound"
 
 

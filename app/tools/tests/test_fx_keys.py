@@ -56,6 +56,6 @@ def test_105_4_leaving_fx_or_changing_part_with_a_key_held_leaves_no_note(tmp_pa
 
 def test_105_5_fx_says_the_keys_play(tmp_path):
     log, t0 = run(tmp_path, "fxk5", STOPPED, 2200)
-    assert "KEYS PLAY \xb7 FX PAGE \xb7 SELECT PART" in foot(log, t0 + 1400, t0 + 2200), foot(log, t0 + 1400, t0 + 2200)
+    assert "KEYS PLAY \xb7 FX PAGE \xb7 SEL PART" in foot(log, t0 + 1400, t0 + 2200), foot(log, t0 + 1400, t0 + 2200)
     src = (APP / "firmware/src/composer.c").read_text()
     assert '{"KEYS", "HEAR THE PART", 0}' in src.split("HP_MIX[] = {", 1)[1].split("};", 1)[0]

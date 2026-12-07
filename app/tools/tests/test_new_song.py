@@ -66,7 +66,7 @@ def test_38_1_set_up_screen_then_an_empty_piece_of_those_channels(tmp_path, host
     assert (UI.RIGHT, "114 BPM") in at(log, t0 + 700, t0 + 799) and (UI.NS_LEN, "4 BARS  0:08") in at(log, t0 + 700, t0 + 799)
     player = at(log, t0 + 800, t0 + 999)
     assert (4, "NEW 1") in player and (UI.RIGHT, "114 BPM") in player and (UI.POS, "1:1") in player
-    assert (FOOT, "EMPTY: FILL IT WITH STEPS OR REC") in player
+    assert (FOOT, "EMPTY: FILL WITH STEPS / REC") in player
     roles = ("drums", "bass", "chords", "drums", "pad", "arp")
     want = Piece("NEW 1", 1140, 4 * 384, [Channel(r, mode=AUTO) for r in roles])
     want.channels[2].sound, want.channels[3].sound = SINE_KEY, STD_KIT                # (US-98: the types picked, their sounds kept)

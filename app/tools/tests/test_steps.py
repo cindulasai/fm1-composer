@@ -147,7 +147,7 @@ def test_25_4_steps_screen_keys_knobs_moving_step_save_reboot_same_pattern(tmp_p
     (log, wav), t0 = steps_run(tmp_path, blank(), steps, 3900, "steps1", env={"HOST_FLASH": flash})
     s0 = at(log, t0 - 50, t0 + 40)
     assert (4, "1 LEAD") in s0 and (UI.RIGHT, "1-16") in s0 and (UI.ST_INFO, "STEP 1  -") in s0
-    assert "LEN 1  VEL 100" in step_lens(log, 0, t0 + 40) and (UI.ST_LOOP, "LOOP OFF  SWING 0") in s0
+    assert "LEN 1  VEL 100" in step_lens(log, 0, t0 + 40) and ((UI.ST_LOOP, "SWING 0") in s0 and (UI.KB_VAL, "OFF") in s0)
     assert all((28 + 13 * k, str(k + 1)) in s0 for k in range(8)), "8 tracks"
     assert (UI.ST_INFO, "STEP 1  C4") in at(log, t0 + 50, t0 + 140) and (4, "1 LEAD *") in at(log, t0 + 50, t0 + 140)
     assert "LEN 2  VEL 80" in step_lens(log, t0 + 200, t0 + 240)
@@ -156,8 +156,8 @@ def test_25_4_steps_screen_keys_knobs_moving_step_save_reboot_same_pattern(tmp_p
     assert (UI.FOOT, "4 NOTES A STEP") in at(log, t0 + 500, t0 + 590)
     assert (UI.ST_INFO, "STEP 5  E4 G4") in at(log, t0 + 600, t0 + 690)
     assert (4, "2 BASS *") in at(log, t0 + 700, t0 + 740) and (UI.ST_INFO, "STEP 5  F3") in at(log, t0 + 750, t0 + 840)
-    assert (UI.ST_LOOP, "LOOP 12  SWING 0") in at(log, t0 + 850, t0 + 890) and (UI.ST_LOOP, "LOOP 12  SWING 60") in at(log, t0 + 900, t0 + 990)
-    assert (UI.FOOT, "UNDONE") in at(log, t0 + 1000, t0 + 1040) and (UI.ST_LOOP, "LOOP 12  SWING 0") in at(log, t0 + 1000, t0 + 1040)
+    assert ((UI.ST_LOOP, "SWING 0") in at(log, t0 + 850, t0 + 890) and (UI.KB_VAL, "12") in at(log, t0 + 850, t0 + 890)) and ((UI.ST_LOOP, "SWING 60") in at(log, t0 + 900, t0 + 990) and (UI.KB_VAL, "12") in at(log, t0 + 900, t0 + 990))
+    assert (UI.FOOT, "UNDONE") in at(log, t0 + 1000, t0 + 1040) and ((UI.ST_LOOP, "SWING 0") in at(log, t0 + 1000, t0 + 1040) and (UI.KB_VAL, "12") in at(log, t0 + 1000, t0 + 1040))
     img = shot("steps1", t0 + 950)
     cell = lambda row, col: img.getpixel((24 + col * 13 + 6, 28 + row * 13 + 6))   # noqa: E731
     start = lambda px: max(px) > 200                                              # noqa: E731  (its role's colour)
@@ -236,8 +236,8 @@ def test_25_5_steps_full_piece_refused_with_a_message_nothing_lost(tmp_path, hos
              (250, f"enc {ENC['KNOB2']} 100"), (300, f"btn {BTN['SAVE']}")]
     (log, _), t0 = steps_run(tmp_path, full, steps, 400, "stfull", env={"HOST_FLASH": str(flash)})
     assert (UI.FOOT, "PIECE FULL") in at(log, t0 + 50, t0 + 140) and (UI.ST_INFO, "STEP 1  -") in at(log, t0 + 50, t0 + 140)
-    assert (UI.ST_LOOP, "LOOP 64  SWING 0") in at(log, t0 + 150, t0 + 190), "loop 70 -> 64 at most (a byte: no room needed)"
-    assert (UI.ST_LOOP, "LOOP 64  SWING 100") in at(log, t0 + 200, t0 + 240), "swing 120 -> 100"
+    assert ((UI.ST_LOOP, "SWING 0") in at(log, t0 + 150, t0 + 190) and (UI.KB_VAL, "64") in at(log, t0 + 150, t0 + 190)), "loop 70 -> 64 at most (a byte: no room needed)"
+    assert ((UI.ST_LOOP, "SWING 100") in at(log, t0 + 200, t0 + 240) and (UI.KB_VAL, "64") in at(log, t0 + 200, t0 + 240)), "swing 120 -> 100"
     assert "LEN 64  VEL 100" in step_lens(log, t0 + 250, t0 + 290), "length 100 -> 64 steps"
     port = f"exec:{host_bin} {flash}"
     pid = fm1c("list", "--port", port).stdout.split()[0].lstrip("#")

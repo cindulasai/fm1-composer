@@ -56,7 +56,7 @@ def test_39_2_add_pick_its_sound_fill_it_remove_another_save(tmp_path, host_bin)
              (600, "enc 0 -3"), *remove_keys(700), (800, f"btn {BTN['HOME']}"),           # asked, then kept
              *remove_keys(900), (1000, f"btn {BTN['PLAY']}"), (1100, f"btn {BTN['SAVE']}")]
     (log, _), t0 = run(tmp_path, "ch2", three(), steps, 1300, flash=flash)
-    assert (FOOT, "PART 4 DRUMS ADDED \u00b7 KEYS PLAY IT") in at(log, t0, t0 + 99)   # (US-85: KEYS on)
+    assert (FOOT, "PART 4 DRUMS: KEYS PLAY IT") in at(log, t0, t0 + 99)   # (US-85: KEYS on)
     row = [txt for y, txt in at(log, t0, t0 + 99) if y in (UI.strip(3, True), UI.strip(3, True) + 1)]   # (its number a row lower)
     assert ">4" in row and "DRUMS" in row and "STD KIT" in row, row          # selected; the first role the piece lacks
     kit = [txt for y, txt in at(log, t0 + 100, t0 + 199) if y == UI.strip(3, True) and txt not in ("", ">4", "DRUMS")]

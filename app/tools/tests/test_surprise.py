@@ -74,7 +74,7 @@ def test_66_2_surprise_twice_two_songs(tmp_path):
     assert one and two and one != two and f1 and f2, (one, two, f1, f2)
     assert any(t.endswith(" BARS") and " BPM " in t for t in f1 + f2)
     assert loud("gen2", t0 + 400, t0 + 1400) > 1000 and loud("gen2", t0 + 2100, t0 + 3100) > 1000   # both play
-    assert any(t == "UNSAVED: HOME AGAIN TO DISCARD" for _, t in at(log, t0 + 1500, t0 + 1599))
+    assert any(t == "UNSAVED \xC2\xB7 HOME AGAIN: DROP IT" for _, t in at(log, t0 + 1500, t0 + 1599))
 
 
 def test_66_3_nothing_lost_silently(tmp_path, host_bin):
@@ -89,8 +89,8 @@ def test_66_3_nothing_lost_silently(tmp_path, host_bin):
     log, t0 = run(tmp_path, "gen3", steps, 1300, pieces=[mine], flash=flash)
     refused = at(log, t0 + 200, t0 + 299)
     assert (FOOT, "NOTHING TO PLAY: ADD A PART") in refused and not [t for y, t in refused if y == 4]   # stays, says why
-    assert (FOOT, "UNSAVED: HOME AGAIN TO DISCARD") in at(log, t0 + 900, t0 + 999)               # HOME asks
-    assert (FOOT, "UNSAVED: HOME AGAIN TO DISCARD") not in at(log, t0 + 1100) and (UI.RIGHT, "1 PIECE") in at(log, t0 + 1100)
+    assert (FOOT, "UNSAVED \xC2\xB7 HOME AGAIN: DROP IT") in at(log, t0 + 900, t0 + 999)               # HOME asks
+    assert (FOOT, "UNSAVED \xC2\xB7 HOME AGAIN: DROP IT") not in at(log, t0 + 1100) and (UI.RIGHT, "1 PIECE") in at(log, t0 + 1100)
     assert pulled(tmp_path, host_bin, flash) == {"mine": mine}                    # nothing saved unasked
 
 
@@ -102,6 +102,6 @@ def test_66_3_library_full_the_piece_stays_unsaved(tmp_path, host_bin):
              (300, f"btn {BTN['PLAY']}"), (400, f"btn {BTN['SAVE']}"), (500, f"btn {BTN['HOME']}")]
     log, t0 = run(tmp_path, "gen4", steps, 700, pieces=big, flash=flash)
     assert (FOOT, "LIBRARY FULL") in at(log, t0 + 400, t0 + 499)
-    assert (FOOT, "UNSAVED: HOME AGAIN TO DISCARD") in at(log, t0 + 500)        # still an edit: HOME asks
+    assert (FOOT, "UNSAVED \xC2\xB7 HOME AGAIN: DROP IT") in at(log, t0 + 500)        # still an edit: HOME asks
     got = pulled(tmp_path, host_bin, flash)
     assert sorted(got) == sorted([f"big{k}" for k in range(9)] + ["small"]) and all(got[decode(p).name] == p for p in big)

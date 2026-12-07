@@ -48,12 +48,13 @@ def rgb565(r, g, b):
 
 class UI:
     """firmware/src/ui.c's layout (US-55): the y (and x) each kind of text is drawn at, the colours that mean something"""
-    CHIP, TITLE, RIGHT = 6, 4, 6               # the header: the screen's name in its chip, what is open, the figure
-    KB_LAB, KB_VAL = 192, 205                  # the knob bar: labels over values, cells 60 px wide from x 2
-    FOOT = 224                                 # the status line
-    POS, SECT = 28, 60                         # PLAYER: bar:beat, the section pills
-    ACC, TXT, SUB, DIM, REC, PLAY = (rgb565(255, 176, 32), rgb565(230, 231, 228), rgb565(186, 191, 202),
-                                     rgb565(156, 162, 174), rgb565(255, 72, 72), rgb565(90, 170, 255))
+    CHIP, TITLE, RIGHT = 8, 4, 7               # the header: the screen's name in its chip, what is open, the figure
+    KB_LAB, KB_VAL = 189, 203                  # the knob bar: labels over values, cells 60 px wide from x 2
+    FOOT = 223                                 # the status line
+    POS, SECT = 30, 64                         # PLAYER: bar:beat, the section pills
+    ACC, TXT, SUB, DIM, REC, PLAY = (rgb565(255, 176, 32), rgb565(255, 255, 255), rgb565(240, 244, 255),
+                                     rgb565(160, 215, 255), rgb565(255, 72, 72), rgb565(90, 170, 255))
+    # (US-107: no grey text: TXT white, SUB a cool white, DIM = labels / inactive text, sky blue 13.7:1)
     # (US-103: TXT off-white, SUB brighter, DIM = inactive text is C_LAB (7.7:1), was C_DIM2 (86, 92, 104), now marks only)
     INK = rgb565(28, 20, 4)                    # text on an amber chip / pill (the playing section)
     LIB_ROWS = 4                               # (US-68: four rows, then the picked piece's card)
@@ -69,15 +70,13 @@ class UI:
 
     @staticmethod
     def strip(ch, sections=False):             # PLAYER channel ch: role at x 28, sound at x 96, M / S at x 219
-        pitch = 13 if sections else 16
-        return (80 if sections else 60) + ch * pitch + (pitch - 15) // 2
+        return (84 if sections else 64) + ch * 20 + 1   # (US-107: 20 px rows, UI_S 18; they scroll past 5 / 6)
 
     @staticmethod
     def badge(ch, sections=False):             # PLAYER channel ch's M / S
-        pitch = 13 if sections else 16
-        return (80 if sections else 60) + ch * pitch + (pitch - 14) // 2 + 2
+        return (84 if sections else 64) + ch * 20 + 3
 
-    FX_CH, FX_SOUND, FX_LAB, FX_VAL, FX_KNOB = 33, 60, 100, 122, 176   # (US-89) FX: the channels, the sound, a cell's
+    FX_CH, FX_SOUND, FX_LAB, FX_VAL, FX_KNOB = 33, 60, 98, 122, 176   # (US-89) FX: the channels, the sound, a cell's
                                                # name, value (large, amber), KNOBn; cells from x 2, 60 (FILTER 120) wide
 
     @staticmethod

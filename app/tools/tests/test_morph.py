@@ -127,8 +127,8 @@ def test_77_9_a_piece_not_composed_here_says_so_nothing_changes(tmp_path):
     steps = [(0, f"btn {BTN['PLAY']}")] + turn(300, "KNOB1", 1) + turn(500, "KNOB2", 3) + turn(700, "PRESETS", 1) + \
         [(900, f"btn {BTN['PLAY']}")]
     log, t0 = run(tmp_path, "morph9", steps, 1100, pieces=[song(name="pushed")])
-    assert set(foot(log, t0 + 320, t0 + 400)) == {"MORPH: ONLY FOR SONGS MADE HERE"}
-    assert set(foot(log, t0 + 520, t0 + 600)) == {"MORPH: ONLY FOR SONGS MADE HERE"}
+    assert set(foot(log, t0 + 320, t0 + 400)) == {"MORPH: SONGS MADE HERE ONLY"}
+    assert set(foot(log, t0 + 520, t0 + 600)) == {"MORPH: SONGS MADE HERE ONLY"}
     assert not morphs(log) and not switches(log)
     assert not [t for t in big(log, t0 + 300) if t.startswith(("DENSITY", "CHORDS", "GROOVE"))]
     hd = [t for y, t in at(log, t0 + 450, t0 + 899) if "BPM" in t]
@@ -171,7 +171,7 @@ def test_77_12_a_morph_is_unsaved_home_asks_save_keeps_it(tmp_path, host_bin):  
     (ms, d, c, g, n), = morphs(log)
     assert (d, n > 0) == (3, True) and re.search(r"REGEN NOW", log)               # stopped: at once
     assert "DENSITY 4/5" in foot(log, ms, ms + 100)
-    assert set(foot(log, t0 + 1800, t0 + 1899)) == {"UNSAVED: HOME AGAIN TO DISCARD"}
+    assert set(foot(log, t0 + 1800, t0 + 1899)) == {"UNSAVED \xC2\xB7 HOME AGAIN: DROP IT"}
     assert "SAVED" in foot(log, t0 + 2000, t0 + 2199)
     assert len(seeds(log)) == 1
     (full, raw), = pulled(tmp_path, host_bin, flash).items()

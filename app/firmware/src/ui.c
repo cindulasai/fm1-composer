@@ -15,14 +15,14 @@
  *   EDIT     one channel as a piano roll: 16 grid steps across, the 27 note keys' pitches down, the cursor's step lit
  *   STEPS    the 8 channels x 16 steps of a page (a note starts in its role's colour, sounds on dimmer, the playing step
  *            blue, the cursor framed white), then the cursor's step: its notes, SLIDE (US-30), the loop and swing */
-#define C_BG RGB(10, 11, 14)
+#define C_BG RGB(0, 0, 0)                      /* (US-107) pure black: the most contrast an LCD gives */
 #define C_CARD RGB(24, 26, 32)
 #define C_LIFT RGB(40, 43, 52)                  /* the picked card */
 #define C_LINE2 RGB(46, 50, 60)
-#define C_TXT RGB(230, 231, 228)                /* US-103: off-white, 15.9:1 (pure white glares on black) */
-#define C_SUB RGB(186, 191, 202)                /* 10.7:1 */
+#define C_TXT RGB(255, 255, 255)                /* (US-107, the user: "more bright ... no grey") white, 21:1 */
+#define C_SUB RGB(240, 244, 255)                /* (US-107) a cool white, 19:1: secondary by size, not by grey */
 #define C_DIM2 RGB(86, 92, 104)                 /* marks only, never text (2.9:1) */
-#define C_LAB RGB(156, 162, 174)                /* labels, inactive text: 7.7:1 (WCAG AAA 7:1; was C_DIM2) */
+#define C_LAB RGB(160, 215, 255)                /* (US-107) labels: a bright sky blue, 13.7:1 (was a grey, 7.7:1) */
 #define C_ACC RGB(255, 176, 32)                 /* amber: where you are */
 #define C_INK RGB(28, 20, 4)                    /* text on amber */
 #define C_REC RGB(255, 72, 72)                  /* REC's red: fills (dark text on it, 5.6:1) */
@@ -30,7 +30,7 @@
 #define C_PLAY RGB(90, 170, 255)                /* the playing step */
 enum { D_ALL = 1, D_LIST = 2, D_HEAD = 4, D_POS = 8, D_FOOT = 16, D_STRIPS = 32, D_ROLL = 64, D_SECT = 128 };
 /* the layout (tools/tests/conftest.py UI mirrors it) */
-#define UI_HEAD_H 26u
+#define UI_HEAD_H 30u                           /* (US-107: the larger type) */
 #define UI_KB_Y 188u                            /* the knob bar */
 #define UI_FOOT_Y 222u                          /* the status line */
 #define LIB_ROWS 4u                             /* (also ALGORITHM's page) */
@@ -38,8 +38,9 @@ enum { D_ALL = 1, D_LIST = 2, D_HEAD = 4, D_POS = 8, D_FOOT = 16, D_STRIPS = 32,
 #define LIB_H 24u
 #define LIB_INFO_Y 124u                         /* (US-68) the picked piece's card: from the rows to the knob bar */
 #define LIB_INFO_H 62u
-#define PL_POS_Y 28u
-#define PL_SECT_Y 58u
+#define PL_POS_Y 30u
+#define PL_SECT_Y 62u
+#define PL_ROW 20u                              /* (US-107) a part's row: UI_S, 18 px */
 #define FX_Y 30u
 #define FX_H 26u
 #define NS_Y 102u                               /* (US-70) NEW SONG's parts: two columns of four */
@@ -137,23 +138,23 @@ static void u_head(const char *chip, uint16_t chip_c, uint16_t chip_t, const cha
 {
     int32_t x, rx = 234;
     u_begin(0, 0, 240, UI_HEAD_H, C_BG);
-    x = 6 + u_pill(6, 4, &UI_XS, chip, chip_c, chip_t, chip_c) + 7;
+    x = 6 + u_pill(6, 6, &UI_XS, chip, chip_c, chip_t, chip_c) + 7;
     if (state) {
         int32_t i;
         rx = 220;
         if (state == 1)
             for (i = 0; i < 10; i++) {          /* a triangle pointing right, 10 x 12 */
                 int32_t hh = 12 - i * 6 / 5;
-                cv_rect(224 + i, 7 + (12 - hh) / 2, 1, hh, C_ACC);
+                cv_rect(224 + i, 9 + (12 - hh) / 2, 1, hh, C_ACC);
             }
-        else cv_rrect(224, 8, 10, 10, 2, C_SUB);
+        else cv_rrect(224, 10, 10, 10, 2, C_SUB);
     }
     {
         int32_t rw = right && right[0] ? text_w(&UI_S, right) : 0;
-        if (rw) u_text(rx - rw, 6, rw, &UI_S, right, C_SUB, 2);
+        if (rw) u_text(rx - rw, 7, rw, &UI_S, right, C_SUB, 2);
         if (title && title[0]) {                /* (US-106) too long for UI_M: UI_S, which shows more of it (cut if must) */
             int32_t room = rx - rw - 8 - x, small = text_w(&UI_M, title) > room;
-            u_text(x, small ? 6 : 4, room, small ? &UI_S : &UI_M, title, C_TXT, 0);
+            u_text(x, small ? 7 : 4, room, small ? &UI_S : &UI_M, title, C_TXT, 0);
         }
     }
     u_end();
@@ -167,9 +168,9 @@ static void u_knobs(const char *const lab[4], const char *const val[4])
     cv_rect(8, 0, 224, 1, C_LINE2);
     for (i = 0; i < 4u; i++) {
         if (!lab[i][0]) continue;
-        if (i) cv_rect((int32_t)(i * 60u), 8, 1, 22, C_CARD);
-        u_text((int32_t)(i * 60u) + 2, 4, 58, &UI_XS, lab[i], C_LAB, 1);   /* (US-103: 58, up to the next rule) */
-        u_text((int32_t)(i * 60u) + 2, 17, 58, text_w(&UI_S, val[i]) > 58 ? &UI_XS : &UI_S, val[i], C_TXT, 1);   /* (a long one, smaller;
+        if (i) cv_rect((int32_t)(i * 60u), 6, 1, 24, C_CARD);
+        u_text((int32_t)(i * 60u) + 2, 1, 58, &UI_XS, lab[i], C_LAB, 1);   /* (US-103: 58, up to the next rule) */
+        u_text((int32_t)(i * 60u) + 2, 15, 58, text_w(&UI_S, val[i]) > 58 ? &UI_XS : &UI_S, val[i], C_TXT, 1);   /* (a long one, smaller;
                                                  * US-106: 58, as the label) */
     }
     u_end();
@@ -178,7 +179,7 @@ static void u_knobs(const char *const lab[4], const char *const val[4])
 static void u_foot(const char *s, uint16_t c)
 {
     u_begin(0, UI_FOOT_Y, 240, 240u - UI_FOOT_Y, C_BG);
-    u_text(4, 2, 232, text_w(&UI_S, s) > 232 ? &UI_XS : &UI_S, s, c, 1);   /* (a long one smaller, so it stays whole) */
+    u_text(4, 1, 232, text_w(&UI_S, s) > 232 ? &UI_XS : &UI_S, s, c, 1);   /* (a long one smaller, so it stays whole) */
     u_end();
 }
 
@@ -407,7 +408,7 @@ static const char *ui_lib_tag(const lib_entry_t *e) { return e->len > PIECE_MAX_
 static void ui_lib_card(uint32_t cur, uint32_t n)
 {
     char b[24], v[4][12];
-    static const char *const LAB[4] = {"PARTS", "BARS", "BPM", "LENGTH"};
+    static const char *const LAB[4] = {"PARTS", "BARS", "BPM", "TIME"};   /* (US-107: TIME fits the larger type) */
     const lib_entry_t *e = lib_entry(cur);
     ui_info_t d;
     uint32_t k;
@@ -452,7 +453,7 @@ static void ui_library(uint32_t dirty, uint32_t cur, uint32_t *top, const char *
     if (dirty & D_ALL) u_clear();
     if (dirty & (D_ALL | D_HEAD | D_LIST)) {
         ui_fmt(b, sizeof b, "%u PIECE%s", n, n == 1u ? "" : "S");
-        u_head("LIBRARY", C_ACC, C_INK, APP_NAME, n ? b : "", 0);
+        u_head("LIBRARY", C_ACC, C_INK, "", n ? b : "", 0);   /* (US-107: no app name: the count, whole, at the larger size) */
     }
     if (dirty & (D_ALL | D_LIST)) {
         if (cur < *top) *top = cur;
@@ -512,11 +513,10 @@ static void ui_library(uint32_t dirty, uint32_t cur, uint32_t *top, const char *
             ui_fmt(b, sizeof b, "%u KB FREE", fr / 1024u);
             tw = text_w(&UI_S, b);
             u_begin(0, UI_FOOT_Y, 240, 240u - UI_FOOT_Y, C_BG);
-            u_text(232 - mw - 5 - rw, 5, rw, &UI_XS, "REC", C_SUB, 0);   /* (the control, as the knob bar names one) */
-            u_text(232 - mw, 2, mw, &UI_S, ms, C_TXT, 0);   /* (what it is now: the knob bar's value size, bright) */
-            cv_rrect(x, 8, 40, 4, 2, C_LIFT);
-            if (used) cv_rrect(x, 8, (int32_t)used, 4, 2, C_SUB);
-            u_text(x + 48, 2, tw, &UI_S, b, C_SUB, 0);
+            u_text(232 - mw - 5 - rw, 2, rw, &UI_XS, "REC", C_LAB, 0);   /* (the control, as the knob bar names one) */
+            u_text(232 - mw, 1, mw, &UI_S, ms, C_TXT, 0);   /* (what it is now: the knob bar's value size, bright) */
+            (void)used;                         /* (US-107: the bar went: the KB, larger, takes its room) */
+            u_text(x - 2, 1, tw, &UI_S, b, C_SUB, 0);
             u_end();
         }
     }
@@ -653,7 +653,7 @@ static void ui_sections(const ui_player_t *p, uint32_t y)
     char b[16], n[PIECE_SNAME + 1];
     uint32_t i = p->sec != PL_NONE && p->sec ? p->sec - 1u : 0u;
     int32_t x = 6;
-    u_begin(0, y, 240, 18, C_BG);
+    u_begin(0, y, 240, 20, C_BG);
     if (p->sloop) x += u_pill(x, 0, &UI_XS, "LOOP", C_BG, C_ACC, C_ACC) + 4;
     for (; i < p->v->nsect; i++) {
         int32_t w;
@@ -673,17 +673,19 @@ static void ui_player(uint32_t dirty, const ui_player_t *p)
 {
     char b[40], t[8], pt[16];
     const ui_evo_t *ev = p->rec ? 0 : p->evo;  /* (US-88) */
-    uint32_t ch, y0 = p->v->nsect || ev ? 80u : 60u, pitch = p->v->nsect || ev ? 13u : 16u;
+    uint32_t ch, r, y0 = p->v->nsect || ev ? 84u : 64u, pitch = PL_ROW, rows = (UI_KB_Y - y0) / PL_ROW,
+             items = p->nch < PIECE_MAX_CH ? p->nch + 1u : p->nch, at = p->add ? p->nch : p->sel,
+             top = at >= rows ? at - rows + 1u : 0u;   /* (US-107) the parts scroll: the picked one always in sight */
     if (dirty & D_ALL) u_clear();
     if (ev) ui_evo_top(dirty, p);               /* (US-88) the header, the card: in place of the position, the sections */
     else if (dirty & (D_ALL | D_HEAD | D_POS)) {
         if (p->tempo_x10 % 10u) ui_fmt(b, sizeof b, "%u.%u BPM", p->tempo_x10 / 10u, p->tempo_x10 % 10u);
         else ui_fmt(b, sizeof b, "%u BPM", p->tempo_x10 / 10u);
         if (p->tag) { char tb[40]; ui_fmt(tb, sizeof tb, "%s  %s", p->tag, b); ui_fmt(b, sizeof b, "%s", tb); }
-        else if (p->hint || p->loop) {          /* (US-70) a composed piece's name the tempo would cut, whole
-                                                 * without it: the tempo goes (it is on the knob bar) */
+        else {                                  /* (US-70; US-107 every piece) a name the tempo would cut: the tempo
+                                                 * goes (it is on the knob bar), the name gets the room */
             int32_t w = text_w(&UI_M, p->name), room = 220 - 8 - (13 + text_w(&UI_XS, "STOP") + 14);
-            if (w > room - text_w(&UI_S, b) && w <= room) b[0] = 0;
+            if (w > room - text_w(&UI_S, b) || text_w(&UI_S, p->name) > room - text_w(&UI_S, b)) b[0] = 0;
         }
         if (p->rec) u_head(p->rec == 1u ? "IN" : "REC", C_REC, C_INK, p->name, b, p->playing ? 1 : 2);
         else u_head(p->playing ? p->loop == 3u ? "EVOLVE" : p->loop == 2u ? "SONG" : p->loop ? "LOOP" : "PLAY" : "STOP",   /* (US-87: 3) */ p->playing ? C_ACC : C_LIFT, p->playing ? C_INK : C_SUB, p->name, b,
@@ -704,32 +706,39 @@ static void ui_player(uint32_t dirty, const ui_player_t *p)
         ui_clock(p, &el, &lf, &fr);
         ui_mmss(r, sizeof r, "-", lf);
         rw = text_w(&UI_M, r);
-        u_begin(0, PL_POS_Y, 240, 30, C_BG);
+        u_begin(0, PL_POS_Y, 240, 32, C_BG);
         if (p->big) u_text(6, 0, 220 - rw, &UI_M, p->big, C_ACC, 0);   /* (US-71) a new take: said where the eye is */
         else {
             if (p->hint) {                      /* (US-67) a button's meaning, left of the time */
                 hw = text_w(&UI_S, p->hint) + 10;
-                u_text(234 - rw - hw, 3, hw, &UI_S, p->hint, C_SUB, 0);
+                u_text(234 - rw - hw, 4, hw, &UI_S, p->hint, C_SUB, 0);
             }
             u_text(6, 0, 222 - rw - hw, &UI_M, b, C_TXT, 0);
         }
         u_text(234 - rw, 0, rw + 2, &UI_M, r, C_TXT, 0);
-        ui_slider(6, 234, 23, fr);
+        ui_slider(6, 234, 26, fr);
         u_end();
     }
     if (!ev && p->v->nsect && (dirty & (D_ALL | D_SECT))) ui_sections(p, PL_SECT_Y);
     if (dirty & (D_ALL | D_STRIPS)) {
-        for (ch = 0; ch < PIECE_MAX_CH; ch++) {
-            int heard = p->solo ? (int)(p->solo >> ch & 1u) : !(p->mute >> ch & 1u), on = ch == p->sel && !p->add;
-            int32_t ty = ((int32_t)pitch - 15) / 2;
-            u_begin(0, y0 + ch * pitch, 240, pitch, C_BG);
+        if (top + rows > items) top = items > rows ? items - rows : 0u;
+        for (r = 0; r < rows; r++) {
+            int heard, on;
+            int32_t ty = ((int32_t)pitch - 18) / 2;
+            ch = top + r;
+            heard = p->solo ? (int)(p->solo >> ch & 1u) : !(p->mute >> ch & 1u), on = ch == p->sel && !p->add;
+            u_begin(0, y0 + r * pitch, 240, pitch, C_BG);
+            if (items > rows) {                 /* (US-107) where the rows shown are among the parts */
+                cv_rect(237, 0, 2, (int32_t)pitch, C_CARD);
+                if (ch >= top && ch < top + rows) cv_rect(237, 0, 2, (int32_t)pitch, C_SUB);
+            }
             if (ch < p->nch) {
                 if (on) cv_rrect(4, 0, 232, (int32_t)pitch, 5, C_LIFT);
                 if (ev && ch == ev->ch && ev->pulse)   /* (US-88) the part that just changed, lit in its colour */
                     cv_rrect(4, 0, 232, (int32_t)pitch, 5, ui_mix(role_c(p->role[ch]), ev->pulse == 2u ? 9u : 5u));
                 cv_rrect(9, (int32_t)pitch / 2 - 4, 4, 8, 2, heard ? role_c(p->role[ch]) : C_DIM2);
                 ui_fmt(b, sizeof b, "%u", ch + 1u);
-                u_text(16, ty + 1, 10, &UI_XS, b, on ? C_ACC : C_LAB, 0);
+                u_text(16, ty + 2, 12, &UI_XS, b, on ? C_ACC : C_LAB, 0);
                 if (ev && ch == ev->ch && ev->osnd < 255u) {   /* (US-88) a sound move: OLD -> NEW, a while */
                     const char *o = sound_name(ev->osnd), *n2 = sound_name(ev->nsnd);
                     const felucca_font_t *f = text_w(&UI_S, o) + text_w(&UI_S, n2) + 20 <= 180 ? &UI_S : &UI_XS;
@@ -742,10 +751,10 @@ static void ui_player(uint32_t dirty, const ui_player_t *p)
                     u_end();
                     continue;
                 }
-                u_text(28, ty, 66, &UI_S, ROLE_NAME[p->role[ch]], on ? C_ACC : heard ? C_TXT : C_LAB, 0);
-                u_text(96, ty, 112, &UI_S, sound_name(p->sound[ch]), heard ? C_SUB : C_LAB, 0);
-                if (p->solo >> ch & 1u) u_pill(212, ((int32_t)pitch - 14) / 2, &UI_XS, "S", C_ACC, C_INK, C_ACC);
-                else if (p->mute >> ch & 1u) u_pill(212, ((int32_t)pitch - 14) / 2, &UI_XS, "M", C_DIM2, C_TXT, C_DIM2);
+                u_text(30, ty, 74, &UI_S, ROLE_NAME[p->role[ch]], on ? C_ACC : heard ? C_TXT : C_LAB, 0);
+                u_text(106, ty, 104, &UI_S, sound_name(p->sound[ch]), heard ? C_SUB : C_LAB, 0);
+                if (p->solo >> ch & 1u) u_pill(210, ((int32_t)pitch - 18) / 2, &UI_XS, "S", C_ACC, C_INK, C_ACC);
+                else if (p->mute >> ch & 1u) u_pill(210, ((int32_t)pitch - 18) / 2, &UI_XS, "M", C_DIM2, C_TXT, C_DIM2);
             } else if (ch == p->nch) {          /* (US-85) one more part, always in sight: SELECT on to it, then a key */
                 if (p->add) cv_rrect(4, 0, 232, (int32_t)pitch, 5, C_LIFT);
                 u_text(16, ty, 200, &UI_S, "+ NEW PART", p->add ? C_ACC : C_LAB, 0);
@@ -776,7 +785,7 @@ static void ui_player(uint32_t dirty, const ui_player_t *p)
 /* US-89 (SPEC decision 114) FX: the selected channel's MIX, a page of four knobs: the header names the page and the
  * channel (`MIX · 2 BASS`), a row of the channels (SELECT moves the amber one), then a cell a knob, left to right as
  * KNOB1..4: its name, its value large, a bar (from the middle for PAN / BASS / TREBLE); FILTER's two cells are wide.
- * The footer says what to press (`KEYS PLAY · FX PAGE · SELECT PART`) unless something was just said */
+ * The footer says what to press (`KEYS PLAY · FX PAGE · SEL PART`) unless something was just said */
 typedef struct {
     const char *status;
     uint32_t ch, role, sound, page;
@@ -789,7 +798,7 @@ typedef struct {
     const uint8_t *env;                         /* (US-101) the ENVELOPE page: ATTACK DECAY SUSTAIN RELEASE as heard, 0..127 */
     uint32_t env_lock;                          /* its sound shapes itself (a kit, FM6): "-" */
 } ui_fx_t;
-#define UI_FX_HINT "KEYS PLAY \xC2\xB7 FX PAGE \xC2\xB7 SELECT PART"   /* (US-105: the keys play here) */
+#define UI_FX_HINT "KEYS PLAY \xC2\xB7 FX PAGE \xC2\xB7 SEL PART"   /* (US-105: the keys play here) */
 #define UI_SONG_HINT "FX NEXT PAGE \xC2\xB7 PRESETS GROOVE"
 static const char *const FX_PAGE_NAME[5] = {"MIX", "EFFECTS", "FILTER", "ADSR", "SONG"};
 static const char *const FX_KNOB_NAME[5][4] = {{"VOLUME", "PAN", "BASS", "TREBLE"}, {"SPACE", "ECHO", "WIDTH", "DRIVE"},
@@ -866,7 +875,8 @@ static void ui_fx(uint32_t dirty, const ui_fx_t *f)
                 fx_cell(f, pg, k, b, sizeof b, &bar, &mid);
                 if (k) cv_rect(x, half ? 0 : 10, 1, half ? 40 : 54, C_CARD);
                 if (!half) {
-                    u_text(x + 2, 12, cw - 4, text_w(&UI_S, FX_KNOB_NAME[pg][k]) > cw - 4 ? &UI_XS : &UI_S, FX_KNOB_NAME[pg][k], C_TXT, 1);
+                    int32_t lx = k ? x - 1 : 0, lw = k ? cw + 2 : cw + 1;   /* (US-107: the whole cell: SUSTAIN whole) */
+                    u_text(lx, 10, lw, text_w(&UI_S, FX_KNOB_NAME[pg][k]) > lw ? &UI_XS : &UI_S, FX_KNOB_NAME[pg][k], C_LAB, 1);
                     u_text(x + 2, 34, cw - 4, &UI_L, b, C_ACC, 1);
                     continue;
                 }
@@ -1028,8 +1038,7 @@ static void ui_steps(uint32_t dirty, const ui_steps_t *s)
         u_text(12, 3, 160, &UI_M, b, C_TXT, 0);
         if (s->n && s->notes[0].slide) u_pill(178, 4, &UI_XS, "SLIDE", C_ACC, C_INK, C_ACC);
         u_end();
-        if (rec[PIECE_CH_STEPS]) ui_fmt(b, sizeof b, "LOOP %u  SWING %u", rec[PIECE_CH_STEPS], rec[PIECE_CH_SWING]);
-        else ui_fmt(b, sizeof b, "LOOP OFF  SWING %u", rec[PIECE_CH_SWING]);
+        ui_fmt(b, sizeof b, "SWING %u", rec[PIECE_CH_SWING]);   /* (US-107: LOOP is on the knob bar; SWING whole, larger) */
         u_begin(0, ST_INFO_Y + 28u, 160, 18, C_BG);
         u_text(12, 1, 148, &UI_S, b, C_SUB, 0);
         u_end();
