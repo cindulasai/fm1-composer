@@ -296,12 +296,12 @@ def test_88_6_library_full_says_so_and_writes_nothing(tmp_path, host_bin):  # no
 
 
 def test_88_7_save_without_evolve_is_as_before(tmp_path, host_bin):  # noqa: F811
-    """SEED playing, EVOLVE off: SAVE says SAVES WHEN STOPPED, nothing new on STOP (not edited: the choices only);
-    stopped: SAVED; no EVO piece"""
+    """SEED playing, EVOLVE off: SAVE says SAVED at once (US-104; not edited: the choices only); stopped: SAVED; no
+    EVO piece"""
     flash = tmp_path / "f.bin"
     steps = [(0, f"btn {BTN['PLAY']}"), (2000, f"btn {BTN['SAVE']}"), (3000, f"btn {BTN['PLAY']}"), (3500, f"btn {BTN['SAVE']}")]
     log, t0 = run(tmp_path, "evo88n", steps, 4000, pieces=[seed()], flash=flash)
-    assert "SAVES WHEN STOPPED" in foot(log, t0 + 2000, t0 + 2900) and "SAVED" in foot(log, t0 + 3500, t0 + 3900)
+    assert "SAVED" in foot(log, t0 + 2000, t0 + 2900) and "SAVED" in foot(log, t0 + 3500, t0 + 3900)
     assert "EVOLVE SAVE" not in log
     assert sorted(pulled(tmp_path, host_bin, flash)) == ["SEED"]
 

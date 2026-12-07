@@ -86,10 +86,10 @@ def test_67_2_unsaved_asks_first_again_composes_another_button_keeps_it(tmp_path
 
 def test_67_2_save_pressed_while_playing_is_kept_then_one_press_composes(tmp_path, host_bin, gen_host):  # noqa: F811
     flash = tmp_path / "f.bin"
-    steps = TECHNO + [(1200, f"btn {BTN['SAVE']}"), (1400, f"btn {BTN['ENV']}"),   # SAVES WHEN STOPPED, then AGAIN
+    steps = TECHNO + [(1200, f"btn {BTN['SAVE']}"), (1400, f"btn {BTN['ENV']}"),   # SAVED at once (US-104), then AGAIN
                       (2500, f"btn {BTN['HOME']}"), (2600, f"btn {BTN['HOME']}")]
     log, t0 = run(tmp_path, "again2s", steps, 2800, flash=flash)
-    assert (FOOT, "SAVES WHEN STOPPED") in at(log, t0 + 1200, t0 + 1399)
+    assert (FOOT, "SAVED") in at(log, t0 + 1200, t0 + 1399)
     a, b = title(log, t0 + 200, t0 + 299), title(log, t0 + 1400, t0 + 1499)
     assert b and a != b and ASK not in foot(log, t0 + 1400, t0 + 2499)            # kept first: no question
     got = pulled(tmp_path, host_bin, flash)

@@ -51,7 +51,7 @@ def test_66_1_generate_plays_save_keeps_it_pull_gives_the_same_piece(tmp_path, h
     name = title(log, t0 + 200, t0 + 299)[0]
     assert name.startswith("TECHNO ")
     assert loud("gen1", t0 + 600, t0 + 2400) > 1000                               # it plays
-    assert (FOOT, "SAVES WHEN STOPPED") in at(log, t0 + 2500, t0 + 2599) and (FOOT, "SAVED") in at(log, t0 + 2600, t0 + 2799)
+    assert (FOOT, "SAVED") in at(log, t0 + 2500, t0 + 2599)                        # (US-104: kept at once, playing)
     lib = at(log, t0 + 2800)
     got = pulled(tmp_path, host_bin, flash)
     assert len(got) == 1

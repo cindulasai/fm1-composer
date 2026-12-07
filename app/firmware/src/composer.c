@@ -96,7 +96,7 @@ _Static_assert(sizeof devprefs <= SECTOR_MAX, "the FM-1's settings fit a blob");
 static uint8_t play_buf[PIECE_MAX_BYTES] POOL;  /* the piece being played, copied out of flash */
 static volatile uint8_t idle_ok;
 static uint32_t scr, cur, top, dirty = D_ALL;
-static uint32_t loaded_id = 0xFFFFFFFFu, sel, mute, solo, tempo_x10, save_pending;
+static uint32_t loaded_id = 0xFFFFFFFFu, sel, mute, solo, tempo_x10;
 static uint32_t rm_ask;                         /* US-39: the channel + 1 a removal waits on (0: none) */
 /* US-67 (decision 94): gen_made, the piece in the PLAYER was composed here (ns_generate) and NEW SONG's knobs still
  * describe it: ENV (AGAIN) composes another from them; ag_ask, AGAIN's unsaved question is up (ENV again composes,
@@ -445,7 +445,7 @@ static void set_say(const char *what, uint32_t k, const char *name)   /* "SET 2/
  * new piece lacks is dropped: its notes let go, its mute / solo cleared, the default silent set-up as open_piece's.
  *
  * Unsaved edits are never dropped (decision 53): while the playing piece has edits not in the library or a SAVE
- * waiting for the stop (edited / save_pending), the staged piece does not switch (footer NEXT AT STOP: <name>); once
+ * waiting for the stop (edited), the staged piece does not switch (footer NEXT AT STOP: <name>); once
  * stopped, the old piece's edits go as a stop always takes them (saved if SAVE was pressed, else kept open), then the
  * staged piece is saved, newest at the top of LIBRARY (xfer_poll runs after the stop's own save). A live piece not
  * yet saved (lv_unsaved) is not an edit (decision 55): the next piece still switches at the bar, and the replaced one
@@ -590,7 +590,7 @@ static void lv_put_begins(void)
  * Unsaved edits on the playing piece: not armed (or withdrawn), it waits for the stop */
 static void lv_poll(uint32_t playing)
 {
-    uint32_t hold = edited || save_pending, fresh;
+    uint32_t hold = edited, fresh;
     lv_take();
     if (!playing) {                             /* (US-71: a new take waiting: now) */
         if (pl_nx) { player_next(0, 0, 0, 0); if (rg_wait) rg_now(); }
@@ -737,7 +737,7 @@ static void set_poll(void)
 {
     uint32_t pos = player_pos(), end = pl_v.len_ticks, k = long_at ^ 1u;
     const char *skipped = 0;
-    if (!set_on || set_take != SET_NONE || pl_nx || set_at + 1u >= setl.n || edited || save_pending) return;
+    if (!set_on || set_take != SET_NONE || pl_nx || set_at + 1u >= setl.n || edited) return;
     if (xf_state != XS_IDLE || pos + 4u * PIECE_PPQ < end) return;
     while (set_at + 1u < setl.n) {
         int i = lib_find(setl.id[set_at + 1u]), n = -1;
@@ -780,6 +780,9 @@ static void save_all(void)
         if (lv_unsaved) { lv_unsaved = 0; edited = 1; xfer_saved(id); }   /* (a live-sent piece: its sender hears, as for
                                                  * a staged one; not saved, it stays an unsaved piece, as an edit) */
         if (id < 0) { set_status(id == LIB_FULL ? "LIBRARY FULL" : "SAVE FAILED"); return; }
+#ifdef DINGHY_HOST
+        printf("%6u ms  SAVE %d %u %08X\n", fm1_ms, (int)id, pc_u32(play_buf + 40), pc_u32(play_buf + pc_u32(play_buf + 40) - 4u));
+#endif
         lib_del(loaded_id);
         loaded_id = (uint32_t)id;
         edited = 0;
@@ -787,6 +790,12 @@ static void save_all(void)
         dirty |= D_HEAD;
     }
     save_prefs();
+    if (!__builtin_strcmp(status, "SAVED")) {   /* (US-104) a part with no notes: its keys were heard, not recorded */
+        static char b[40];
+        uint32_t ch;
+        for (ch = 0; ch < pl_v.nch && pc_u32(ch_rec(ch) + 8); ch++) {}
+        if (ch < pl_v.nch) { ui_fmt(b, sizeof b, "SAVED \xC2\xB7 PART %u EMPTY: REC FILLS IT", ch + 1u); set_status(b); }
+    }
 }
 
 static void keys_status(void)                   /* "KEYS D DOR TRIAD OCT+1" / "KEYS OFF" */
@@ -840,10 +849,7 @@ static void play_save(uint32_t pressed)         /* PLAY, SAVE: as in PLAYER */
         if (player_playing()) { player_stop(); set_status("STOPPED"); }
         else { player_play(); set_status(player_gone() ? GONE_SAY : "PLAYING"); }
     }
-    if (pressed & 1u << BTN_SAVE) {
-        if (player_playing()) { save_pending = 1; set_status("SAVES WHEN STOPPED"); }
-        else save_all();
-    }
+    if (pressed & 1u << BTN_SAVE) save_all();   /* (US-104) at once, playing or not: a power cut or HOME next loses nothing */
 }
 
 /* REC: what the recorder did shows (the piece edited, the footer, the REC mark) */
@@ -1061,10 +1067,7 @@ static void player_input(uint32_t pressed, uint32_t keys)
         else { player_play(); set_status(player_gone() ? GONE_SAY : "PLAYING"); }
     }
     if ((pressed & 1u << BTN_SAVE) && ev_run) { ev_save(); pressed &= ~(1u << BTN_SAVE); }   /* (US-88) this moment, kept */
-    if (pressed & 1u << BTN_SAVE) {
-        if (player_playing()) { save_pending = 1; set_status("SAVES WHEN STOPPED"); }
-        else save_all();
-    }
+    if (pressed & 1u << BTN_SAVE) save_all();   /* (US-104) at once, playing or not: a power cut or HOME next loses nothing */
     if ((pressed & 1u << BTN_EDIT) && !play_only()) {
         uint32_t g = GRID[ed_gi];
         rg_settle();
@@ -1233,13 +1236,15 @@ static void mix_level(uint32_t at, int32_t d)   /* MIX's VOLUME / PAN: the chann
 /* (US-101) the ENVELOPE page: a sound shaped by ADSR (not a kit, not FM6's own envelopes); part ch's value k now */
 static int env_own(uint32_t id) { return id < sound_count && !sounds[id].e->oneshot && !sounds[id].e->ownenv; }
 static uint32_t env_at(uint32_t ch, uint32_t k) { return envv[ch][k] ? envv[ch][k] - 1u : sounds[snd[ch]].pr->env[k]; }
-static void fx_input(uint32_t pressed)
+static void fx_input(uint32_t pressed, uint32_t keys)
 {
     static const uint8_t KNOB[4] = {ENC_KNOB1, ENC_KNOB2, ENC_KNOB3, ENC_KNOB4};
     int32_t d;
     uint32_t k;
     int32_t dp;
     play_save(pressed);
+    lk_keys(fm1_in.notes, keys, sel);           /* (US-105) the keys play the selected part on every page, KEYS on or
+                                                 * off: heard while the knobs turn (FX takes no keys for anything else) */
     dp = fm1_enc_take(ENC_PRESETS);
     if (pressed & 1u << BTN_FX) { fxpage = (fxpage + 1u) % FX_PAGES; dirty = D_ALL; set_status(""); }
     if (fxpage == FX_SONG) {                    /* (US-91) the whole song, in sight: MORPH and the feel (were SEL held) */
@@ -1377,10 +1382,7 @@ static void edit_input(uint32_t pressed, uint32_t keys)
         if (playing) { player_stop(); set_status("STOPPED"); }
         else { player_play_from(ed_tick - ed_tick % (4u * PIECE_PPQ)); set_status(player_gone() ? GONE_SAY : "PLAYING FROM THIS BAR"); }
     }
-    if (pressed & 1u << BTN_SAVE) {
-        if (playing) { save_pending = 1; set_status("SAVES WHEN STOPPED"); }
-        else save_all();
-    }
+    if (pressed & 1u << BTN_SAVE) save_all();   /* (US-104) at once, playing or not: a power cut or HOME next loses nothing */
     tools_input(pressed, playing);              /* (held: the knobs taken before their EDIT jobs below) */
     if ((d = fm1_enc_take(ENC_SELECT))) {       /* the cursor, a step a click, inside the piece */
         int32_t t = (int32_t)ed_tick + d * (int32_t)g, last = (int32_t)((pl_v.len_ticks - 1u) / g * g);
@@ -1773,24 +1775,12 @@ static void mix_fx(uint32_t r, uint32_t style, uint8_t *v)
 
 /* (US-67, decision 94) PLAYER, a piece composed here: ENV composes another from the same knobs and a new seed, and
  * opens it playing, as PLAY on NEW SONG. Not saved (an edit), the first press asks and does nothing else; ENV again
- * composes, any other button keeps the piece (the main loop). SAVE pressed while it played: it is kept first. Refused
+ * composes, any other button keeps the piece (the main loop). Refused
  * as ns_generate refuses: a piece arriving (BUSY), nothing to play */
 static void again(void)
 {
     if (xf_state != XS_IDLE) { ag_ask = 0; set_status("BUSY: A PIECE IS ARRIVING"); return; }
     if (rc.mode) { rc_end(play_buf, ED_OK); ag_ask = 0; return; }   /* (a pass: this press ends it, as REC would) */
-    if (save_pending) {                         /* (SAVES WHEN STOPPED: stopped, saved, then the new one) */
-        player_stop();
-        while (player_playing()) platform_poll();
-        save_pending = 0;
-        save_all();
-        if (edited) {                           /* (not kept, and why said: nothing replaced, it plays on) */
-            ag_ask = 0;
-            player_play();
-            while (pl_want_run && !player_playing()) platform_poll();
-            return;
-        }
-    }
     if ((edited || lv_unsaved) && !ag_ask) { ag_ask = 1; set_status("UNSAVED: ENV AGAIN FOR A NEW SONG"); return; }
     ag_ask = 0;
     ns_generate(NS_AGAIN);
@@ -2607,7 +2597,7 @@ static const hp_row_t HP_EDIT[] = {
     {"KNOB3", "VELOCITY", 0}, {"OCT - / +", "OCTAVE", 0}, {"FX", "UNDO", 0}, {"HOLD EDIT", "SHIFT, TRANSPOSE", 0},
     {"PRESETS", "SOUND", 0}, {"PLAY", "PLAY / STOP", 0}, {"SAVE", "KEEP THIS SONG", 0}, {"HOME", "BACK", 0}};
 static const hp_row_t HP_MIX[] = {
-    {"KNOB1-4", "SET THIS PAGE", 0}, {"FX", "NEXT PAGE", 0}, {"SELECT", "NEXT CHANNEL", 0}, {"ADSR PAGE", "SHAPE EACH NOTE", 0},
+    {"KEYS", "HEAR THE PART", 0}, {"KNOB1-4", "SET THIS PAGE", 0}, {"FX", "NEXT PAGE", 0}, {"SELECT", "NEXT CHANNEL", 0}, {"ADSR PAGE", "SHAPE EACH NOTE", 0},
     {"PRESETS", "GROOVE (SONG)", 0},
     {"HOME", "BACK", 0}};
 static const hp_row_t HP_STEPS[] = {
@@ -2734,8 +2724,9 @@ static void app_main(void)
                 if (pressed & 1u << BTN_HOME) { scr = 1; dirty = D_ALL; tl_on = 0; edit_tools_end(); }
                 else edit_input(pressed, keys);
             } else if (scr == 3) {
-                if (pressed & (1u << BTN_HOME | 1u << BTN_LFO)) { scr = 1; dirty = D_ALL; }   /* (US-89: FX turns the page) */
-                else fx_input(pressed);
+                if (pressed & (1u << BTN_HOME | 1u << BTN_LFO)) { scr = 1; dirty = D_ALL; lk_keys_off(); }   /* (US-89: FX
+                                                 * turns the page; US-105: no note left sounding) */
+                else fx_input(pressed, keys);
             } else if (scr == 4) {
                 if (pressed & (1u << BTN_HOME | 1u << BTN_LFO)) { scr = 1; dirty = D_ALL; }
                 else steps_input(pressed, keys);
@@ -2762,7 +2753,7 @@ static void app_main(void)
         if (was_playing && !playing && set_on) {   /* (US-46) a stop ends the set: played out, or stopped */
             uint32_t done = set_at + 1u >= setl.n && set_take == SET_NONE;
             set_on = 0; set_take = SET_NONE; pl_loop = 1; long_nx_len = 0;
-            if (done && !save_pending && !lv_unsaved) { set_status("SET DONE"); was_playing = 0; }
+            if (done && !lv_unsaved) { set_status("SET DONE"); was_playing = 0; }
         }
         ev_poll();                              /* (US-87) EVOLVE: a move at the bar line; STOP gives the song back */
         if (was_playing && !playing) pf_reset();   /* (US-83) a stop: the pads off, the key back to 0 */
@@ -2773,7 +2764,7 @@ static void app_main(void)
             if (h != pf_hint) { pf_hint = h; dirty |= D_FOOT; }
         }
         if (was_playing && !playing) {
-            if (save_pending || lv_unsaved) { save_pending = 0; save_all(); }
+            if (lv_unsaved) save_all();
             else if (scr) set_status("STOPPED");
         }
         if (cut_msg && !playing) { set_status(cut_msg); cut_msg = 0; }   /* (US-64) why it stopped, over STOPPED */

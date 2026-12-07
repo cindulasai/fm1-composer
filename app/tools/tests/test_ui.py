@@ -91,7 +91,7 @@ def test_8_3_sound_change_heard_and_saved_across_reboot(tmp_path):
     s = at(log, t + 600)
     new = [txt for y, txt in s if y == UI.strip(1) and txt not in ("BASS", " 2", ">2", "")]
     assert new and new[-1] != "SQR BASS"
-    assert (UI.FOOT, "SAVES WHEN STOPPED") in s and (UI.FOOT, "SAVED") in at(log, t + 1500) and "blob 0 saved" in log
+    assert (UI.FOOT, "SAVED") in at(log, t + 900, t + 1499) and "blob 0 saved" in log   # (US-104: at once, playing)
     (log0, wav0), _ = library_with(tmp_path, ["keep"], keys[:2], 2500, name="save0")
     a, b = wav_frames(wav0), wav_frames(wav)
     turn = int((t + 650) / 1000 * 44100) * 2

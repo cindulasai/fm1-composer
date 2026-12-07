@@ -103,7 +103,7 @@
 | US-101 | FX's ADSR page: attack, decay, sustain, release per part | 49 | done-self | 0 |
 | US-102 | Brick safety: flash allow-list edges, another firmware's leftovers | 49 | done-self | 0 |
 | US-103 | The FM-1's text easy on the eyes: bright labels, off-white, heavier small fonts | 50 | done-self | 0 |
-| US-104 | SAVE keeps the song at once, even while it plays | 51 | todo | 0 |
+| US-104 | SAVE keeps the song at once, even while it plays | 51 | proven | 0 |
 | US-105 | The keys play the selected part on every FX page | 51 | todo | 0 |
 | US-106 | The heavier fonts take nothing off the screen | 51 | todo | 0 |
 

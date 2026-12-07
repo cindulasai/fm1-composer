@@ -365,6 +365,9 @@ static int32_t lib_commit(uint32_t s, const char *name, uint32_t len, uint32_t d
     if (LIB_WRITE(lib_at(s), &h, sizeof h)) return LIB_EIO;
     lib_seq++;
     lib_mount();                                /* (re-read: the table is what flash says) */
+#ifdef DINGHY_HOST
+    if (lib_find(h.id) >= 0) printf("LIB PUT %u %u %08X\n", h.id, len, dcrc);   /* (tests: the library's every change) */
+#endif
     return lib_find(h.id) >= 0 ? (int32_t)h.id : LIB_EIO;
 }
 
@@ -466,5 +469,8 @@ static int lib_del(uint32_t id)
     for (k = 0; k < lib_ent[i].span; k++) lib_st[lib_ent[i].first + k] = LS_DIRTY;
     for (k = (uint32_t)i; k + 1u < lib_n; k++) lib_ent[k] = lib_ent[k + 1u];
     lib_n--;
+#ifdef DINGHY_HOST
+    printf("LIB DEL %u\n", id);
+#endif
     return LIB_OK;
 }
