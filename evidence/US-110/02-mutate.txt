@@ -1,0 +1,3 @@
+COMMAND: sh prove mutants US-110
+MUTANTS: skipped — US-110: layout and footer choice, held by 110.1-110.5 on the drawn screen and the host log
+EXIT_CODE: 0

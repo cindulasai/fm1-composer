@@ -189,7 +189,7 @@ def part_of(lab, kind):
     return "A NEW CHAPTER" if kind == 26 else "MELODY" if kind == 8 else None
 
 
-def test_88_3_each_move_flashes_on_the_footer_within_a_bar_for_4_s_then_the_footer_again(tmp_path):
+def test_88_3_each_move_flashes_on_the_footer_within_a_bar_for_4_s_then_the_footer_again(tmp_path):   # US-110.1
     """(US-110 replaces the card + NEXT IN n BARS: the user, "remove NEXT IN 5 BARS line from top and put it in the
     bottom when ever it has applied that changes .. just flash it for few seconds"): POP evolving, each move's words
     on the footer from its bar line, within a bar, gone after 4 s; nothing drawn above the parts; STYLE on KNOB4"""

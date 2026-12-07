@@ -8,7 +8,7 @@ from test_new_song import run
 from test_evolve import EVOLVE, LOOP
 
 
-def test_99_1_evolve_nothing_above_the_parts_its_moves_on_the_footer(tmp_path):
+def test_99_1_evolve_nothing_above_the_parts_its_moves_on_the_footer(tmp_path):   # US-110.1
     log, t0 = run(tmp_path, "tr1", EVOLVE, 14000)
     top = [t for ms, y, x, c, t in screen_raw(log) if ms > t0 + 300 and y < 2 and t]
     assert not top, top[:8]
@@ -18,7 +18,7 @@ def test_99_1_evolve_nothing_above_the_parts_its_moves_on_the_footer(tmp_path):
     assert not [t for t in foot if re.fullmatch(r".+ IN \d+ BARS?", t)], "no NEXT IN n BARS"
 
 
-def test_99_2_a_loop_names_itself_on_the_footer_then_gives_it_back(tmp_path):
+def test_99_2_a_loop_names_itself_on_the_footer_then_gives_it_back(tmp_path):   # US-110.5
     """(replaces the seconds left: the header is gone) a composed LOOP: its line (style, key, tempo, bars) on the
     footer as it starts, the usual line later; nothing above the parts"""
     log, t0 = run(tmp_path, "tr2", LOOP, 9000)
@@ -27,7 +27,7 @@ def test_99_2_a_loop_names_itself_on_the_footer_then_gives_it_back(tmp_path):
     assert not [t for ms, y, x, c, t in screen_raw(log) if ms > t0 + 300 and y < 2 and t]
 
 
-def test_100_1_evolve_turned_on_over_the_player_leaves_no_trace(tmp_path):
+def test_100_1_evolve_turned_on_over_the_player_leaves_no_trace(tmp_path):   # US-110.5
     """the PLAYER's old header under EVOLVE: the top two rows, above the first part, are background (C_BG, black)"""
     from PIL import Image
     from conftest import APP

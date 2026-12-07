@@ -28,7 +28,7 @@ def shots(tmp_path, name, steps, at_ms, play=True):
     return log, t0, {ms: Image.open(APP / f"build/host/{name}-{t0 + ms}.ppm").convert("RGB") for ms in at_ms}
 
 
-def test_109_1_eight_parts_with_sections_all_in_sight_rows_22_px_from_the_top(tmp_path):
+def test_109_1_eight_parts_with_sections_all_in_sight_rows_22_px_from_the_top(tmp_path):   # US-110.2
     """(US-110: no header, no section pills) 8 parts and 2 sections: every part's row in sight, 22 px, from the top"""
     (log, _), t0 = run(tmp_path, "lane1", eight(), [], 600, play=True)
     top, h = UI.row(7, True, 8)
@@ -62,7 +62,7 @@ def test_109_4_the_part_being_recorded_shows_red(tmp_path):
     assert not red(im[4600], 1, True), "the other parts keep their colours"
 
 
-def test_109_5_no_header_the_name_on_the_footer_as_it_opens(tmp_path):
+def test_109_5_no_header_the_name_on_the_footer_as_it_opens(tmp_path):   # US-110.3
     """(US-110 replaces the slim header) nothing above the parts; the piece's name on the footer as it opens, for 4 s"""
     (log, _), t0 = run(tmp_path, "lane5", turns(), [], 5500, play=True)
     raw = [(ms, y, x, t) for ms, y, x, c, t in screen_raw(log) if ms >= t0 - 100]
@@ -73,7 +73,7 @@ def test_109_5_no_header_the_name_on_the_footer_as_it_opens(tmp_path):
     assert later and later[-1] != "turns", later
 
 
-def test_109_6_new_song_one_slim_line_and_eight_parts_whole_in_one_column(tmp_path):
+def test_109_6_new_song_one_slim_line_and_eight_parts_whole_in_one_column(tmp_path):   # US-110.4
     """(US-110 replaces the three lines: the user, "BOOMBAP and C MINOR 8 BARS hh:mm SEQ EVOLVE etc.. all of those
     should be reduced so that all 8 parts can fit"): one line `POP · C MAJOR · 0:17` and its pill; the 8 parts in
     one column, 18 px rows, every one whole"""

@@ -53,7 +53,7 @@ def test_108_3_a_light_changing_draws_no_text(tmp_path):
     assert not rows, rows[:5]                       # (bar 1 to 2: lights change, the rows' words are not drawn again)
 
 
-def test_108_4_evolve_nothing_on_top_all_eight_parts_from_the_top_style_on_knob4(tmp_path):
+def test_108_4_evolve_nothing_on_top_all_eight_parts_from_the_top_style_on_knob4(tmp_path):   # US-110.2
     """(US-110) EVOLVE on an 8-part TECHNO: nothing above the parts (no EVOLVE line, no title, no time); every part's
     row drawn, the first from the top; KNOB4's cell says STYLE"""
     from conftest import knobs, UI
