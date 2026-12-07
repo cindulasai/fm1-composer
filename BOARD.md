@@ -109,7 +109,7 @@
 | US-107 | No grey, bigger type, nothing cut | 52 | done-self | 0 |
 | US-108 | The parts light up as they play; slimmer tops | 52 | done-self | 0 |
 | US-109 | All 8 parts on one screen, each with its notes going by | 52 | done-self | 0 |
-| US-110 | Nothing on top while playing: the news flashes on the footer | 53 | proven | 0 |
+| US-110 | Nothing on top while playing: the news flashes on the footer | 53 | done-self | 0 |
 
 ## Impediments
 - US-14, US-15: done-self: v3 Adversary FAILs were on criteria replaced by v4 (US-16, US-17, done); their remaining criteria (14.4 key file, 14.5 server, 15.5 emulator pin) were not re-reviewed fresh
