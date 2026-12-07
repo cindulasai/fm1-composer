@@ -62,6 +62,7 @@ def test_26_3_play_rec_a_phrase_stop_save_reboot_it_plays_back(tmp_path, host_bi
     lines += [f"{p0 + ms} {what}" for ms, what in steps]
     log, wav = run_host(script(tmp_path, "rec1", lines, p0 + 7000), env={"HOST_FLASH": flash})
     foot = [txt for ms, y, txt in screen(log) if y == UI.FOOT and ms >= p0]
+    foot = ["SAVED" if t.startswith("SAVED \xb7 PART") else t for t in foot]   # (US-104: SAVED, and an empty part said)
     for want in ("KEYS C MAJ", "REC 1/8 OVERDUB", "REC 1/16 OVERDUB", "REC 1/16 REPLACE", "REC IN 4", "REC IN 3", "REC IN 2",
                  "REC IN 1", "RECORDING 1/16 OVERDUB", "REC OFF: 4 NOTES", "SAVED"):
         assert want in foot, (want, foot)
