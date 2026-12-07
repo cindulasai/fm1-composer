@@ -609,21 +609,16 @@ static EV_NI void ui_evo_top(uint32_t dirty, const ui_player_t *p)
     static uint32_t head_k, card_k;
     const ui_evo_t *ev = p->evo;
     const char *c = p->big ? p->big : ev->card;
-    uint32_t hk = ui_hash(ui_hash(1u, ev->pers), ev->chapter),
+    uint32_t hk = ui_hash(1u, p->name),         /* (US-107: the song's name, not the personality and chapter) */
              ck = ui_hash(ui_hash(ui_hash(2u + (p->big != 0), c), ev->next), c ? "" : "N") + ev->bars * 7u + ev->card_c + ev->next_c;
     char l1[40];
-    int32_t x, i;
+    int32_t x;
     const felucca_font_t *f;
     if ((dirty & (D_ALL | D_HEAD)) || hk != head_k) {
-        head_k = hk;
-        u_begin(0, 0, 240, UI_HEAD_H, C_BG);
-        x = 6 + u_pill(6, 4, &UI_XS, "EVOLVE", C_ACC, C_INK, C_ACC) + 8;
-        u_text(x, 4, 216 - x, &UI_M, ev->pers, C_ACC, 0);
-        x += text_w(&UI_M, ev->pers) + 10;
-        f = text_w(&UI_M, ev->chapter) <= 216 - x ? &UI_M : text_w(&UI_S, ev->chapter) <= 216 - x ? &UI_S : &UI_XS;
-        u_text(x, f == &UI_M ? 4 : 6, 216 - x, f, ev->chapter, C_TXT, 0);
-        for (i = 0; i < 10; i++) { int32_t hh = 12 - i * 6 / 5; cv_rect(224 + i, 7 + (12 - hh) / 2, 1, hh, C_ACC); }   /* (playing) */
-        u_end();
+        head_k = hk;                            /* (US-107, the user: "is it really making any sense"): the song, as when it
+                                                 * plays; the personality is KNOB4's on the knob bar (STYLE), a chapter on the
+                                                 * card when it comes */
+        u_head("EVOLVE", C_ACC, C_INK, p->name, "", 1);
     }
     if (dirty & (D_ALL | D_POS)) ui_time(PL_POS_Y + 30u, p);   /* (US-99) the time row, each beat */
     if (!(dirty & (D_ALL | D_POS | D_SECT)) && ck == card_k) return;

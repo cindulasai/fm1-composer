@@ -2865,7 +2865,7 @@ static void app_main(void)
                 } else {
                     ui_fmt(k3, sizeof k3, "%s", VM_NAME[piece_mode(play_buf, sel)]);
                     ui_fmt(k4, sizeof k4, "%u", (uint32_t)ch_rec(sel)[PIECE_CH_GLIDE]);
-                    if (ev_on) { k4l = "EVOLVE"; ui_fmt(k4, sizeof k4, "%s", ev_pers_name(ev_pk)); }   /* (US-87) */
+                    if (ev_on) { k4l = "STYLE"; ui_fmt(k4, sizeof k4, "%s", ev_pers_name(ev_pk)); }   /* (US-87) */
                 }
                 if (add_on && !k1l) { k1l = "NEW PART"; ui_fmt(k1, sizeof k1, "+"); }   /* (US-85) */
                 ui_evo_t eu;                    /* (US-88) EVOLVE's thinking */
