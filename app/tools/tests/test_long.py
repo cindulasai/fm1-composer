@@ -143,11 +143,12 @@ def test_48_2_the_120k_piece_plays_to_its_end_every_note_play_only_shown(tmp_pat
     first = min(ms for ms, *_ in on)
     last = max(ms for ms, *_ in on)
     assert t0 <= first <= t0 + 20 and abs(last - first - 2549 * STEP * TICK_MS) < 15, (first, last)   # on time
-    heads = [t for ms, y, x, c, t in screen_raw(log) if y == UI.RIGHT and ms > t0]
-    assert "PLAY ONLY  300 BPM" in heads, heads                                    # beside its name
+    heads = [t for ms, y, x, c, t in screen_raw(log) if y in (UI.TITLE, UI.RIGHT) and x > 100 and ms > t0]
+    assert [h for h in heads if re.fullmatch(r"PLAY ONLY  -\d+:\d\d", h)], heads   # beside its name (US-109: the seconds left)
     assert not [f for f in foot(log) if f.startswith("STREAM LATE")], foot(log)
-    pos = [t for ms, y, x, c, t in screen_raw(log) if y == UI.POS and ms > t0]
-    assert all(any(p.startswith(s + " ") for p in pos) for s in "ABCD"), "it plays through its sections"
+    from conftest import playing_section
+    pos = {t for ms, t in playing_section(log, t0)}                               # (US-109: the amber pill)
+    assert set("ABCD") <= pos, ("it plays through its sections", pos)
 
 
 def test_48_2_sections_launch_mutes_solos_tempo_and_macros_work(tmp_path):
@@ -172,8 +173,9 @@ def test_48_2_sections_launch_mutes_solos_tempo_and_macros_work(tmp_path):
     assert 12 <= mean(before) <= 13 and 18 <= mean(after) <= 19.5, (before, after)   # 12.5 ms -> 18.75 ms a note
     assert {v for ms, c, p, v in on if t0 + 3600 <= ms <= t0 + 4900} == {90}
     assert {v for ms, c, p, v in on if t0 + 5100 <= ms <= t0 + 5900} == {127}, "ENERGY +50: 90 -> 127"
-    pos = [(ms, t) for ms, y, x, c, t in screen_raw(log) if y == UI.POS and ms > t0 + 6000]
-    d = [ms for ms, t in pos if t == "D 1:1"]
+    from conftest import playing_section
+    pos = playing_section(log, t0 + 6000)                                         # (US-109: the amber pill)
+    d = [ms for ms, t in pos if t == "D"]
     assert d and d[0] <= t0 + 6000 + 1200 + 50, pos[:5]                               # at the next bar line (200 BPM)
     di = 3 * ((2550 * STEP + 384) // 4 // 384 * 384) // STEP                         # D's first note
     nxt = [p for ms, c, p, v in on if c == 0 and ms >= d[0] - 15][:3]

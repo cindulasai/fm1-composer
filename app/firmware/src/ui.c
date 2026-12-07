@@ -136,6 +136,7 @@ static int32_t u_pill(int32_t x, int32_t y, const felucca_font_t *f, const char 
 }
 
 /* the header: chip (the screen), title, a figure on the right; state 1 playing (a triangle), 2 stopped (a square) */
+static const felucca_font_t *u_fit(const char *s, int32_t w, int big);
 static void u_head(const char *chip, uint16_t chip_c, uint16_t chip_t, const char *title, const char *right, int state)
 {
     int32_t x, rx = 234;
@@ -155,8 +156,9 @@ static void u_head(const char *chip, uint16_t chip_c, uint16_t chip_t, const cha
         int32_t rw = right && right[0] ? text_w(&UI_S, right) : 0;
         if (rw) u_text(rx - rw, 7, rw, &UI_S, right, C_SUB, 2);
         if (title && title[0]) {                /* (US-106) too long for UI_M: UI_S, which shows more of it (cut if must) */
-            int32_t room = rx - rw - 8 - x, small = text_w(&UI_M, title) > room;
-            u_text(x, small ? 7 : 4, room, small ? &UI_S : &UI_M, title, C_TXT, 0);
+            int32_t room = rx - rw - 8 - x;     /* (US-109: then UI_XS / UI_XN before it is cut) */
+            const felucca_font_t *f = text_w(&UI_M, title) <= room ? &UI_M : u_fit(title, room, 1);
+            u_text(x, f == &UI_M ? 4 : 7, room, f, title, C_TXT, 0);   /* (y 7: the chip's row stays its own) */
         }
     }
     u_end();
@@ -227,7 +229,7 @@ static void ui_help(const char *title, const ui_help_t *r, uint32_t n, uint32_t 
         const ui_help_t *h = &r[page * HELP_ROWS + i];
         u_begin(0, UI_HEAD_H + 4u + i * HELP_RH, 240, HELP_RH, C_BG);
         if (i & 1u) cv_rrect(4, 0, 232, (int32_t)HELP_RH - 1, 5, C_CARD);
-        u_text(10, 5, 82, &UI_XS, h->ctl, C_ACC, 0);
+        u_text(10, 5, 84, u_fit(h->ctl, 84, 0), h->ctl, C_ACC, 0);   /* (US-109: "+ NEW PART" whole) */
         u_text(96, 2, 136, u_fit(h->what, 136, 1), h->what, C_TXT, 0);   /* (US-106: whole, smaller) */
         u_end();
     }
@@ -371,7 +373,7 @@ static void ui_newsong(uint32_t dirty, const ns_t *s)
         u_begin(0, 171, 240, 17, C_BG);
         if (s->style && s->idea) {             /* (US-82) your idea set, in amber, and how it goes */
             u_text(10, 0, 100, &UI_S, "YOUR IDEA", C_ACC, 0);
-            u_text(110, 0, 120, &UI_S, "HOLD REC CLEARS", C_TXT, 2);
+            u_text(104, 0, 128, u_fit("HOLD REC CLEARS", 128, 1), "HOLD REC CLEARS", C_TXT, 2);   /* (US-109: whole) */
         } else {                                /* (US-98) the part's sound: picked (amber), or the style's */
             uint32_t pk = s->pick[s->sel];
             if (pk < sound_count) ui_fmt(b, sizeof b, "PART %u: %s \xC2\xB7 %s", s->sel + 1u, CAT_NAME[sound_cat[pk]], sound_name(pk));
@@ -536,7 +538,7 @@ static void ui_library(uint32_t dirty, uint32_t cur, uint32_t *top, const char *
         if (msg && msg[0]) u_foot(msg, C_TXT);
         else {                                  /* (US-68) the space: a bar of the library (used lit), then KB free;
                                                  * (US-69) at the right REC's meaning: MIDI OUT (on) / MIDI OFF */
-            uint32_t fr = lib_free(), all = LIB_SECT * LIB_SECTOR, used = 40u - 40u * (fr < all ? fr : all) / all;
+            uint32_t fr = lib_free();
             const char *ms = mo ? "MIDI OUT" : "MIDI OFF";
             int32_t tw, x = 8, mw = text_w(&UI_S, ms), rw = text_w(&UI_XS, "REC");
             ui_fmt(b, sizeof b, "%u KB FREE", fr / 1024u);
@@ -544,7 +546,7 @@ static void ui_library(uint32_t dirty, uint32_t cur, uint32_t *top, const char *
             u_begin(0, UI_FOOT_Y, 240, 240u - UI_FOOT_Y, C_BG);
             u_text(232 - mw - 5 - rw, 2, rw, &UI_XS, "REC", C_LAB, 0);   /* (the control, as the knob bar names one) */
             u_text(232 - mw, 1, mw, &UI_S, ms, C_TXT, 0);   /* (what it is now: the knob bar's value size, bright) */
-            (void)used;                         /* (US-107: the bar went: the KB, larger, takes its room) */
+                                                /* (US-107: the bar went: the KB, larger, takes its room) */
             u_text(x - 2, 1, tw, &UI_S, b, C_SUB, 0);
             u_end();
         }
@@ -662,18 +664,23 @@ static EV_NI void ui_evo_top(uint32_t dirty, const ui_player_t *p)
     const felucca_font_t *f;
     if (!(dirty & (D_ALL | D_HEAD | D_POS | D_SECT)) && ck == card_k) return;
     card_k = ck;
-    u_begin(0, 0, 240, UI_EVO_H + 2u, C_BG);    /* (+2: the PLAYER's progress line under it goes too) (no chip: the line's whole width for the words; STYLE on the knob bar and the
-                                                 * footer's HOLD SEQ STOPS say EVOLVE is on) */
-    x = 8; room = 228;
+    u_begin(0, 0, 240, UI_EVO_H + 2u, C_BG);    /* (+2: the PLAYER's progress line under it goes too) */
+    if (!p->big && (c || ev->next[0]))
+        ui_fmt(l1, sizeof l1, c ? "%s" : "%s IN %u BAR%s", c ? c : ev->next, ev->bars, ev->bars == 1u ? "" : "S");
+    else ui_fmt(l1, sizeof l1, "%s", p->big ? p->big : "LISTENING");
+    x = 6 + text_w(&UI_XS, "EVOLVE") + 14 + 7;  /* (US-109: the chip, as the PLAYER's: EVOLVE is on, in sight; the words
+                                                 * after it, smaller when long; words too long beside it take the line) */
+    if (text_w(&UI_XN, l1) + (p->big ? 0 : 10) <= 234 - x) u_pill(6, 3, &UI_XS, "EVOLVE", C_ACC, C_INK, C_ACC);
+    else x = 8;
+    room = 234 - x;
     if (p->big) u_text(x, 2, room, u_fit(p->big, room, 1), p->big, C_ACC, 0);   /* (a take, the pads) */
     else if (c) {                               /* the move just heard */
         cv_rrect(x, 5, 4, 12, 2, ev->card_c);
-        f = text_w(&UI_S, c) <= room - 10 ? &UI_S : &UI_XS;
+        f = u_fit(c, room - 10, 1);
         u_text(x + 10, f == &UI_S ? 2 : 3, room - 10, f, c, C_TXT, 0);
-    } else if (ev->next[0]) {                   /* then: what comes, and when: "CHORDS IN 6 BARS" */
-        ui_fmt(l1, sizeof l1, "%s IN %u BAR%s", ev->next, ev->bars, ev->bars == 1u ? "" : "S");
+    } else if (ev->next[0]) {                   /* then: what comes, and when: "CHORDS IN 6 BARS" (l1, above) */
         cv_rrect(x, 5, 4, 12, 2, ev->next_c);
-        f = text_w(&UI_S, l1) <= room - 10 ? &UI_S : &UI_XS;
+        f = u_fit(l1, room - 10, 1);
         u_text(x + 10, f == &UI_S ? 2 : 3, room - 10, f, l1, C_SUB, 0);
     } else u_text(x, 2, room, &UI_S, "LISTENING", C_SUB, 0);
     u_end();
@@ -1126,7 +1133,10 @@ static void ui_steps(uint32_t dirty, const ui_steps_t *s)
         ui_fmt(b + o, sizeof b - o, "%s", !s->n ? " -" : s->n > ST_CHORD ? " +" : "");
         u_begin(0, ST_INFO_Y, 240, 26, C_BG);
         cv_rrect(4, 0, 232, 25, 8, C_CARD);
-        u_text(12, 3, 160, &UI_M, b, C_TXT, 0);
+        {                                       /* (US-109: a chord whole: the large type when it fits, else smaller) */
+            const felucca_font_t *f = text_w(&UI_M, b) <= 160 ? &UI_M : u_fit(b, 160, 1);
+            u_text(12, f == &UI_M ? 3 : 5, 160, f, b, C_TXT, 0);
+        }
         if (s->n && s->notes[0].slide) u_pill(178, 4, &UI_XS, "SLIDE", C_ACC, C_INK, C_ACC);
         u_end();
         ui_fmt(b, sizeof b, "SWING %u", rec[PIECE_CH_SWING]);   /* (US-107: LOOP is on the knob bar; SWING whole, larger) */

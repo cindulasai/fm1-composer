@@ -89,16 +89,20 @@ def test_34_2_device_changes_carry_over_others_take_the_new_pieces_own(tmp_path)
             (580, f"btn {BTN['HOME']}"),                                                 # channel 1's SPACE (reverb) +20 (US-89: EFFECTS)
             (700, beta()), (2600, f"btn {BTN['FX']}"), (2650, f"btn {BTN['FX']}"), (2800, f"btn {BTN['HOME']}")]
     (log, _), t = session(tmp_path, "live2", keys, 3000)
-    chosen = sound_of(log, t + 250, t + 299, 1, "BASS")
+    card = lambda lg, a, b: ([x for y, x in at(lg, a, b) if y == 211 and x] or [None])[-1]   # (US-109: the sound on the card)
+    fxs = lambda lg, a, b: ([x for y, x in at(lg, a, b) if y == UI.FX_SOUND and x] or [None])[-1]   # (and on FX)
+    chosen = card(log, t + 200, t + 299)
     assert chosen and chosen != "SQR BASS"
     rev = fx_page(log, t + 550, t + 579)[2]["REVERB"]
     live = min(ms for ms, txt in foot(log, t + 700) if txt == "LIVE: beta")
     (ref, _), r = session(tmp_path, "live2ref", [], 400, first=beta())
-    own = sound_of(ref, r + 50, r + 390, 0, "PAD")
+    (ref, _), r = session(tmp_path, "live2ref", [(100, f"btn {BTN['FX']}")], 400, first=beta())
+    own = fxs(ref, r + 100, r + 390)
     assert own, "beta's own channel 1 sound"
+    (lfx, _), t2 = session(tmp_path, "live2fx", keys[:-3] + [(2600, f"btn {BTN['FX']}"), (2700, f"enc {ENC['SELECT']} 1")], 2900)
+    assert fxs(lfx, t2 + 2600, t2 + 2699) == own, "channel 1's sound unchanged here: beta's own"
+    assert fxs(lfx, t2 + 2700, t2 + 2899) == chosen, "channel 2's chosen sound carries over (melodic to melodic)"
     after = (live, t + 2590)
-    assert sound_of(log, *after, 0, "PAD") == own, "channel 1's sound unchanged here: beta's own"
-    assert sound_of(log, *after, 1, "BASS") == chosen, "channel 2's chosen sound carries over (melodic to melodic)"
     assert "M" in strip(log, *after, 2), "channel 3's mute carries over"
     assert "S" not in [x for c in range(3) for x in strip(log, *after, c)], "the solo on channel 5 (beta has none) is dropped"
     head, _, v = fx_page(log, t + 2600, t + 2790)

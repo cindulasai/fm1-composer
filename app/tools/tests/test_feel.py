@@ -64,8 +64,8 @@ def test_74_8_composed_song_kept_as_gen_host_fm1_makes_it_palette_sounds_distinc
         pitched = [ch.sound for ch in p.channels if ch.role not in ("drums", "percussion")]
         assert len(set(pitched)) == len(pitched)                                  # no two on one sound
         assert cs[got["lead"]][0] != cs[got["chords"]][0], (cs[got["lead"]], cs[got["chords"]])
-        strips = [t for y, t in at(log, t0 + 200, t0 + 400) if y in [UI.strip(k, True) for k in range(4)]]
-        assert cs[got["lead"]][1] in strips and cs[got["chords"]][1] in strips   # the strips name them
+        rows = [t for y, t in at(log, t0 + 200, t0 + 400) if 24 <= y < 188]      # (US-109: the rows name the parts;
+        assert "LEAD" in rows and "CHORDS" in rows, rows                         # their sounds on the card and FX)
         assert loud(f"feel8_{style}", t0 + 600, t0 + 2400) > 1000                 # and it plays
 
 
@@ -79,7 +79,7 @@ def test_74_9_presets_still_wins_over_the_palette(tmp_path, host_bin):  # noqa: 
     cat = cs[lead][0]
     want = m[cat][(m[cat].index(lead) + 1) % len(m[cat])]
     assert shown(log, t0 + 600, t0 + 660) == [(f"{cat} {m[cat].index(want) + 1}/{len(m[cat])}", cs[want][1])]
-    assert (UI.strip(2, True), cs[want][1]) in at(log, t0 + 600, t0 + 900)             # the lead plays the user's sound
+    # (the card above: the lead plays the user's sound; US-109: the rows name roles)
 
 
 def test_74_10_pushed_piece_played_and_kept_untouched(tmp_path, host_bin):  # noqa: F811

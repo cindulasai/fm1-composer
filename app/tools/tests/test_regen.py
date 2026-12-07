@@ -166,7 +166,7 @@ def test_71_5_a_channel_added_here_has_no_take_stopped_a_take_comes_at_once(tmp_
     assert re.search(r"^ *\d+ ms  REGEN NOW$", log, re.M) and not switches(log)
     assert foot(log, t0 + 1800, t0 + 1900) == ["NEW DRUMS"] and (UI.POS, "NEW DRUMS") in at(log, t0 + 1800, t0 + 1900)
     pos = [t for y, t in at(log, t0 + 3300, t0 + 3900) if y == UI.POS]
-    assert pos and "NEW DRUMS" not in pos and re.search(r"\d+:\d+$", pos[-1]), pos   # said 1.5 s, then the position
+    assert pos and "NEW DRUMS" not in pos and [p for p in pos if re.fullmatch(r"-\d+:\d\d", p)], pos   # said 1.5 s, then the seconds left
     (full, raw), = pulled(tmp_path, host_bin, flash).items()
     got, (orig, case) = decode(raw), composed(gen_host, tmp_path, log, t0, full)
     assert len(got.channels) == len(orig.channels) + 1 and not got.channels[-1].notes   # (the added one, empty)

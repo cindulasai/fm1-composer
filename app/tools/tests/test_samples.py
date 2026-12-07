@@ -226,10 +226,11 @@ def test_35_2_the_sampled_names_on_the_player_screen(tmp_path):
     data = encode(Piece("sampled", 1200, 4 * 384, [Channel(r, notes, sound=s) for r, s in
                                                      (("chords", 135), ("pad", 136), ("lead", 137))]))
     lines, t = push(100, data)
-    log, wav = run_host(script(tmp_path, "us35_names", lines + [f"{t + 50} btn {BTN['PLAY']}"], t + 1500))
-    s = at(log, t + 50)
+    fx = [f"{t + 300} btn 2"] + [f"{t + 400 + 100 * k} enc 0 1" for k in range(2)]   # (US-109: each part's sound on FX)
+    log, wav = run_host(script(tmp_path, "us35_names", lines + [f"{t + 50} btn {BTN['PLAY']}"] + fx, t + 800))
     for c, name in enumerate(["PIANO", "STRINGS", "HORNS"]):
-        assert (UI.strip(c), name) in s, (name, sorted(s))
+        s = at(log, t + 300 + 100 * c, t + 399 + 100 * c)
+        assert (UI.FX_SOUND, name) in s, (name, sorted(s))
 
 
 # a piece of v10's sounds only (lead, bass, drums, pad, guitar: none of the three), fitted and rendered 4 s: the CRC of

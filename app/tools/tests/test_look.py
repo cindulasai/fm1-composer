@@ -126,8 +126,8 @@ def test_55_4_each_part_keeps_its_roles_colour_on_every_screen(tmp_path):
         return min(ROLE_RGB, key=lambda k: sum((a / n - b / sum(ROLE_RGB[k])) ** 2 for a, b in zip(px, ROLE_RGB[k])))
     for ch, r in enumerate(roles):                                                            # PLAYER: the light
         top, h = UI.row(ch, True, 6)
-        px = im.getpixel((10, top + h // 2))
-        assert max(px) > 40 and hue(px) == r, (r, px)
+        px = max((im.getpixel((x, y)) for x in range(8, 15) for y in range(top + 1, top + h - 1)), key=lambda c: max(c) - min(c))
+        assert max(px) - min(px) > 30 and hue(px) == r, (r, px)   # (the light's most coloured pixel, lit or dim)
     im = ppm("tour", shots["5-steps"])
     for ch, r in enumerate(roles):                                                            # STEPS: the row's tick, its notes
         y = 28 + ch * 13
@@ -137,8 +137,9 @@ def test_55_4_each_part_keeps_its_roles_colour_on_every_screen(tmp_path):
         others = [v for k, v in ROLE_RGB.items() if k != r]
         assert not any(near(c, o, 4) for c in cells for o in others), (r, cells)
     im = ppm("tour", shots["7-newsong"])
-    for i, r in enumerate(["drums", "bass", "chords", "lead"]):                               # NEW SONG
-        assert near(im.getpixel((11, 102 + i * 17 + 8)), ROLE_RGB[r]), (r, im.getpixel((11, 102 + i * 17 + 8)))
+    for i, r in enumerate(["drums", "bass", "chords", "lead"]):                               # NEW SONG: each part's mark
+        px = max((im.getpixel((x, y)) for x in range(4, 18) for y in range(UI.ns(i) - 2, UI.ns(i) + 16)), key=lambda c: max(c) - min(c))
+        assert max(px) - min(px) > 30 and hue(px) == r, (r, px)
 
 
 def text_w(font, s):
@@ -164,16 +165,16 @@ def test_55_5_long_names_are_cut_to_their_boxes_and_a_scroll_bar_shows_where_you
     assert text_w("UI_M", rows[0][1]) <= 206 < text_w("UI_M", long)                         # (US-68: no size on the row)
     im = ppm("long", t + 200)                                                                 # 7 pieces, 4 shown: the bar
     bar = [im.getpixel((234, y)) for y in range(28, 28 + 4 * 24 - 2)]                         # (US-68: four rows)
-    lit = [near(p, (186, 191, 202)) for p in bar]   # (US-103: C_SUB)
+    lit = [near(p, (240, 244, 255)) for p in bar]   # (US-107: C_SUB, brighter)
     assert lit[0] and not lit[-1] and 0.5 < sum(lit) / len(lit) < 0.65, sum(lit) / len(lit)  # the top 4 of 7
     h = head(log, t + 401, t + 1400)
-    assert h["title"].endswith("..") and h["right"] == "123.4 BPM", h
-    title_end = h["tx"] + text_w(h["tf"], h["title"])
-    assert title_end <= 220 - text_w("UI_S", "123.4 BPM") - 8 + 6, title_end              # clear of the figure
+    assert h["title"].endswith("..") and LEFT.fullmatch(h["right"]), h        # (US-109: the seconds left at the right)
+    edge = 234 - text_w("UI_S", h["right"]) - 8                               # (ui.c u_head_slim: the room left of the figure)
+    f = "UI_S" if text_w("UI_S", h["title"]) <= edge - h["tx"] else "UI_XS" if text_w("UI_XS", h["title"]) <= edge - h["tx"] else "UI_XN"
+    title_end = h["tx"] + text_w(f, h["title"])
+    assert title_end <= edge, (f, title_end, edge)                           # clear of the figure
     for ms, y, x, c, txt in screen_full(log):
         assert x < 240 and y < 240 and len(txt) <= 47, (y, x, txt)
-    sounds = [txt for ms, y, x, c, txt in screen_full(log) if x == 96 and ms > t + 400]
-    assert sounds and all(text_w("UI_S", s) <= 112 for s in sounds), sounds
 
 
 def test_55_6_the_text_is_anti_aliased_inter_from_the_generator(tmp_path):
@@ -313,9 +314,9 @@ def test_55_3_the_loop_pill_comes_first_and_the_section_pills_follow_it(tmp_path
     loop = [x for x, txt in row if txt == "LOOP"]
     secs = [x for x, txt in row if re.match(r"^\d ", txt)]
     assert loop and secs, row
-    assert min(secs) >= max(loop) + text_w("UI_XS", "LOOP") + 8, row
-    im, top = ppm("loop55", t + 1000), UI.SECT - 2                                # the strip's top: the pills' top edge
-    mid = max(loop) + text_w("UI_XS", "LOOP") // 2
+    assert min(secs) >= max(loop) + text_w("UI_XN", "LOOP") + 8, row   # (US-109: the pills in UI_XN when tight)
+    im, top = ppm("loop55", t + 1000), UI.SECT - 1                                # the pills' top edge (US-109: y 25)
+    mid = max(loop) + text_w("UI_XN", "LOOP") // 2
     assert near(im.getpixel((mid, top)), (255, 176, 32)), im.getpixel((mid, top))   # LOOP: dark, ringed in amber
 
 
@@ -326,17 +327,17 @@ def test_55_6_importing_the_font_generator_writes_nothing():
 
 
 def test_55_5_a_knob_value_too_long_for_its_cell_is_drawn_smaller_and_stays_in_it(tmp_path):
-    """KEYS on, SCALE turned to CHROMATIC: wider than its cell in the knob font, so drawn in the small one ("CHROMA..")
-    and every lit pixel of it stays inside its 60 px cell"""
+    """KEYS on, SCALE turned to CHROMATIC: said CHROMA (US-109: whole, never cut), and every lit pixel of it stays
+    inside its 60 px cell"""
     from PIL import Image
     lines, t = push(300, piece("k", 2, 2, 1000))
     lines += [f"{t+100} btn {BTN['PLAY']}", f"{t+200} btn {BTN['PLAY']}", f"{t+300} keys 0x0", f"{t+400} btn {BTN['ARP']}"]
     lines += [f"{t+500+k*40} enc {ENC['KNOB3']} 1" for k in range(20)]
     p = tmp_path / "vals.txt"; p.write_text("\n".join(lines + [f"{t+1400} end"]) + "\n")
     log, _ = run_host(p)
-    at = [(ms, x) for ms, y, x, c, txt in screen_full(log) if y == UI.KB_VAL and txt == "CHROMA.."]   # (US-106: no shorter
-    assert at, sorted({txt for ms, y, x, c, txt in screen_full(log) if y == UI.KB_VAL})                 # than before US-103)
-    assert text_w("UI_S", "CHROMATIC") > 58 and text_w("UI_XS", "CHROMA..") <= 58   # (too wide for the knob font in its 58 px box: the small one)
+    at = [(ms, x) for ms, y, x, c, txt in screen_full(log) if y == UI.KB_VAL and txt == "CHROMA"]
+    assert at, sorted({txt for ms, y, x, c, txt in screen_full(log) if y == UI.KB_VAL})
+    assert not [t for ms, y, x, c, t in screen_full(log) if y == UI.KB_VAL and t.endswith("..")]
     ms, x = at[0]
     p.write_text("\n".join(lines + [f"{ms+5} shot", f"{ms+30} end"]) + "\n")
     run_host(p)

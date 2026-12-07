@@ -4,7 +4,7 @@ on the sound used there last (else its first); ALGORITHM walks the sounds in it.
 the sound's name (white, large) where the knob bar and the footer are, 1.5 s; the footer then says `PADS 3/6  WIND`.
 A REC pass (its count-in too): PRESETS is REC's grid; KEYS on, the type (US-94). The table and the walk: tests/synth_test.c (72.1-72.3)."""
 import re, shutil, subprocess, sys
-from conftest import APP, UI, run_host, screen_raw, wav_frames
+from conftest import APP, UI, run_host, screen_raw, wav_frames, fx_steps, fx_sounds
 from test_ui import push, script, at, library_with, piece, shot
 from test_link import host_bin  # noqa: F401  (the fixture: xfer.c + lib.c on this computer)
 from test_cli import fm1c
@@ -77,9 +77,9 @@ def test_72_4_algorithm_turns_the_category_presets_the_sound_in_it_back_lands_wh
     assert shown(log, t + 600, t + 660) == [("LEADS 1/19", "SAW LEAD")], "back: the lead's own sound"
     assert shown(log, t + 800, t + 860) == [("BELLS 3/39", "WIRE")], "and BELLS again: where it was left"
     assert all(cc == UI.ACC and nc == UI.TXT for _, _, cc, _, nc in cards(log)), "the category amber, the sound white"
-    assert (UI.strip(0), "WIRE") in at(log, t + 800, t + 900)                 # the strip follows
+    assert (BR_SND, "WIRE") in at(log, t + 800, t + 900)                     # (US-109: the card says the sound)
     assert not cards(log, t + 3400) and ("BELLS 3/39  WIRE") in foot(log, t + 3300), "2.5 s (US-85), then the knob bar again"
-    assert (192, "PART 1") in at(log, t + 3300) and (192, "PART 1") not in at(log, t + 810, t + 3200)
+    assert (UI.KB_LAB, "PART 1") in at(log, t + 3300) and (UI.KB_LAB, "PART 1") not in at(log, t + 810, t + 3200)
     assert not [x for y, x in at(log, t) if x.endswith("..")], "nothing cut short"
     img = shot("br4", t + 850)
     px = [img.getpixel((x, y)) for x in range(240) for y in range(190, 240)]
@@ -115,8 +115,8 @@ def test_72_6_a_drums_channel_stays_in_drums_presets_walks_the_35_kits(tmp_path)
     assert shown(log, t + 400, t + 460) == [("DRUMS 1/35", "STD KIT")]
     assert shown(log, t + 600, t + 660) == [("DRUMS 35/35", kits[-1])], "the first kit - 1: the last"
     assert shown(log, t + 800, t + 860) == [("DRUMS 1/35", "STD KIT")]
-    strip = {x for y, x in at(log, t + 100) if y == UI.strip(2)} - {"", "DRUMS"}
-    assert strip <= set(kits), strip
+    strip = {x for y, x in at(log, t + 100) if y == BR_SND} - {""}            # (US-109: the card)
+    assert strip and strip <= set(kits), strip
 
 
 def test_72_7_a_role_default_sound_255_browses_from_its_default_ids_kept_through_save_and_reboot(tmp_path, host_bin):  # noqa: F811
@@ -132,8 +132,8 @@ def test_72_7_a_role_default_sound_255_browses_from_its_default_ids_kept_through
     assert "SAVED" in foot(log, t + 700)
     log2, _ = run_host(script(tmp_path, "br7b", [f"100 btn {BTN['PLAY']}", f"300 enc {ENC['ALGORITHM']} 1"], 600),
                        env={"HOST_FLASH": flash})
-    back = at(log2, 100, 299)
-    assert (UI.strip(0), "PWM STR") in back and (UI.strip(1), "SUNSET PAD") in back, "the choices come back by id"
+    fx, _ = run_host(script(tmp_path, "br7fx", [f"100 btn {BTN['PLAY']}"] + fx_steps(300, 2), 600), env={"HOST_FLASH": flash})
+    assert fx_sounds(fx, 300, 2) == ["PWM STR", "SUNSET PAD"], ("the choices come back by id", fx_sounds(fx, 300, 2))
     assert shown(log2, 300, 360) == [("PADS 3/18", "WIND")]
     fl = tmp_path / "xflash.bin"
     shutil.copy(flash, fl)
@@ -154,7 +154,7 @@ def test_72_8_hostile_recording_algorithm_is_the_grid_mashing_never_leaves_a_cat
     assert "REC 1/8 OVERDUB" in foot(log, t + 400, t + 449) and "REC 1/16 OVERDUB" in foot(log, t + 450, t + 499), \
         "in the count-in: REC's grid"
     assert not cards(log, t + 300, t + 599), "no category turned in the pass"
-    assert {x for ms, y, xx, c, x in screen_raw(log) if t + 300 <= ms < t + 600 and y == UI.strip(0) and xx == 96} <= {"PLUCK"}
+    assert {x for ms, y, xx, c, x in screen_raw(log) if t + 300 <= ms < t + 600 and y == BR_SND} <= {"PLUCK"}   # (the card)
     got = shown(log, t + 600, t + 660)
     assert got and got[-1][0].startswith("LEADS ") and got[-1][1] == "SAW LEAD", "the pass over: the category again"
 
@@ -228,8 +228,7 @@ def test_96_1_presets_or_algorithm_on_the_new_part_row_adds_it_and_changes_it_ne
     """US-96: a song composed (4 parts; part 4 CHORDS on PIANO), SELECT to `+ NEW PART`: ALGORITHM 1 on (US-98: the
     sound) adds part 5 (PAD) on the next pad after SOFT PAD; in a second run PRESETS 6 on (the type) adds it on DRONES'
     RAW DRONE. Part 4 keeps PIANO"""
-    from test_evolve_hand import sounds
-    part4_y = 118                                            # (part 4's row in EVOLVE's PLAYER)
+    from test_evolve_hand import fx_sound
     pads = [n for c, n in cats(tmp_path) if c == "PADS"]
     for knob, d, want in (("ALGORITHM", 1, ("PADS 2/18", pads[(pads.index("SOFT PAD") + 1) % len(pads)])),   # (US-98: the sound)
                           ("PRESETS", ORDER.index("DRONES") - ORDER.index("PADS"), ("DRONES 1/12", "RAW DRONE"))):   # (the type)
@@ -238,6 +237,5 @@ def test_96_1_presets_or_algorithm_on_the_new_part_row_adds_it_and_changes_it_ne
         raw = [(y, x, t) for ms, y, x, c, t in screen_raw(log) if ms >= 3500]
         assert [t for y, x, t in raw if x == 16 and t == "5"], (knob, "part 5 added")
         assert shown(log, 3500, 3600)[-1] == want, (knob, shown(log, 3500, 3600))
-        assert [t for y, x, t in raw if x == 96 and t == want[1]], (knob, "part 5's strip")
-        p4 = [t for y, x, t in raw if x == 96 and y == part4_y]
-        assert set(p4) <= {"PIANO"} and "PIANO" in sounds(log, 600, 3000), (knob, "part 4 keeps PIANO", p4)
+        assert fx_sound(tmp_path, f"np96{knob}5", lines, 3900, part=5) == want[1], (knob, "part 5's sound, on FX")
+        assert fx_sound(tmp_path, f"np96{knob}4", lines, 3900, part=4) == "PIANO", (knob, "part 4 keeps PIANO")

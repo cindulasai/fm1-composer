@@ -28,14 +28,14 @@ def midi(log):
 
 
 def roles(log):
-    """the PLAYER strips' roles (a piece with sections): {channel: role}"""
-    out = {}
-    for ms, y, x, c, txt in [(int(m[1]), int(m[2]), int(m[3]), m[4], m[5]) for m in
-                             re.finditer(r"^ *(\d+) ms  SCREEN (\d+) (\d+) ([0-9A-F]{4}) (.*)$", log, re.M)]:
-        for ch in range(8):
-            if x == 28 and y == UI.strip(ch, True):
-                out[ch] = txt
-    return out
+    """the PLAYER rows' roles: {channel: role} (US-109: roles at x 30, the rows in order down the screen)"""
+    ys = {}
+    for m in re.finditer(r"^ *(\d+) ms  SCREEN (\d+) 30 ([0-9A-F]{4}) ([A-Z]+)$", log, re.M):
+        if 24 <= int(m[2]) < 188:
+            ys[int(m[2])] = m[4]
+    rows = sorted(ys)
+    tops = [y for i, y in enumerate(rows) if not i or y - rows[i - 1] > 4]    # (a role in UI_XS sits 2 px lower)
+    return {k: ys[y] for k, y in enumerate(tops)}
 
 
 def sounding(log, chans):
@@ -57,7 +57,7 @@ def sounding(log, chans):
 
 
 def follow_big(log, a, b=10 ** 9):
-    return [t for y, t in at(log, a, b) if y == UI.POS and t.startswith("FOLLOW")]
+    return [t for y, t in at(log, a, b) if y < 22 and t.startswith("FOLLOW")]   # (US-109: the slim header says it)
 
 
 def test_84_2_follow_on_a_composed_pop_every_white_key_a_tone_of_the_chord_sounding(tmp_path):
@@ -92,7 +92,7 @@ def test_84_2_follow_on_a_composed_pop_every_white_key_a_tone_of_the_chord_sound
         checked += 1
     assert checked > 30, checked
     shown = set()
-    for m in re.finditer(r"^ *(\d+) ms  SCREEN 28 \d+ [0-9A-F]{4} FOLLOW · ([A-G]#?)", log, re.M):
+    for m in re.finditer(r"^ *(\d+) ms  SCREEN [45] \d+ [0-9A-F]{4} FOLLOW · ([A-G]#?)", log, re.M):   # (US-109: the header)
         ms, root = int(m[1]), ROOT[m[2]]
         before = [s for t, s in snd if t <= ms + 40 and s]
         if before and not [t for t, s in snd if abs(t - ms) < 60]:

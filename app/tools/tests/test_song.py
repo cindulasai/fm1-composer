@@ -89,7 +89,8 @@ def test_76_9_song_plays_through_once_rings_out_and_stops(tmp_path):
     log, t0 = run(tmp_path, "song9", SONG, END + 3000)
     assert "SONG" in chips(log, t0 + 300, t0 + 1000) and "LOOP" not in chips(log, t0 + 300)
     stop = [ms for ms, y, t in screen(log) if y in (UI.CHIP, UI.PCHIP) and t == "STOP" and ms > t0 + 1000]
-    pos = [(ms, t) for ms, y, t in screen(log) if y == UI.POS and not LEFT.fullmatch(t) and t0 + 2600 < ms < stop[0]]   # (past its 2-bar intro)
+    from conftest import playing_section
+    pos = [(ms, t.upper()) for ms, t in playing_section(log, t0 + 2600, stop[0] - 150)]   # (past its 2-bar intro; US-109: the amber pill)
     assert not [ms for ms, t in pos if t.startswith("INTRO")], pos[-5:]              # never round again
     assert pos[-1][1].startswith("OUTRO"), pos[-5:]                                 # it got to the outro's end
     assert stop and abs(stop[0] - (t0 + END)) < 300, (stop[:1], t0 + END)            # at its end, by itself

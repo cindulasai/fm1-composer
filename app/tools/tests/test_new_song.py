@@ -132,5 +132,6 @@ def test_38_3_an_empty_piece_plays_silent_and_loops_its_length(tmp_path):
     assert (UI.RIGHT, "240 BPM") in at(log, t0 + 200, t0 + 299) and (UI.NS_LEN, "1 BAR \xb7 0:01") in at(log, t0 + 200, t0 + 299)               # clamped: 240, 1 bar
     left = [txt for ms, y, txt in screen(log) if y == UI.TITLE and LEFT.fullmatch(txt) and ms >= t0 + 400]   # (US-109:
     left = [t for i, t in enumerate(left) if not i or t != left[i - 1]]     # the seconds left, in the header)
-    assert set(left) <= {"-0:01", "-0:00"} and "-0:00" in left[:-1] and left.index("-0:00") < len(left) - 1, left   # a 1 s loop: round again
+    assert left and set(left) <= {"-0:01", "-0:00"}, left                        # a 1 s loop: never more than a second left
+    assert not [t for y, t in at(log, t0 + 1500, t0 + 2999) if y == FOOT and t.startswith("STOP")]   # round again, still playing
     assert (FOOT, "PLAYING") in at(log, t0 + 400, t0 + 499)

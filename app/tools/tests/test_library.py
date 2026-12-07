@@ -18,7 +18,6 @@ BTN = {"FX": 2, "HOME": 8, "SAVE": 9, "PLAY": 12}
 ENC = {"SELECT": 0, "ALGORITHM": 1, "KNOB4": 5}
 ROLES = ("lead", "bass", "drums", "pad", "chords", "counter", "arp", "fx")
 LIB_AT, LIB_SECT, SECTOR = 0x97000, 73, 4096
-SUB, LIFT = (186, 191, 202), (40, 43, 52)   # (US-103: SUB brighter)
 
 
 def tune(name, nch=1, bars=1, tempo_x10=1200):
@@ -35,7 +34,7 @@ def want(nch, bars, tempo_x10, ticks=None):
 
 
 def figures(card):
-    return {k: card.get(k) for k in ("PARTS", "BARS", "BPM", "LENGTH")}
+    return {k: card.get("TIME" if k == "LENGTH" else k) for k in ("PARTS", "BARS", "BPM", "LENGTH")}   # (US-107: TIME)
 
 
 def entry(name, data, seq, hcrc_ok=True, dcrc_ok=True):
@@ -80,14 +79,6 @@ def picked(log, t0=0, t1=1 << 30):
     return [n for on, n in lib_rows(log, t0, t1) if on]
 
 
-def bar_px(name, ms, kb_free):
-    """the free-space bar's first and last pixels (used is lit) as the screen showed them at ms"""
-    from PIL import Image
-    im = Image.open(APP / f"build/host/{name}-{ms}.ppm").convert("RGB")
-    x = 8                                                            # (US-69: left, REC's meaning at the right)
-    return im.getpixel((x + 3, 232)), im.getpixel((x + 37, 232))
-
-
 def near(px, rgb, tol=10):
     return all(abs(a - b) <= tol for a, b in zip(px, rgb))
 
@@ -110,7 +101,7 @@ def test_68_1_the_picked_pieces_parts_bars_bpm_and_length_match_what_was_pushed(
     assert picked(log, s + 300, s + 599) == ["alpha"] and figures(alpha) == want(3, 8, 975) and alpha["tags"] == [], alpha
     assert figures(alpha) == {"PARTS": "3", "BARS": "8", "BPM": "97.5", "LENGTH": "0:20"}            # (by hand, too)
     assert picked(log, s + 600, s + 899) == ["long"] and figures(lng) == want(8, 999, 1200) and lng["tags"] == ["LONG"], lng
-    assert lng["LENGTH"] == "33:18" and (beta["pos"], alpha["pos"], lng["pos"]) == ("1/3", "2/3", "3/3")
+    assert lng["TIME"] == "33:18" and (beta["pos"], alpha["pos"], lng["pos"]) == ("1/3", "2/3", "3/3")
     assert lng["kb"] == "120 KB" and alpha["kb"] == f"{-(-len(tune('alpha', 3, 8, 975)) // 1024)} KB", (lng, alpha)
     made = lib_card(log, s + 2300)                                   # composed here, saved: newest, picked
     name = picked(log, s + 2300)[0]
@@ -130,8 +121,6 @@ def test_68_1_the_picked_pieces_parts_bars_bpm_and_length_match_what_was_pushed(
 def test_68_2_position_and_free_space_after_push_delete_and_with_0_1_and_a_full_library(tmp_path):
     log = run(tmp_path, "p0", ["1400 shot"], 1500)                   # 0: no card, all 292 KB free, the bar unlit
     assert lib_card(log) == {} and foot(log)[-1] == "292 KB FREE" and count(log) is None
-    first, last = bar_px("p0", 1400, 292)
-    assert near(first, LIFT) and near(last, LIFT), (first, last)
     lines, t = push(100, tune("one"))                                 # 1: 1/1, one sector used, no page hint
     log = run(tmp_path, "p1", lines, t + 300)
     c = lib_card(log)
@@ -155,8 +144,7 @@ def test_68_2_position_and_free_space_after_push_delete_and_with_0_1_and_a_full_
     log = run(tmp_path, "pf", ["1400 shot", f"1500 enc {ENC['SELECT']} 72", "1700 shot"], 1800, flash=flash)
     assert count(log) == "73 PIECES" and lib_card(log, 0, 1499)["pos"] == "1/73" and foot(log)[-1] == "0 KB FREE"
     assert lib_card(log, 1500)["pos"] == "73/73" and picked(log, 1500) == ["q01"]
-    first, last = bar_px("pf", 1400, 0)
-    assert near(first, SUB) and near(last, SUB), (first, last)
+    # (US-107: no bar; the KB FREE line says it, larger)
 
 
 def test_68_3_algorithm_moves_a_page_clamped_and_select_still_moves_one(tmp_path):

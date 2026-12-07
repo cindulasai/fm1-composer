@@ -152,7 +152,7 @@ def test_25_4_steps_screen_keys_knobs_moving_step_save_reboot_same_pattern(tmp_p
     assert (UI.ST_INFO, "STEP 1  C4") in at(log, t0 + 50, t0 + 140) and (4, "1 LEAD *") in at(log, t0 + 50, t0 + 140)
     assert "LEN 2  VEL 80" in step_lens(log, t0 + 200, t0 + 240)
     assert (UI.ST_INFO, "STEP 5  E4 G4") in at(log, t0 + 300, t0 + 390)
-    assert (UI.ST_INFO, "STEP 5  A3 D4 E4 G4") in at(log, t0 + 400, t0 + 490)
+    assert (UI.ST_INFO + 2, "STEP 5  A3 D4 E4 G4") in at(log, t0 + 400, t0 + 490)
     assert (UI.FOOT, "4 NOTES A STEP") in at(log, t0 + 500, t0 + 590)
     assert (UI.ST_INFO, "STEP 5  E4 G4") in at(log, t0 + 600, t0 + 690)
     assert (4, "2 BASS *") in at(log, t0 + 700, t0 + 740) and (UI.ST_INFO, "STEP 5  F3") in at(log, t0 + 750, t0 + 840)

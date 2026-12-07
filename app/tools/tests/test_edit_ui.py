@@ -55,10 +55,10 @@ def test_11_1_edit_shows_the_channel_as_a_piano_roll(tmp_path):
     assert (4, "1 LEAD") in at(log, t0 - 50) and (UI.RIGHT, "BAR 1  1/16") in at(log, t0 - 50)
     img = shot(tmp_path.name, t0 + 50)
     assert amber(cell(img, 14, 67)) and amber(cell(img, 15, 67))
-    assert img.getpixel((24 + 16 * 13 + 2, 26 + (79 - 67) * 6 + 3)) == (8, 8, 8)      # nothing past step 16 (C_BG)
+    assert img.getpixel((24 + 16 * 13 + 2, 26 + (79 - 67) * 6 + 3)) == (0, 0, 0)      # nothing past step 16 (C_BG)
     assert img.getpixel((24 + 3 * 13 + 6, 26 + (79 - 61) * 6 + 3)) == (24, 24, 32)    # C#4: a black-key row (C_CARD)
-    assert img.getpixel((24 + 3 * 13 + 6, 26 + (79 - 62) * 6 + 3)) == (8, 8, 8)       # D4: white
-    assert img.getpixel((10, 26 + (79 - 60) * 6 + 3)) == (82, 93, 106) and img.getpixel((10, 26 + (79 - 62) * 6 + 3)) == (8, 8, 8)
+    assert img.getpixel((24 + 3 * 13 + 6, 26 + (79 - 62) * 6 + 3)) == (0, 0, 0)       # D4: white
+    assert img.getpixel((10, 26 + (79 - 60) * 6 + 3)) == (82, 93, 106) and img.getpixel((10, 26 + (79 - 62) * 6 + 3)) == (0, 0, 0)
     assert amber(cell(img, 0, 60)) and amber(cell(img, 4, 64)) and amber(cell(img, 5, 64))   # 1/8 = 2 steps
     assert not amber(cell(img, 1, 60)) and not amber(cell(img, 6, 64)) and not amber(cell(img, 0, 61))
     assert "C4  LEN 1/16  VEL 100" in info(log, t0 - 50)
@@ -102,16 +102,17 @@ def test_11_4_save_replaces_the_piece_and_keeps_the_choices(tmp_path, host_bin):
              *key(300, 9), (500, f"btn {BTN['SAVE']}")]
     (log, _), t0 = run(tmp_path, [song()], steps, 900, name="esave1", env={"HOST_FLASH": flash})
     assert (UI.FOOT, "SAVED") in at(log, t0 + 500)
-    turned = [txt for ms, y, x, c, txt in screen_full(log) if t0 + 100 <= ms < t0 + 200 and y == UI.strip(0) and x == 96][-1]
-    first = [txt for ms, y, x, c, txt in screen_full(log) if ms < t0 + 100 and y == UI.strip(0) and x == 96][-1]
+    turned = [txt for ms, y, x, c, txt in screen_full(log) if t0 + 100 <= ms < t0 + 200 and y == 211 and txt][-1]   # (US-109:
+    (fx, _), f0 = run(tmp_path, [song()], [(50, f"btn {BTN['HOME']}"), (100, "btn 2")], 400, name="esave1fx")      # the card; the first sound on FX)
+    first = [txt for ms, y, x, c, txt in screen_full(fx) if ms >= f0 + 100 and y == UI.FX_SOUND and txt][-1]
     from test_browse import cats, members
     cs = cats(tmp_path)
     same = members(cs)[cs[names.index(first)][0]]                       # (US-72: PRESETS walks the sound's category)
     assert turned == names[same[(same.index(names.index(first)) + 1) % len(same)]]
-    (log2, _) = run_host(script(tmp_path, "esave2", ["1300 btn 12"], 1800), env={"HOST_FLASH": flash})   # (after the start screen)
+    (log2, _) = run_host(script(tmp_path, "esave2", ["1300 btn 12", "1500 btn 2"], 1800), env={"HOST_FLASH": flash})   # (FX: the sound)   # (after the start screen)
     assert (UI.RIGHT, "1 PIECE") in at(log2, 0, 1299) and (UI.lib(0), "> song") in at(log2, 0, 1299)
-    assert [txt for ms, y, x, c, txt in screen_full(log2) if ms >= 1300 and y == UI.strip(0) and x == 96][-1] == turned
-    assert [txt for ms, y, x, c, txt in screen_full(log2) if ms >= 1300 and y == UI.badge(0) and x == 219][-1] == "M"   # mute kept
+    assert [txt for ms, y, x, c, txt in screen_full(log2) if ms >= 1500 and y == UI.FX_SOUND and txt][-1] == turned
+    assert [txt for ms, y, x, c, txt in screen_full(log2) if ms >= 1300 and y == UI.badge(0) and x >= 224][-1] == "M"   # mute kept
     fl = tmp_path / "xflash.bin"
     shutil.copy(flash, fl)
     port = f"exec:{host_bin} {fl}"

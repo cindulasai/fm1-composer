@@ -11,9 +11,14 @@ CARD = 211                                                     # (the browser ca
 def fx_sound(tmp_path, name, lines, at, part=None):
     """the picked part's sound (or part n's, 1..8), read on FX opened at ms at (US-109: the PLAYER's rows name the role;
     the sound is on FX)"""
-    go = [] if part is None else [f"{at + 50} enc 0 -8", f"{at + 100} enc 0 {part - 1}"]
-    log, _ = run_host(script(tmp_path, name, lines + [f"{at} btn 2"] + go, at + 300))
-    got = [t for ms, y, x, c, t in screen_raw(log) if ms >= at and y == UI.FX_SOUND and t]
+    go = [] if part is None else [f"{at + 50 * (k + 1)} enc 0 1" for k in range(8)]   # (SELECT wraps: each part in turn)
+    log, _ = run_host(script(tmp_path, name, lines + [f"{at} btn 2"] + go, at + 600))
+    head, got = {}, []
+    for ms, y, x, c, t in screen_raw(log):
+        if ms >= at and y in (UI.TITLE, UI.TITLE + 1) and "\u00b7" in t:
+            head[ms] = t.split("\u00b7", 1)[1].strip()
+        elif ms >= at and y == UI.FX_SOUND and t and (part is None or head.get(ms, "").startswith(f"{part} ")):
+            got.append(t)
     return got[-1] if got else None
 
 

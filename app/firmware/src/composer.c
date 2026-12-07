@@ -958,6 +958,7 @@ static void sel_let_go(void)
  * for a beat, `KEY +2  D MAJ` 1 s). Stopped, another piece: all off, the key 0 */
 static const uint8_t PF_KEY[5] = {1, 3, 5, 8, 10};   /* F#3 G#3 A#3 C#4 D#4: fm1_in.notes bits */
 #define PF_HINT "BLACK: FILL BREAK BUILD KEY-+"
+#define PF_AGAIN_MS 1000u                       /* (US-109) then this long: "PLAYING · ENV AGAIN" (a composed song) */
 #define PF_HINT_MS 4000u                        /* a playing piece's plain line ("PLAYING", the song's) this long: the hint */
 static uint32_t pf_sn, pf_st, pf_hint;
 static char ns_msg[40];                         /* (NEW SONG's line for a song composed, below) */
@@ -2763,7 +2764,8 @@ static void app_main(void)
         player_pads((scr == 1u && !lk.on && playing ? pf_held() : 0u) | (ev_run && playing ? ev_pads : 0u));   /* (US-87: REMIX's BUILD) */
         if (status_n != pf_sn) { pf_sn = status_n; pf_st = fm1_ms; }   /* (US-83) the black keys shown on a playing piece */
         {                                       /* (PLAYER's footer only: the status itself stays for the other screens) */
-            uint32_t h = scr == 1u && playing && !lk.on && !rc.mode && fm1_ms - pf_st >= PF_HINT_MS && pf_plain(status);
+            uint32_t age = fm1_ms - pf_st, h = scr == 1u && playing && !lk.on && !rc.mode && pf_plain(status)
+                ? (age >= PF_HINT_MS ? 1u : age >= PF_AGAIN_MS && gen_made ? 2u : 0u) : 0u;   /* (2: a composed song only) */   /* (US-109: 2 = the song's line read: ENV AGAIN) */
             if (h != pf_hint) { pf_hint = h; dirty |= D_FOOT; }
         }
         if (was_playing && !playing) {
@@ -2899,9 +2901,9 @@ static void app_main(void)
                     eu.pulse = !on ? 0u : age < 500u ? 2u : age < 1200u ? 1u : 0u;
                     eu.osnd = on ? ev_osnd : 255u; eu.nsnd = ev_mv.snd;
                 }
-                const char *say = pf_hint ? PF_HINT : status;
-                if (gen_made && !lk.on && status != ns_msg && status[0] && pf_plain(status))
-                    say = pf_hint ? PF_HINT : "PLAYING \xC2\xB7 ENV AGAIN";   /* (US-67 / US-109: AGAIN said where to press is said) */
+                const char *say = pf_hint == 1u ? PF_HINT : status;
+                if (gen_made && !lk.on && pf_plain(status) && (pf_hint == 2u || (status != ns_msg && status[0] && !pf_hint)))
+                    say = "PLAYING \xC2\xB7 ENV AGAIN";   /* (US-67 / US-109: AGAIN said where to press is said) */
                 ui_player_t p = {title, say, pl_v.nch, sel, mute, solo, tempo_x10, player_pos(), role, snd,
                                  &pl_v, player_section(), player_queued(), sloop, rc.mode, player_playing(), k3l, k3, k4l, k4,
                                  long_id != LONG_NONE ? "PLAY ONLY" : 0, gen_made && !lk.on ? "ENV AGAIN" : 0,

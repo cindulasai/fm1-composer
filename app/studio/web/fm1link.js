@@ -111,7 +111,7 @@ export function footerPixels(text) {
     }
     x += f.adv[k];
   }
-  return out;
+  return out.subarray(0, (240 - FOOT_Y) * w);   // (on the screen: rows FOOT_Y..239, as the FM-1 shows them)
 }
 
 /** the FM-1's screen (RGB565, 240 x 240) shows exactly this footer */

@@ -4,7 +4,7 @@ tests/evolve_test.c (87.1-87.8, run here); host mode: NEW SONG's SEQ (LOOP, SONG
 US-88 (decision 115): the screen shows the thinking (the header, the move card, NEXT IN, the part lit, OLD -> NEW), SAVE
 keeps the moment as a new piece (<song> EVO n), a leaner engine that moves exactly as US-87's (88.2)."""
 import os, re, shutil, subprocess, sys
-from conftest import APP, UI, run_host, screen, screen_raw, wav_frames
+from conftest import APP, UI, run_host, screen, screen_raw, wav_frames, knobs
 from test_ui import at
 from test_link import host_bin  # noqa: F401  (a fixture)
 from test_gen import gen_host, make_c  # noqa: F401  (a fixture)
@@ -33,7 +33,7 @@ def cards(log, a=0, b=10 ** 9):
     """(US-88) each drawing of the move card / NEXT IN in [a, b]: [(ms, its lines joined by a space)]"""
     got = {}
     for ms, y, x, c, t in screen_raw(log):
-        if a <= ms <= b and x >= 22 and UI.POS <= y < UI.POS + 28:   # (US-99: one line, the part right of NEXT IN)
+        if a <= ms <= b and x >= 16 and y < 22 and t != "EVOLVE":   # (US-109: EVOLVE's line, its chip aside; the parts below)
             got.setdefault(ms, []).append(t)
     return [(ms, " ".join(v)) for ms, v in sorted(got.items())]
 
@@ -66,7 +66,7 @@ def test_87_9_new_song_seq_evolve_grows_at_phrase_lines_stop_gives_the_song_back
     log, t0 = run(tmp_path, "evo9", EVOLVE + [(40300, f"btn {BTN['PLAY']}"), (40500, f"btn {BTN['SAVE']}")], 40800, flash=flash)
     assert "EVOLVE" in [t for y, t in at(log, t0, t0 + 299) if UI.NS_LEN - 4 <= y <= UI.NS_LEN + 4]   # (US-90: the first time)
     assert "EVOLVE" in chips(log, t0 + 400, t0 + 40000) and "LOOP" not in chips(log, t0 + 400, t0 + 40000)
-    assert "GROW" in head(log, t0 + 400, t0 + 40000)                              # (US-88: the header names it)
+    assert {v for l, v in knobs(log, t0 + 400, t0 + 40000) if l == "STYLE"} & {"GROW", "AUTO"}   # (US-109: KNOB4; AUTO starts as GROW)
     mv = moves(log)
     assert len(mv) >= 4, mv                                                        # the first after 4 bars, then every 8
     assert all(1536 - 24 <= t % 1536 for *_, t in mv), mv                          # its last 16th before the phrase line
@@ -91,7 +91,7 @@ def test_87_10_player_seq_held_evolves_short_seq_still_loops_a_section_knob4_per
     assert not [t for t in foot(log, t0 + 2000, t0 + 2999) if t.startswith("SECTION LOOP") or t == "NO SECTIONS"]
     assert "EVOLVE" in chips(log, t0 + 2700, t0 + 19000)
     assert "EVOLVE: DREAM" in foot(log, t0 + 3000, t0 + 3100)                     # AUTO, GROW, DREAM
-    assert "DREAM" in head(log, t0 + 3000, t0 + 19000)
+    assert [v for l, v in knobs(log, t0 + 3000, t0 + 19000) if l == "STYLE" and v.startswith("DREAM")], knobs(log, t0 + 3000)
     assert [t for t in foot(log, t0 + 5000, t0 + 5100) if t.startswith("SECTION LOOP") or t == "NO SECTIONS"]
     assert moves(log) and "EVOLVE START DREAM" not in log                          # (it started as AUTO's GROW)
     assert "EVOLVE OFF: SONG AS IT WAS" in foot(log, t0 + 20550, t0 + 20800)
@@ -171,8 +171,9 @@ def test_88_1_evolves_flash_thumb2_os_is_within_30_kb(tmp_path):
         return sum(int(m[1]) for m in re.finditer(r"^\.(?:text|rodata|data|ARM\.exidx)\S*\s+(\d+)", out, re.M))
     grew = flash(APP) - flash(base / "app")
     print(f"88.1 EVOLVE flash (Thumb-2 -Os): {grew} B")
-    assert 0 < grew <= 40000, grew                               # (decision 116: 28.5 KB with the narration; then US-85's help pages and US-91's
-                                                                 # SONG page, 33.9 KB, and US-93's drones: what grew since; >100 KB stays free)
+    assert 0 < grew <= 41000, grew                               # (decision 116: 28.5 KB with the narration; then US-85's help pages and US-91's
+                                                                 # SONG page, 33.9 KB, and US-93's drones; US-109's lanes, lights and fitted
+                                                                 # text, 40.0 KB (decision 136): what grew since; >100 KB stays free)
 
 
 def test_88_2_the_us87_demo_runs_move_exactly_as_they_did(tmp_path):
@@ -203,15 +204,15 @@ def test_88_3_each_move_said_on_a_card_within_a_bar_then_next_in_n_bars_names_th
         said = [(m, c) for m, c in cs if ms <= m <= ms + 1000]                  # (240 BPM: a bar is a second)
         assert said and said[0][1] == lab, (lab, said[:3])
         gone = [c for m, c in cs if ms + 3900 <= m <= ms + 5000]
-        assert ms > t0 + 25000 or gone and gone[-1].startswith("NEXT IN"), (lab, gone[:2])
-        before = [c for m, c in cs if ms - 1000 <= m < ms and c.startswith("NEXT IN 1 BAR ")]
+        assert ms > t0 + 25000 or gone and re.fullmatch(r".+ IN \d+ BARS?", gone[-1]), (lab, gone[:2])   # (US-109: one line)
+        before = [c for m, c in cs if ms - 1000 <= m < ms and c.endswith(" IN 1 BAR")]
         if n > 1:
-            part = before[-1][len("NEXT IN 1 BAR "):] if before else None
+            part = before[-1][:-len(" IN 1 BAR")] if before else None
             assert part and (part == part_of(lab, k) or part in lab), (lab, before[-2:])
-    bars = [int(re.match(r"NEXT IN (\d+) BARS?", c)[1]) for m, c in cs if c.startswith("NEXT IN")]
+    bars = [int(m_[1]) for m, c in cs if (m_ := re.fullmatch(r".+ IN (\d+) BARS?", c))]
     assert max(bars) <= 8 and min(bars) == 1, bars                              # (GROW: every 8 bars)
-    assert "GROW" in head(log, t0 + 400) and "EVOLVE" in chips(log, t0 + 400)
-    assert set(head(log, t0 + 400)) - {"GROW"} <= {"WARM", "DREAMY", "ELECTRIC", "CINEMATIC", "BRIGHT"}, set(head(log, t0 + 400))
+    from conftest import knobs                 # (US-109: no header words; the chip EVOLVE, the personality on KNOB4)
+    assert "EVOLVE" in chips(log, t0 + 400) and {v for l, v in knobs(log, t0 + 400) if l == "STYLE"} & {"GROW", "AUTO"}, knobs(log, t0 + 400)
     assert "SAVE KEEPS · HOLD SEQ STOPS" in foot(log, t0 + 300) and not [t for t in foot(log, t0 + 300) if t.startswith("EVOLVING")]
 
 
@@ -230,15 +231,15 @@ def test_88_4_a_sound_move_shows_old_to_new_on_its_row_and_the_part_is_lit(tmp_p
     assert snd and snd[0][0] == at, (at, moves(log)[-3:])
     ms, n, k, ch, lab, *_ = snd[0]
     new_snd = lab[:-len(" TAKES THE LEAD")]
-    y = UI.strip(ch, True)
-    before = [(m, x, t) for m, yy, x, c, t in screen_raw(log) if yy == y and x == 96 and m < ms]
-    old = before[-1][2] if before else None
-    row = [(x, c, t) for m, yy, x, c, t in screen_raw(log) if yy == y and ms <= m <= ms + 1000]
-    assert old and old != new_snd and (28, UI.TXT, old) in row and any(c == UI.ACC and t == new_snd and x > 100 for x, c, t in row), (old, new_snd, row[:6])
-    later = [(m, x, t) for m, yy, x, c, t in screen_raw(log) if yy == y and ms + 3900 <= m <= ms + 6000]
+    y = UI.strip(ch, evolve=True)                # (US-109: the rows right under EVOLVE's line; the move says OLD -> NEW)
+    row = [(x, c, t) for m, yy, x, c, t in screen_raw(log) if yy in (y, y + 1) and ms <= m <= ms + 1000]
+    old = next((t for x, c, t in row if x == 28 and c == UI.TXT), None)
+    assert old and old != new_snd and any(c == UI.ACC and t == new_snd and x > 60 for x, c, t in row), (old, new_snd, row[:6])
+    later = [(m, x, t) for m, yy, x, c, t in screen_raw(log) if yy in (y, y + 2) and ms + 3900 <= m <= ms + 6000]
     last = [(x, t) for m, x, t in later if m == later[-1][0]] if later else []
-    assert (28, "LEAD") in last and (96, new_snd) in last, later[:4]
-    lit, calm = (Image.open(APP / f"build/host/evo88s-{t}.ppm").convert("RGB").getpixel((230, 80 + ch * 13 + 6)) for t in (at + 300, at + 2400))
+    assert (30, "LEAD") in last, later[:4]       # (then its role again; the sound on the card and FX)
+    top, h = UI.row(ch, evolve=True)             # (US-109: the row's background at its right end, past the lane)
+    lit, calm = (Image.open(APP / f"build/host/evo88s-{t}.ppm").convert("RGB").getpixel((233, top + 2)) for t in (at + 300, at + 2400))
     assert lit[0] > 90 and lit[0] > 2 * lit[2] and calm[0] < 60, (lit, calm)   # (the lead's orange, then not)
 
 

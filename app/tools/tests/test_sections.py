@@ -190,7 +190,10 @@ def test_23_4_player_sections_strip_launch_loop_screen_and_wav(tmp_path):
     full = [(ms - t, y, x, c, txt) for ms, y, x, c, txt in screen_full(log) if ms >= t + 50]
     strip = {txt for _, y, _, _, txt in full if y == UI.SECT}
     assert {"1 INTRO", "2 VERSE1", "3 CHORUS1", "LOOP"} <= strip, strip
-    assert (UI.POS, "INTRO 1:1") in s and (UI.POS, "VERSE1 3:2") in s, [x for x in s if x[0] == UI.POS][:20]
+    from conftest import playing_section                    # (US-109: the amber pill says where the song is)
+    ps = playing_section(log, t + 50)
+    played = [x for i, (_, x) in enumerate(ps) if not i or x != ps[i - 1][1]]
+    assert played[:2] == ["INTRO", "VERSE1"], played[:6]
     assert (UI.FOOT, "NEXT VERSE1") in s and (UI.FOOT, "SECTION LOOP ON") in s and (UI.FOOT, "SECTION LOOP OFF") in s
     assert any(y == UI.SECT and txt == "2 VERSE1" and c == UI.INK for _, y, _, c, txt in full), "the playing one: an amber pill"
     assert (UI.strip(0, True), "LEAD") in s

@@ -150,7 +150,8 @@ def test_39_4_a_live_switch_to_the_same_role_with_another_sound_takes_the_new_so
         f, s0, s1 = wav_frames(wav), (live + 600) / 1000, (t + 3300) / 1000           # (after the cut notes fade)
         v = [sum(goertzel(f, s0, s1, hz(n) * h) for n in (50, 51)) ** 0.5 for h in range(1, 9)]   # D3/D#3 harmonics
         m = math.sqrt(sum(x * x for x in v)) or 1
-        return [x / m for x in v], sound_of(log, t + 50, t + 590, 0, "PAD")
+        (fx, _), u = session(tmp_path, f"snd{first}{then}fx", [(100, "btn 2")], 400, first=pads("delta", first))   # (US-109:
+        return [x / m for x in v], ([x for y, x in at(fx, u + 100, u + 390) if y == UI.FX_SOUND and x] or [None])[-1]   # on FX)
     got, was = timbre(1, 3)
     want, own = timbre(3, 3)
     old, _ = timbre(1, 1)
@@ -179,7 +180,9 @@ def test_39_3_remove_keeps_the_mutes_below_moves_the_selection_and_allows_two_to
     tri = encode(Piece("tri", 1200, 4 * 384, [Channel(r, [Note(0, 60, 96, 100)]) for r in ("lead", "bass", "pad")]))
     (log, _), t0 = run(tmp_path, "rmlast", tri, steps, 500)
     assert (FOOT, "CH 3 REMOVED") in at(log, t0 + 200)
-    assert (UI.strip(1) + 1, ">2") in at(log, t0 + 200, t0 + 490), "the selection moves to the new last channel"
+    from conftest import screen_raw
+    assert [t for ms, y, x, c, t in screen_raw(log) if t0 + 200 <= ms <= t0 + 490 and y == UI.strip(1, nch=2) + 2
+            and t.lstrip(">") == "2" and c == UI.ACC], "the selection moves to the new last channel (its number amber)"
     two = encode(Piece("two", 1200, 4 * 384, [Channel(r, [Note(0, 60, 96, 100)]) for r in ("lead", "bass")]))
     (log, _), t0 = run(tmp_path, "rmtwo", two, [(0, "enc 0 1"), *remove_keys(100), (200, f"btn {BTN['PLAY']}")], 500)
     assert (FOOT, "REMOVE CH 2? PLAY = YES") in at(log, t0 + 100, t0 + 199) and (FOOT, "CH 2 REMOVED") in at(log, t0 + 200)

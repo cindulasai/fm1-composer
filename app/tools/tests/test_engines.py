@@ -55,6 +55,6 @@ def test_20_4_presets_reach_phys_digital_voice_strip_names_wav_sounds(tmp_path):
     s = screen(log)
     f = wav_frames(wav)
     for ms, eng, sid, _ in turns:
-        assert (UI.strip(0), names[sid]) in [(y, txt) for m, y, txt in s if ms <= m < ms + 1000], f"the strip shows {eng}'s {names[sid]}"
+        assert (211, names[sid]) in [(y, txt) for m, y, txt in s if ms <= m < ms + 1000], f"the card shows {eng}'s {names[sid]}"   # (US-109)
         x = f[int((ms + 300) / 1000 * 44100) * 2:int((ms + 900) / 1000 * 44100) * 2]
         assert max(abs(v) for v in x) > 1000 and sum(v * v for v in x) / len(x) > 1e4, f"{eng} {names[sid]} is heard"

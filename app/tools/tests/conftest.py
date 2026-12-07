@@ -209,3 +209,10 @@ def fx_sounds(log, t, n):
         got = [txt for ms, y, txt in screen(log) if t + 100 * k <= ms < t + 100 * k + 100 and y == UI.FX_SOUND and txt]
         out.append(got[-1] if got else None)
     return out
+
+
+def playing_section(log, a=0, b=10 ** 9):
+    """(US-109) the PLAYER's playing section as its amber pill says it, each time drawn: [(ms, "INTRO")] (the number
+    dropped); the bar:beat row is gone, the pills say where the song is"""
+    return [(ms, t.split(" ", 1)[1] if " " in t else t) for ms, y, x, c, t in screen_raw(log)
+            if a <= ms <= b and y == UI.PSECT and c == UI.INK and t]

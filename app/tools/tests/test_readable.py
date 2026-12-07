@@ -68,8 +68,8 @@ def test_103_3_every_status_line_fits_the_footer_whole():
 
 # ------------------------------------------------------------------ US-106 ---
 # The heavier fonts take nothing off the screen. tests/scripts/look_text: the scripts on which US-103 lost text (the
-# PLAYER's pills and title, EVOLVE's lines, a knob value, a help row, long names); look/text_before_us103.json: what
-# the firmware before US-103 (git 3e745eb) drew on each, by time and 8 px row band (a line may drop to a smaller font,
+# PLAYER's pills and title, EVOLVE's lines, a knob value, a help row, long names); look/text_v52.json: what
+# the v52 firmware drew on each (first: before US-103, git 3e745eb), by time and 8 px row band (a line may drop to a smaller font,
 # a row lower). Every text there must still be drawn whole, or cut no shorter. Changed on purpose since: the FX
 # footer (US-105), SAVES WHEN STOPPED (US-104: SAVE keeps at once).
 import json  # noqa: E402
@@ -120,8 +120,10 @@ def lost(before, now):
 
 
 @pytest.mark.parametrize("name", sorted(p.stem for p in LOOK_TEXT.glob("*.txt")))
-def test_106_2_no_text_cut_shorter_or_gone_since_before_us103(name):
-    before = json.loads((APP / "tools/tests/look/text_before_us103.json").read_text())[name]
+def test_106_2_no_text_cut_shorter_or_gone_since_the_v52_baseline(name):
+    """(re-baselined at v52, decisions 133 / 135 / 136: the PLAYER's layout moved on purpose; look/text_v52.json is what
+    v52 draws on each script, nothing cut but three made-up names wider than any box)"""
+    before = json.loads((APP / "tools/tests/look/text_v52.json").read_text())[name]
     gone = lost(before, drawn(name))
     assert not gone, gone[:12]
 

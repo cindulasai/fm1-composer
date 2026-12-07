@@ -51,3 +51,26 @@ def test_108_3_a_light_changing_draws_no_text(tmp_path):
     (log, _), t0 = run(tmp_path, "lights3", turns(), [], 2 * BAR + 900, play=True)
     rows = [t for ms, y, x, c, t in screen_raw(log) if t0 + 300 <= ms <= t0 + 2 * BAR - 100 and UI.row(0)[0] <= y < 188]
     assert not rows, rows[:5]                       # (bar 1 to 2: lights change, the rows' words are not drawn again)
+
+
+def test_108_4_evolve_one_top_line_no_title_no_time_all_eight_parts_style_on_knob4(tmp_path):
+    """EVOLVE on an 8-part TECHNO: above the parts only its one line (the move, or `<PART> IN n BARS`), no song title,
+    no time row; every part's row drawn; KNOB4's cell says STYLE"""
+    import re
+    from conftest import knobs
+    from test_evolve import SONG
+    from test_new_song import run as ns_run
+    steps = SONG + [(220, "enc 2 4"), (300, "btn 12")]          # (NEW SONG KNOB1: PARTS 4 -> 8; PLAY: EVOLVE)
+    log, t0 = ns_run(tmp_path, "lights4", steps, 8000)
+    top = [t for ms, y, x, c, t in screen_raw(log) if ms > t0 + 400 and y < 22 and t and t != "EVOLVE"]
+    assert [t for t in top if re.fullmatch(r"[A-Z0-9+ ]+ IN \d+ BARS?", t)], top[:10]
+    assert not [t for t in top if re.fullmatch(r"-?\d+:\d\d", t) or t.startswith("TECHNO")], "no time, no title"
+    nums = {t.lstrip(">").strip() for ms, y, x, c, t in screen_raw(log) if ms > t0 + 400 and 24 <= y < 188 and x == 16}
+    assert nums == {str(k) for k in range(1, 9)}, nums          # (each part's number; two parts may share a role)
+    assert [l for l, v in knobs(log, t0 + 400) if l == "STYLE"], knobs(log, t0 + 400)
+
+
+def test_108_5_evolve_over_the_player_leaves_no_trace(tmp_path):
+    """EVOLVE turned on over the PLAYER: the two rows between its line and the first part are background"""
+    from test_time_row import test_100_1_evolve_turned_on_over_the_player_leaves_no_trace as same
+    same(tmp_path)

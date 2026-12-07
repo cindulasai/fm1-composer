@@ -20,16 +20,20 @@ def fx_page(log, ms0, ms1=10 ** 9):
     for ms, y, x, _, txt in screen_raw(log):
         if not ms0 <= ms <= ms1:
             continue
-        if y == UI.TITLE and x > 13 and "\u00b7" in txt:
+        if y in (UI.TITLE, UI.RIGHT) and 13 < x < 150 and "\u00b7" in txt:   # (a long title in UI_S, at y 7)
             page, rest = [t.strip() for t in txt.split("\u00b7", 1)]
             head = "FX " + rest
         elif y == UI.FX_LAB:
             lab[x] = txt
-        elif y == UI.FX_VAL and x in lab:
+        elif y == UI.FX_VAL:                   # (US-107: a label centred over its whole cell; the value at the cell's x + 2)
+            cell = [lx for lx in lab if x - 3 <= lx < x + 56]
+            if not cell:
+                continue
+            name = lab[min(cell)]
             v = int(txt) if txt.lstrip("+-").isdigit() else txt
-            vals[lab[x]] = v
-            if lab[x] in ALIAS:
-                vals[ALIAS[lab[x]]] = v
+            vals[name] = v
+            if name in ALIAS:
+                vals[ALIAS[name]] = v
     return head, page, vals
 
 
@@ -55,7 +59,7 @@ def test_18_6_fx_screen_rows_knobs_home_save_reboot(tmp_path):
     assert fx_page(log, t + 600, t + 699)[:2] == ("FX 2 BASS", "EFFECTS"), "SELECT: the channel, the page kept"
     assert fx_page(log, t + 700, t + 799)[0] == "FX 1 LEAD"
     s = at(log, t + 800, t + 899)
-    assert (UI.strip(0) + 1, ">1") in s and (UI.strip(0), "LEAD") in s, "HOME: back to PLAYER"
+    assert "LEAD" in [t for y, t in s] and "1" in [t for y, t in s], "HOME: back to PLAYER"
     assert (UI.FOOT, "SAVED") in at(log, t + 1000) and "blob 1 saved" in log
     (log0, wav0), _ = library_with(tmp_path, ["wet"], keys[:4], 1800, name="fx0")
     a, b = wav_frames(wav0), wav_frames(wav)
@@ -88,7 +92,7 @@ def test_18_8_v4_prefs_crafted_values_and_mashing(tmp_path):
     keys = [(50, f"btn {BTN['PLAY']}"), (600, f"enc {ENC['KNOB1']} 1"), (650, f"enc {ENC['PRESETS']} 5"),
             (800, "keys 0x10"), (850, "keys 0x0"), (900, f"btn {BTN['PLAY']}"), (1000, f"btn {BTN['SAVE']}")]
     (log, _), t = library_with(tmp_path, ["old"], keys, 1500, name="v4a", env={"HOST_FLASH": flash})
-    chosen = [txt for y, txt in at(log, t + 700, t + 899) if y == UI.strip(1) and txt not in ("BASS", " 2", ">2", "")][-1]
+    chosen = [txt for y, txt in at(log, t + 650, t + 899) if y == 211 and txt][-1]   # (US-109: the card says the sound)
     data = bytearray(Path(flash).read_bytes())
     b1 = blob1(flash)
     assert data[b1] == 1, "the effects were saved in blob 1"
@@ -97,7 +101,10 @@ def test_18_8_v4_prefs_crafted_values_and_mashing(tmp_path):
     s = [f"100 btn {BTN['PLAY']}", f"500 btn {BTN['FX']}", f"550 btn {BTN['FX']}", f"600 btn {BTN['FX']}"]   # (US-89: every page)
     log2, _ = run_host(script(tmp_path, "v4b", s, 900), env={"HOST_FLASH": flash})
     p = at(log2, 100, 499)
-    assert (UI.strip(1), chosen) in p and (UI.badge(2), "M") in p, "v4's sound and mute are kept"
+    assert (UI.badge(2), "M") in p, "v4's mute is kept"
+    ls, _ = run_host(script(tmp_path, "v4s", [f"100 btn {BTN['PLAY']}", f"300 btn {BTN['FX']}", f"400 enc {ENC['SELECT']} 1"], 600),
+                     env={"HOST_FLASH": flash})
+    assert [t for y, t in at(ls, 400, 599) if y == UI.FX_SOUND and t][-1:] == [chosen], "v4's sound is kept (on FX)"
     head, _, v = fx_page(log2, 500)
     assert head == "FX 1 LEAD" and v["REVERB"] > 0 and v["FILTER"] == 127, "no saved effects: the role's"
     run_host(script(tmp_path, "v4c", [f"100 btn {BTN['PLAY']}", f"300 btn {BTN['PLAY']}", f"400 btn {BTN['SAVE']}"], 900),

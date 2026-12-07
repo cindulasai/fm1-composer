@@ -36,7 +36,7 @@ def test_93_3_every_drone_reached_in_drones_shown_with_its_number_and_heard(tmp_
         assert got and got[-1] == (card, name), (card, name, got)
         assert [x for y, x in at(log, t + ms, t + ms + 300) if x.startswith(card) and x.rstrip().endswith(f"#{sid + 1}")], \
             f"{name}: its own number #{sid + 1}"
-        assert (UI.strip(0), name) in at(log, t + ms, t + ms + 600), f"the strip shows {name}"
+        assert (211, name) in at(log, t + ms, t + ms + 600), f"the card shows {name}"   # (US-109: the card, not the row)
         x = f[int((t + ms + 550) / 1000 * 44100) * 2:int((t + ms + 2150) / 1000 * 44100) * 2]
         assert max(abs(v) for v in x) > 250, f"{name} heard"
     assert not [x for y, x in at(log, t) if x.endswith("..")], "every name whole"

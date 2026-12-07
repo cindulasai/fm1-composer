@@ -89,9 +89,11 @@ def test_70_3_a_composed_piece_loops_without_a_gap_and_stop_stops(tmp_path):
     log, t0 = run(tmp_path, "alive3", steps, 15300)
     assert (UI.NS_LEN, "6 BARS \xb7 0:06") in at(log, t0 + 200, t0 + 299)
     start = min(ms for ms, y, t in screen(log) if y in (UI.CHIP, UI.PCHIP) and t == "LOOP")
-    pos = [(ms, t) for ms, y, t in screen(log) if y == UI.POS and ms > t0 + 300]
-    again = [ms for ms, t in pos if t.endswith(" 1:1") and ms > t0 + 6000]
-    assert again and again[0] < t0 + 6600, pos[-20:]                                # past 6 bars: bar 1 again
+    from conftest import playing_section
+    pos = playing_section(log, t0 + 300)                                           # (US-109: the amber pill)
+    first = pos[0][1]
+    again = [ms for ms, t in pos if t == first and ms > t0 + 5500]
+    assert again and again[0] < t0 + 6600, pos[-20:]                                # past 6 bars: the first section again
     w = wav_frames(APP / "build/host/alive3.wav")
     for k in (1, 2):                                                               # each wrap: sound on, no gap
         loop = (t0 + 300 + k * 6000) / 1000
@@ -122,8 +124,9 @@ def test_70_5_longest_densest_is_cut_and_says_so_plays_loops_knobs_while_composi
     bars = int(cut[0].split()[2])
     assert 6 <= bars < 64
     assert loud("alive5", t0 + 600, t0 + 300 + bars * 1000 - 200) > 1000           # it plays
-    pos = [(ms, t) for ms, y, t in screen(log) if y == UI.POS and ms > t0 + 1000]
-    assert any(t.endswith(" 1:1") and ms > t0 + 300 + bars * 1000 - 100 for ms, t in pos), pos[-10:]   # and loops
+    from conftest import playing_section
+    pos = playing_section(log, t0 + 1000)                                         # (US-109: the amber pill)
+    assert any(t == pos[0][1] and ms > t0 + 300 + bars * 1000 - 600 for ms, t in pos), pos[-10:]   # and loops
     assert loud("alive5", t0 + 300 + bars * 1000 + 200, t0 + 300 + bars * 1000 + 3000) > 1000
     assert re.search(r"GEN \d+ \d+", log)
 

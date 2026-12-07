@@ -161,8 +161,9 @@ def test_19_4_presets_reach_fm6_strip_names_it_and_it_sounds_different(tmp_path)
         runs[name] = run_host(p)
     log, wav = runs["fm6_tine"]
     s = [(y, txt) for ms, y, txt in screen(log) if ms >= t + 300]
-    assert (UI.strip(0), "TINE EP") in s, "the strip shows the FM6 patch's name"
-    assert (UI.strip(0), "SAW LEAD") in [(y, txt) for ms, y, txt in screen(runs["fm6_saw"][0]) if ms >= t + 50]
+    assert (211, "TINE EP") in s, "the card shows the FM6 patch's name"           # (US-109: the card, and FX)
+    from test_evolve_hand import fx_sound
+    assert fx_sound(tmp_path, "fm6_sawfx", lines + [f"{t + 50} btn {BTN_PLAY}"], t + 400) == "SAW LEAD"
     a, b = wav_frames(runs["fm6_saw"][1]), wav_frames(wav)
     s0, s1 = (t + 800) / 1000, (t + 800) / 1000 + 0.1
     ea = sum(v * v for v in a[int(s0 * 44100) * 2:int(s1 * 44100) * 2])

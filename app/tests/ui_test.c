@@ -226,7 +226,11 @@ static void test_70_7_header_name_whole(void)
         ui_player(D_HEAD, &p);
         CHECK(was_drawn(names[i]), "%s: whole in the header", names[i]);
         CHECK(was_drawn("LOOP"), "%s: the chip says LOOP", names[i]);
-        if (i == 3u) CHECK(was_drawn("116 BPM"), "a short name keeps the tempo beside it");
+        if (i == 3u) {                          /* (US-109: the figure is the seconds left; the tempo is on the knob bar) */
+            uint32_t k, left = 0;
+            for (k = 0; k < ndrawn; k++) if (drawn[k][0] == '-' && strchr(drawn[k], ':')) left = 1;
+            CHECK(left, "a short name keeps the seconds left beside it");
+        }
     }
 }
 

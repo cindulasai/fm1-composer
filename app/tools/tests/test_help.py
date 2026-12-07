@@ -114,9 +114,10 @@ def test_85_6_select_past_the_last_part_a_new_part_a_key_adds_it_and_plays_in_it
              "4500 enc 0 -1", "4700 enc 0 1", "5000 btn 10"]             # back off it, on again; ARP: KEYS off
     log, _ = run_host(script(tmp_path, "help6", lines, 5500))
     raw = lambda a, b: [(y, t) for ms, y, x, c, t in screen_raw(log) if a <= ms <= b]
-    assert (131, "+ NEW PART") in raw(0, 2999), "always in sight under the parts"
+    y4 = [y for y, t in raw(0, 2999) if t == "+ NEW PART"]                 # (US-109: under the 4 parts, rows by count)
+    assert y4, "always in sight under the parts"
     assert (UI.FOOT, "PLAY A KEY: A NEW PART") in at(log, 3000, 3400)
     assert ("+ NEW PART", UI.ACC) in [(t, c) for ms, y, x, c, t in screen_raw(log) if 3000 <= ms <= 3400], "picked: amber"
     assert re.search(r"^ *35\d\d ms  KEY ON 4 60$", log, re.M), "the key adds part 5 and plays in it"
-    assert (UI.FOOT, "PART 5 PAD ADDED · KEYS PLAY IT") in at(log, 3500, 3700)
-    assert (144, "+ NEW PART") in raw(3500, 3700), "the row moves down: a 6th can follow"
+    assert (UI.FOOT, "PART 5 PAD: KEYS PLAY IT") in at(log, 3500, 3700)
+    assert [y for y, t in raw(3500, 3700) if t == "+ NEW PART" and y > y4[-1]], "the row moves down: a 6th can follow"
