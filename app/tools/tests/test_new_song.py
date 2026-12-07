@@ -80,7 +80,8 @@ def test_38_2_filled_with_steps_saved_newest_first_one_format(tmp_path, host_bin
              (400, "keys 128"), (460, "keys 0"), (600, f"btn {BTN['LFO']}"), (700, f"btn {BTN['SAVE']}"),
              (800, f"btn {BTN['HOME']}")]
     log, t0 = run(tmp_path, "ns2", steps, 1000, pieces=[song(name="older")], flash=flash)
-    assert (FOOT, "SAVED") in at(log, t0 + 700, t0 + 799)
+    said = [t for y, t in at(log, t0 + 700, t0 + 799) if y == FOOT]
+    assert "SAVED \xb7 PART 2 EMPTY: REC FILLS IT" in said, said    # (US-104: kept, and the empty parts said)
     lib = at(log, t0 + 800)
     assert (UI.lib(0), "> NEW 1") in lib and (UI.RIGHT, "2 PIECES") in lib                  # newest first
     raw = pulled(tmp_path, host_bin, flash)["NEW 1"]

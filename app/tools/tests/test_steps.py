@@ -168,7 +168,7 @@ def test_25_4_steps_screen_keys_knobs_moving_step_save_reboot_same_pattern(tmp_p
              if t0 + 1100 <= ms <= t0 + 3600 and y == UI.ST_LOOP and x == 160 and txt.startswith("PLAY ")]
     assert plays[:13] == list(range(1, 13)) + [1], f"the BASS's 12-step loop moving: {plays[:16]}"
     assert max(plays) == 12 and len(plays) >= 18
-    assert (UI.FOOT, "SAVED") in at(log, t0 + 3700)
+    assert [t for y, t in at(log, t0 + 3700) if y == UI.FOOT and t.startswith("SAVED")]   # (US-104: an empty part said too)
     first = wav_frames(wav)
 
     log2, wav2 = run_host(script(tmp_path, "steps2", ["1300 btn 12"], 4200), env={"HOST_FLASH": flash})   # (after the start screen)

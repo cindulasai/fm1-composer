@@ -193,10 +193,10 @@ def test_34_4_library_full_plays_live_then_says_so_and_keeps_it(tmp_path):
 
 
 # ---- decision 53: unsaved edits are never dropped by a live switch ----
-def test_34_7_unsaved_edits_hold_the_switch_until_stop_old_edits_intact(tmp_path):
-    """an edit on the playing piece (its voice, KNOB3) and SAVE pressed while playing, then a piece sent: no switch at
-    the bar (footer NEXT AT STOP: beta); stopped, alpha's edit is saved, then beta, newest at the top; alpha re-read
-    from the library still has the edit"""
+def test_34_7_saved_edits_switch_at_the_bar_old_edits_intact(tmp_path):
+    """an edit on the playing piece (its voice, KNOB3) and SAVE pressed while playing (US-104: kept at once), then a
+    piece sent: nothing waits to be saved, so beta switches in at the bar (`NEXT: beta`, then `LIVE: beta`); both are
+    in the library, beta newest at the top; alpha re-read from the library still has the edit"""
     flash = str(tmp_path / "flash.bin")
     extra = [(300, f"enc {ENC['KNOB3']} 1"), (400, f"btn {BTN['SAVE']}"), (600, beta()),
              (4500, f"btn {BTN['PLAY']}"), (4800, f"btn {BTN['HOME']}")]
@@ -204,8 +204,7 @@ def test_34_7_unsaved_edits_hold_the_switch_until_stop_old_edits_intact(tmp_path
     turned = [txt for ms, txt in foot(log, t + 300, t + 390) if txt.startswith("VOICE 1 ")]
     assert turned, "the voice edited"
     texts = [txt for ms, txt in foot(log, t + 600, t + 4490)]
-    assert "NEXT AT STOP: beta" in texts and not [x for x in texts if x.startswith(("LIVE", "NEXT: "))], texts
-    assert (4, "beta") not in at(log, t + 600, t + 4490), "alpha plays on past every bar line"
+    assert "LIVE: beta" in texts and "NEXT AT STOP: beta" not in texts, texts   # (saved: nothing to hold the switch)
     lib = at(log, t + 4800)
     assert (UI.RIGHT, "2 PIECES") in lib and (UI.lib(0), "> beta") in lib and (UI.lib(1), "  alpha") in lib, "both kept, beta newest"
     log2, _ = run_host(script(tmp_path, "live6b", [f"100 enc {ENC['SELECT']} 1", f"200 btn {BTN['PLAY']}",
