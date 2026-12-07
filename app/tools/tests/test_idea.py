@@ -4,7 +4,7 @@ on the style's lead sound); REC again ends it sooner; no note: nothing changes. 
 ALGORITHM's, `YOUR IDEA` / `6 NOTES · C MAJOR` large, then its line in amber; PLAY / GLO / ENV compose on it (the lead
 states it, gen.c), GLO's new take and MORPH keep it; REC held 1 s or EMPTY clears it. The composer side: tests/idea_test.c."""
 import os, re, subprocess
-from conftest import APP, UI, screen_raw
+from conftest import ns_at, APP, UI, screen_raw
 from test_ui import at
 from test_link import host_bin  # noqa: F401  (a fixture)
 from test_gen import gen_host  # noqa: F401  (a fixture)
@@ -76,7 +76,7 @@ def test_82_6_rec_count_in_six_notes_your_idea_large_key_set_play_composes_on_it
     steps = POP120 + [(150, "btn 1"), (158, "btn 1"), (166, "btn 1"), (174, "btn 1"), (182, "btn 1"), (4000, "shot")] + play(TUNE) + [(9500, f"btn {BTN['PLAY']}"), (11500, f"btn {BTN['PLAY']}"),
                                                                           (11700, f"btn {BTN['SAVE']}")]
     log, t0 = run(tmp_path, "idea6", steps, 11900, flash=flash)
-    assert (UI.NS_COUNT, "D MINOR") in at(log, t0 + 150, t0 + 299)                   # (ALGORITHM moved off C MAJOR)
+    assert (UI.NS_COUNT, "D MINOR") in ns_at(log, t0 + 150, t0 + 299)                   # (ALGORITHM moved off C MAJOR)
     assert "PLAY · REC IDEA · GLO SURPRISE" in foot(log, t0, t0 + 299)    # what REC, PLAY, GLO do here
     cnt = foot(log, t0 + 300, t0 + GO - 10)
     assert cnt == ["PLAY YOUR IDEA  4", "PLAY YOUR IDEA  4 3", "PLAY YOUR IDEA  4 3 2", "PLAY YOUR IDEA  4 3 2 1"], cnt
@@ -94,7 +94,7 @@ def test_82_6_rec_count_in_six_notes_your_idea_large_key_set_play_composes_on_it
     assert abs(ms - (t0 + 6300)) < 60 and (k, mood) == (0, 0), (ms, k, mood)        # 2 bars, then C MAJOR, as played
     assert [int(n.split("@")[0]) for n in notes.split(",")] == TUNE
     assert [int(n.split("@")[1].split("+")[0]) for n in notes.split(",")] == [0, 2, 4, 6, 8, 10], notes   # on the grid
-    shown = at(log, ms, ms + 100)
+    shown = ns_at(log, ms, ms + 100)
     assert (BIG, "YOUR IDEA") in shown and (BIG2, "6 NOTES · C MAJOR") in shown and (UI.NS_COUNT, "C MAJOR") in shown
     assert "PLAY USES IT · HOLD REC CLEARS" in foot(log, ms, ms + 100)
     later = [(y, x, c, t) for m, y, x, c, t in screen_raw(log) if ms + 2400 < m < t0 + 9400]
@@ -118,7 +118,7 @@ def test_82_7_no_notes_nothing_changes_rec_in_the_count_in_ends_it(tmp_path, hos
     log, t0 = run(tmp_path, "idea7", steps, 9900, flash=flash)
     assert foot(log, t0 + 1000, t0 + 1100) == ["NO NOTES: REC TO TRY AGAIN"]          # REC in the count-in: over, nothing
     assert "NO NOTES: REC TO TRY AGAIN" in foot(log, t0 + 7400, t0 + 7999)           # 2 bars of nothing: nothing
-    assert not ideas(log) and (UI.NS_COUNT, "C# MINOR") in at(log, t0 + 7400, t0 + 7999)   # the key as set
+    assert not ideas(log) and (UI.NS_COUNT, "C# MINOR") in ns_at(log, t0 + 7400, t0 + 7999)   # the key as set
     assert not [t for y, t in at(log, t0 + 7400, t0 + 7999) if "YOUR IDEA" in t and y != UI.FOOT]
     (full, raw), = pulled(tmp_path, host_bin, flash).items()
     assert raw == gh(gen_host, tmp_path, 0, 1, 1, 120, 8, seeds(log)[int(full.split()[1])], full)   # as before v35
@@ -160,7 +160,7 @@ def test_82_9_midi_in_chords_the_top_notes_are_the_tune(tmp_path, host_bin, gen_
     (ms, k, mood, notes), = ideas(log)
     assert (k, mood) == (9, 1), (k, mood)                                          # A MINOR, from every note
     assert notes == "64@0+3,65@4+3,67@8+3,64@12+3", notes                       # a chord: its top note, the tune
-    assert (UI.NS_COUNT, "A MINOR") in at(log, ms, ms + 100)
+    assert (UI.NS_COUNT, "A MINOR") in ns_at(log, ms, ms + 100)
     (full, raw), = pulled(tmp_path, host_bin, flash).items()
     assert raw == gh(gen_host, tmp_path, 0, 1, 9, 120, 8, seeds(log)[int(full.split()[1])], full, (9, 1, notes))
 

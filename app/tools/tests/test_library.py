@@ -4,7 +4,7 @@ picked piece: its parts, bars, BPM and length (m:ss) read from its header in fla
 foot shows the free space as a bar and in KB.
 SELECT still moves one by one; ALGORITHM moves a page (four), clamped at the first and the last. (Decision 95.)"""
 import re, struct, sys, zlib
-from conftest import APP, UI, lib_card, lib_rows, run_host, screen_raw, LEFT
+from conftest import named, APP, UI, lib_card, lib_rows, run_host, screen_raw, LEFT
 from test_ui import push, script
 from test_link import host_bin, port  # noqa: F401  (the fixtures)
 from test_cli import fm1c
@@ -177,7 +177,7 @@ def test_68_3_algorithm_moves_a_page_clamped_and_select_still_moves_one(tmp_path
                    ("5/10", p[4:8], ["p06"]),
                    ("6/10", p[4:8], ["p05"])], got
     assert lib_card(log, 0, t + 99)["hint"] == "ALGORITHM PAGE"                                     # its meaning on screen
-    assert [txt for ms, y, x, c, txt in screen_raw(log) if ms >= end and y == UI.TITLE and not LEFT.fullmatch(txt)][-1] == "p05"   # PLAY opens it
+    assert named(log, "p05", end)                                      # PLAY opens it (US-110: named on the footer)
     lines, t = [], 100                                                 # fewer than a page: to the last, to the first
     for n in ("a", "b", "c"):
         l, t = push(t, tune(n))
@@ -231,7 +231,7 @@ def test_68_4_odd_names_a_corrupt_entry_and_max_pieces_never_crash(tmp_path):
     assert figures(cards[0]) == want(1, 1, 1200) and figures(cards[6]) == want(2, 4, 900), cards
     assert cards[1]["unreadable"] and cards[2]["unreadable"] and cards[1]["pos"] == "2/7", cards[1:3]
     assert figures(cards[3]) == want(1, 1, 1200) and figures(cards[5]) == want(1, 2, 1200)
-    assert "PLAYING" in foot(log, 2200, 2499), foot(log, 2200, 2499)                                 # good1 opens and plays
+    assert named(log, "good1", 2200, 2499), foot(log, 2200, 2499)                                    # good1 opens and plays
     assert picked(log, 3000, 3099) == ["garbage"] and lib_card(log, 3000, 3099)["unreadable"]
     chips = [t for ms, y, x, c, t in screen_raw(log) if ms >= 3100 and y in (UI.CHIP, UI.PCHIP) and x == 13]
     assert "PLAY" not in chips and foot(log, 3100, 3299) and foot(log, 3300)[-1] == "DELETE garbage? FX = YES", (chips, foot(log, 3100))

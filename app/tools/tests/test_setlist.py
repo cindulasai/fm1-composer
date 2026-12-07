@@ -2,7 +2,7 @@
 it: each piece takes over at the end of the one before (a live send, no gap); the last plays once (SET DONE). Kept
 across a power-off (blob 2)."""
 import sys
-from conftest import APP, UI, run_host, wav_frames, LEFT
+from conftest import named, APP, UI, run_host, wav_frames, LEFT
 from test_ui import push, script, at
 from test_live import peak_at
 from test_link import host_bin  # noqa: F401  (the fixture)
@@ -130,8 +130,7 @@ def test_46_1_the_next_piece_newest_in_the_library_plays_and_stays_selected(tmp_
     ok, p = peak_at(wav_frames(wav), (t0 + 300) / 1000 + 2.3, (t0 + 300) / 1000 + 3.7, PITCH["high"])
     assert ok, p
     from conftest import UI
-    title = [t for ms, y, x, _, t in screen_full(log) if ms >= t0 + 5000 and y == UI.TITLE and not LEFT.fullmatch(t)]   # the header's title
-    assert "high" in title, title                                          # LIBRARY's selection followed the set
+    assert named(log, "high", t0 + 5000), foot(log, t0 + 5000)              # (US-110: named on the footer)                                          # LIBRARY's selection followed the set
 
 
 def test_46_2_an_unreadable_piece_in_the_set_is_skipped_and_said(tmp_path):

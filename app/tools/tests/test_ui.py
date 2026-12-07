@@ -1,7 +1,7 @@
 """US-8: COMPOSER's screens through host mode: pieces pushed over SysEx (the real transfer path), buttons, encoders
 and keys from a script; asserted on the screen text the firmware draws and the sound it makes."""
-import struct, sys
-from conftest import APP, UI, LEFT, lib_card, run_host, screen, screen_full, wav_frames
+import re, struct, sys
+from conftest import named, APP, UI, LEFT, lib_card, run_host, screen, screen_full, wav_frames
 
 sys.path.insert(0, str(APP / "tools"))
 from fm1c import link  # noqa: E402
@@ -67,7 +67,7 @@ def test_8_1_library_lists_newest_first_and_play_opens(tmp_path):
     assert any(txt.endswith("KB FREE") for _, txt in s)
     assert (UI.lib(1), "> beta") in at(log, t + 50, t + 90)
     after = at(log, t + 100)
-    assert (4, "beta") in after and (UI.FOOT, "PLAYING") in after
+    assert named(log, "beta", t + 100, t + 4200)       # (US-110: no header: its name flashes on the footer)
     f = wav_frames(wav)
     assert rms(f, 0, t / 1000) == 0 and rms(f, t / 1000 + 0.3, 3.9) > 300
 
@@ -78,9 +78,8 @@ def test_8_2_player_strips_and_bar_beat(tmp_path):
     for c, role in enumerate(ROLES):                              # (US-109: all 8 parts in sight, no scrolling)
         y = UI.strip(c, nch=8) + (2 if role == "counter" else 0)   # (COUNTER in UI_XS, whole)
         assert (y, role.upper()) in s, (role, [x for x in s if x[0] < 188])
-    left = [txt for y, txt in s if y == UI.TITLE and LEFT.fullmatch(txt)]   # (US-109: the seconds left, in the header)
-    left = [x for i, x in enumerate(left) if not i or x != left[i - 1]]
-    assert left[:3] == ["-0:16", "-0:15", "-0:14"], left[:5]
+    assert named(log, "eight", t + 50, t + 4200), "its name, on the footer as it opens"   # (US-110: no header)
+    assert not [x for x in s if x[0] < 2], "nothing above the parts"
     assert (UI.KB_VAL, "LEAD") in s, "the picked part's role, on the knob bar"
 
 
@@ -126,7 +125,7 @@ def test_8_5_mashing_and_deleting_the_playing_piece(tmp_path):
     assert all(txt != "PLAYING" for _, txt in at(log, 0)) and (UI.EMPTY, "LIBRARY EMPTY") in at(log, 0)
     mash = [(i * 3, f"btn {BTN[b]}") for i, b in enumerate(["PLAY", "HOME", "SAVE", "PLAY"] * 10)]   # (US-38: SAVE
     log, _ = run_host(script(tmp_path, "emptysave", [f"{100 + ms} {w}" for ms, w in mash], 800))      # is NEW SONG)
-    made = {txt for _, y, txt in screen(log) if y == 4 and txt.startswith(("POP ", "NEW ")) and txt != "NEW SONG"}   # (US-70: POP)
+    made = set(re.findall(r"^ *\d+ ms  TITLE (.*)$", log, re.M))   # (US-70: POP; US-110: host mode logs each opened)
     assert made and made <= {f"POP {k}" for k in range(1, 11)}, made     # only pieces composed, no crash
     (log, wav), t = library_with(tmp_path, ["doomed", "other"],
                                  [(10, f"enc {ENC['SELECT']} 1"), (20, f"btn {BTN['PLAY']}")]

@@ -3,7 +3,7 @@ its sections: a sparse intro, verses without the counter, lifted choruses with a
 an outro that fades to its last chord; it plays through once, rings out and stops; the PLAYER's chip says SONG).
 The choice is kept with the style (blob 7). song.c itself: tests/song_test.c (76.1-76.6)."""
 import os, re, subprocess, sys
-from conftest import APP, UI, LEFT, screen
+from conftest import chips, ns_at, APP, UI, LEFT, screen
 from test_ui import at
 from test_link import host_bin  # noqa: F401  (a fixture)
 from test_gen import gen_host, make_c  # noqa: F401  (a fixture)
@@ -28,13 +28,9 @@ def foot(log, a, b=10 ** 9):
     return [t for y, t in at(log, a, b) if y == FOOT]
 
 
-def chips(log, a, b=10 ** 9):
-    return [t for y, t in at(log, a, b) if y in (UI.CHIP, UI.PCHIP)]
-
-
 def form(log, a, b=10 ** 9):
     """NEW SONG's LOOP / SONG ring on the length line, as drawn"""
-    return [t for y, t in at(log, a, b) if t in ("LOOP", "SONG", "EVOLVE") and UI.NS_LEN - 4 <= y <= UI.NS_LEN + 4]
+    return [t for y, t in ns_at(log, a, b) if t in ("LOOP", "SONG", "EVOLVE") and UI.NS_LEN - 4 <= y <= UI.NS_LEN + 4]
 
 
 def case_of(log, t0, name, mode="song", bars=12):
@@ -54,7 +50,7 @@ def test_76_7_seq_sets_loop_or_song_evolve_first_kept_through_a_power_cycle(tmp_
     assert form(log, t0 + 250, t0 + 299)[-1] == "EVOLVE"
     assert form(log, t0 + 300, t0 + 349)[-1] == "LOOP"
     assert form(log, t0 + 350, t0 + 399)[-1] == "SONG"
-    assert (UI.NS_STYLE, "POP") in at(log, t0, t0 + 399)                            # SEQ changed nothing else
+    assert (UI.NS_STYLE, "POP") in ns_at(log, t0, t0 + 399)                            # SEQ changed nothing else
     assert "SONG" in chips(log, t0 + 400)                                          # composed: a SONG
     log, t0 = run(tmp_path, "song7b", [(0, f"btn {BTN['SAVE']}")], 100, flash=flash)   # power off, on
     assert form(log, t0)[-1] == "SONG"                                             # kept with the style
@@ -88,7 +84,7 @@ def test_76_8_song_is_gen_host_song_byte_for_byte_loop_is_unchanged(tmp_path, ho
 def test_76_9_song_plays_through_once_rings_out_and_stops(tmp_path):
     log, t0 = run(tmp_path, "song9", SONG, END + 3000)
     assert "SONG" in chips(log, t0 + 300, t0 + 1000) and "LOOP" not in chips(log, t0 + 300)
-    stop = [ms for ms, y, t in screen(log) if y in (UI.CHIP, UI.PCHIP) and t == "STOP" and ms > t0 + 1000]
+    stop = [int(m[1]) for m in re.finditer(r"^ *(\d+) ms  MODE STOP$", log, re.M) if int(m[1]) > t0 + 1000]   # (US-110)
     from conftest import playing_section
     pos = [(ms, t.upper()) for ms, t in playing_section(log, t0 + 2600, stop[0] - 150)]   # (past its 2-bar intro; US-109: the amber pill)
     assert not [ms for ms, t in pos if t.startswith("INTRO")], pos[-5:]              # never round again
@@ -133,5 +129,5 @@ def test_76_10_glo_and_env_keep_working_in_a_song(tmp_path, host_bin, gen_host):
     log, t0 = run(tmp_path, "song10b", steps, 1100 + 12000 + 1000)
     assert len(seeds(log)) == 2
     assert "SONG" in chips(log, t0 + 1200, t0 + 2000)
-    stop = [ms for ms, y, t in screen(log) if y in (UI.CHIP, UI.PCHIP) and t == "STOP" and ms > t0 + 1200]
+    stop = [int(m[1]) for m in re.finditer(r"^ *(\d+) ms  MODE STOP$", log, re.M) if int(m[1]) > t0 + 1200]   # (US-110)
     assert stop and abs(stop[0] - (t0 + 1100 + 12000)) < 400, stop[:1]               # and it too plays once

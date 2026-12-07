@@ -9,7 +9,7 @@ from test_ui import at
 from test_link import host_bin  # noqa: F401  (a fixture)
 from test_gen import gen_host, make_c  # noqa: F401  (a fixture)
 from test_new_song import run, pulled
-from test_surprise import BTN as SB, ENC, seeds, loud
+from test_surprise import BTN as SB, ENC, seeds, loud, title
 from test_edit_ui import song
 
 sys.path.insert(0, str(APP / "tools"))
@@ -97,11 +97,11 @@ def test_71_2_glo_gives_the_bass_a_new_take_heard_from_the_loop_start_the_rest_n
     (ms, rch, take, n), = regens(log)
     assert rch == ch and n > 0 and take >= 1
     assert foot(log, t0 + 1500, t0 + 1600) == ["NEW BASS FROM BAR 1"]
-    assert (UI.POS, "NEW BASS") in at(log, t0 + 1500, t0 + 1600)                    # large, where the eye is
+    assert [t for t in foot(log, t0 + 1500, t0 + 1600) if t.startswith("NEW BASS")]   # (US-110: on the footer)
     (sms, tick), = switches(log)
     assert abs(sms - (t0 + 300 + LOOP)) < 150 and tick < 48, (sms, tick)           # at the loop: bar 1, its first beat
-    assert "NEW BASS PLAYING" in foot(log, sms, sms + 100) and (UI.POS, "NEW BASS") in at(log, sms, sms + 1400)
-    assert not [t for y, t in at(log, sms + 1700, sms + 2000) if y == UI.POS and t == "NEW BASS"]   # then the position
+    assert "NEW BASS PLAYING" in foot(log, sms, sms + 100)
+
     ok, longest = no_gap("regen2", sms)
     assert ok, longest                                                             # no stop, no gap at the switch
     assert loud("regen2", t0 + 1600, t0 + 8700) > 1000                              # it played all along
@@ -164,9 +164,8 @@ def test_71_5_a_channel_added_here_has_no_take_stopped_a_take_comes_at_once(tmp_
     assert r[0][1] == 4 and r[0][3] == -5 and len(r) == 2                           # GEN_ENOPART: nothing changed
     assert r[1][1] == 0 and r[1][3] > 0
     assert re.search(r"^ *\d+ ms  REGEN NOW$", log, re.M) and not switches(log)
-    assert foot(log, t0 + 1800, t0 + 1900) == ["NEW DRUMS"] and (UI.POS, "NEW DRUMS") in at(log, t0 + 1800, t0 + 1900)
-    pos = [t for y, t in at(log, t0 + 3300, t0 + 3900) if y == UI.POS]
-    assert pos and "NEW DRUMS" not in pos and [p for p in pos if re.fullmatch(r"-\d+:\d\d", p)], pos   # said 1.5 s, then the seconds left
+    assert foot(log, t0 + 1800, t0 + 1900) == ["NEW DRUMS"]
+    assert "NEW DRUMS" not in foot(log, t0 + 3300, t0 + 3900), foot(log, t0 + 3300, t0 + 3900)   # said 1.5 s, then gone
     (full, raw), = pulled(tmp_path, host_bin, flash).items()
     got, (orig, case) = decode(raw), composed(gen_host, tmp_path, log, t0, full)
     assert len(got.channels) == len(orig.channels) + 1 and not got.channels[-1].notes   # (the added one, empty)
@@ -186,7 +185,7 @@ def test_71_6_a_new_take_is_unsaved_env_asks_as_before_save_keeps_it(tmp_path, h
     assert foot(log, t0 + 1500, t0 + 1599) == ["UNSAVED: ENV AGAIN = NEW"]
     assert len(seeds(log)) == 1                                                    # (nothing composed again)
     assert "SAVED" in foot(log, t0 + 2000, t0 + 2199)
-    assert (UI.lib(0), "> " + [t for y, t in at(log, t0 + 300, t0 + 400) if y == 4 and not LEFT.fullmatch(t)][0]) in at(log, t0 + 2200)   # left at once
+    assert (UI.lib(0), "> " + title(log, t0 + 300, t0 + 400)[-1]) in at(log, t0 + 2200)   # left at once
     (full, raw), = pulled(tmp_path, host_bin, flash).items()
     (_, c, take, _), = regens(log)
     assert c == 0 and decode(raw).channels[0].notes                                # the new take, kept

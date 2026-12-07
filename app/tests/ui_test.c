@@ -200,15 +200,15 @@ static void test_68_details_and_made_here(void)
     }
 }
 
-/* (US-70) PLAYER's header: a composed piece's name is shown whole (the tempo leaves the header when it would cut it),
- * a short one keeps the tempo beside it; the chip says LOOP while it plays in a loop */
+/* (US-70, as US-110 leaves it) the PLAYER while playing draws no header: no name, no LOOP chip, no seconds left
+ * (the name flashes on the footer as it opens; the mode too) */
 static void test_70_7_header_name_whole(void)
 {
     static const char *const names[] = {"BOOMBAP 1234", "CINEMA 99999", "BOOMBAP 99999", "POP 3"};
     static uint8_t role[PIECE_MAX_CH], snd[PIECE_MAX_CH];
     piece_view_t v;
     ui_player_t p;
-    uint32_t i;
+    uint32_t i, k;
     for (i = 0; i < 4u; i++) {
         memset(&v, 0, sizeof v);
         memset(&p, 0, sizeof p);
@@ -224,13 +224,9 @@ static void test_70_7_header_name_whole(void)
         p.k3l = p.k3v = p.k4l = p.k4v = "";
         ndrawn = 0;
         ui_player(D_HEAD, &p);
-        CHECK(was_drawn(names[i]), "%s: whole in the header", names[i]);
-        CHECK(was_drawn("LOOP"), "%s: the chip says LOOP", names[i]);
-        if (i == 3u) {                          /* (US-109: the figure is the seconds left; the tempo is on the knob bar) */
-            uint32_t k, left = 0;
-            for (k = 0; k < ndrawn; k++) if (drawn[k][0] == '-' && strchr(drawn[k], ':')) left = 1;
-            CHECK(left, "a short name keeps the seconds left beside it");
-        }
+        CHECK(!was_drawn(names[i]), "%s: no header while playing", names[i]);
+        CHECK(!was_drawn("LOOP"), "%s: no LOOP chip", names[i]);
+        for (k = 0; k < ndrawn; k++) CHECK(!(drawn[k][0] == '-' && strchr(drawn[k], ':')), "no seconds left: %s", drawn[k]);
     }
 }
 

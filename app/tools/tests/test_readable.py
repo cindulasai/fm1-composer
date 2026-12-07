@@ -128,10 +128,10 @@ def test_106_2_no_text_cut_shorter_or_gone_since_the_v52_baseline(name):
     assert not gone, gone[:12]
 
 
-def test_106_1_the_players_four_pills_and_whole_title():
+def test_106_1_the_players_whole_title():
+    """(US-110: no pills, no header) the playing song's title drawn whole, on the footer as it opens"""
     tour = drawn("tour")
-    assert any("4 verse2" in v for v in tour.values()), "the 4th section pill"
-    assert any("funk classic suite" in v for v in tour.values()), "the playing song's whole title (UI_S when UI_M cuts it)"
+    assert any("funk classic suite" in v for v in tour.values()), "the playing song's whole title"
 
 
 def test_106_3_chromatic_cut_no_shorter_than_before():

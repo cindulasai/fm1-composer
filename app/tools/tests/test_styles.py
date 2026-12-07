@@ -2,7 +2,7 @@
 tools/fm1_kb (never text2midi's copied knowledge base), merged into firmware/gen/t2m_kb.h by tools/t2m_kb.py; the
 composing itself (every mood, key, length; palettes; arc; morph; text2midi's 12 unchanged) is tests/styles_test.c."""
 import sys
-from conftest import APP, UI
+from conftest import ns_at, APP, UI
 from test_ui import at
 from test_link import host_bin  # noqa: F401  (a fixture)
 from test_gen import gen_host, make_c  # noqa: F401  (a fixture)
@@ -44,17 +44,17 @@ def test_79_2_style_knob_new_styles_after_the_12_then_empty_last_style_kept(tmp_
             [(200 + 100 * k, f"enc {ENC['STYLE']} 1") for k in range(6)] + \
             [(900, f"enc {ENC['STYLE']} -1"), (1000, f"btn {BTN['PLAY']}")]
     log, t0 = run(tmp_path, "sty2", steps, 1500, flash=flash)
-    assert (UI.NS_STYLE, "AMBIENT") in at(log, t0 + 100, t0 + 199)
+    assert (UI.NS_STYLE, "AMBIENT") in ns_at(log, t0 + 100, t0 + 199)
     for k, name in enumerate(NEW[1:] + ["EMPTY"]):
-        assert (UI.NS_STYLE, name) in at(log, t0 + 200 + 100 * k, t0 + 299 + 100 * k), name
-    assert (UI.NS_STYLE, "CHIP") in at(log, t0 + 900, t0 + 999)
+        assert (UI.NS_STYLE, name) in ns_at(log, t0 + 200 + 100 * k, t0 + 299 + 100 * k), name
+    assert (UI.NS_STYLE, "CHIP") in ns_at(log, t0 + 900, t0 + 999)
     assert [t for y, t in at(log, t0 + 1000, t0 + 1099) if y == UI.FOOT][0].startswith("CHIP ")
     log, t0 = run(tmp_path, "sty2b", [(0, f"btn {BTN['SAVE']}"), (100, f"enc {ENC['STYLE']} -14"),
                                       (200, f"btn {BTN['PLAY']}")], 400, flash=flash)   # (power off, on)
-    assert (UI.NS_STYLE, "CHIP") in at(log, t0, t0 + 99)
-    assert (UI.NS_STYLE, "TECHNO") in at(log, t0 + 100, t0 + 199)
+    assert (UI.NS_STYLE, "CHIP") in ns_at(log, t0, t0 + 99)
+    assert (UI.NS_STYLE, "TECHNO") in ns_at(log, t0 + 100, t0 + 199)
     log, t0 = run(tmp_path, "sty2c", [(0, f"btn {BTN['SAVE']}")], 100, flash=flash)
-    assert (UI.NS_STYLE, "TECHNO") in at(log, t0, t0 + 99)
+    assert (UI.NS_STYLE, "TECHNO") in ns_at(log, t0, t0 + 99)
 
 
 def test_79_10_each_new_style_composed_on_the_fm1_is_gen_hosts_from_its_palette_and_plays(tmp_path, host_bin, gen_host):  # noqa: F811
@@ -90,7 +90,7 @@ RING = ["POP", "ROCK", "HOUSE", "TECHNO", "TRAP", "BOOMBAP", "LOFI", "FUNK", "JA
 
 def style_in(log, a, b):
     """the last STYLE the NEW SONG screen drew from a to b (ms after t0)"""
-    got = [t for y, t in at(log, a, b) if y == UI.NS_STYLE]
+    got = [t for y, t in ns_at(log, a, b) if y == UI.NS_STYLE]
     return got[-1] if got else None
 
 
@@ -102,7 +102,7 @@ def test_81_1_style_wraps_both_ways_left_of_pop_is_empty_right_of_empty_is_pop(t
     want = ["POP", "EMPTY", "CHIP", "SYNTHWV", "EMPTY", "POP", "ROCK"]
     got = [style_in(log, t0 + 100 * k, t0 + 99 + 100 * k) for k in range(len(want))]
     assert got == want
-    assert (UI.NS_COUNT, "A BLANK GRID") in at(log, t0 + 100, t0 + 199)          # EMPTY, reached by the wrap, is EMPTY
+    assert (UI.NS_COUNT, "A BLANK GRID") in ns_at(log, t0 + 100, t0 + 199)          # EMPTY, reached by the wrap, is EMPTY
 
 
 def test_81_2_hostile_forty_odd_turns_both_ways_and_huge_ones_land_on_the_ring(tmp_path):

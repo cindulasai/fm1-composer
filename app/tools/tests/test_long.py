@@ -57,7 +57,7 @@ def test_47_2_library_lists_it_120k_and_it_opens(tmp_path, port):
     card = lib_card(log, 0, 1599)                                                   # (US-68: its size on the card,
     assert card["kb"] == "120 KB" and card["tags"] == ["LONG"], card                # LONG beside its name)
     foot = [t for ms, y, x, c, t in screen_raw(log) if ms >= 1600 and y == UI.FOOT]
-    assert foot and foot[-1] == "PLAYING", foot                                   # (US-48: it plays, streamed)
+    assert foot and foot[-1] in ("PLAYING", "long \xb7 PLAY ONLY"), foot          # (US-48: it plays, streamed; US-110: named)
 
 
 def test_47_3_longer_than_the_free_space_is_library_full_and_nothing_kept(tmp_path, port):
@@ -143,8 +143,7 @@ def test_48_2_the_120k_piece_plays_to_its_end_every_note_play_only_shown(tmp_pat
     first = min(ms for ms, *_ in on)
     last = max(ms for ms, *_ in on)
     assert t0 <= first <= t0 + 20 and abs(last - first - 2549 * STEP * TICK_MS) < 15, (first, last)   # on time
-    heads = [t for ms, y, x, c, t in screen_raw(log) if y in (UI.TITLE, UI.RIGHT) and x > 100 and ms > t0]
-    assert [h for h in heads if re.fullmatch(r"PLAY ONLY  -\d+:\d\d", h)], heads   # beside its name (US-109: the seconds left)
+    assert [f for f in foot(log) if f.endswith(" \xb7 PLAY ONLY")], foot(log)[:6]   # (US-110: with its name, on the footer)
     assert not [f for f in foot(log) if f.startswith("STREAM LATE")], foot(log)
     from conftest import playing_section
     pos = {t for ms, t in playing_section(log, t0)}                               # (US-109: the amber pill)
@@ -220,8 +219,7 @@ def test_48_3_a_live_send_of_a_short_piece_onto_a_long_one(tmp_path):
     assert live and live[0] < t0 + 2000 + 900, live                                  # at the long piece's next bar
     on = ons(log)
     assert {c for ms, c, p, v in on if live[0] + 50 <= ms <= t0 + 3400} == {0, 1, 2}, "beta's 3 channels play"
-    heads = [t for ms, y, x, c, t in screen_raw(log) if y == UI.RIGHT and ms > live[0]]
-    assert heads and not any("PLAY ONLY" in h for h in heads), heads
+    assert not any(f.endswith("PLAY ONLY") for f in foot(log, live[0] + 1)), foot(log, live[0])   # (US-110: the footer)
     chips = [t for ms, y, x, c, t in screen_raw(log) if y in (UI.CHIP, UI.PCHIP) and ms >= t0 + 3500]
     assert "EDIT" in chips, "the short piece edits again"
 

@@ -56,13 +56,16 @@ def window(shots, name):
 
 def test_55_1_every_screen_opens_with_its_header(tmp_path):
     log, shots = tour(tmp_path)
-    left = "-0:3"                               # (US-109: the PLAYER's figure is the seconds left; the tempo is on the knob bar)
-    want = {"1-library": ("LIBRARY", None, "3 PIECES"), "2-player-playing": ("PLAY", "funk classic suite", left),
+    left = None                                 # (US-110: the PLAYER has no header: nothing above its parts)
+    want = {"1-library": ("LIBRARY", None, "3 PIECES"),
             "3-fx": ("FX", "MIX \u00b7 1 LEAD", "1/5"), "4-edit": ("EDIT", "1 LEAD", "BAR 1  1/16"), "5-steps": ("STEPS", "1 LEAD", "1-16"),
-            "2b-player-stopped": ("STOP", "funk classic suite", left), "7-newsong": ("NEW SONG", None, "116 BPM")}
+            "7-newsong": ("NEW SONG", None, "116 BPM")}
+    for shot in ("2-player-playing", "2b-player-stopped"):
+        a, b = window(shots, shot)
+        assert not [t for ms, y, x, c, t in screen_full(log) if a + 200 <= ms <= b and y < 2 and t], shot
     for shot, (chip, title, right) in want.items():
         h = head(log, 0, shots[shot])
-        assert h["chip"] == chip and h["right"].startswith(right) and (right != left or LEFT.fullmatch(h["right"])), (shot, h)
+        assert h["chip"] == chip and h["right"].startswith(right), (shot, h)
         assert title or "title" not in h, (shot, h)
         if title:
             assert h["title"].rstrip(".") and title.startswith(h["title"].rstrip(".")), (shot, h)
@@ -106,8 +109,6 @@ def test_55_3_only_the_picked_row_is_amber_and_the_chip_shows_play_stop_rec(tmp_
     fxv = [(x, c) for ms, y, x, c, txt in screen_full(log) if window(shots, "3-fx")[0] <= ms <= shots["3-fx"] and y == UI.FX_VAL]
     assert [x for x, _ in fxv][-4:] == [2, 62, 122, 182] and all(c == UI.ACC for _, c in fxv), fxv   # (US-89) the 4 values, amber
     assert amber(20, 0, shots["7-newsong"], [UI.ns(i) for i in range(4)]) == [True] + [False] * 3
-    assert near(ppm("tour", shots["2-player-playing"]).getpixel((9, 13)), (255, 176, 32))     # PLAY: amber
-    assert near(ppm("tour", shots["2b-player-stopped"]).getpixel((9, 13)), (40, 43, 52))      # STOP: grey
     lines, t = push(100, piece("rec", 4, 4, 1200))
     lines += [f"{t + 100} btn {BTN['PLAY']}", f"{t + 500} btn {BTN['REC']}",                # REC while it plays
               f"{t + 600} shot", f"{t + 6000} shot"]
@@ -167,12 +168,8 @@ def test_55_5_long_names_are_cut_to_their_boxes_and_a_scroll_bar_shows_where_you
     bar = [im.getpixel((234, y)) for y in range(28, 28 + 4 * 24 - 2)]                         # (US-68: four rows)
     lit = [near(p, (240, 244, 255)) for p in bar]   # (US-107: C_SUB, brighter)
     assert lit[0] and not lit[-1] and 0.5 < sum(lit) / len(lit) < 0.65, sum(lit) / len(lit)  # the top 4 of 7
-    h = head(log, t + 401, t + 1400)
-    assert h["title"].endswith("..") and LEFT.fullmatch(h["right"]), h        # (US-109: the seconds left at the right)
-    edge = 234 - text_w("UI_S", h["right"]) - 8                               # (ui.c u_head_slim: the room left of the figure)
-    f = "UI_S" if text_w("UI_S", h["title"]) <= edge - h["tx"] else "UI_XS" if text_w("UI_XS", h["title"]) <= edge - h["tx"] else "UI_XN"
-    title_end = h["tx"] + text_w(f, h["title"])
-    assert title_end <= edge, (f, title_end, edge)                           # clear of the figure
+    named = [(x, txt) for ms, y, x, c, txt in screen_full(log) if t + 401 <= ms <= t + 1400 and y == UI.FOOT and txt.startswith("A VERY")]
+    assert named and all(x >= 0 and x + text_w("UI_XS", txt) <= 240 for x, txt in named), named   # (US-110: on the footer, in it)
     for ms, y, x, c, txt in screen_full(log):
         assert x < 240 and y < 240 and len(txt) <= 47, (y, x, txt)
 
@@ -302,22 +299,15 @@ def test_55_1_every_tour_screen_and_the_readme_picture_are_what_the_firmware_dra
         assert d is None, f"{n} differs from {want.relative_to(APP)} in {d}"
 
 
-def test_55_3_the_loop_pill_comes_first_and_the_section_pills_follow_it(tmp_path):
-    """SEQ in PLAYER: LOOP is drawn at the strip's left, every section pill to the right of it, none overlapping it"""
+def test_55_3_seq_in_the_player_loops_the_section_and_the_footer_says_so(tmp_path):
+    """(US-110 replaces the LOOP pill: no pills) SEQ in PLAYER: `SECTION LOOP ON` on the footer; nothing above the parts"""
     lines, t = push(100, piece("loops", 3, 8, 1200, ("intro", "verse", "hook"), seed=2))
     lines += [f"{t + 300} btn {BTN['PLAY']}", f"{t + 700} btn {BTN['SEQ']}", f"{t + 1000} shot"]
     log = run(tmp_path, "loop55", lines, t + 1500)
-    from conftest import screen_full as drawn                                       # (every text drawn, in place)
-    strip = [(ms, x, txt) for ms, y, x, c, txt in drawn(log) if y == UI.SECT and ms >= t + 700]
-    on = [ms for ms, x, txt in strip if txt == "LOOP"]                                # the strip drawn with LOOP on
-    row = [(x, txt) for ms, x, txt in strip if on and ms == on[0]]
-    loop = [x for x, txt in row if txt == "LOOP"]
-    secs = [x for x, txt in row if re.match(r"^\d ", txt)]
-    assert loop and secs, row
-    assert min(secs) >= max(loop) + text_w("UI_XN", "LOOP") + 8, row   # (US-109: the pills in UI_XN when tight)
-    im, top = ppm("loop55", t + 1000), UI.SECT - 1                                # the pills' top edge (US-109: y 25)
-    mid = max(loop) + text_w("UI_XN", "LOOP") // 2
-    assert near(im.getpixel((mid, top)), (255, 176, 32)), im.getpixel((mid, top))   # LOOP: dark, ringed in amber
+    from conftest import screen_full as drawn
+    foot = [txt for ms, y, x, c, txt in drawn(log) if y == UI.FOOT and ms >= t + 700]
+    assert "SECTION LOOP ON" in foot, foot
+    assert not [txt for ms, y, x, c, txt in drawn(log) if y < 2 and ms >= t + 700 and txt]
 
 
 def test_55_6_importing_the_font_generator_writes_nothing():

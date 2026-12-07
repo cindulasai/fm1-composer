@@ -5,7 +5,7 @@ sections), PRESETS GROOVE (1/8 as composed, then a new bass line and lead). Said
 (bar 1, no stop, no gap), as GLO's new take does; stopped, a section looping or a SONG: at once. The settings as
 composed give back the song's very bytes. gen_morph itself: tests/morph_test.c (77.1-77.4)."""
 import os, re, subprocess
-from conftest import UI, LEFT
+from conftest import chips, UI, LEFT
 from test_ui import at
 from test_link import host_bin  # noqa: F401  (a fixture)
 from test_gen import gen_host, make_c  # noqa: F401  (a fixture)
@@ -32,7 +32,13 @@ def morphs(log):
 
 
 def big(log, a, b=10 ** 9):
-    return [t for y, t in at(log, a, b) if y == UI.POS and not LEFT.fullmatch(t)]   # (US-99: not the seconds left)
+    return Said(t for y, t in at(log, a, b) if y == UI.FOOT)   # (US-110: said on the footer, the top line gone)
+
+
+class Said(list):
+    """footer lines: `"DENSITY 5/5" in said` when a line says it, alone or leading (`DENSITY 5/5 PLAYING`)"""
+    def __contains__(self, s):
+        return any(t == s or t.startswith(s + " ") for t in self)
 
 
 def morphed(gen_host, tmp_path, case, name, d, c=0, g=0):  # noqa: F811
@@ -157,7 +163,7 @@ def test_77_11_song_mode_a_morph_is_heard_at_once_with_the_arc(tmp_path, host_bi
     assert (d, c, g) == (1, 0, 0) and n > 0
     assert re.search(r"^ *\d+ ms  REGEN NOW$", log, re.M) and not switches(log)    # at once: a SONG never loops
     assert "DENSITY 2/5 PLAYING" in foot(log, ms, ms + 100)
-    assert "SONG" in [t for y, t in at(log, ms) if y in (UI.CHIP, UI.PCHIP)]                    # still a SONG
+    assert "SONG" in chips(log, ms)                                                      # still a SONG (US-110: its mode)
     case = case_of(log, t0, full)
     assert raw == morphed(gen_host, tmp_path, case, full, 1)                       # gen_morph, felt, the arc
 

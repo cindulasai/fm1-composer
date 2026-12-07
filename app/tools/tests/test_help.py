@@ -71,7 +71,7 @@ def test_85_2_hold_home_shows_the_help_the_music_plays_on_the_screen_comes_back(
     f = wav_frames(wav)
     assert rms(f, 3.6, 3.95) > 300, "the music plays on under the help"
     assert not [t for y, t in at(log, 4000, 4900) if t == "LIBRARY"], "let go of a hold: still the PLAYER"
-    assert [t for y, t in at(log, 4000, 4100) if y == UI.PCHIP and t in ("EVOLVE", "LOOP", "PLAY")], "the PLAYER drawn again"
+    assert [t for y, t in at(log, 4000, 4100) if y < 188 and t in ("DRUMS", "BASS", "CHORDS", "LEAD")], "the PLAYER drawn again"
     assert (UI.FOOT, "UNSAVED \xb7 HOME AGAIN: DROP IT") in at(log, 5200, 5400), "a short press is HOME, on its release"
     assert (4, "LIBRARY") in at(log, 6590, 6990) and ("PICK A SONG", UI.TXT) in rows(log, 6590, 6990), "LIBRARY's help"
 

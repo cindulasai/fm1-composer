@@ -64,7 +64,7 @@ def test_74_8_composed_song_kept_as_gen_host_fm1_makes_it_palette_sounds_distinc
         pitched = [ch.sound for ch in p.channels if ch.role not in ("drums", "percussion")]
         assert len(set(pitched)) == len(pitched)                                  # no two on one sound
         assert cs[got["lead"]][0] != cs[got["chords"]][0], (cs[got["lead"]], cs[got["chords"]])
-        rows = [t for y, t in at(log, t0 + 200, t0 + 400) if 24 <= y < 188]      # (US-109: the rows name the parts;
+        rows = [t for y, t in at(log, t0 + 200, t0 + 400) if 0 <= y < 188]      # (US-109: the rows name the parts;
         assert "LEAD" in rows and "CHORDS" in rows, rows                         # their sounds on the card and FX)
         assert loud(f"feel8_{style}", t0 + 600, t0 + 2400) > 1000                 # and it plays
 

@@ -60,24 +60,26 @@ class UI:
     LIB_ROWS = 4                               # (US-68: four rows, then the picked piece's card)
     CARD_VAL, CARD_LAB, CARD_POS, CARD_TAG = 130, 149, 164, 166   # LIBRARY's card: figures, their names, N/M + size, hint
     EMPTY = 74                                 # LIBRARY EMPTY
-    NS_STYLE, NS_COUNT, NS_LEN = 33, 53, 73     # NEW SONG (US-70): the style, the key + mood ("4 CHANNELS" when
-    NS_HINT = 172                              # EMPTY), the length; the parts' hint
+    NS_LINE = 25                               # NEW SONG (US-110): one line, `POP · C MAJOR · 0:17`, its LOOP / SONG /
+    NS_PILL = 26                               # EVOLVE pill (y 26) at the right
+    NS_HINT = 172                              # the parts' hint (fewer than 8 parts)
+    NS_STYLE, NS_COUNT, NS_LEN = 33, 53, 73     # (virtual, ns_at: the line's style, key (or A BLANK GRID), N BARS · m:ss)
     ST_INFO, ST_LOOP = 141, 167                # STEPS: the cursor's step, the loop and swing (PLAY n at the right)
 
     @staticmethod
     def lib(i):                                # LIBRARY row i (from the top shown): the name at x 18, its size at x 180
         return 30 + 24 * i
 
-    # (US-109) the PLAYER: a 22 px header (chip text y 5, the name y 4), a 2 px progress line, the section pills (text
-    # y 26, the time left at their right, y 24), then every part, no scrolling: rows of 20 px, 18 when 7-8 parts share
-    # the room with sections; EVOLVE: one 22 px line, then the parts from y 24
+    # (US-110) the PLAYER: no header (the user: "the top section items can be dynamically shown in the bottom"): every
+    # part from y 2, rows of 22 px at most; recording keeps the 22 px REC header, the parts from y 26, 20 px at most;
+    # the song's name, a new section and EVOLVE's moves flash on the footer
     PCHIP, PSECT, PLEFT = 5, 26, 24
 
     @staticmethod
-    def row(ch, sections=False, nch=4, evolve=False):   # PLAYER part ch's row: its top, its height
-        y0 = 24 if evolve else 43 if sections else 26
+    def row(ch, sections=False, nch=4, evolve=False, rec=False):   # PLAYER part ch's row: its top, its height
+        y0, cap = (26, 20) if rec else (2, 22)
         items = nch + 1 if nch < 8 else 8
-        return y0 + ch * min(20, (188 - y0) // items), min(20, (188 - y0) // items)
+        return y0 + ch * min(cap, (188 - y0) // items), min(cap, (188 - y0) // items)
 
     @staticmethod
     def strip(ch, sections=False, nch=4, evolve=False):   # PLAYER part ch: role at x 30 (UI_S), its lane from x 100
@@ -93,8 +95,8 @@ class UI:
                                                # name, value (large, amber), KNOBn; cells from x 2, 60 (FILTER 120) wide
 
     @staticmethod
-    def ns(i):                                 # NEW SONG channel i: "N ROLE" at x 20 (1..4), x 136 (5..8)
-        return 95 + 19 * (i % 4)                # (US-107: three slim lines above, 19 px rows)
+    def ns(i):                                 # NEW SONG channel i: "N ROLE" at x 20, one column (US-110)
+        return 45 + 18 * i
 
 
 def knobs(log, t0=0, t1=1 << 30):
@@ -212,7 +214,40 @@ def fx_sounds(log, t, n):
 
 
 def playing_section(log, a=0, b=10 ** 9):
-    """(US-109) the PLAYER's playing section as its amber pill says it, each time drawn: [(ms, "INTRO")] (the number
-    dropped); the bar:beat row is gone, the pills say where the song is"""
-    return [(ms, t.split(" ", 1)[1] if " " in t else t) for ms, y, x, c, t in screen_raw(log)
-            if a <= ms <= b and y == UI.PSECT and c == UI.INK and t]
+    """(US-110) the PLAYER's section, each time it changes (host mode logs it; the footer flashes it): [(ms, "INTRO")]"""
+    ev = [(int(m[1]), m[2]) for m in _re.finditer(r"^ *(\d+) ms  SECTION \d+ (.*)$", log, _re.M)]
+    return [(a, t) for ms, t in ev if ms < a][-1:] + [(ms, t) for ms, t in ev if a <= ms <= b]   # (the one at a, then each)
+
+
+def ns_at(log, a, b=10 ** 9):
+    """(US-110) NEW SONG's texts in [a, b] as screen() gives them, plus its one line read back into the three it was
+    before: (NS_STYLE, "POP"), (NS_COUNT, "C MAJOR" / "A BLANK GRID"), (NS_LEN, "8 BARS · 0:17": the bars from the
+    knob bar's LENGTH, the time from the line), and the LOOP / SONG / EVOLVE pill as (NS_LEN, "EVOLVE")"""
+    out = [(y, t) for ms, y, t in screen(log) if a <= ms <= b]
+    bars = dict(knobs(log, 0, b)).get("LENGTH", "")
+    for y, t in list(out):
+        if y == UI.NS_LINE and t:
+            p = t.split(" \xb7 ")
+            out.append((UI.NS_STYLE, p[0]))
+            if len(p) > 1: out.append((UI.NS_COUNT, p[1]))
+            if len(p) > 2: out.append((UI.NS_LEN, f"{bars} BAR{'' if bars == '1' else 'S'} \xb7 {p[2]}"))
+        elif y == UI.NS_PILL and t in ("LOOP", "SONG", "EVOLVE"):
+            out.append((UI.NS_LEN, t))
+    return out
+
+
+def named(log, name, a=0, b=10 ** 9):
+    """(US-110) the PLAYER names the piece: no header, so on the footer: its name as it opens (4 s), or a line naming
+    it (`LIVE: beta`, `NEXT: beta`)"""
+    return any(a <= ms <= b and y == UI.FOOT and (t == name or t.startswith(name + " \xb7 ") or t.endswith((" " + name, ": " + name)))
+               for ms, y, t in screen(log)) or any(a <= int(m[1]) <= b and m[2] == name for m in _re.finditer(r"^ *(\d+) ms  TITLE (.*)$", log, _re.M))
+    # (a line to act on, `EMPTY: FILL WITH STEPS / REC`, keeps the footer: host mode logs the name opened)
+
+
+def chips(log, a, b=10 ** 9):
+    """the screens' chips drawn in [a, b] (LIBRARY, NEW SONG, EDIT ...) and the PLAYER's mode (US-110: no chip; host mode
+    logs it, the footer flashes a change): the one it was in at a, and each it changed to by b"""
+    out = [t for ms, y, t in screen(log) if a <= ms <= b and y in (UI.CHIP, UI.PCHIP)]
+    ev = [(int(m[1]), m[2]) for m in _re.finditer(r"^ *(\d+) ms  MODE (\w+)$", log, _re.M)]
+    before = [m for ms, m in ev if ms < a]
+    return out + before[-1:] + [m for ms, m in ev if a <= ms <= b]

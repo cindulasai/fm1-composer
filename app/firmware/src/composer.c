@@ -555,6 +555,9 @@ static void lv_take(void)
     tempo_x10 = lv_tempo;
     for (k = 0; k < PIECE_NAME + 1u; k++) title[k] = pl_v.name[k];
     title_at = fm1_ms | 1u;
+#ifdef DINGHY_HOST
+    printf("%6u ms  TITLE %s\n", fm1_ms, title);
+#endif
     loaded_id = 0xFFFFFFFFu;                    /* (not in the library yet) */
     edited = discard = 0;                       /* (no device edits on it yet: they alone hold a next switch) */
     lv_unsaved = 1;                             /* saved when playback stops (save_all); replaced before: not saved */
@@ -684,6 +687,9 @@ static void piece_opened(uint32_t id)
     set_tempo(tempo_x10);
     for (ch = 0; ch < PIECE_NAME + 1u; ch++) title[ch] = pl_v.name[ch];
     title_at = fm1_ms | 1u;
+#ifdef DINGHY_HOST
+    printf("%6u ms  TITLE %s\n", fm1_ms, title);
+#endif
     sel = 0;
 }
 
@@ -2911,12 +2917,26 @@ static void app_main(void)
                     static const char *ev_said;
                     static uint32_t ev_said_at, sec_was = PL_NONE, sec_at;
                     static char sec_b[24];
-                    const char *b2 = pfb ? pfb : rg_big ? rg_msg : 0;
                     uint32_t sc = player_section();
+                    static uint32_t mode_was = 99u, mode_at;   /* PLAY / LOOP / SONG / EVOLVE: flashes when it changes */
+                    uint32_t md = !player_playing() ? 4u : ev_run ? 3u : gen_made ? pl_loop ? 1u : gen_form ? 2u : 0u : 0u;
+                    static const char *const MODE[5] = {"PLAY", "LOOP", "SONG", "EVOLVE", "STOP"};
+                    if (md != mode_was) {
+#ifdef DINGHY_HOST
+                        printf("%6u ms  MODE %s\n", fm1_ms, MODE[md]);
+#endif
+                        if (mode_was != 99u && md != 4u && mode_was != 4u) mode_at = fm1_ms | 1u;   /* (not as it opens, starts or stops) */
+                        mode_was = md;
+                    }
+                    if (mode_at && (int32_t)(fm1_ms - mode_at) >= (int32_t)EV_CARD_MS) mode_at = 0;
                     if (sc != sec_was) {        /* a new section: "SECTION 2 VERSE" for EV_CARD_MS */
                         char sn[PIECE_SNAME + 1];
+                        uint32_t sec_prev = sec_was;
                         sec_was = sc;
-                        if (sc != PL_NONE && sc < pl_v.nsect && pl_v.nsect > 1u && player_playing()) {
+#ifdef DINGHY_HOST
+                        if (sc != PL_NONE && sc < pl_v.nsect) { piece_sect_name(&pl_v, sc, sn); printf("%6u ms  SECTION %u %s\n", fm1_ms, sc + 1u, sn); }
+#endif
+                        if (sc != PL_NONE && sc < pl_v.nsect && pl_v.nsect > 1u && player_playing() && sec_prev != PL_NONE) {   /* (not the first, as it opens) */
                             piece_sect_name(&pl_v, sc, sn);
                             ui_fmt(sec_b, sizeof sec_b, "SECTION %u %s", sc + 1u, sn);
                             sec_at = fm1_ms | 1u;
@@ -2924,15 +2944,40 @@ static void app_main(void)
                     }
                     if (sec_at && (int32_t)(fm1_ms - sec_at) >= (int32_t)EV_CARD_MS) sec_at = 0;
                     if (title_at && (int32_t)(fm1_ms - title_at) >= (int32_t)EV_CARD_MS) title_at = 0;
-                    if (pf_plain(status) || pf_hint) {   /* (a line to act on, SAVED, NEW BASS FROM BAR 1, wins) */
-                        if (b2) say = b2;
-                        else if (ev_run && eu.card) say = eu.card;
-                        else if (title_at && title[0]) say = title;   /* (just opened: its name) */
-                        else if (sec_at) say = sec_b;
+                    {                           /* the newest wins: a line set after a flash keeps the footer
+                                                 * (SAVED, NEW BASS FROM BAR 1) till something newer happens */
+                        int plain = pf_plain(status) || pf_hint != 0;
+#define PF_NEWER(t) (plain || (int32_t)((t) - pf_st) > 0)
+                        static uint32_t pfb_h, pfb_at;   /* (when what you play last changed its words) */
+                        uint32_t ph = 0;
+                        const char *q2;
+                        for (q2 = pfb ? pfb : ""; *q2; q2++) ph = ph * 31u + (uint8_t)*q2;
+                        if (ph != pfb_h) { pfb_h = ph; pfb_at = fm1_ms; }
+                        if (pfb && (plain || (int32_t)(pfb_at - pf_st) > 0 || ((int32_t)(pfb_at - pf_st) > -300 && fm1_ms - pf_st >= 500u)))
+                            say = pfb;          /* (what you play, as you play it: BUILD 2/4, KEY +1 C# MAJ, FOLLOW;
+                                                 * a line set with it has half a second first; one set after it stays) */
+                        else if (rg_big && plain) say = rg_msg;
+                        else if (ev_run && eu.card && PF_NEWER(ev_card)) say = eu.card;   /* (the user's ask: the move) */
+                        else if (sec_at && !gen_made && PF_NEWER(sec_at)) say = sec_b;   /* (a pushed piece's named
+                                                 * sections, NEXT VERSE1 then VERSE1; a song composed here says its own) */
+                        else if (!plain) {}     /* (a line to act on keeps the footer from the flashes below) */
+                        else if (mode_at) say = MODE[mode_was];   /* (SEQ: LOOP, SONG, EVOLVE) */
+                        else if (title_at && title[0] && status != ns_msg) {   /* (just opened:
+                                                 * its name; a song composed here says more on its own line) */
+                            static char tb[PIECE_NAME + 16];
+                            ui_fmt(tb, sizeof tb, long_id != LONG_NONE ? "%s \xC2\xB7 PLAY ONLY" : "%s", title);
+                            say = tb;
+                        }
+
+#undef PF_NEWER
                     }
                     {                           /* (a new move or section: the same buffer, a new time) */
-                        uint32_t at = say == sec_b ? sec_at : say == title ? title_at : ev_run && say == eu.card ? ev_card : 0u;
-                        if (say != ev_said || at != ev_said_at) { ev_said = say; ev_said_at = at; dirty |= D_FOOT; }
+                        uint32_t at = mode_at && say == MODE[mode_was] ? mode_at : say == sec_b ? sec_at : ev_run && say == eu.card ? ev_card : title_at && say != status && say != pfb && say != rg_msg ? title_at : 0u;
+                        static uint32_t said_h;     /* (BUILD 1/4 -> 2/4: the same buffer, new words) */
+                        uint32_t h = 2166136261u;
+                        const char *q;
+                        for (q = say; *q; q++) h = (h ^ (uint8_t)*q) * 16777619u;
+                        if (say != ev_said || at != ev_said_at || h != said_h) { ev_said = say; ev_said_at = at; said_h = h; dirty |= D_FOOT; }
                     }
                 }
                 ui_player_t p = {title, say, pl_v.nch, sel, mute, solo, tempo_x10, player_pos(), role, snd,

@@ -93,7 +93,7 @@ def test_26_3_play_rec_a_phrase_stop_save_reboot_it_plays_back(tmp_path, host_bi
         assert abs(n.dur - hold / 1000 / TICK) <= 5, (n, hold)      # the length it was held, in ticks
 
     log2, wav2 = run_host(script(tmp_path, "rec2", ["100 btn 12"], 6000), env={"HOST_FLASH": flash})   # reboot, PLAY
-    assert (UI.FOOT, "PLAYING") in at(log2, 100)
+    assert re.search(r"^ *\d+ ms  TITLE \S", log2, re.M) or (UI.FOOT, "PLAYING") in at(log2, 100)   # (US-110: the name flashes first)
     f2 = wav_frames(wav2)
     for _, _, hold, note, tick in PHRASE:                         # each note at its tick, from the piece
         s = 0.1 + tick * TICK

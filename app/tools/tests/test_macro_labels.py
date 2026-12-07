@@ -43,7 +43,8 @@ def test_78_2_groove_in_the_footer_follows_presets_and_a_plain_press_and_release
     log, t0 = run(tmp_path, "mlab2", steps, 3000)
     was = foot(log, t0 + 300, t0 + 999)[-1]
     assert foot(log, t0 + 1000, t0 + 1299) == ["PRESETS: GROOVE 1/8"]
-    assert foot(log, t0 + 1300, t0 + 1599) == [was], (was, foot(log, t0 + 1300, t0 + 1599))   # nothing said: back
+    back = [t for t in foot(log, t0 + 1300, t0 + 1599) if not t.startswith("SECTION ")]   # (US-110: a new section may flash)
+    assert back == [was], (was, foot(log, t0 + 1300, t0 + 1599))   # nothing said: back
     assert set(foot(log, t0 + 1700, t0 + 1799)) == {"GROOVE 2/8"}
     assert "PRESETS: GROOVE 1/8" not in foot(log, t0 + 1800, t0 + 2399)                  # a word said: it stays
     assert foot(log, t0 + 2400, t0 + 2699)[:1] == ["PRESETS: GROOVE 2/8"]                # the groove playing now

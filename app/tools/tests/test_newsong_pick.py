@@ -4,7 +4,7 @@ FX, DRUMS; ALGORITHM walks the type's sounds; a type sets the part's role by its
 sound (EVOLVE never moves it, ENV composes again with it); back on STYLE'S, the plan's role and the style's sound. The key
 and mood moved from ALGORITHM to OCT - / +. PLAYER: tests/test_browse.py (72.4-72.9, the knobs swapped)."""
 import re
-from conftest import run_host, screen_raw
+from conftest import UI, run_host, screen_raw
 from test_ui import script, at
 from test_evolve_hand import fx_sound
 
@@ -60,6 +60,7 @@ def test_98_3_after_stopping_presets_the_type_algorithm_the_sound(tmp_path):
 def test_98_4_the_key_and_mood_on_oct(tmp_path):
     lines = ["200 btn 9", "500 btn 1", "800 btn 0", "1100 btn 0"]
     log, _ = run_host(script(tmp_path, "nsp5", lines, 1400))
-    keys = [t for y, x, t in raw(log, 200) if re.fullmatch(r"[A-G]#? (MAJOR|MINOR)", t)]
+    keys = [t.split(" \xb7 ")[1] for y, x, t in raw(log, 200) if y == UI.NS_LINE and " \xb7 " in t]   # (US-110: on the one line)
+    keys = [k for i, k in enumerate(keys) if not i or k != keys[i - 1]]
     assert keys[:4] == ["C MAJOR", "C MINOR", "C MAJOR", "B MINOR"], keys
-    assert [t for y, x, t in raw(log, 200, 500) if t == "OCT - / +"], "the screen says which control"
+    # (US-110: the control names left the one line; the help, HOLD HOME, says OCT - / + sets KEY AND MOOD)

@@ -3,7 +3,7 @@ gen.c), ALGORITHM the key and mood; PLAY composes the piece (text2midi's compose
 not saved, named "<STYLE> <seed>"; GLO (SURPRISE) picks the style, key, mood and tempo too. SAVE keeps it; HOME asks
 first, as for any edit."""
 import re, subprocess, sys
-from conftest import APP, UI, screen, wav_frames, LEFT
+from conftest import ns_at, APP, UI, screen, wav_frames, LEFT
 from test_ui import at
 from test_link import host_bin  # noqa: F401  (a fixture)
 from test_gen import gen_host, make_c  # noqa: F401  (a fixture)
@@ -26,9 +26,10 @@ def seeds(log):
 
 
 def title(log, a, b):
-    """the PLAYER's piece name (the header's line at y 4, left of the time)"""
-    from conftest import screen_raw
-    return [txt for ms, y, x, c, txt in screen_raw(log) if a <= ms <= b and y == 4 and x < 140]
+    """the PLAYER's piece name as it opens (US-110: no header; host mode logs it, the footer says it)"""
+    import re
+    ev = [(int(m[1]), m[2]) for m in re.finditer(r"^ *(\d+) ms  TITLE (.*)$", log, re.M)]
+    return [t for ms, t in ev if ms < a][-1:] + [t for ms, t in ev if a <= ms <= b]   # (the one open at a, then each opened)
 
 
 def loud(name, a_ms, b_ms):
@@ -43,7 +44,7 @@ def test_66_1_generate_plays_save_keeps_it_pull_gives_the_same_piece(tmp_path, h
              (200, f"btn {BTN['PLAY']}"), (2500, f"btn {BTN['SAVE']}"), (2600, f"btn {BTN['PLAY']}"),
              (2800, f"btn {BTN['HOME']}")]
     log, t0 = run(tmp_path, "gen1", steps, 3000, flash=flash)
-    set_up = at(log, t0 + 100, t0 + 199)
+    set_up = ns_at(log, t0 + 100, t0 + 199)
     assert (UI.NS_STYLE, "TECHNO") in set_up                                       # SELECT's style
     assert (UI.NS_COUNT, "A MINOR") in set_up and (UI.RIGHT, "130 BPM") in set_up   # TECHNO: its 130, minor
     assert (UI.NS_LEN, "8 BARS \xb7 0:15") in set_up

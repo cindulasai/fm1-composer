@@ -3,7 +3,7 @@
 opens it playing, as PLAY on NEW SONG does. An unsaved piece is asked about first (ENV again composes, any other
 button keeps it); a saved one is replaced at once. Pushed / imported / empty pieces: ENV does what it did."""
 import struct, sys
-from conftest import APP, UI
+from conftest import named, APP, UI
 from test_ui import at, push
 from test_link import host_bin  # noqa: F401  (a fixture)
 from test_gen import gen_host, make_c  # noqa: F401  (a fixture)
@@ -72,7 +72,7 @@ def test_67_2_unsaved_asks_first_again_composes_another_button_keeps_it(tmp_path
     assert foot(log, t0 + 1200, t0 + 1299) == [ASK]                                # asked, nothing else
     assert set(title(log, t0 + 1200, t0 + 2399)) == set(a)                         # the piece unchanged
     assert loud("again2", t0 + 1300, t0 + 2300) > 1000                             # and still playing
-    b = title(log, t0 + 2400, t0 + 2499)
+    b = title(log, t0 + 2400, t0 + 2499)[-1:]                                     # (US-110: the one open then)
     assert b and b != a and foot(log, t0 + 2400, t0 + 2499) == [MADE]             # a new piece
     assert loud("again2", t0 + 2700, t0 + 3500) > 1000
     assert foot(log, t0 + 3600, t0 + 3699) == [ASK]
@@ -103,7 +103,7 @@ def test_67_3_pushed_piece_env_unchanged_busy_and_twenty_presses(tmp_path, host_
     steps = [(0, f"btn {BTN['PLAY']}")] + [(300 + 40 * k, f"btn {BTN['ENV']}") for k in range(20)] + \
             [(1300, f"btn {BTN['HOME']}")]
     log, t0 = run(tmp_path, "again3", steps, 1500, pieces=[mine], flash=flash)
-    assert (UI.TITLE, "mine") in at(log, t0, t0 + 299)
+    assert named(log, "mine", t0, t0 + 299)
     assert set(title(log, t0 + 300, t0 + 1299)) <= {"mine"}                        # the same piece throughout
     assert not foot(log, t0 + 300, t0 + 1299)                                      # ENV: nothing, as before
     assert not [t for y, t in at(log, t0) if t.endswith("ENV AGAIN")]              # and no AGAIN shown

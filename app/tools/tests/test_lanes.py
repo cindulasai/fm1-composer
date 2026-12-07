@@ -14,9 +14,9 @@ LN_X, LN_W, LN_HEAD = 100, 124, 32              # ui.c: the lane's left, its wid
 REC_RGB = (255, 72, 72)
 
 
-def lane(img, row, nch=4, sections=False, right=True):
+def lane(img, row, nch=4, sections=False, right=True, rec=False):
     """the lane's pixels unlike its row's background: [(x, y, rgb)], right of the playhead (or left of it)"""
-    top, h = UI.row(row, sections, nch)
+    top, h = UI.row(row, sections, nch, rec=rec)
     bg = img.getpixel((232, top + h // 2))
     xs = range(LN_X + LN_HEAD + 2, LN_X + LN_W) if right else range(LN_X, LN_X + LN_HEAD - 1)
     return [(x, y, img.getpixel((x, y))) for y in range(top + 1, top + h - 1) for x in xs
@@ -28,13 +28,14 @@ def shots(tmp_path, name, steps, at_ms, play=True):
     return log, t0, {ms: Image.open(APP / f"build/host/{name}-{t0 + ms}.ppm").convert("RGB") for ms in at_ms}
 
 
-def test_109_1_eight_parts_with_sections_all_in_sight_rows_18_px(tmp_path):
+def test_109_1_eight_parts_with_sections_all_in_sight_rows_22_px_from_the_top(tmp_path):
+    """(US-110: no header, no section pills) 8 parts and 2 sections: every part's row in sight, 22 px, from the top"""
     (log, _), t0 = run(tmp_path, "lane1", eight(), [], 600, play=True)
     top, h = UI.row(7, True, 8)
-    assert h >= 18 and top + h <= UI.KB_LAB - 1, (top, h)
+    assert h == 22 and top + h <= UI.KB_LAB - 1 and UI.row(0, True, 8)[0] == 2, (top, h)
     names = {t for y, t in at(log, t0 - 100) if UI.row(0, True, 8)[0] <= y < top + h}
     assert {"LEAD", "COUNTER", "CHORDS", "PAD", "BASS", "DRUMS", "FX", "ARP"} <= names, names
-    assert UI.row(0, False, 8)[1] == 20 and UI.row(0, True, 6)[1] == 20
+    assert UI.row(0, False, 4, rec=True) == (26, 20), "recording: under its REC header"
 
 
 def test_109_2_each_lane_shows_its_coming_notes_a_silent_part_none(tmp_path):
@@ -54,28 +55,34 @@ def test_109_4_the_part_being_recorded_shows_red(tmp_path):
     keys = [(3000 + i * 250, f"keys {0x10 if i % 2 == 0 else 0}") for i in range(8)]
     steps = [(100, "enc 2 2"), (250, "btn 13")] + keys          # (part 3, PAD: teal, nothing like red)
     log, t0, im = shots(tmp_path, "lane4", steps, [200, 4600])
-    red = lambda img, r: [p for p in lane(img, r, right=False) + lane(img, r)
+    red = lambda img, r, rec=False: [p for p in lane(img, r, right=False, rec=rec) + lane(img, r, rec=rec)
                           if p[2][0] > 150 and p[2][0] > 2 * p[2][1] and p[2][0] > 2 * p[2][2]]
     assert not red(im[200], 2), "before REC: part 3 in its own colour"
-    assert red(im[4600], 2), "recording part 3: its lane in red"
-    assert not red(im[4600], 1), "the other parts keep their colours"
+    assert red(im[4600], 2, True), "recording part 3: its lane in red (US-110: under the REC header)"
+    assert not red(im[4600], 1, True), "the other parts keep their colours"
 
 
-def test_109_5_slim_header_name_and_seconds_left(tmp_path):
-    (log, _), t0 = run(tmp_path, "lane5", turns(), [], 3500, play=True)
-    raw = [(ms, y, x, t) for ms, y, x, c, t in screen_raw(log) if ms >= t0 - 100 and y < 22]
-    assert [t for ms, y, x, t in raw if y == UI.PCHIP and t == "PLAY"], raw[:6]
-    assert [t for ms, y, x, t in raw if y == UI.TITLE and t == "turns"], raw[:6]
-    left = [int(m[1]) * 60 + int(m[2]) for ms, y, x, t in raw if x > 150 and (m := re.fullmatch(r"-(\d+):(\d\d)", t))]
-    left = [v for i, v in enumerate(left) if not i or v != left[i - 1]]
-    assert len(left) >= 3 and left == sorted(left, reverse=True), left
+def test_109_5_no_header_the_name_on_the_footer_as_it_opens(tmp_path):
+    """(US-110 replaces the slim header) nothing above the parts; the piece's name on the footer as it opens, for 4 s"""
+    (log, _), t0 = run(tmp_path, "lane5", turns(), [], 5500, play=True)
+    raw = [(ms, y, x, t) for ms, y, x, c, t in screen_raw(log) if ms >= t0 - 100]
+    assert not [t for ms, y, x, t in raw if y < 2 and t], raw[:6]
+    named = [ms for ms, y, x, t in raw if y == UI.FOOT and t == "turns"]
+    assert named and named[0] <= t0 + 50, named
+    later = [t for ms, y, x, t in raw if y == UI.FOOT and ms > named[0] + 3800]
+    assert later and later[-1] != "turns", later
 
 
-def test_109_6_new_song_three_slim_lines_and_eight_parts_whole(tmp_path):
+def test_109_6_new_song_one_slim_line_and_eight_parts_whole_in_one_column(tmp_path):
+    """(US-110 replaces the three lines: the user, "BOOMBAP and C MINOR 8 BARS hh:mm SEQ EVOLVE etc.. all of those
+    should be reduced so that all 8 parts can fit"): one line `POP · C MAJOR · 0:17` and its pill; the 8 parts in
+    one column, 18 px rows, every one whole"""
     log, _ = run_host(script(tmp_path, "lane6", ["100 btn 9", "400 enc 2 4"], 900))
-    s = [(y, t) for ms, y, x, c, t in screen_raw(log) if ms >= 100]
-    lines = [t for y, t in s if y in (UI.NS_STYLE, UI.NS_COUNT, UI.NS_LEN) and t]
-    assert lines and not [t for t in lines if t.endswith("..")], lines
-    assert [t for t in lines if re.fullmatch(r"\d+ BARS \xb7 \d+:\d\d", t)], lines
-    parts = [t for y, t in s if y in {UI.ns(i) for i in range(8)} and re.match(r"\d ", t)]
-    assert parts and not [t for t in parts if t.endswith("..")], parts
+    s = [(y, x, t) for ms, y, x, c, t in screen_raw(log) if ms >= 400]
+    lines = [t for y, x, t in s if y == UI.NS_LINE and t]
+    assert lines and all(re.fullmatch(r"[A-Z0-9 ]+ \xb7 [A-G]#? M[AI][JN]OR \xb7 \d+:\d\d", t) for t in lines), lines
+    parts = [(y, x, t) for y, x, t in s if re.match(r"\d [A-Z]", t)]
+    assert {t for *_, t in parts} >= {f"{i + 1} {r}" for i, r in enumerate(["DRUMS", "BASS", "CHORDS", "LEAD"])}, parts
+    assert len({x for y, x, t in parts}) == 1, ("one column", sorted({x for y, x, t in parts}))
+    assert sorted({y for y, x, t in parts}) == [UI.ns(i) for i in range(8)], sorted({y for y, x, t in parts})
+    assert not [t for *_, t in parts if t.endswith("..")], parts

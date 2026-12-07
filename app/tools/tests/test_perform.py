@@ -45,7 +45,13 @@ def clock(log):
 
 
 def big(log, a, b=10 ** 9):
-    return [t for y, t in at(log, a, b) if y == UI.POS and not LEFT.fullmatch(t)]   # (US-99: not the seconds left)
+    return Said(t for y, t in at(log, a, b) if y == UI.FOOT)   # (US-110: said on the footer, the top line gone)
+
+
+class Said(list):
+    """footer lines: `"DENSITY 5/5" in said` when a line says it, alone or leading (`DENSITY 5/5 PLAYING`)"""
+    def __contains__(self, s):
+        return any(t == s or t.startswith(s + " ") for t in self)
 
 
 def foot(log, a, b=10 ** 9):
@@ -63,7 +69,7 @@ def test_83_1_build_held_two_bars_rolls_faster_then_drop_crash_and_a_louder_down
     b1 = s + bar * ((t0 + 4700 - s) // bar + 1)                    # the bar line after the press
     st = ons(log, 9, t0 + 4700, b1 + 3 * bar)
     snares = [t for t, p, v in st if p == 38]
-    assert big(log, t0 + 4700, t0 + 4900) == ["BUILD 1/4"] and "BUILD 2/4" in big(log, b1 - 30, b1 + 200)
+    assert "BUILD 1/4" in big(log, t0 + 4700, t0 + 4900) and "BUILD 2/4" in big(log, b1 - 30, b1 + 200)
     assert "BUILD 3/4" in big(log, b1 + bar - 30, b1 + bar + 200)
     first = [t for t in snares if t < b1]
     assert first and all(abs(t - s - round((t - s) / (bar / 4)) * bar / 4) < 15 for t in first)       # 1/4s
@@ -114,9 +120,9 @@ def test_83_3_key_up_from_the_next_bar_drums_never_clamps_at_six_stop_resets(tmp
     s, bar = clock(log)
     k1 = s + bar * ((t0 + 1000 - s) // bar + 1)                    # the bar line after +1
     k6 = s + bar * ((t0 + 3300 - s) // bar + 1)                    # after +6 (7 presses)
-    assert big(log, t0 + 1000, t0 + 1100) == ["KEY +1  C# MAJ"] and "KEY CHANGES AT THE NEXT BAR" in foot(log, t0 + 1000, t0 + 1100)
+    assert "KEY +1  C# MAJ" in big(log, t0 + 1000, t0 + 2300) and "KEY CHANGES AT THE NEXT BAR" in foot(log, t0 + 1000, t0 + 1100)   # (US-110: one footer: the line its second, then the key)
     assert "KEY +1  C# MAJ" not in big(log, t0 + 2100, t0 + 2400)                       # 1 s
-    assert "KEY +6  F# MAJ" in big(log, t0 + 3100, t0 + 3400) and "KEY +6 IS THE HIGHEST" in foot(log, t0 + 3200, t0 + 3400)
+    assert "KEY +6 IS THE HIGHEST" in foot(log, t0 + 3200, t0 + 3400)   # (US-110: one footer: the newest line, at +6)
 
     def moved(a, b, by):
         got = {ch: [(t - t0, p) for t, p, v in ons(log, ch, t0 + a, t0 + b)] for ch in (1, 2, 3, 9)}
@@ -126,7 +132,7 @@ def test_83_3_key_up_from_the_next_bar_drums_never_clamps_at_six_stop_resets(tmp
     assert moved(k1 - t0 + 25, k1 - t0 + bar - 25, 1)               # then +1, the drums as they were
     assert moved(k6 - t0 + 25, k6 - t0 + bar - 25, 6)               # +6, never +7
     assert moved(9300, 9200 + bar - 40, 0)                          # STOP, PLAY: the key back to 0
-    assert "KEY -1  B MAJ" in big(log, t0 + 9500, t0 + 9600)                             # from 0 again
+    assert "KEY -1  B MAJ" in big(log, t0 + 9500, t0 + 10200)                            # from 0 again (US-110: after the line's half second)
 
 
 def test_83_4_hostile_all_five_mashed_then_stop_everything_as_before(tmp_path):

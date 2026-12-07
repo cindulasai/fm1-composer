@@ -335,7 +335,7 @@ static void ui_newsong(uint32_t dirty, const ns_t *s)
         int32_t px = s->style ? 236 - text_w(&UI_XS, f) - 14 : 236, room = px - 14;
         if (s->style) ui_fmt(b, sizeof b, "%s \xC2\xB7 %s %s \xC2\xB7 %u:%c%c", s->style_name, NS_KEY[s->km / 2u % 12u],
                              s->km & 1u ? "MINOR" : "MAJOR", secs / 60u, '0' + secs % 60u / 10u, '0' + secs % 10u);
-        else ui_fmt(b, sizeof b, "%s \xC2\xB7 A BLANK GRID", s->style_name);   /* (EMPTY says what it makes) */
+        else ui_fmt(b, sizeof b, "%s \xC2\xB7 A BLANK GRID \xC2\xB7 %u:%c%c", s->style_name, secs / 60u, '0' + secs % 60u / 10u, '0' + secs % 10u);   /* (EMPTY says what it makes) */
         u_begin(0, 23, 240, 20, C_BG);
         u_text(8, 2, room, u_fit(b, room, 1), b, C_ACC, 0);
         if (s->style) u_pill(px, 1, &UI_XS, f, s->song ? C_ACC : C_BG, s->song ? C_INK : C_ACC, C_ACC);

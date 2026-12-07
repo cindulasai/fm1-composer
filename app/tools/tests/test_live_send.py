@@ -4,7 +4,7 @@ effects changed on the device; it is saved once playback stops. Host mode: piece
 path), keys from a script, asserted on the screen text, the SysEx replies and the sound."""
 import re, struct, sys
 import pytest
-from conftest import APP, UI, run_host, wav_frames
+from conftest import named, APP, UI, run_host, wav_frames
 from test_ui import piece, push, script, at, rms, BTN, ENC
 from test_fx import fx_page
 from test_studio import browser, studio, studio_url  # noqa: F401  (fixtures, for 34.5)
@@ -68,7 +68,7 @@ def test_34_3_switch_at_the_next_bar_footer_next_then_live_saved_once_stopped(tm
     assert nxt and staged[0] <= nxt[0] <= staged[0] + 10, f"NEXT: beta as it arrives ({nxt})"
     assert live and play0 + BAR_MS - 5 <= live[0] <= play0 + BAR_MS + 15, f"LIVE: beta at alpha's bar 2 ({live}, {play0 + BAR_MS})"
     assert nxt[0] < live[0]
-    assert (4, "beta") in at(log, live[0], live[0] + 50), "the header names it"
+    assert named(log, "beta", live[0], live[0] + 50), "the header names it"
     assert not [x for x in strip(log, live[0], t + 2990, 3) if "NEW PART" not in x] and strip(log, live[0], t + 2990, 2), "3 strips now (US-85: then `+ NEW PART`)"
     assert not [ms for ms in replies(log, 0x45) if t < ms < t + 3000], "never saved while playing"
     saved = [ms for ms in replies(log, 0x45) if ms >= t + 3000]
@@ -156,7 +156,7 @@ def test_34_4_chained_live_sends_switch_at_the_next_bar_replaced_live_piece_not_
     b_live = min(ms for ms, txt in foot(log, t + 600) if txt == "LIVE: beta")
     g_live = min(ms for ms, txt in foot(log, t + 600) if txt == "LIVE: gamma")
     assert b_live + BETA_BAR_MS - 15 <= g_live <= b_live + BETA_BAR_MS + 15, (b_live, g_live)
-    assert (4, "gamma") in at(log, g_live, g_live + 50), "the header names it"
+    assert named(log, "gamma", g_live, g_live + 50), "the header names it"
     assert not [ms for ms in replies(log, 0x45) if t < ms < t + 7000], "never saved while playing"
     assert len([ms for ms in replies(log, 0x45) if ms >= t + 7000]) == 1, "one save once stopped: gamma"
     lib = at(log, t + 7300)
@@ -193,7 +193,7 @@ def test_34_4_library_full_plays_live_then_says_so_and_keeps_it(tmp_path):
     full = re.findall(r"^ *(\d+) ms  SYSEX out F07D46317F", log, re.M)
     assert [int(ms) for ms in full if int(ms) >= t + 3000], "the sender is told: full"
     assert (FOOT, "UNSAVED \xb7 HOME AGAIN: DROP IT") in at(log, t + 3300), "kept, playing-only (not in LIBRARY)"
-    assert (4, "beta") in at(log, t + 2000, t + 2990)
+    assert named(log, "beta", t + 2000, t + 2990)
 
 
 # ---- decision 53: unsaved edits are never dropped by a live switch ----
@@ -213,7 +213,7 @@ def test_34_7_saved_edits_switch_at_the_bar_old_edits_intact(tmp_path):
     assert (UI.RIGHT, "2 PIECES") in lib and (UI.lib(0), "> beta") in lib and (UI.lib(1), "  alpha") in lib, "both kept, beta newest"
     log2, _ = run_host(script(tmp_path, "live6b", [f"100 enc {ENC['SELECT']} 1", f"200 btn {BTN['PLAY']}",
                                                      f"500 enc {ENC['KNOB3']} 1"], 900), env={"HOST_FLASH": flash})
-    assert (4, "alpha") in at(log2, 200, 490)
+    assert named(log2, "alpha", 200, 490)
     again = [txt for ms, txt in foot(log2, 500, 890) if txt.startswith("VOICE 1 ")]
     assert again and again[-1] != turned[-1], f"alpha's saved edit re-read: {turned[-1]} then one more turn: {again}"
 
