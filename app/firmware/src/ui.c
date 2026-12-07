@@ -766,16 +766,18 @@ static void ui_player(uint32_t dirty, const ui_player_t *p)
     char b[40], t[8], pt[16];
     const ui_evo_t *ev = p->rec ? 0 : p->evo;  /* (US-88) */
     uint32_t ch, r, items = p->nch < PIECE_MAX_CH ? p->nch + 1u : p->nch,
-             y0 = ev ? 2u : p->v->nsect ? PL_SECT_Y + 18u : PL_SECT_Y + 1u,   /* (US-110: EVOLVE: no top line) */
+             y0 = p->rec ? PL_SECT_Y + 1u : 2u,  /* (US-110: no top line; recording keeps its red REC header) */
              pitch = (UI_KB_Y - y0) / (items ? items : 1u), rows = items;   /* (US-109) every part in sight, rows as tall
                                                  * as the room gives (20 px at most, 17 with sections and 8 parts) */
-    if (pitch > (ev ? 22u : PL_ROW)) pitch = ev ? 22u : PL_ROW;   /* (US-110: EVOLVE's rows taller, the top theirs) */
+    if (pitch > (p->rec ? PL_ROW : 22u)) pitch = p->rec ? PL_ROW : 22u;   /* (US-110: rows taller, the top theirs) */
     if (dirty & D_ALL) u_clear();
     /* (US-110, the user: "unneccessary stuff in the top like EVOLVE GROW WARM that can be removed completely .. remove
      * NEXT IN 5 BARS line from top .. just flash it for few seconds in the bottom"): EVOLVE draws no top line; the
      * move just made flashes on the footer (composer.c) and the parts take the whole screen */
-    if (ev) (void)ui_evo_top;
-    else if (dirty & (D_ALL | D_HEAD | D_POS)) {   /* the header: the song, what is left of it (the tempo is on the knob bar) */
+    (void)ui_evo_top;
+    if (p->rec && (dirty & (D_ALL | D_HEAD | D_POS))) {   /* (US-110, the user: "the top section items can be dynamically
+                                                 * shown in the bottom of the screen or on adhoc if required": only
+                                                 * recording keeps the header; the section flashes on the footer) */   /* the header: the song, what is left of it (the tempo is on the knob bar) */
         uint32_t el, lf, fr;
         char tm[12];
         ui_clock(p, &el, &lf, &fr);
@@ -790,7 +792,7 @@ static void ui_player(uint32_t dirty, const ui_player_t *p)
         cv_rect(0, 0, (int32_t)(fr * 228u / 256u), 2, C_ACC);
         u_end();
     }
-    if (!ev && p->v->nsect && (dirty & (D_ALL | D_SECT | D_POS))) ui_sections(p, PL_SECT_Y);
+    (void)ui_sections;
     if (dirty & (D_ALL | D_STRIPS)) {
         if (y0 + rows * pitch < UI_KB_Y) { u_begin(0, y0 + rows * pitch, 240, UI_KB_Y - y0 - rows * pitch, C_BG); u_end(); }
         for (r = 0; r < rows; r++) {

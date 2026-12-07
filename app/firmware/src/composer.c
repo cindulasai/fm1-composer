@@ -2904,13 +2904,29 @@ static void app_main(void)
                 const char *say = pf_hint == 1u ? PF_HINT : status;
                 if (gen_made && !lk.on && pf_plain(status) && (pf_hint == 2u || (status != ns_msg && status[0] && !pf_hint)))
                     say = "PLAYING \xC2\xB7 ENV AGAIN";   /* (US-67 / US-109: AGAIN said where to press is said) */
-                if (ev_run) {                   /* (US-110) EVOLVE's top line gone: what it just did flashes here */
+                if (!rc.mode) {                 /* (US-110) the top line gone: what just happened flashes here */
                     static const char *ev_said;
-                    static uint32_t ev_said_at;     /* (a new move: the same buffer, a new time) */
+                    static uint32_t ev_said_at, sec_was = PL_NONE, sec_at;
+                    static char sec_b[24];
                     const char *b2 = pfb ? pfb : rg_big ? rg_msg : 0;
+                    uint32_t sc = player_section();
+                    if (sc != sec_was) {        /* a new section: "SECTION 2 VERSE" for EV_CARD_MS */
+                        char sn[PIECE_SNAME + 1];
+                        sec_was = sc;
+                        if (sc != PL_NONE && sc < pl_v.nsect && pl_v.nsect > 1u && player_playing()) {
+                            piece_sect_name(&pl_v, sc, sn);
+                            ui_fmt(sec_b, sizeof sec_b, "SECTION %u %s", sc + 1u, sn);
+                            sec_at = fm1_ms | 1u;
+                        }
+                    }
+                    if (sec_at && (int32_t)(fm1_ms - sec_at) >= (int32_t)EV_CARD_MS) sec_at = 0;
                     if (b2) say = b2;
-                    else if (eu.card) say = eu.card;
-                    if (say != ev_said || (say == eu.card && ev_card != ev_said_at)) { ev_said = say; ev_said_at = ev_card; dirty |= D_FOOT; }
+                    else if (ev_run && eu.card) say = eu.card;
+                    else if (sec_at) say = sec_b;
+                    {                           /* (a new move or section: the same buffer, a new time) */
+                        uint32_t at = say == sec_b ? sec_at : ev_run && say == eu.card ? ev_card : 0u;
+                        if (say != ev_said || at != ev_said_at) { ev_said = say; ev_said_at = at; dirty |= D_FOOT; }
+                    }
                 }
                 ui_player_t p = {title, say, pl_v.nch, sel, mute, solo, tempo_x10, player_pos(), role, snd,
                                  &pl_v, player_section(), player_queued(), sloop, rc.mode, player_playing(), k3l, k3, k4l, k4,
