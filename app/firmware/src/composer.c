@@ -2865,7 +2865,8 @@ static void app_main(void)
                 const char *k1l = 0, *k2l = 0, *k3l = "VOICE", *k4l = "GLIDE";
                 if (lk.on) {                    /* KEYS: KNOB3 the scale, KNOB4 the root */
                     k3l = "SCALE"; k4l = "ROOT";
-                    ui_fmt(k3, sizeof k3, "%s", LK_SCALE_NAME[lk_scale()]);
+                    ui_fmt(k3, sizeof k3, "%s", lk_scale() == LK_CHROMATIC ? "CHROMA" : LK_SCALE_NAME[lk_scale()]);   /* (US-109:
+                                                 * whole in its cell; the footer says CHROMATIC) */
                     ui_fmt(k4, sizeof k4, "%s", LK_ROOT_NAME[lk.t.p[P_ROOT]]);
                 } else if (fm1_in.buttons >> BTN_SEL & 1u) {   /* SEL held: the macros (US-45) */
                     k3l = "ENERGY"; k4l = "SWING";

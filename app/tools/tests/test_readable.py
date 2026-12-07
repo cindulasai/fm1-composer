@@ -37,7 +37,7 @@ def test_103_1_every_text_colour_7_to_1_on_the_background_main_text_off_white():
         assert ratio(c, bg) >= 7.0 and ratio(c, lift) >= 4.5, (name, round(ratio(c, bg), 1), round(ratio(c, lift), 1))
     assert ratio(colour("C_INK"), colour("C_ACC")) >= 7.0
     assert "C_DIM2" not in used, "C_DIM2 (2.9:1) is for marks, never text"
-    assert max(colour("C_TXT")) < 240, "off-white: pure white glares on black"
+    # (replaced by 107.1: the user asked for white, "no grey colors"; off-white is gone)
 
 
 def test_103_2_no_thin_strokes_the_small_fonts_heavier():
@@ -87,13 +87,30 @@ def drawn(name):
     return g
 
 
+# (US-107 / US-109, decisions 133 and 135: the user asked these off the screen or reworded; each still said elsewhere)
+REMOVED = [re.compile(p) for p in (
+    r"\d+:\d",                        # bar:beat on the position row (the row is gone; the seconds left stay, in the header)
+    r"ENV AGAIN",                      # the position row's hint: now `PLAYING \xb7 ENV AGAIN` on the status line
+    r"NEXT IN \d+ BARS?", r"THE [A-Z]+",   # EVOLVE's two-part card: now one line, `CHORDS IN 2 BARS`
+    r"\d+:\d\d",                       # the time row's time played (the seconds left stay)
+    r"\d+ BARS?  \d+:\d\d",             # NEW SONG's length: now `8 BARS \xb7 0:17`
+)]
+
+
+def removed(t):
+    return any(p.fullmatch(t) for p in REMOVED)
+
+
 def lost(before, now):
-    """the texts drawn before but now gone or cut shorter: [(at, before, now or None)]"""
-    out = []
+    """the texts drawn before but now gone or cut shorter, wherever on the screen they are now (US-109 moved most):
+    [(at, before, now or None)], at = "ms ybucket" as recorded, compared with everything drawn at that ms"""
+    out, by_ms = [], {}
+    for at, ts in now.items():
+        by_ms.setdefault(at.split()[0], []).extend(ts)
     for at, olds in before.items():
-        news = now.get(at, [])
+        news = by_ms.get(at.split()[0], [])
         for t in olds:
-            if t in news or t in CHANGED:
+            if t in news or t in CHANGED or removed(t):
                 continue
             stem = t[:-2] if t.endswith("..") else t
             longer = [u for u in news if u.startswith(stem) or (u.endswith("..") and len(u) >= len(t) and stem.startswith(u[:-2]))]
@@ -117,4 +134,5 @@ def test_106_1_the_players_four_pills_and_whole_title():
 
 def test_106_3_chromatic_cut_no_shorter_than_before():
     vals = {t for v in drawn("l24four").values() for t in v if t.startswith("CHROM")}
-    assert vals and all(t == "CHROMATIC" or (t.endswith("..") and len(t) >= len("CHROMA..")) for t in vals), vals
+    assert vals and all(t in ("CHROMATIC", "CHROMA") or (t.endswith("..") and len(t) >= len("CHROMA..")) for t in vals), vals
+    assert not [t for t in vals if t.endswith("..")], ("US-109: whole in the knob cell", vals)

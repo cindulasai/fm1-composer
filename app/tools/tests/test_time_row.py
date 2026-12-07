@@ -25,7 +25,8 @@ def test_99_1_evolve_one_thin_line_the_parts_right_under_it(tmp_path):
     nxt = [t for _, _, _, t in top if re.fullmatch(r"[A-Z+ ]+ IN \d+ BARS?", t)]
     assert nxt, ("the next part and its bars, on the line", sorted({t for *_, t in top})[:12])
     assert not [t for *_, t in top if t.startswith("NEXT IN ")], "the old two-part card is gone"
-    assert not [t for *_, t in top if LEFT.fullmatch(t) or re.fullmatch(r"\d+:\d\d", t)], "no time row"
+    assert not [t for *_, t in top if re.fullmatch(r"\d+:\d\d", t)], "no time row (the time played)"   # (the seconds
+    # left stay in the PLAYER's header)
     assert not [t for *_, t in top if t.endswith("..")], "the line drawn whole"
 
 

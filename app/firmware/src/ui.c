@@ -162,6 +162,13 @@ static void u_head(const char *chip, uint16_t chip_c, uint16_t chip_t, const cha
     u_end();
 }
 
+/* (US-109) the largest of S, XS, XN (13 px, narrower) that draws s whole in w px; UI_XN past that (u_text cuts it) */
+static const felucca_font_t *u_fit(const char *s, int32_t w, int big)
+{
+    if (big && text_w(&UI_S, s) <= w) return &UI_S;
+    return text_w(&UI_XS, s) <= w ? &UI_XS : &UI_XN;
+}
+
 /* (US-109, the user: "all PARTS 8 to fit in one .. reducing other fonts smaller") the PLAYER's header: 22 px, the chip
  * and the name in UI_XS / UI_S, the figure at the right */
 static void u_head_slim(const char *chip, uint16_t chip_c, uint16_t chip_t, const char *title, const char *right)
@@ -170,18 +177,15 @@ static void u_head_slim(const char *chip, uint16_t chip_c, uint16_t chip_t, cons
     u_begin(0, 0, 240, PL_HEAD_H, C_BG);
     x = 6 + u_pill(6, 3, &UI_XS, chip, chip_c, chip_t, chip_c) + 7;   /* (chip text y 5; the title at y 4, as u_head's) */
     if (rw) u_text(234 - rw, 4, rw, &UI_S, right, C_SUB, 2);
-    if (title && title[0]) u_text(x, 4, 234 - rw - (rw ? 8 : 0) - x, &UI_S, title, C_TXT, 0);
+    if (title && title[0]) {                    /* (a long name smaller, whole: the time keeps its place) */
+        int32_t room = 234 - rw - (rw ? 8 : 0) - x;
+        const felucca_font_t *f = u_fit(title, room, 1);
+        u_text(x, f == &UI_S ? 4 : 5, room, f, title, C_TXT, 0);
+    }
     u_end();
 }
 
 /* the knob bar: what KNOB 1..4 (or the buttons named) do here, a label over a value; "" leaves a cell empty */
-/* (US-109) the largest of S, XS, XN (13 px, narrower) that draws s whole in w px; UI_XN past that (u_text cuts it) */
-static const felucca_font_t *u_fit(const char *s, int32_t w, int big)
-{
-    if (big && text_w(&UI_S, s) <= w) return &UI_S;
-    return text_w(&UI_XS, s) <= w ? &UI_XS : &UI_XN;
-}
-
 static void u_knobs(const char *const lab[4], const char *const val[4])
 {
     uint32_t i;
@@ -677,30 +681,36 @@ static EV_NI void ui_evo_top(uint32_t dirty, const ui_player_t *p)
 
 /* the sections as pills: from the one before the playing one, as many as fit: "N NAME"; LOOP first when it is on */
 /* a section pill, slim (US-107: 16 px, the text UI_XS): fill, text colour, ring */
+static const felucca_font_t *sp_f = &UI_XS;    /* (US-109) the pills' font: UI_XN when the sections would not fit in XS */
 static void ui_spill(int32_t x, int32_t w, const char *b, uint16_t fill, uint16_t c, uint16_t ring)
 {
     if (ring != fill) { cv_rrect(x, 0, w, 16, 8, ring); cv_rrect(x + 1, 1, w - 2, 14, 7, fill); }
     else cv_rrect(x, 0, w, 16, 8, fill);
-    u_text(x + 6, 1, w - 12, &UI_XS, b, c, 0);
+    u_text(x + 5, 1, w - 10, sp_f, b, c, 0);
 }
 static void ui_sections(const ui_player_t *p, uint32_t y)
 {
     char b[16], n[PIECE_SNAME + 1];
     uint32_t i = p->sec != PL_NONE && p->sec ? p->sec - 1u : 0u;
     int32_t x = 6, tw;
-    uint32_t el, lf, fr;
-    char tm[12];
-    ui_clock(p, &el, &lf, &fr);                 /* (US-109) what is left, at the right: the header's name whole */
-    ui_mmss(tm, sizeof tm, "-", lf);
-    tw = text_w(&UI_S, tm);
+    tw = 0;                                     /* (US-109: the time is in the header; the pills get the line) */
     u_begin(0, y, 240, 16, C_BG);
-    u_text(234 - tw, -1, tw + 2, &UI_S, tm, C_TXT, 0);
-    if (p->sloop) { int32_t w = text_w(&UI_XS, "LOOP") + 12; ui_spill(x, w, "LOOP", C_BG, C_ACC, C_ACC); x += w + 3; }
+    {                                           /* (the rest of the song in XS if it fits, else the narrower XN) */
+        uint32_t k;
+        int32_t need = p->sloop ? text_w(&UI_XS, "LOOP") + 13 : 0;
+        for (k = i; k < p->v->nsect; k++) {
+            piece_sect_name(p->v, k, n);
+            ui_fmt(b, sizeof b, "%u %s", k + 1u, n);
+            need += text_w(&UI_XS, b) + 13;
+        }
+        sp_f = x + need > 228 - tw ? &UI_XN : &UI_XS;
+    }
+    if (p->sloop) { int32_t w = text_w(sp_f, "LOOP") + 10; ui_spill(x, w, "LOOP", C_BG, C_ACC, C_ACC); x += w + 3; }
     for (; i < p->v->nsect; i++) {
         int32_t w;
         piece_sect_name(p->v, i, n);
         ui_fmt(b, sizeof b, "%u %s", i + 1u, n);
-        w = text_w(&UI_XS, b) + 12;
+        w = text_w(sp_f, b) + 10;
         if (x + w > 228 - tw) break;
         if (i == p->sec) ui_spill(x, w, b, C_ACC, C_INK, C_ACC);
         else if (i == p->queued) ui_spill(x, w, b, C_CARD, C_TXT, C_TXT);
@@ -771,7 +781,6 @@ static void ui_player(uint32_t dirty, const ui_player_t *p)
         char tm[12];
         ui_clock(p, &el, &lf, &fr);
         ui_mmss(tm, sizeof tm, "-", lf);
-        if (p->v->nsect) tm[0] = 0;             /* (with sections the time is at the pills' end: the name gets the room) */
         if (p->tag) ui_fmt(b, sizeof b, tm[0] ? "%s  %s" : "%s", p->tag, tm);
         else ui_fmt(b, sizeof b, "%s", tm);
         if (p->rec) u_head_slim(p->rec == 1u ? "IN" : "REC", C_REC, C_INK, p->big ? p->big : p->name, b);   /* (US-109: no
