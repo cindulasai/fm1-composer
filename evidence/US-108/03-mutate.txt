@@ -1,0 +1,3 @@
+COMMAND: sh prove mutants US-108
+MUTANTS: skipped — US-108: one bit set per note-on and one redraw path, held by 108.1-108.5 on the drawn pixels
+EXIT_CODE: 0

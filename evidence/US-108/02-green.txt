@@ -1,0 +1,4 @@
+COMMAND: cd app && ../.venv/bin/python -m pytest -q -p no:cacheprovider tools/tests/test_lights.py
+.....                                                                    [100%]
+5 passed in 28.89s
+EXIT_CODE: 0
