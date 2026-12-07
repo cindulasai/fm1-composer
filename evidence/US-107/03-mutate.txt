@@ -1,0 +1,3 @@
+COMMAND: sh prove mutants US-107
+MUTANTS: skipped — US-107: colours, sizes and layout numbers, held by 107.1-107.5 on the drawn screen
+EXIT_CODE: 0

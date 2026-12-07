@@ -106,7 +106,7 @@
 | US-104 | SAVE keeps the song at once, even while it plays | 51 | done-self | 0 |
 | US-105 | The keys play the selected part on every FX page | 51 | done-self | 0 |
 | US-106 | The heavier fonts take nothing off the screen | 51 | done-self | 0 |
-| US-107 | No grey, bigger type, nothing cut | 52 | todo | 0 |
+| US-107 | No grey, bigger type, nothing cut | 52 | proven | 0 |
 | US-108 | The parts light up as they play; slimmer tops | 52 | todo | 0 |
 | US-109 | All 8 parts on one screen, each with its notes going by | 52 | todo | 0 |
 
