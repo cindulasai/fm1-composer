@@ -64,7 +64,7 @@ def test_89_4_mix_page_volume_quieter_pan_left_filter_page_select_save_reload(tm
     assert l2 < 0.6 * l1, (l1, l2)                                          # quieter, at once
     assert fx_page(log, t + 3400, t + 3449)[1] == "FILTER"
     assert fx_page(log, t + 3500, t + 3599)[:2] == ("FX 1 LEAD", "FILTER"), "SELECT on a 1-channel piece: channel 1, FILTER kept"
-    assert (UI.FOOT, "FX NEXT PAGE · SELECT CHANNEL") in [(y, x) for ms, y, x in
+    assert (UI.FOOT, "KEYS PLAY · FX PAGE · SELECT PART") in [(y, x) for ms, y, x in
                                                                [(int(m[1]), int(m[2]), m[3]) for m in re.finditer(r"^ *(\d+) ms  SCREEN (\d+) \d+ [0-9A-F]{4} (.*)$", log, re.M)]
                                                                if t + 3500 <= ms < t + 3600]
     assert "blob 1 saved" in log
@@ -164,7 +164,7 @@ def test_89_8_hostile_knobs_spun_on_every_page_and_channel_a_one_channel_piece(t
 def test_89_10_each_page_header_knob_names_values_and_footer_as_drawn(tmp_path):
     """FX on an 8-channel piece, FX FX FX: each page's header `MIX · 1 LEAD` / `EFFECTS · 1 LEAD` / `FILTER · 1 LEAD`
     with `1/3`..`3/3`, its knob names above amber values and `KNOB1`.. under them (FILTER: 2), the footer
-    `FX NEXT PAGE · SELECT CHANNEL` in white on every page; SELECT: `MIX · 2 BASS`"""
+    `KEYS PLAY · FX PAGE · SELECT PART` in white on every page; SELECT: `MIX · 2 BASS`"""
     from test_ui import piece
     steps = [(50, f"btn {BTN['PLAY']}"), (200, f"btn {BTN['FX']}"), (300, f"btn {BTN['FX']}"), (400, f"btn {BTN['FX']}"),
              (500, f"btn {BTN['FX']}"), (600, f"btn {BTN['FX']}"), (700, f"btn {BTN['FX']}"),
@@ -195,6 +195,6 @@ def test_89_10_each_page_header_knob_names_values_and_footer_as_drawn(tmp_path):
         kn = [x for ms, y, xx, c, x in txt if y == UI.FX_KNOB][-len(names):]
         assert kn == [f"KNOB{k + 1}" for k in range(len(names))], (page, kn)
         foot = [(x, c) for ms, y, xx, c, x in txt if y == UI.FOOT]
-        assert foot and foot[-1][0] == "FX NEXT PAGE · SELECT CHANNEL" and foot[-1][1] == UI.TXT, (page, foot)      # (C_TXT: near-white)
+        assert foot and foot[-1][0] == "KEYS PLAY · FX PAGE · SELECT PART" and foot[-1][1] == UI.TXT, (page, foot)      # (C_TXT: near-white)
     sel = [x for ms, y, xx, c, x in rows if t + 800 <= ms and x.startswith("MIX ·")]
     assert sel and sel[-1] == "MIX · 2 BASS", sel

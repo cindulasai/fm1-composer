@@ -119,13 +119,17 @@ static void u_text(int32_t x, int32_t y, int32_t w, const felucca_font_t *f, con
 }
 
 /* a pill of text: fill, text colour; returns its width */
-static int32_t u_pill(int32_t x, int32_t y, const felucca_font_t *f, const char *s, uint16_t fill, uint16_t c, uint16_t ring)
+static int32_t u_pill_p(int32_t x, int32_t y, const felucca_font_t *f, const char *s, uint16_t fill, uint16_t c, uint16_t ring, int32_t pad)
 {
-    int32_t w = text_w(f, s) + 14, h = (int32_t)f->h + 3;
+    int32_t w = text_w(f, s) + 2 * pad, h = (int32_t)f->h + 3;
     if (ring != fill) { cv_rrect(x, y, w, h, h / 2, ring); cv_rrect(x + 1, y + 1, w - 2, h - 2, h / 2 - 1, fill); }
     else cv_rrect(x, y, w, h, h / 2, fill);
-    u_text(x + 7, y + 2, w - 14, f, s, c, 0);
+    u_text(x + pad, y + 2, w - 2 * pad, f, s, c, 0);
     return w;
+}
+static int32_t u_pill(int32_t x, int32_t y, const felucca_font_t *f, const char *s, uint16_t fill, uint16_t c, uint16_t ring)
+{
+    return u_pill_p(x, y, f, s, fill, c, ring, 7);
 }
 
 /* the header: chip (the screen), title, a figure on the right; state 1 playing (a triangle), 2 stopped (a square) */
@@ -147,8 +151,8 @@ static void u_head(const char *chip, uint16_t chip_c, uint16_t chip_t, const cha
     {
         int32_t rw = right && right[0] ? text_w(&UI_S, right) : 0;
         if (rw) u_text(rx - rw, 6, rw, &UI_S, right, C_SUB, 2);
-        if (title && title[0]) {                /* (US-103) too long for UI_M but whole in UI_S: UI_S; else UI_M, cut */
-            int32_t room = rx - rw - 8 - x, small = text_w(&UI_M, title) > room && text_w(&UI_S, title) <= room;
+        if (title && title[0]) {                /* (US-106) too long for UI_M: UI_S, which shows more of it (cut if must) */
+            int32_t room = rx - rw - 8 - x, small = text_w(&UI_M, title) > room;
             u_text(x, small ? 6 : 4, room, small ? &UI_S : &UI_M, title, C_TXT, 0);
         }
     }
@@ -165,7 +169,8 @@ static void u_knobs(const char *const lab[4], const char *const val[4])
         if (!lab[i][0]) continue;
         if (i) cv_rect((int32_t)(i * 60u), 8, 1, 22, C_CARD);
         u_text((int32_t)(i * 60u) + 2, 4, 58, &UI_XS, lab[i], C_LAB, 1);   /* (US-103: 58, up to the next rule) */
-        u_text((int32_t)(i * 60u) + 2, 17, 56, text_w(&UI_S, val[i]) > 56 ? &UI_XS : &UI_S, val[i], C_TXT, 1);   /* (a long one, smaller) */
+        u_text((int32_t)(i * 60u) + 2, 17, 58, text_w(&UI_S, val[i]) > 58 ? &UI_XS : &UI_S, val[i], C_TXT, 1);   /* (a long one, smaller;
+                                                 * US-106: 58, as the label) */
     }
     u_end();
 }
@@ -197,7 +202,7 @@ static void ui_help(const char *title, const ui_help_t *r, uint32_t n, uint32_t 
         u_begin(0, UI_HEAD_H + 4u + i * HELP_RH, 240, HELP_RH, C_BG);
         if (i & 1u) cv_rrect(4, 0, 232, (int32_t)HELP_RH - 1, 5, C_CARD);
         u_text(10, 5, 82, &UI_XS, h->ctl, C_ACC, 0);
-        u_text(96, 2, 136, &UI_S, h->what, C_TXT, 0);
+        u_text(96, 2, 136, text_w(&UI_S, h->what) > 136 ? &UI_XS : &UI_S, h->what, C_TXT, 0);   /* (US-106: whole, smaller) */
         u_end();
     }
     u_foot(pages > 1u ? "SELECT MORE \xC2\xB7 LET GO OF HOME" : "LET GO OF HOME TO CLOSE", C_TXT);
@@ -615,7 +620,7 @@ static EV_NI void ui_evo_top(uint32_t dirty, const ui_player_t *p)
         x = 6 + u_pill(6, 4, &UI_XS, "EVOLVE", C_ACC, C_INK, C_ACC) + 8;
         u_text(x, 4, 216 - x, &UI_M, ev->pers, C_ACC, 0);
         x += text_w(&UI_M, ev->pers) + 10;
-        f = text_w(&UI_M, ev->chapter) <= 216 - x ? &UI_M : &UI_S;
+        f = text_w(&UI_M, ev->chapter) <= 216 - x ? &UI_M : text_w(&UI_S, ev->chapter) <= 216 - x ? &UI_S : &UI_XS;
         u_text(x, f == &UI_M ? 4 : 6, 216 - x, f, ev->chapter, C_TXT, 0);
         for (i = 0; i < 10; i++) { int32_t hh = 12 - i * 6 / 5; cv_rect(224 + i, 7 + (12 - hh) / 2, 1, hh, C_ACC); }   /* (playing) */
         u_end();
@@ -636,7 +641,8 @@ static EV_NI void ui_evo_top(uint32_t dirty, const ui_player_t *p)
         cv_rrect(11, 7, 4, 14, 2, ev->next_c);
         x = text_w(&UI_S, l1);
         u_text(22, 7, x + 2, &UI_S, l1, C_SUB, 0);
-        u_text(30 + x, 5, 206 - x, text_w(&UI_M, ev->next) <= 204 - x ? &UI_M : &UI_S, ev->next, ev->next_c, 0);
+        f = text_w(&UI_M, ev->next) <= 204 - x ? &UI_M : text_w(&UI_S, ev->next) <= 204 - x ? &UI_S : &UI_XS;   /* (US-106) */
+        u_text(30 + x, f == &UI_M ? 5 : f == &UI_S ? 7 : 8, 206 - x, f, ev->next, ev->next_c, 0);
     } else u_text(4, 5, 232, &UI_M, "LISTENING", C_TXT, 1);
     u_end();
 }
@@ -653,12 +659,12 @@ static void ui_sections(const ui_player_t *p, uint32_t y)
         int32_t w;
         piece_sect_name(p->v, i, n);
         ui_fmt(b, sizeof b, "%u %s", i + 1u, n);
-        w = text_w(&UI_XS, b) + 14;
+        w = text_w(&UI_XS, b) + 12;             /* (US-106: 6 px a side, were 7: the heavier font's room) */
         if (x + w > 236) break;
-        if (i == p->sec) u_pill(x, 0, &UI_XS, b, C_ACC, C_INK, C_ACC);
-        else if (i == p->queued) u_pill(x, 0, &UI_XS, b, C_CARD, C_TXT, C_TXT);
-        else u_pill(x, 0, &UI_XS, b, C_CARD, C_SUB, C_CARD);
-        x += w + 4;
+        if (i == p->sec) u_pill_p(x, 0, &UI_XS, b, C_ACC, C_INK, C_ACC, 6);
+        else if (i == p->queued) u_pill_p(x, 0, &UI_XS, b, C_CARD, C_TXT, C_TXT, 6);
+        else u_pill_p(x, 0, &UI_XS, b, C_CARD, C_SUB, C_CARD, 6);
+        x += w + 3;                             /* (US-106: 3 px apart, were 4) */
     }
     u_end();
 }
@@ -770,7 +776,7 @@ static void ui_player(uint32_t dirty, const ui_player_t *p)
 /* US-89 (SPEC decision 114) FX: the selected channel's MIX, a page of four knobs: the header names the page and the
  * channel (`MIX · 2 BASS`), a row of the channels (SELECT moves the amber one), then a cell a knob, left to right as
  * KNOB1..4: its name, its value large, a bar (from the middle for PAN / BASS / TREBLE); FILTER's two cells are wide.
- * The footer says what to press (`FX NEXT PAGE · SELECT CHANNEL`) unless something was just said */
+ * The footer says what to press (`KEYS PLAY · FX PAGE · SELECT PART`) unless something was just said */
 typedef struct {
     const char *status;
     uint32_t ch, role, sound, page;
@@ -783,7 +789,7 @@ typedef struct {
     const uint8_t *env;                         /* (US-101) the ENVELOPE page: ATTACK DECAY SUSTAIN RELEASE as heard, 0..127 */
     uint32_t env_lock;                          /* its sound shapes itself (a kit, FM6): "-" */
 } ui_fx_t;
-#define UI_FX_HINT "FX NEXT PAGE \xC2\xB7 SELECT CHANNEL"
+#define UI_FX_HINT "KEYS PLAY \xC2\xB7 FX PAGE \xC2\xB7 SELECT PART"   /* (US-105: the keys play here) */
 #define UI_SONG_HINT "FX NEXT PAGE \xC2\xB7 PRESETS GROOVE"
 static const char *const FX_PAGE_NAME[5] = {"MIX", "EFFECTS", "FILTER", "ADSR", "SONG"};
 static const char *const FX_KNOB_NAME[5][4] = {{"VOLUME", "PAN", "BASS", "TREBLE"}, {"SPACE", "ECHO", "WIDTH", "DRIVE"},
