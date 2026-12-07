@@ -363,8 +363,12 @@ def test_87_12_the_real_firmware_evolves_a_pop_song_six_minutes_never_silent_fla
     mv = re.findall(r"^ *\d+ ms  EVOLVE \d+ (\d+) \d+ ", log, re.M)
     assert len(mv) >= 6 and mv.count("25") >= 2 and "26" in mv, mv
     ref = rgb565(APP / "build/host/evo-362000.ppm")
-    box = [(y * 240 + x) * 3 for y in list(range(2, 22)) + list(range(222, 238)) for x in range(0, 240)]
-    assert all(lcd[i:i + 3] == ref[i:i + 3] for i in box), "the chip (EVOLVE) and the last move said, as host mode"
+    foot = [(y * 240 + x) * 3 for y in range(222, 238) for x in range(0, 240)]
+    assert all(lcd[i:i + 3] == ref[i:i + 3] for i in foot), "the footer, as host mode"
+    # (v52, US-109: the top is EVOLVE's one line, a move or `X IN n BARS`: its words follow the seed, salted by the clock
+    # (decision 97), so host-tested (test_evolve 88.x, test_lights 108.4); here: the line is drawn, bright, on black)
+    bright = lambda im: sum(1 for y in range(2, 22) for x in range(0, 240) if max(im[(y * 240 + x) * 3:(y * 240 + x) * 3 + 3]) >= 24)
+    assert bright(lcd) > 150 and bright(ref) > 150, ("EVOLVE's line drawn", bright(lcd), bright(ref))
 
 
 @emu_only
