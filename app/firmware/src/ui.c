@@ -40,6 +40,7 @@ enum { D_ALL = 1, D_LIST = 2, D_HEAD = 4, D_POS = 8, D_FOOT = 16, D_STRIPS = 32,
 #define LIB_INFO_H 62u
 #define PL_POS_Y 30u
 #define PL_SECT_Y 62u
+#define UI_EVO_H 22u                            /* (US-107) EVOLVE's one thin line: then all 8 parts */
 #define PL_ROW 20u                              /* (US-107) a part's row: UI_S, 18 px */
 #define FX_Y 30u
 #define FX_H 26u
@@ -606,39 +607,33 @@ static void ui_time(uint32_t y, const ui_player_t *p)   /* (EVOLVE) 1:12 ---o---
 }
 static EV_NI void ui_evo_top(uint32_t dirty, const ui_player_t *p)
 {
-    static uint32_t head_k, card_k;
+    /* (US-107, the user: "the 2 bigger font lines in the top can be removed completely and make space for the actual
+     * stuff .. the parts can all fit in one page .. evolve stuff elsewhere with a smaller font"): one thin line, the
+     * EVOLVE chip then the move just heard (white, its part's mark) or NEXT IN n BARS and the part (its colour); no
+     * header title, no time row (EVOLVE has no end); the parts take the rest: all 8 in sight */
+    static uint32_t card_k;
     const ui_evo_t *ev = p->evo;
     const char *c = p->big ? p->big : ev->card;
-    uint32_t hk = ui_hash(1u, p->name),         /* (US-107: the song's name, not the personality and chapter) */
-             ck = ui_hash(ui_hash(ui_hash(2u + (p->big != 0), c), ev->next), c ? "" : "N") + ev->bars * 7u + ev->card_c + ev->next_c;
-    char l1[40];
-    int32_t x;
+    uint32_t ck = ui_hash(ui_hash(ui_hash(2u + (p->big != 0), c), ev->next), c ? "" : "N") + ev->bars * 7u + ev->card_c + ev->next_c;
+    char l1[48];
+    int32_t x, room;
     const felucca_font_t *f;
-    if ((dirty & (D_ALL | D_HEAD)) || hk != head_k) {
-        head_k = hk;                            /* (US-107, the user: "is it really making any sense"): the song, as when it
-                                                 * plays; the personality is KNOB4's on the knob bar (STYLE), a chapter on the
-                                                 * card when it comes */
-        u_head("EVOLVE", C_ACC, C_INK, p->name, "", 1);
-    }
-    if (dirty & (D_ALL | D_POS)) ui_time(PL_POS_Y + 30u, p);   /* (US-99) the time row, each beat */
-    if (!(dirty & (D_ALL | D_POS | D_SECT)) && ck == card_k) return;
+    if (!(dirty & (D_ALL | D_HEAD | D_POS | D_SECT)) && ck == card_k) return;
     card_k = ck;
-    u_begin(0, PL_POS_Y, 240, 30, C_BG);        /* (US-99) one line, not two large ones: the parts stay in sight; 30: down to the
-                                                 * time row, so the PLAYER's slider knob left there is cleared */
-    if (p->big) u_text(4, 5, 232, &UI_M, p->big, C_ACC, 1);   /* (US-71 / US-83: a take, the pads, said there) */
-    else if (c) {                                /* the move */
-        f = text_w(&UI_M, c) <= 206 ? &UI_M : text_w(&UI_S, c) <= 206 ? &UI_S : &UI_XS;
-        cv_rrect(4, 0, 232, 28, 7, C_LIFT);
-        cv_rrect(11, 7, 4, 14, 2, ev->card_c);
-        u_text(22, (28 - (int32_t)f->h) / 2, 210, f, c, C_TXT, 0);
-    } else if (ev->next[0]) {                    /* then: what comes, and when */
-        ui_fmt(l1, sizeof l1, "NEXT IN %u BAR%s", ev->bars, ev->bars == 1u ? "" : "S");
-        cv_rrect(11, 7, 4, 14, 2, ev->next_c);
-        x = text_w(&UI_S, l1);
-        u_text(22, 7, x + 2, &UI_S, l1, C_SUB, 0);
-        f = text_w(&UI_M, ev->next) <= 204 - x ? &UI_M : text_w(&UI_S, ev->next) <= 204 - x ? &UI_S : &UI_XS;   /* (US-106) */
-        u_text(30 + x, f == &UI_M ? 5 : f == &UI_S ? 7 : 8, 206 - x, f, ev->next, ev->next_c, 0);
-    } else u_text(4, 5, 232, &UI_M, "LISTENING", C_TXT, 1);
+    u_begin(0, 0, 240, UI_EVO_H, C_BG);         /* (no chip: the line's whole width for the words; STYLE on the knob bar and the
+                                                 * footer's HOLD SEQ STOPS say EVOLVE is on) */
+    x = 8; room = 228;
+    if (p->big) u_text(x, 2, room, text_w(&UI_S, p->big) <= room ? &UI_S : &UI_XS, p->big, C_ACC, 0);   /* (a take, the pads) */
+    else if (c) {                               /* the move just heard */
+        cv_rrect(x, 5, 4, 12, 2, ev->card_c);
+        f = text_w(&UI_S, c) <= room - 10 ? &UI_S : &UI_XS;
+        u_text(x + 10, f == &UI_S ? 2 : 3, room - 10, f, c, C_TXT, 0);
+    } else if (ev->next[0]) {                   /* then: what comes, and when: "CHORDS IN 6 BARS" */
+        ui_fmt(l1, sizeof l1, "%s IN %u BAR%s", ev->next, ev->bars, ev->bars == 1u ? "" : "S");
+        cv_rrect(x, 5, 4, 12, 2, ev->next_c);
+        f = text_w(&UI_S, l1) <= room - 10 ? &UI_S : &UI_XS;
+        u_text(x + 10, f == &UI_S ? 2 : 3, room - 10, f, l1, C_SUB, 0);
+    } else u_text(x, 2, room, &UI_S, "LISTENING", C_SUB, 0);
     u_end();
 }
 
@@ -668,7 +663,7 @@ static void ui_player(uint32_t dirty, const ui_player_t *p)
 {
     char b[40], t[8], pt[16];
     const ui_evo_t *ev = p->rec ? 0 : p->evo;  /* (US-88) */
-    uint32_t ch, r, y0 = p->v->nsect || ev ? 84u : 64u, pitch = PL_ROW, rows = (UI_KB_Y - y0) / PL_ROW,
+    uint32_t ch, r, y0 = ev ? UI_EVO_H + 2u : p->v->nsect ? 84u : 64u, pitch = PL_ROW, rows = (UI_KB_Y - y0) / PL_ROW,
              items = p->nch < PIECE_MAX_CH ? p->nch + 1u : p->nch, at = p->add ? p->nch : p->sel,
              top = at >= rows ? at - rows + 1u : 0u;   /* (US-107) the parts scroll: the picked one always in sight */
     if (dirty & D_ALL) u_clear();

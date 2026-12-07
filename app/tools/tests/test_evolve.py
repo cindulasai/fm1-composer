@@ -87,7 +87,7 @@ def test_87_10_player_seq_held_evolves_short_seq_still_loops_a_section_knob4_per
     assert "LOOP" in chips(log, t0 + 400, t0 + 1999)
     st = [int(m) - t0 for m in re.findall(r"^ *(\d+) ms  EVOLVE START", log, re.M)]
     assert len(st) == 1 and 2600 <= st[0] <= 2650, st                               # at 0.6 s held, not when let go
-    assert "SAVE KEEPS THIS \u00b7 HOLD SEQ STOP" in foot(log, t0 + 2600, t0 + 2700)   # (US-88: what to press)
+    assert "SAVE KEEPS \u00b7 HOLD SEQ STOPS" in foot(log, t0 + 2600, t0 + 2700)   # (US-88: what to press)
     assert not [t for t in foot(log, t0 + 2000, t0 + 2999) if t.startswith("SECTION LOOP") or t == "NO SECTIONS"]
     assert "EVOLVE" in chips(log, t0 + 2700, t0 + 19000)
     assert "EVOLVE: DREAM" in foot(log, t0 + 3000, t0 + 3100)                     # AUTO, GROW, DREAM
@@ -209,7 +209,7 @@ def test_88_3_each_move_said_on_a_card_within_a_bar_then_next_in_n_bars_names_th
     assert max(bars) <= 8 and min(bars) == 1, bars                              # (GROW: every 8 bars)
     assert "GROW" in head(log, t0 + 400) and "EVOLVE" in chips(log, t0 + 400)
     assert set(head(log, t0 + 400)) - {"GROW"} <= {"WARM", "DREAMY", "ELECTRIC", "CINEMATIC", "BRIGHT"}, set(head(log, t0 + 400))
-    assert "SAVE KEEPS THIS · HOLD SEQ STOP" in foot(log, t0 + 300) and not [t for t in foot(log, t0 + 300) if t.startswith("EVOLVING")]
+    assert "SAVE KEEPS · HOLD SEQ STOPS" in foot(log, t0 + 300) and not [t for t in foot(log, t0 + 300) if t.startswith("EVOLVING")]
 
 
 def test_88_4_a_sound_move_shows_old_to_new_on_its_row_and_the_part_is_lit(tmp_path):
