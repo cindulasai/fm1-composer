@@ -39,8 +39,8 @@ def head(log, t0, t1):
         if t0 <= ms <= t1:
             if y == UI.CHIP and x == 13:
                 h["chip"] = txt
-            elif y == UI.TITLE and x > 13:
-                h["title"] = txt
+            elif (y == UI.TITLE or y == UI.RIGHT and x < 100) and x > 13:   # (US-106: a long one in UI_S, 2 px lower)
+                h["title"], h["tx"], h["tf"] = txt, x, "UI_M" if y == UI.TITLE else "UI_S"
             elif y == UI.RIGHT and x > 100:
                 h["right"] = txt
     return h
@@ -162,7 +162,7 @@ def test_55_5_long_names_are_cut_to_their_boxes_and_a_scroll_bar_shows_where_you
     assert lit[0] and not lit[-1] and 0.5 < sum(lit) / len(lit) < 0.65, sum(lit) / len(lit)  # the top 4 of 7
     h = head(log, t + 401, t + 1400)
     assert h["title"].endswith("..") and h["right"] == "123.4 BPM", h
-    title_end = 13 + text_w("UI_XS", "PLAY") + 14 + 7 + text_w("UI_M", h["title"])
+    title_end = h["tx"] + text_w(h["tf"], h["title"])
     assert title_end <= 220 - text_w("UI_S", "123.4 BPM") - 8 + 6, title_end              # clear of the figure
     for ms, y, x, c, txt in screen_full(log):
         assert x < 240 and y < 240 and len(txt) <= 47, (y, x, txt)
@@ -328,11 +328,9 @@ def test_55_5_a_knob_value_too_long_for_its_cell_is_drawn_smaller_and_stays_in_i
     lines += [f"{t+500+k*40} enc {ENC['KNOB3']} 1" for k in range(20)]
     p = tmp_path / "vals.txt"; p.write_text("\n".join(lines + [f"{t+1400} end"]) + "\n")
     log, _ = run_host(p)
-    at = [(ms, x, txt) for ms, y, x, c, txt in screen_full(log) if y == UI.KB_VAL and txt.startswith("CHROM") and txt.endswith("..")]
-    assert at, sorted({txt for ms, y, x, c, txt in screen_full(log) if y == UI.KB_VAL})
-    cut = at[0][2]                                              # ("CHROMA.." before US-103's heavier small font, "CHROM.." now)
-    assert text_w("UI_S", "CHROMATIC") > 56 and text_w("UI_XS", cut) <= 56    # (too wide for the knob font in its 56 px box: the small one)
-    at = [(ms, x) for ms, x, _ in at]
+    at = [(ms, x) for ms, y, x, c, txt in screen_full(log) if y == UI.KB_VAL and txt == "CHROMA.."]   # (US-106: no shorter
+    assert at, sorted({txt for ms, y, x, c, txt in screen_full(log) if y == UI.KB_VAL})                 # than before US-103)
+    assert text_w("UI_S", "CHROMATIC") > 58 and text_w("UI_XS", "CHROMA..") <= 58   # (too wide for the knob font in its 58 px box: the small one)
     ms, x = at[0]
     p.write_text("\n".join(lines + [f"{ms+5} shot", f"{ms+30} end"]) + "\n")
     run_host(p)

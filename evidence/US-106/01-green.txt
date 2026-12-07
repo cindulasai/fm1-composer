@@ -1,0 +1,4 @@
+COMMAND: cd app && env -u NODE_OPTIONS PYTHONDONTWRITEBYTECODE=1 FM1_LIVE=/nonexistent ../.venv/bin/python -m pytest -q -p no:cacheprovider tools/tests/test_readable.py tools/tests/test_look.py
+..............................                                           [100%]
+30 passed in 214.86s (0:03:34)
+EXIT_CODE: 0

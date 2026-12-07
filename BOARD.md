@@ -105,7 +105,7 @@
 | US-103 | The FM-1's text easy on the eyes: bright labels, off-white, heavier small fonts | 50 | done-self | 0 |
 | US-104 | SAVE keeps the song at once, even while it plays | 51 | proven | 0 |
 | US-105 | The keys play the selected part on every FX page | 51 | proven | 0 |
-| US-106 | The heavier fonts take nothing off the screen | 51 | todo | 0 |
+| US-106 | The heavier fonts take nothing off the screen | 51 | proven | 0 |
 
 ## Impediments
 - US-14, US-15: done-self: v3 Adversary FAILs were on criteria replaced by v4 (US-16, US-17, done); their remaining criteria (14.4 key file, 14.5 server, 15.5 emulator pin) were not re-reviewed fresh

@@ -468,8 +468,10 @@ def test_82_13_the_real_firmware_rec_six_notes_play_the_lead_states_them_heard(t
     assert on, "no lead notes on USB MIDI"
     bar = 60000 * 4 / 116
     first = [p % 12 for ms, p in on if ms - on[0][0] < bar - 30]
-    it = iter(first)
-    assert all(w in it for w in [0, 4, 7, 4, 2, 0]), first
+    it = iter(first)                            # (in order; a note on beat 1 or 3 that clashes with the chord is sung
+    near = lambda a, w: min((a - w) % 12, (w - a) % 12)   # as its nearest chord tone, gen.c idea_fit: the seed, drawn
+    assert all(any(near(a, w) <= (2 if k in (0, 4) else 0) for a in it)   # from the clock, picks the chords)
+               for k, w in enumerate([0, 4, 7, 4, 2, 0])), first
     assert rms(s, len(s) // 2 - 22050) > 300, "the song, heard"
 
 

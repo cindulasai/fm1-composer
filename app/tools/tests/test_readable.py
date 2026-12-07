@@ -4,6 +4,7 @@ the eyes.. my eyes are straining"). Easy on the eyes, held to numbers: every col
 main text is off-white, not pure white (glare on black); no font thinner than weight 550 and the two small ones heavier
 than before (thin strokes blur on a 1.54" LCD); every status line fits the footer whole in the font it falls back to."""
 import re
+import pytest
 from conftest import APP
 
 UI = (APP / "firmware/src/ui.c").read_text()
@@ -63,3 +64,57 @@ def test_103_3_every_status_line_fits_the_footer_whole():
     assert len(lits) > 40, len(lits)
     long = sorted((width(s), s) for s in lits if width(s) > 232)
     assert not long, long
+
+
+# ------------------------------------------------------------------ US-106 ---
+# The heavier fonts take nothing off the screen. tests/scripts/look_text: the scripts on which US-103 lost text (the
+# PLAYER's pills and title, EVOLVE's lines, a knob value, a help row, long names); look/text_before_us103.json: what
+# the firmware before US-103 (git 3e745eb) drew on each, by time and 8 px row band (a line may drop to a smaller font,
+# a row lower). Every text there must still be drawn whole, or cut no shorter. Changed on purpose since: the FX
+# footer (US-105), SAVES WHEN STOPPED (US-104: SAVE keeps at once).
+import json  # noqa: E402
+from conftest import run_host  # noqa: E402
+
+LOOK_TEXT = APP / "tests/scripts/look_text"
+CHANGED = {"FX NEXT PAGE \xb7 SELECT CHANNEL", "SAVES WHEN STOPPED"}
+
+
+def drawn(name):
+    log, _ = run_host(LOOK_TEXT / f"{name}.txt")
+    g = {}
+    for m in re.finditer(r"^ *(\d+) ms  SCREEN (\d+) (\d+) ([0-9A-F]{4}) ?(.*)$", log, re.M):
+        g.setdefault(f"{m[1]} {int(m[2]) // 8}", []).append(m[5])
+    return g
+
+
+def lost(before, now):
+    """the texts drawn before but now gone or cut shorter: [(at, before, now or None)]"""
+    out = []
+    for at, olds in before.items():
+        news = now.get(at, [])
+        for t in olds:
+            if t in news or t in CHANGED:
+                continue
+            stem = t[:-2] if t.endswith("..") else t
+            longer = [u for u in news if u.startswith(stem) or (u.endswith("..") and len(u) >= len(t) and stem.startswith(u[:-2]))]
+            if not longer:
+                out.append((at, t, [u for u in news if u[:2] == t[:2]] or None))
+    return out
+
+
+@pytest.mark.parametrize("name", sorted(p.stem for p in LOOK_TEXT.glob("*.txt")))
+def test_106_2_no_text_cut_shorter_or_gone_since_before_us103(name):
+    before = json.loads((APP / "tools/tests/look/text_before_us103.json").read_text())[name]
+    gone = lost(before, drawn(name))
+    assert not gone, gone[:12]
+
+
+def test_106_1_the_players_four_pills_and_whole_title():
+    tour = drawn("tour")
+    assert any("4 verse2" in v for v in tour.values()), "the 4th section pill"
+    assert any("funk classic suite" in v for v in tour.values()), "the playing song's whole title (UI_S when UI_M cuts it)"
+
+
+def test_106_3_chromatic_cut_no_shorter_than_before():
+    vals = {t for v in drawn("l24four").values() for t in v if t.startswith("CHROM")}
+    assert vals and all(t == "CHROMATIC" or (t.endswith("..") and len(t) >= len("CHROMA..")) for t in vals), vals

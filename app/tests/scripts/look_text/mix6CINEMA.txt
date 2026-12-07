@@ -1,0 +1,54 @@
+150 btn 9
+200 enc 0 11
+250 enc 2 4
+450 btn 12
+3150 btn 2
+3200 btn 2
+3230 btn 2
+3240 btn 2
+3243 btn 2
+3246 btn 2
+3249 enc 0 1
+3300 btn 2
+3330 btn 2
+3340 btn 2
+3343 btn 2
+3346 btn 2
+3349 enc 0 1
+3400 btn 2
+3430 btn 2
+3440 btn 2
+3443 btn 2
+3446 btn 2
+3449 enc 0 1
+3500 btn 2
+3530 btn 2
+3540 btn 2
+3543 btn 2
+3546 btn 2
+3549 enc 0 1
+3600 btn 2
+3630 btn 2
+3640 btn 2
+3643 btn 2
+3646 btn 2
+3649 enc 0 1
+3700 btn 2
+3730 btn 2
+3740 btn 2
+3743 btn 2
+3746 btn 2
+3749 enc 0 1
+3800 btn 2
+3830 btn 2
+3840 btn 2
+3843 btn 2
+3846 btn 2
+3849 enc 0 1
+3900 btn 2
+3930 btn 2
+3940 btn 2
+3943 btn 2
+3946 btn 2
+3949 enc 0 1
+9150 end

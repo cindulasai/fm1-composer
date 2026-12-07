@@ -1,0 +1,3 @@
+COMMAND: sh prove mutants US-106
+MUTANTS: skipped — US-106: layout numbers, held by 106.1-106.3 comparing with the firmware before US-103
+EXIT_CODE: 0
