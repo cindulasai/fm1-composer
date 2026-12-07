@@ -790,7 +790,9 @@ static void save_all(void)
         dirty |= D_HEAD;
     }
     save_prefs();
-    if (!__builtin_strcmp(status, "SAVED")) {   /* (US-104) a part with no notes: its keys were heard, not recorded */
+    const char *sa = status, *sz = "SAVED";     /* (no strcmp: the FM-1's libc lacks it) */
+    while (*sa && *sa == *sz) sa++, sz++;
+    if (*sa == *sz) {   /* (US-104) a part with no notes: its keys were heard, not recorded */
         static char b[40];
         uint32_t ch;
         for (ch = 0; ch < pl_v.nch && pc_u32(ch_rec(ch) + 8); ch++) {}
