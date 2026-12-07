@@ -168,9 +168,9 @@ static void u_head_slim(const char *chip, uint16_t chip_c, uint16_t chip_t, cons
 {
     int32_t x, rw = right && right[0] ? text_w(&UI_S, right) : 0;
     u_begin(0, 0, 240, PL_HEAD_H, C_BG);
-    x = 6 + u_pill(6, 1, &UI_XS, chip, chip_c, chip_t, chip_c) + 7;
-    if (rw) u_text(234 - rw, 1, rw, &UI_S, right, C_SUB, 2);
-    if (title && title[0]) u_text(x, 1, 234 - rw - (rw ? 8 : 0) - x, &UI_S, title, C_TXT, 0);
+    x = 6 + u_pill(6, 3, &UI_XS, chip, chip_c, chip_t, chip_c) + 7;   /* (chip text y 5; the title at y 4, as u_head's) */
+    if (rw) u_text(234 - rw, 4, rw, &UI_S, right, C_SUB, 2);
+    if (title && title[0]) u_text(x, 4, 234 - rw - (rw ? 8 : 0) - x, &UI_S, title, C_TXT, 0);
     u_end();
 }
 
@@ -650,7 +650,7 @@ static EV_NI void ui_evo_top(uint32_t dirty, const ui_player_t *p)
     const felucca_font_t *f;
     if (!(dirty & (D_ALL | D_HEAD | D_POS | D_SECT)) && ck == card_k) return;
     card_k = ck;
-    u_begin(0, 0, 240, UI_EVO_H, C_BG);         /* (no chip: the line's whole width for the words; STYLE on the knob bar and the
+    u_begin(0, 0, 240, UI_EVO_H + 2u, C_BG);    /* (+2: the PLAYER's progress line under it goes too) (no chip: the line's whole width for the words; STYLE on the knob bar and the
                                                  * footer's HOLD SEQ STOPS say EVOLVE is on) */
     x = 8; room = 228;
     if (p->big) u_text(x, 2, room, text_w(&UI_S, p->big) <= room ? &UI_S : &UI_XS, p->big, C_ACC, 0);   /* (a take, the pads) */
@@ -707,7 +707,7 @@ static void ui_sections(const ui_player_t *p, uint32_t y)
  * recording .. see the parts record in the loop") a part's lane: its notes over two bars, the playhead a quarter in;
  * played notes dim, sounding ones bright and thicker, coming ones in its colour; REC's part in red */
 #define LN_X 100
-#define LN_W 128
+#define LN_W 124
 #define LN_HEAD 32                              /* the playhead, px from the lane's left */
 #define LN_TICKS (8u * PIECE_PPQ)               /* two bars of 4/4 across the lane */
 static void ui_lane(const ui_player_t *p, uint32_t ch, uint32_t y, uint32_t h, uint16_t bg)
@@ -811,8 +811,8 @@ static void ui_player(uint32_t dirty, const ui_player_t *p)
                 ui_lane(p, ch, y0 + r * pitch, pitch, bg);
                 if (p->solo >> ch & 1u || p->mute >> ch & 1u) {   /* (S / M at the lane's end) */
                     u_begin(LN_X + LN_W, y0 + r * pitch, 240 - LN_X - LN_W, pitch, bg);
-                    if (p->solo >> ch & 1u) u_text(0, ty + 2, 10, &UI_XS, "S", C_ACC, 1);
-                    else u_text(0, ty + 2, 10, &UI_XS, "M", C_LAB, 1);
+                    if (p->solo >> ch & 1u) u_text(0, ty + 2, 240 - LN_X - LN_W, &UI_XS, "S", C_ACC, 1);
+                    else u_text(0, ty + 2, 240 - LN_X - LN_W, &UI_XS, "M", C_LAB, 1);
                     u_end();
                 }
                 continue;

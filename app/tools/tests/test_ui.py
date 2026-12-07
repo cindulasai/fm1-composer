@@ -13,7 +13,7 @@ ENC = {"SELECT": 0, "ALGORITHM": 1, "KNOB1": 2, "KNOB2": 3, "PRESETS": 6}   # (U
 
 
 AMBER = UI.ACC
-BG_PX = (8, 8, 8)                                   # C_BG as host mode's PPM writes it
+BG_PX = (0, 0, 0)                                   # C_BG as host mode's PPM writes it (US-107: black)
 
 
 def piece(name, nch=8, bars=8):
@@ -75,11 +75,13 @@ def test_8_1_library_lists_newest_first_and_play_opens(tmp_path):
 def test_8_2_player_strips_and_bar_beat(tmp_path):
     (log, _), t = library_with(tmp_path, ["eight"], [(50, f"btn {BTN['PLAY']}")], 5000)
     s = at(log, t + 50)
-    for c, role in enumerate(ROLES):
-        assert (UI.strip(c), role.upper() if role != "counter" else "COUNTER") in s, role
-    assert (UI.strip(2), "STD KIT") in s and (UI.strip(0), "SAW LEAD") in s and (UI.strip(1), "SQR BASS") in s
-    beats = [txt for y, txt in s if y == UI.POS and not LEFT.fullmatch(txt)]   # (US-99: not the seconds left)
-    assert beats[:6] == ["1:1", "1:2", "1:3", "1:4", "2:1", "2:2"], beats[:8]
+    for c, role in enumerate(ROLES):                              # (US-109: all 8 parts in sight, no scrolling)
+        y = UI.strip(c, nch=8) + (2 if role == "counter" else 0)   # (COUNTER in UI_XS, whole)
+        assert (y, role.upper()) in s, (role, [x for x in s if x[0] < 188])
+    left = [txt for y, txt in s if y == UI.TITLE and LEFT.fullmatch(txt)]   # (US-109: the seconds left, in the header)
+    left = [x for i, x in enumerate(left) if not i or x != left[i - 1]]
+    assert left[:3] == ["-0:16", "-0:15", "-0:14"], left[:5]
+    assert (UI.KB_VAL, "LEAD") in s, "the picked part's role, on the knob bar"
 
 
 def test_8_3_sound_change_heard_and_saved_across_reboot(tmp_path):
@@ -89,17 +91,18 @@ def test_8_3_sound_change_heard_and_saved_across_reboot(tmp_path):
             (900, f"btn {BTN['SAVE']}"), (1500, f"btn {BTN['PLAY']}")]
     (log, wav), t = library_with(tmp_path, ["keep"], keys, 2500, name="save1", env={"HOST_FLASH": flash})
     s = at(log, t + 600)
-    new = [txt for y, txt in s if y == UI.strip(1) and txt not in ("BASS", " 2", ">2", "")]
-    assert new and new[-1] != "SQR BASS"
+    new = [txt for y, txt in s if y == 211 and txt]   # (US-109: the sound, on the browser card over the knob bar)
+    assert new and new[-1] != "SQR BASS", new
     assert (UI.FOOT, "SAVED") in at(log, t + 900, t + 1499) and "blob 0 saved" in log   # (US-104: at once, playing)
     (log0, wav0), _ = library_with(tmp_path, ["keep"], keys[:2], 2500, name="save0")
     a, b = wav_frames(wav0), wav_frames(wav)
     turn = int((t + 650) / 1000 * 44100) * 2
     assert a[:turn - 2000] == b[:turn - 2000] and a[turn + 2000:turn + 40000] != b[turn + 2000:turn + 40000]   # heard
-    (log2, _) = run_host(script(tmp_path, "save2", [f"100 btn {BTN['PLAY']}"], 1000), env={"HOST_FLASH": flash})
-    back = at(log2, 100)
-    assert (UI.strip(1), new[-1]) in back, "the saved sound comes back after a power cycle"
-    assert (UI.badge(2), "M") in back and (UI.badge(3), "M") not in back, "so does the mute"
+    (log2, _) = run_host(script(tmp_path, "save2", [f"100 btn {BTN['PLAY']}", f"400 enc {ENC['KNOB1']} 1", "500 btn 2"], 1000),
+                         env={"HOST_FLASH": flash})
+    back = at(log2, 100, 499)
+    assert (UI.FX_SOUND, new[-1]) in at(log2, 500), "the saved sound comes back after a power cycle (part 2, on FX)"
+    assert (UI.badge(2, nch=8), "M") in back and (UI.badge(3, nch=8), "M") not in back, "so does the mute"
 
 
 def test_8_4_mute_solo_and_home(tmp_path):
@@ -108,11 +111,11 @@ def test_8_4_mute_solo_and_home(tmp_path):
             (1000, f"btn {BTN['HOME']}")]
     (log, wav), t = library_with(tmp_path, ["mix"], keys, 2500)
     s = at(log, t + 300, t + 450)
-    assert (UI.badge(0), "M") in s
+    assert (UI.badge(0, nch=8), "M") in s
     s = at(log, t + 550, t + 900)
-    assert (UI.badge(1), "S") in s and (UI.badge(0), "M") in s
+    assert (UI.badge(1, nch=8), "S") in s and (UI.badge(0, nch=8), "M") in s
     s = at(log, t + 1000)
-    assert (4, "COMPOSER") in s and (UI.lib(0), "> mix") in s
+    assert (UI.CHIP, "LIBRARY") in s and (UI.lib(0), "> mix") in s
     f = wav_frames(wav)
     assert rms(f, (t + 1100) / 1000, 2.4) < 20
 
@@ -152,7 +155,7 @@ def test_8_2_fewer_channels_draw_fewer_strips(tmp_path):
     lines, t = push(100, piece("trio", nch=3))
     log, _ = run_host(script(tmp_path, "trio", lines + [f"{t + 50} btn {BTN['PLAY']}"], t + 400))
     ys = {y for y, txt in at(log, t + 50) if txt and "NEW PART" not in txt}
-    assert UI.strip(2) in ys and not ys & {UI.strip(c) for c in range(3, 8)}
+    assert UI.strip(2, nch=3) in ys and not ys & {UI.strip(c, nch=3) for c in range(4, 8)}   # (row 4: + NEW PART)
     assert [txt for y, txt in at(log, t + 50) if "NEW PART" in txt], "(US-85) the 4th row offers a new part"
 
 
@@ -198,13 +201,12 @@ def test_8_2_select_tempo_and_sound_turns_exactly(tmp_path):
     keys = [(50, f"btn {BTN['PLAY']}"), (200, f"enc {ENC['SELECT']} 2"), (300, f"enc {ENC['KNOB2']} 3"),
             (400, f"enc {ENC['ALGORITHM']} 1"), (500, f"enc {ENC['ALGORITHM']} -2")]
     (log, _), t = library_with(tmp_path, ["turns"], keys, 800)
-    y3 = UI.strip(2)
     s = screen_full(log)
-    assert [c for ms, y, x, c, txt in s if t + 200 <= ms < t + 300 and y == y3 + 1 and txt == ">3"] == [AMBER]
-    assert (UI.RIGHT, "123 BPM") in at(log, t + 300, t + 399)               # 1 BPM a click
+    assert [c for ms, y, x, c, txt in s if t + 200 <= ms < t + 300 and y == UI.strip(2, nch=8) + 2 and txt.lstrip(">").strip() == "3"] == [AMBER], [(y, txt, c) for ms, y, x, c, txt in s if t + 200 <= ms < t + 300]
+    assert (UI.KB_VAL, "123") in at(log, t + 300, t + 399)                  # 1 BPM a click (US-107: on the knob bar)
     kits = names[:3] + names[40:72]                                   # (v5: a drum channel turns through the kits)
-    assert (y3, kits[(kits.index(names[k]) + 1) % len(kits)]) in at(log, t + 400, t + 499)
-    assert (y3, kits[(kits.index(names[k]) - 1) % len(kits)]) in at(log, t + 500)
+    assert (211, kits[(kits.index(names[k]) + 1) % len(kits)]) in at(log, t + 400, t + 499)   # (the browser card)
+    assert (211, kits[(kits.index(names[k]) - 1) % len(kits)]) in at(log, t + 500)
 
 
 def test_8_2_a_sound_outside_the_catalog_falls_back_to_the_roles(tmp_path):
@@ -215,10 +217,11 @@ def test_8_2_a_sound_outside_the_catalog_falls_back_to_the_roles(tmp_path):
                                          Channel("pad", [Note(0, 52, 80, 100)], sound=n),
                                          Channel("chords", [Note(0, 55, 80, 100)], sound=n - 1)]))
     lines, t = push(100, p)
-    log, _ = run_host(script(tmp_path, "odd", lines + [f"{t + 50} btn {BTN['PLAY']}"], t + 300))
-    s = at(log, t + 50)
-    assert (UI.strip(0), "SAW LEAD") in s and (UI.strip(1), "SQR BASS") in s
-    assert (UI.strip(2), "SOFT PAD") in s and (UI.strip(3), names[n - 1]) in s, "id n: the pad's default (SOFT PAD); id n - 1: the last sound"
+    sel = [f"{t + 50} btn {BTN['PLAY']}", f"{t + 80} btn 2"] + [f"{t + 200 + 100 * i} enc {ENC['SELECT']} 1" for i in range(3)]
+    log, _ = run_host(script(tmp_path, "odd", lines + sel, t + 600))
+    fx = [at(log, t + (80 if i == 0 else 100 + 100 * i), t + 190 + 100 * i) for i in range(4)]   # (US-109: each part's sound, on FX)
+    assert (UI.FX_SOUND, "SAW LEAD") in fx[0] and (UI.FX_SOUND, "SQR BASS") in fx[1], fx[:2]
+    assert (UI.FX_SOUND, "SOFT PAD") in fx[2] and (UI.FX_SOUND, names[n - 1]) in fx[3], "id n: the pad's default (SOFT PAD); id n - 1: the last sound"
 
 
 def test_8_5_library_emptied_while_open_is_cleared(tmp_path):

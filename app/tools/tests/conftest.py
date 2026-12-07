@@ -51,7 +51,7 @@ class UI:
     CHIP, TITLE, RIGHT = 8, 4, 7               # the header: the screen's name in its chip, what is open, the figure
     KB_LAB, KB_VAL = 189, 203                  # the knob bar: labels over values, cells 60 px wide from x 2
     FOOT = 223                                 # the status line
-    POS, SECT = 30, 53                         # PLAYER: bar:beat, the section pills
+    POS, SECT = 4, 26                          # PLAYER (US-109): a new take / the pads said in the title's place; the pills
     ACC, TXT, SUB, DIM, REC, PLAY = (rgb565(255, 176, 32), rgb565(255, 255, 255), rgb565(240, 244, 255),
                                      rgb565(160, 215, 255), rgb565(255, 72, 72), rgb565(90, 170, 255))
     # (US-107: no grey text: TXT white, SUB a cool white, DIM = labels / inactive text, sky blue 13.7:1)
@@ -68,13 +68,26 @@ class UI:
     def lib(i):                                # LIBRARY row i (from the top shown): the name at x 18, its size at x 180
         return 30 + 24 * i
 
-    @staticmethod
-    def strip(ch, sections=False):             # PLAYER channel ch: role at x 28, sound at x 96, M / S at x 219
-        return (68 if sections else 56) + ch * 20 + 1   # (US-107: 20 px rows, UI_S 18; they scroll past 6)
+    # (US-109) the PLAYER: a 22 px header (chip text y 5, the name y 4), a 2 px progress line, the section pills (text
+    # y 26, the time left at their right, y 24), then every part, no scrolling: rows of 20 px, 18 when 7-8 parts share
+    # the room with sections; EVOLVE: one 22 px line, then the parts from y 24
+    PCHIP, PSECT, PLEFT = 5, 26, 24
 
     @staticmethod
-    def badge(ch, sections=False):             # PLAYER channel ch's M / S
-        return (68 if sections else 56) + ch * 20 + 3
+    def row(ch, sections=False, nch=4, evolve=False):   # PLAYER part ch's row: its top, its height
+        y0 = 24 if evolve else 43 if sections else 26
+        items = nch + 1 if nch < 8 else 8
+        return y0 + ch * min(20, (188 - y0) // items), min(20, (188 - y0) // items)
+
+    @staticmethod
+    def strip(ch, sections=False, nch=4, evolve=False):   # PLAYER part ch: role at x 30 (UI_S), its lane from x 100
+        top, h = UI.row(ch, sections, nch, evolve)
+        return top + int((h - 18) / 2)
+
+    @staticmethod
+    def badge(ch, sections=False, nch=4, evolve=False):   # PLAYER part ch's M / S, at x 228, at the lane's end
+        top, h = UI.row(ch, sections, nch, evolve)
+        return top + int((h - 18) / 2) + 2
 
     FX_CH, FX_SOUND, FX_LAB, FX_VAL, FX_KNOB = 33, 60, 98, 122, 176   # (US-89) FX: the channels, the sound, a cell's
                                                # name, value (large, amber), KNOBn; cells from x 2, 60 (FILTER 120) wide

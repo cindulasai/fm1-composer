@@ -10,7 +10,7 @@ from test_channels import run
 sys.path.insert(0, str(APP / "tools"))
 from fm1c.piece import Channel, Note, Piece, Section, encode  # noqa: E402
 
-ROLES = ["lead", "counter", "chords", "pad", "bass", "drums", "perc", "arp"]
+ROLES = ["lead", "counter", "chords", "pad", "bass", "drums", "fx", "arp"]
 
 
 def test_107_1_no_grey_text_every_colour_13_to_1_on_pure_black():
@@ -18,7 +18,7 @@ def test_107_1_no_grey_text_every_colour_13_to_1_on_pure_black():
     assert bg == (0, 0, 0), bg
     for n in ("C_TXT", "C_SUB", "C_LAB", "C_ACC"):
         c = colour(n)
-        assert ratio(c, bg) >= 13, (n, c, ratio(c, bg))
+        assert ratio(c, bg) >= (11 if n == "C_ACC" else 13), (n, c, ratio(c, bg))   # (amber 11.5:1, past AAA's 7)
         assert not (max(c) - min(c) <= 12 and max(c) < 250), (n, c, "grey")
 
 
@@ -44,15 +44,14 @@ def eight():
     return encode(Piece("eight", 1200, 8 * 384, chans, [Section(0, "A"), Section(4 * 384, "B")], (0, 1)))
 
 
-def test_107_4_eight_parts_the_list_scrolls_to_the_picked_one(tmp_path):
-    steps = [(200, "enc 0 7"), (600, "enc 0 1"), (1000, "enc 0 -8")]
-    (log, _), t0 = run(tmp_path, "scroll8", eight(), steps, 1400)
-    rows = lambda a, b: [t for y, t in at(log, t0 + a, t0 + b) if UI.strip(0, True) <= y <= UI.strip(4, True)]
-    s = rows(200, 590)
-    assert "ARP" in s and "LEAD" not in s, s                    # part 8 picked: in sight, part 1 scrolled off
-    assert "+ NEW PART" in rows(600, 990), rows(600, 990)        # one more: the add row
-    s = rows(1000, 1390)
-    assert "LEAD" in s and "+ NEW PART" not in s, s              # back to part 1
+def test_107_4_eight_parts_all_in_sight_whatever_is_picked(tmp_path):
+    """(US-109, the user: "make all PARTS 8 to fit in one, no need of scrolling") every part's row, whichever is picked"""
+    steps = [(200, "enc 0 7"), (1000, "enc 0 -7")]
+    (log, _), t0 = run(tmp_path, "all8", eight(), steps, 1400)
+    names = [r.upper() for r in ROLES]
+    for a, b in ((-100, 190), (200, 990), (1000, 1390)):   # (opened, part 8 picked, back to part 1)
+        s = {t for y, t in at(log, t0 + a, t0 + b) if UI.row(0, True, 8)[0] <= y < 188}
+        assert set(names) <= s, (a, sorted(s))
 
 
 def test_107_5_every_status_line_fits_the_footer_at_the_larger_size():

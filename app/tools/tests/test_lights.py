@@ -4,7 +4,7 @@ notes .. so dynamic"). Each part's mark in the PLAYER is a light: tall and brigh
 when quiet. A piece where part n plays only in bar n shows one light at a time, moving down the list."""
 import sys
 from PIL import Image
-from conftest import APP, rgb565, screen_raw
+from conftest import APP, UI, screen_raw
 from test_channels import run
 
 sys.path.insert(0, str(APP / "tools"))
@@ -23,7 +23,7 @@ def turns():
 
 def lit(img, row):
     """the part's light at row: tall (lit) when its colour reaches 4 px from the row's top and bottom"""
-    top = 56 + 20 * row
+    top = UI.row(row)[0]
     px = lambda y: img.getpixel((10, y))
     bright = lambda c: max(c) > 120
     return bright(px(top + 4)) and bright(px(top + 15))
@@ -49,5 +49,5 @@ def test_108_2_stopped_no_light(tmp_path):
 
 def test_108_3_a_light_changing_draws_no_text(tmp_path):
     (log, _), t0 = run(tmp_path, "lights3", turns(), [], 2 * BAR + 900, play=True)
-    rows = [t for ms, y, x, c, t in screen_raw(log) if t0 + 300 <= ms <= t0 + 2 * BAR - 100 and 60 <= y < 188]
+    rows = [t for ms, y, x, c, t in screen_raw(log) if t0 + 300 <= ms <= t0 + 2 * BAR - 100 and UI.row(0)[0] <= y < 188]
     assert not rows, rows[:5]                       # (bar 1 to 2: lights change, the rows' words are not drawn again)
