@@ -175,6 +175,7 @@ static uint32_t rc_seen, rc_shown;              /* REC: the recorder's edits tak
 static const char *status = "";
 static uint32_t act_shown;                      /* (US-108) the PLAYER's lit parts as drawn */
 static char title[PIECE_NAME + 1];
+static uint32_t title_at;                       /* (US-110) when a piece was opened: its name flashes on the footer */
 
 static void app_audio(int32_t *out, uint32_t n)
 {
@@ -553,6 +554,7 @@ static void lv_take(void)
     for (ch = 0; ch < PIECE_MAX_CH; ch++) { player_mute(ch, (int)(mute >> ch & 1u)); player_solo(ch, (int)(solo >> ch & 1u)); }
     tempo_x10 = lv_tempo;
     for (k = 0; k < PIECE_NAME + 1u; k++) title[k] = pl_v.name[k];
+    title_at = fm1_ms | 1u;
     loaded_id = 0xFFFFFFFFu;                    /* (not in the library yet) */
     edited = discard = 0;                       /* (no device edits on it yet: they alone hold a next switch) */
     lv_unsaved = 1;                             /* saved when playback stops (save_all); replaced before: not saved */
@@ -681,6 +683,7 @@ static void piece_opened(uint32_t id)
     for (ch = 0; ch < PIECE_MAX_CH; ch++) player_mute(ch, (int)(mute >> ch & 1u));
     set_tempo(tempo_x10);
     for (ch = 0; ch < PIECE_NAME + 1u; ch++) title[ch] = pl_v.name[ch];
+    title_at = fm1_ms | 1u;
     sel = 0;
 }
 
@@ -2920,11 +2923,15 @@ static void app_main(void)
                         }
                     }
                     if (sec_at && (int32_t)(fm1_ms - sec_at) >= (int32_t)EV_CARD_MS) sec_at = 0;
-                    if (b2) say = b2;
-                    else if (ev_run && eu.card) say = eu.card;
-                    else if (sec_at) say = sec_b;
+                    if (title_at && (int32_t)(fm1_ms - title_at) >= (int32_t)EV_CARD_MS) title_at = 0;
+                    if (pf_plain(status) || pf_hint) {   /* (a line to act on, SAVED, NEW BASS FROM BAR 1, wins) */
+                        if (b2) say = b2;
+                        else if (ev_run && eu.card) say = eu.card;
+                        else if (title_at && title[0]) say = title;   /* (just opened: its name) */
+                        else if (sec_at) say = sec_b;
+                    }
                     {                           /* (a new move or section: the same buffer, a new time) */
-                        uint32_t at = say == sec_b ? sec_at : ev_run && say == eu.card ? ev_card : 0u;
+                        uint32_t at = say == sec_b ? sec_at : say == title ? title_at : ev_run && say == eu.card ? ev_card : 0u;
                         if (say != ev_said || at != ev_said_at) { ev_said = say; ev_said_at = at; dirty |= D_FOOT; }
                     }
                 }
