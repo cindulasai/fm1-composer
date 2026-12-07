@@ -1616,7 +1616,7 @@ static uint32_t gs_take(uint32_t *n, uint32_t style)   /* (style: gen's + 1, kep
 static gen_idea_t idea;                         /* (US-82) the idea set on NEW SONG (n 0: none; never kept in flash) */
 static void ns_hint(void)
 {
-    set_status(!ns.style ? "PLAY MAKES IT  HOME CANCELS" : idea.n ? "GLO SURPRISE \xC2\xB7 WITH YOUR IDEA" : "PLAY \xC2\xB7 REC YOUR IDEA \xC2\xB7 GLO SURPRISE");
+    set_status(!ns.style ? "PLAY MAKES IT  HOME CANCELS" : idea.n ? "GLO SURPRISE \xC2\xB7 WITH YOUR IDEA" : "PLAY \xC2\xB7 REC IDEA \xC2\xB7 GLO SURPRISE");
 }
 static void newsong_open(void)
 {

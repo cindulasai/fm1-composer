@@ -44,8 +44,8 @@ enum { D_ALL = 1, D_LIST = 2, D_HEAD = 4, D_POS = 8, D_FOOT = 16, D_STRIPS = 32,
 #define PL_ROW 20u                              /* (US-107) a part's row: UI_S, 18 px */
 #define FX_Y 30u
 #define FX_H 26u
-#define NS_Y 102u                               /* (US-70) NEW SONG's parts: two columns of four */
-#define NS_H 17u
+#define NS_Y 94u                                /* (US-70) NEW SONG's parts: two columns of four */
+#define NS_H 19u
 #define NS_W 116u
 #define ROLL_X 24u
 #define ROLL_Y 26u
@@ -256,14 +256,6 @@ typedef struct {
     const char *idea_line;                      /* "7 NOTES" */
 } ns_t;
 static const char *const NS_KEY[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
-static void ns_line(uint32_t y, const char *val, uint16_t c, const char *ctl)
-{
-    int32_t cw = ctl ? text_w(&UI_XS, ctl) : 0;
-    u_begin(0, y, 240, 22, C_BG);
-    u_text(10, 1, 220 - cw - 8, &UI_M, val, c, 0);
-    if (ctl) u_text(230 - cw, 5, cw, &UI_XS, ctl, C_SUB, 2);
-    u_end();
-}
 /* (US-82) an idea's notes as dots on its 2 bars (32 16ths, 6 px each, beats marked, the bar line brighter), at their
  * pitch (F3 .. G5 over the strip's height, beyond it at its edge), y0 .. y0 + 26 */
 static void ns_dots(int32_t y0, const gen_idea_t *d, uint16_t c)
@@ -279,6 +271,8 @@ static void ns_overlay(const ns_t *s, const char *key)   /* the parts' place, y 
 {
     char b[12], b2[32];
     const gen_idea_t *d = s->ic == 2u ? s->cap : s->ic ? 0 : s->idea;
+    u_begin(0, NS_Y, 240, 98u - NS_Y, C_BG);    /* (US-107: the parts start higher: clear down to the overlay) */
+    u_end();
     u_begin(0, 98, 240, 56, C_BG);              /* (two blits: the canvas holds 64 rows) */
     if (s->ic == 1u) {                          /* the count-in: 4 3 2 1, large */
         ui_fmt(b, sizeof b, "%u", s->ic_bar);
@@ -308,18 +302,28 @@ static void ui_newsong(uint32_t dirty, const ns_t *s)
         u_head("NEW SONG", s->ic == 2u ? C_REC : C_ACC, C_INK, "", b, 0);   /* (US-82: red while your idea is played) */
     }
     if (dirty & (D_ALL | D_LIST | D_HEAD)) {
-        ns_line(28, s->style_name, C_ACC, "SELECT");
-        if (s->style) ui_fmt(b, sizeof b, "%s %s", NS_KEY[s->km / 2u % 12u], s->km & 1u ? "MINOR" : "MAJOR");
-        else ui_fmt(b, sizeof b, "A BLANK GRID");   /* (EMPTY says what it makes; PARTS on the knob bar) */
-        ns_line(50, b, C_TXT, s->style ? "OCT - / +" : 0);   /* (US-98: ALGORITHM before) */
-        ui_fmt(b, sizeof b, "%u BAR%s  %u:%c%c", s->bars, s->bars == 1u ? "" : "S", secs / 60u, '0' + secs % 60u / 10u, '0' + secs % 10u);
-        u_begin(0, 72, 240, 24, C_BG);
-        u_text(10, 2, 160, &UI_M, b, C_TXT, 0);
+        /* (US-107, the user: "font size can be reduced in the song param selection screen .. too much and too
+         * senseless"): three slim UI_S lines, each with its control's name small at the right; the parts get the room */
+        static const uint32_t NY[2] = {32, 52};
+        uint32_t k;
+        for (k = 0; k < 2u; k++) {
+            const char *ctl = k ? s->style ? "OCT - / +" : 0 : "SELECT";
+            int32_t cw = ctl ? text_w(&UI_XS, ctl) : 0;
+            if (k && s->style) ui_fmt(b, sizeof b, "%s %s", NS_KEY[s->km / 2u % 12u], s->km & 1u ? "MINOR" : "MAJOR");
+            else if (k) ui_fmt(b, sizeof b, "A BLANK GRID");   /* (EMPTY says what it makes; PARTS on the knob bar) */
+            u_begin(0, NY[k], 240, 20, C_BG);
+            u_text(10, 1, 216 - cw, &UI_S, k ? b : s->style_name, k ? C_TXT : C_ACC, 0);
+            if (ctl) u_text(230 - cw, 3, cw, &UI_XS, ctl, C_LAB, 2);
+            u_end();
+        }
+        ui_fmt(b, sizeof b, "%u BAR%s \xC2\xB7 %u:%c%c", s->bars, s->bars == 1u ? "" : "S", secs / 60u, '0' + secs % 60u / 10u, '0' + secs % 10u);
+        u_begin(0, 72, 240, 20, C_BG);
+        u_text(10, 1, 140, &UI_S, b, C_TXT, 0);
         if (s->style) {                         /* (US-76) LOOP or SONG, SEQ sets it */
             const char *f = s->song == 2u ? "EVOLVE" : s->song ? "SONG" : "LOOP";   /* (US-87: EVOLVE) */
-            int32_t px = 236 - text_w(&UI_S, f) - 14;
-            u_pill(px, 1, &UI_S, f, s->song ? C_ACC : C_BG, s->song ? C_INK : C_ACC, C_ACC);
-            u_text(px - text_w(&UI_XS, "SEQ") - 6, 5, text_w(&UI_XS, "SEQ"), &UI_XS, "SEQ", C_SUB, 0);
+            int32_t px = 236 - text_w(&UI_XS, f) - 14;
+            u_pill(px, 0, &UI_XS, f, s->song ? C_ACC : C_BG, s->song ? C_INK : C_ACC, C_ACC);
+            u_text(px - text_w(&UI_XS, "SEQ") - 6, 2, text_w(&UI_XS, "SEQ"), &UI_XS, "SEQ", C_LAB, 0);
         }
         u_end();
     }
@@ -334,13 +338,13 @@ static void ui_newsong(uint32_t dirty, const ns_t *s)
             u_begin(x, NS_Y + i % 4u * NS_H, NS_W, NS_H, C_BG);
             if (i < s->n) {
                 if (i == s->sel) cv_rrect(0, 0, (int32_t)NS_W - 4, (int32_t)NS_H - 1, 6, C_LIFT);
-                cv_rrect(6, 4, 4, 8, 2, role_c(s->role[i]));
+                cv_rrect(6, 6, 4, 8, 2, role_c(s->role[i]));
                 ui_fmt(b, sizeof b, "%u %s", i + 1u, ROLE_NAME[s->role[i]]);
-                u_text(16, 1, (int32_t)NS_W - 24, &UI_S, b, i == s->sel ? C_ACC : C_TXT, 0);
+                u_text(16, 1, (int32_t)NS_W - 20, text_w(&UI_S, b) > (int32_t)NS_W - 20 ? &UI_XS : &UI_S, b, i == s->sel ? C_ACC : C_TXT, 0);
             }
             u_end();
         }
-        u_begin(0, 171, 240, 16, C_BG);
+        u_begin(0, 171, 240, 17, C_BG);
         if (s->style && s->idea) {             /* (US-82) your idea set, in amber, and how it goes */
             u_text(10, 0, 100, &UI_S, "YOUR IDEA", C_ACC, 0);
             u_text(110, 0, 120, &UI_S, "HOLD REC CLEARS", C_TXT, 2);

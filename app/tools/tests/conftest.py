@@ -60,7 +60,7 @@ class UI:
     LIB_ROWS = 4                               # (US-68: four rows, then the picked piece's card)
     CARD_VAL, CARD_LAB, CARD_POS, CARD_TAG = 130, 149, 164, 166   # LIBRARY's card: figures, their names, N/M + size, hint
     EMPTY = 74                                 # LIBRARY EMPTY
-    NS_STYLE, NS_COUNT, NS_LEN = 29, 51, 74     # NEW SONG (US-70): the style, the key + mood ("4 CHANNELS" when
+    NS_STYLE, NS_COUNT, NS_LEN = 33, 53, 73     # NEW SONG (US-70): the style, the key + mood ("4 CHANNELS" when
     NS_HINT = 172                              # EMPTY), the length; the parts' hint
     ST_INFO, ST_LOOP = 141, 167                # STEPS: the cursor's step, the loop and swing (PLAY n at the right)
 
@@ -81,7 +81,7 @@ class UI:
 
     @staticmethod
     def ns(i):                                 # NEW SONG channel i: "N ROLE" at x 20 (1..4), x 136 (5..8)
-        return 103 + 17 * (i % 4)
+        return 95 + 19 * (i % 4)                # (US-107: three slim lines above, 19 px rows)
 
 
 def knobs(log, t0=0, t1=1 << 30):
