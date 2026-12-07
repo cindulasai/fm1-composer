@@ -870,6 +870,18 @@ static int slide_hand(uint32_t ch, track_t *t, uint32_t note, uint32_t vel)
     return 1;
 }
 
+/* (US-108) the parts heard now, for the PLAYER's lights: a note started since last asked, or one held */
+static volatile uint32_t syn_hit;
+static uint32_t synth_activity(void)
+{
+    uint32_t m = syn_hit, ch, k;
+    syn_hit = 0;
+    for (ch = 0; ch < NPART; ch++)
+        for (k = 0; k < NVOICE && !(m >> ch & 1u); k++)
+            if (trk[ch].v[k].active && trk[ch].v[k].gate) m |= 1u << ch;
+    return m;
+}
+
 static void synth_on(uint32_t ch, uint32_t note, uint32_t vel)
 {
     track_t *t;
@@ -877,6 +889,7 @@ static void synth_on(uint32_t ch, uint32_t note, uint32_t vel)
     uint32_t k, cap;
     if (ch >= NPART || note > 127u || vel > 127u) return;
     if (vel == 0u) return;                      /* (a note-on at velocity 0 is the player's note-off) */
+    syn_hit |= 1u << ch;                        /* (US-108) */
     t = &trk[ch];
     cap = chs[ch].cap;
     if (t->p[P_VOICE] != V_POLY) {              /* MONO / LEGATO (SLOOP's); not while its voice plays a live note */

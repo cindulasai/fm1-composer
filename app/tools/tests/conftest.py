@@ -51,7 +51,7 @@ class UI:
     CHIP, TITLE, RIGHT = 8, 4, 7               # the header: the screen's name in its chip, what is open, the figure
     KB_LAB, KB_VAL = 189, 203                  # the knob bar: labels over values, cells 60 px wide from x 2
     FOOT = 223                                 # the status line
-    POS, SECT = 30, 64                         # PLAYER: bar:beat, the section pills
+    POS, SECT = 30, 53                         # PLAYER: bar:beat, the section pills
     ACC, TXT, SUB, DIM, REC, PLAY = (rgb565(255, 176, 32), rgb565(255, 255, 255), rgb565(240, 244, 255),
                                      rgb565(160, 215, 255), rgb565(255, 72, 72), rgb565(90, 170, 255))
     # (US-107: no grey text: TXT white, SUB a cool white, DIM = labels / inactive text, sky blue 13.7:1)
@@ -70,11 +70,11 @@ class UI:
 
     @staticmethod
     def strip(ch, sections=False):             # PLAYER channel ch: role at x 28, sound at x 96, M / S at x 219
-        return (84 if sections else 64) + ch * 20 + 1   # (US-107: 20 px rows, UI_S 18; they scroll past 5 / 6)
+        return (68 if sections else 56) + ch * 20 + 1   # (US-107: 20 px rows, UI_S 18; they scroll past 6)
 
     @staticmethod
     def badge(ch, sections=False):             # PLAYER channel ch's M / S
-        return (84 if sections else 64) + ch * 20 + 3
+        return (68 if sections else 56) + ch * 20 + 3
 
     FX_CH, FX_SOUND, FX_LAB, FX_VAL, FX_KNOB = 33, 60, 98, 122, 176   # (US-89) FX: the channels, the sound, a cell's
                                                # name, value (large, amber), KNOBn; cells from x 2, 60 (FILTER 120) wide

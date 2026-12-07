@@ -173,6 +173,7 @@ static uint32_t rc_seen, rc_shown;              /* REC: the recorder's edits tak
 #define SECT_KEY0 13u                           /* F#4: the first key above the mute keys */
 #define SECT_KEYS 14u
 static const char *status = "";
+static uint32_t act_shown;                      /* (US-108) the PLAYER's lit parts as drawn */
 static char title[PIECE_NAME + 1];
 
 static void app_audio(int32_t *out, uint32_t n)
@@ -2801,6 +2802,19 @@ static void app_main(void)
             if (scr == 1u && sh != sel_was) dirty |= D_FOOT;
             sel_was = sh;
         }
+        if (scr == 1u) {                        /* (US-108) the parts heard now: lit 120 ms from a note's start, or while held */
+            static uint16_t act_until[PIECE_MAX_CH];
+            uint32_t hit = synth_activity(), act = 0, k;
+            for (k = 0; k < PIECE_MAX_CH; k++) {
+                if (hit >> k & 1u) act_until[k] = (uint16_t)(fm1_ms + 120u);
+                if ((int16_t)(act_until[k] - (uint16_t)fm1_ms) > 0) act |= 1u << k;
+            }
+            if (act != act_shown) { act_shown = act; dirty |= D_ACT; }
+            {                                   /* (US-109) the lanes move: every 60 ms while it plays (~5 px a step at 120 BPM) */
+                static uint32_t lane_ms;
+                if (playing && fm1_ms - lane_ms >= 60u) { lane_ms = fm1_ms; dirty |= D_LANE; }
+            }
+        }
         fl_poll();                              /* (US-84) KEYS FOLLOW: the chord sounding */
         pfb = scr == 1u ? pf_big(playing) : 0;  /* (US-83) the pads / the key, large while they last */
         if (!pfb && scr == 1u && lk.on && lk.follow && fl_txt[0]) pfb = fl_txt;   /* (US-84) `FOLLOW · Am7`, large */
@@ -2888,7 +2902,8 @@ static void app_main(void)
                                  &pl_v, player_section(), player_queued(), sloop, rc.mode, player_playing(), k3l, k3, k4l, k4,
                                  long_id != LONG_NONE ? "PLAY ONLY" : 0, gen_made && !lk.on ? "ENV AGAIN" : 0,
                                  ev_run ? 3u : gen_made ? pl_loop ? 1u : gen_form ? 2u : 0u : 0u, pfb ? pfb : rg_big ? rg_msg : 0, br_big ? br_cat : 0,
-                                 k1l, k1, k2l, k2, ev_run ? &eu : 0, add_on};
+                                 k1l, k1, k2l, k2, ev_run ? &eu : 0, add_on, act_shown};
+                for (uint32_t lk2 = 0; lk2 < PIECE_MAX_CH; lk2++) p.local[lk2] = player_local(lk2);   /* (US-109) the lanes */
                 ui_player(dirty, &p);
             }
             idle_ok = 0;
