@@ -39,7 +39,8 @@ enum { D_ALL = 1, D_LIST = 2, D_HEAD = 4, D_POS = 8, D_FOOT = 16, D_STRIPS = 32,
 #define LIB_INFO_Y 124u                         /* (US-68) the picked piece's card: from the rows to the knob bar */
 #define LIB_INFO_H 62u
 #define PL_POS_Y 30u
-#define PL_SECT_Y 31u                           /* (US-109) the section pills, slim, right under the header */
+#define PL_HEAD_H 22u                           /* (US-109) the PLAYER's slim header: the parts get the room */
+#define PL_SECT_Y 25u                           /* (US-109) the section pills, slim, right under the header */
 #define UI_EVO_H 22u                            /* (US-107) EVOLVE's one thin line: then all 8 parts */
 #define PL_ROW 20u                              /* (US-107) a part's row: UI_S, 18 px */
 #define FX_Y 30u
@@ -158,6 +159,18 @@ static void u_head(const char *chip, uint16_t chip_c, uint16_t chip_t, const cha
             u_text(x, small ? 7 : 4, room, small ? &UI_S : &UI_M, title, C_TXT, 0);
         }
     }
+    u_end();
+}
+
+/* (US-109, the user: "all PARTS 8 to fit in one .. reducing other fonts smaller") the PLAYER's header: 22 px, the chip
+ * and the name in UI_XS / UI_S, the figure at the right */
+static void u_head_slim(const char *chip, uint16_t chip_c, uint16_t chip_t, const char *title, const char *right)
+{
+    int32_t x, rw = right && right[0] ? text_w(&UI_S, right) : 0;
+    u_begin(0, 0, 240, PL_HEAD_H, C_BG);
+    x = 6 + u_pill(6, 1, &UI_XS, chip, chip_c, chip_t, chip_c) + 7;
+    if (rw) u_text(234 - rw, 1, rw, &UI_S, right, C_SUB, 2);
+    if (title && title[0]) u_text(x, 1, 234 - rw - (rw ? 8 : 0) - x, &UI_S, title, C_TXT, 0);
     u_end();
 }
 
@@ -753,11 +766,11 @@ static void ui_player(uint32_t dirty, const ui_player_t *p)
         if (p->v->nsect) tm[0] = 0;             /* (with sections the time is at the pills' end: the name gets the room) */
         if (p->tag) ui_fmt(b, sizeof b, tm[0] ? "%s  %s" : "%s", p->tag, tm);
         else ui_fmt(b, sizeof b, "%s", tm);
-        if (p->rec) u_head(p->rec == 1u ? "IN" : "REC", C_REC, C_INK, p->big ? p->big : p->name, b, 0);   /* (US-109: no
+        if (p->rec) u_head_slim(p->rec == 1u ? "IN" : "REC", C_REC, C_INK, p->big ? p->big : p->name, b);   /* (US-109: no
                                                  * triangle: the chip says PLAY / STOP; the name gets the room) */
-        else u_head(p->playing ? p->loop == 3u ? "EVOLVE" : p->loop == 2u ? "SONG" : p->loop ? "LOOP" : "PLAY" : "STOP",   /* (US-87: 3) */ p->playing ? C_ACC : C_LIFT, p->playing ? C_INK : C_SUB,
-                    p->big ? p->big : p->name, b, 0);   /* (US-71: a new take said in the title's place) */
-        u_begin(6, UI_HEAD_H - 2u, 228, 2, C_LINE2);   /* the song's progress: a thin line under the header */
+        else u_head_slim(p->playing ? p->loop == 3u ? "EVOLVE" : p->loop == 2u ? "SONG" : p->loop ? "LOOP" : "PLAY" : "STOP",   /* (US-87: 3) */ p->playing ? C_ACC : C_LIFT, p->playing ? C_INK : C_SUB,
+                    p->big ? p->big : p->name, b);   /* (US-71: a new take said in the title's place) */
+        u_begin(6, PL_HEAD_H, 228, 2, C_LINE2); /* the song's progress: a thin line under the header */
         cv_rect(0, 0, (int32_t)(fr * 228u / 256u), 2, C_ACC);
         u_end();
     }
