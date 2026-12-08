@@ -734,6 +734,11 @@ static void ui_lane(const ui_player_t *p, uint32_t ch, uint32_t y, uint32_t h, u
     uint16_t col = p->rec == 2u && ch == p->sel ? C_REC : role_c(p->role[ch]);
     int heard = p->solo ? (int)(p->solo >> ch & 1u) : !(p->mute >> ch & 1u);
     u_begin(LN_X, y, LN_W, h, bg);
+    if (!heard && (p->mute >> ch & 1u)) {
+        u_text(4, ((int32_t)h - 14) / 2, LN_W - 8, &UI_XS, "MUTED", C_LAB, 0);
+        u_end();
+        return;
+    }
     cv_rect(LN_HEAD, 1, 1, (int32_t)h - 2, C_LINE2);   /* the playhead */
     if (c->ev) {
         piece_cursor(c, &cur);
@@ -809,7 +814,7 @@ static void ui_player(uint32_t dirty, const ui_player_t *p)
                 ui_light(8, 0, pitch, role_c(p->role[ch]), heard, (int)(p->act >> ch & 1u));
                 ui_fmt(b, sizeof b, "%u", ch + 1u);
                 u_text(16, ty + 2, 12, &UI_XS, b, on ? C_ACC : C_LAB, 0);
-                if (ev && ch == ev->ch && ev->osnd < 255u) {   /* (US-88) a sound move: OLD -> NEW, a while */
+                if (ev && ch == ev->ch && ev->osnd < 255u && !(p->mute >> ch & 1u)) {   /* (US-88) a sound move: OLD -> NEW, a while */
                     const char *o = sound_name(ev->osnd), *n2 = sound_name(ev->nsnd);
                     const felucca_font_t *f = text_w(&UI_S, o) + text_w(&UI_S, n2) + 20 <= 180 ? &UI_S : &UI_XS;
                     int32_t x = 28 + text_w(f, o) + 4, k;
@@ -827,10 +832,9 @@ static void ui_player(uint32_t dirty, const ui_player_t *p)
                 }
                 u_end();
                 ui_lane(p, ch, y0 + r * pitch, pitch, bg);
-                if (p->solo >> ch & 1u || p->mute >> ch & 1u) {   /* (S / M at the lane's end) */
+                if (p->solo >> ch & 1u) {
                     u_begin(LN_X + LN_W, y0 + r * pitch, 240 - LN_X - LN_W, pitch, bg);
-                    if (p->solo >> ch & 1u) u_text(0, ty + 2, 240 - LN_X - LN_W, &UI_XS, "S", C_ACC, 1);
-                    else u_text(0, ty + 2, 240 - LN_X - LN_W, &UI_XS, "M", C_LAB, 1);
+                    u_text(0, ty + 2, 240 - LN_X - LN_W, &UI_XS, "S", C_ACC, 1);
                     u_end();
                 }
                 continue;
@@ -845,7 +849,7 @@ static void ui_player(uint32_t dirty, const ui_player_t *p)
             int heard = p->solo ? (int)(p->solo >> r & 1u) : !(p->mute >> r & 1u), on = r == p->sel && !p->add,
                 ev_lit = ev && r == ev->ch && ev->pulse;
             uint16_t bg = ev_lit ? ui_mix(role_c(p->role[r]), ev->pulse == 2u ? 9u : 5u) : on ? C_LIFT : C_BG;
-            if (ev && r == ev->ch && ev->osnd < 255u) continue;   /* (the sound move's row stays as it is) */
+            if (ev && r == ev->ch && ev->osnd < 255u && !(p->mute >> r & 1u)) continue;   /* (the sound move's row stays as it is) */
             if (dirty & D_ACT) {
                 u_begin(8, y0 + r * pitch + 2u, 6, pitch - 4u, bg);
                 ui_light(0, -2, pitch, role_c(p->role[r]), heard, (int)(p->act >> r & 1u));

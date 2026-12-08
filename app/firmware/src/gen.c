@@ -1935,13 +1935,15 @@ void gen_vary(gen_opts_t *o, uint32_t seed)
 }
 
 /* (US-71) the track a piece's channel record (piece.h: role, sound, src) was written from, as write_piece writes
- * them: role and src (each pitched track its own src); a kit's by its sound too, else the first kit of the role; -1 none */
+ * them: role and src (each pitched track its own src); a kit's by its sound too, else the first kit of the role.
+ * An empty part can request a role by passing src 255. */
 static int g_track(const uint8_t *c)
 {
     uint32_t pass, ti, ordinal, src;
     for (pass = 0; pass < 2u; pass++)
         for (ti = 0, ordinal = 0; ti < P.ntr; ti++) {
             const trk_t *t = &P.tr[ti];
+            if (c[4] == 255u && t->role == (c[0] == ROLE_OTHER ? ROLE_LEAD : c[0])) return (int)ti;
             src = t->kit ? 9u : PITCHED_CH[ordinal < 15 ? ordinal : 14];
             if (!t->kit) ordinal++;
             if (role_of(t, src) != c[0] || src != c[4]) continue;

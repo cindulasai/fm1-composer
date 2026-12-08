@@ -104,10 +104,10 @@ static uint32_t rm_ask;                         /* US-39: the channel + 1 a remo
 static uint32_t gen_made, ag_ask;
 static void again(void);
 /* US-71 (decision 98): the piece composed here as it was composed (its options with gen_vary's choices, seed, bars),
- * for GLO's new take of one part; rg_take: the takes so far (each press its own); rg_wait: a new take armed in xf_buf
- * for the piece's end (player_next_at_end); rg_big: till when PLAYER says rg_msg ("NEW BASS") large (pressed, heard) */
+ * for GLO's new take of one part; rg_take: the takes so far (each press its own); rg_wait: a MORPH armed in xf_buf
+ * for the piece's end (player_next_at_end); rg_big: till when PLAYER says rg_msg ("NEW BASS") */
 static gen_opts_t gen_o;
-static uint32_t gen_seed, gen_bars, rg_take, rg_big;
+static uint32_t gen_seed, gen_bars, rg_take, rg_big, rg_recorded;
 static uint32_t gen_form;                       /* (US-76) the piece composed here is a SONG: the arc, played once */
 static volatile uint32_t rg_wait;
 static char rg_msg[16], rg_say[40];
@@ -564,6 +564,7 @@ static void lv_take(void)
     edit_forget();
     rm_ask = 0;                                 /* (a removal asked of the old piece: forgotten) */
     gen_made = ag_ask = add_on = 0;                      /* (US-67: not composed here) */
+    rg_recorded = 0;
     lk_keys_off();
     lk_open(&pl_v);
     if (sel >= pl_v.nch) sel = 0;
@@ -651,6 +652,7 @@ static void piece_opened(uint32_t id)
     ed_tick = 0;
     rm_ask = 0;
     gen_made = ag_ask = add_on = 0;                      /* (US-67: set again by ns_generate when it composed this one) */
+    rg_recorded = 0;
     if (gen_form) { gen_form = 0; pl_loop = 1; pl_ring = 0; }   /* (US-76: a SONG's play-once went with it) */
     rg_cancel();                                /* (US-71: a new take of the piece before: gone with it) */
     mo_reset();                                 /* (US-77: a morph waiting: gone with it) */
@@ -867,7 +869,12 @@ static void play_save(uint32_t pressed)         /* PLAY, SAVE: as in PLAYER */
 /* REC: what the recorder did shows (the piece edited, the footer, the REC mark) */
 static void rc_sync(void)
 {
-    if (rc.ops != rc_seen) { rc_seen = rc.ops; edited = 1; discard = 0; }
+    if (rc.ops != rc_seen) {
+        rc_seen = rc.ops;
+        rg_recorded |= 1u << rc.ch;
+        edited = 1;
+        discard = 0;
+    }
     if (rc.msg) { set_status(rc.msg); rc.msg = 0; }
     if (rc.mode != rc_shown) { rc_shown = rc.mode; dirty |= D_POS; }
 }
@@ -939,6 +946,7 @@ static void chan_remove(uint32_t k)
     lo = (1u << k) - 1u;
     mute = (mute & lo) | (mute >> (k + 1u) << k);
     solo = (solo & lo) | (solo >> (k + 1u) << k);
+    rg_recorded = (rg_recorded & lo) | (rg_recorded >> (k + 1u) << k);
     post(SC_ALL_OFF, 0, 0, 0);                  /* its notes let go at once; the moved channels' set-ups follow them */
     for (j = 0; j < PIECE_MAX_CH; j++) chan_synth(j);
     if (sel >= pl_v.nch) sel = pl_v.nch - 1u;
@@ -1039,10 +1047,23 @@ static void mac_turn(int32_t de, int32_t ds)     /* (US-45) ENERGY, SWING: heard
     if (de || ds) { player_macros(mac_e, mac_s); set_status(mac_txt); }
 }
 #define ADD_SAY "PLAY A KEY: A NEW PART"
+static void part_mute_toggle(uint32_t ch, int white_key)
+{
+    static char msg[40];
+    uint32_t mask = 1u << ch;
+    mute ^= mask;
+    player_mute(ch, (int)(((mute | (ev_run ? ev.mute : 0u)) & mask) != 0u));
+    ui_fmt(msg, sizeof msg, mute & mask ? (white_key ? "%s MUTED \xC2\xB7 ARP PLAYS KEYS" : "%s MUTED") : "%s ON",
+           ROLE_NAME[role[ch] < ROLE_COUNT ? role[ch] : ROLE_OTHER]);
+    set_status(msg);
+    dirty |= D_STRIPS;
+}
+
 static void player_input(uint32_t pressed, uint32_t keys)
 {
     int32_t d;
     uint32_t k;
+    if (add_on && !rc.mode && pressed & 1u << BTN_GLO) { set_status("ADD A PART FIRST"); return; }
     if (add_on && (keys || (pressed & 1u << BTN_ARP))) {   /* (US-85) `+ NEW PART` picked: a key (or ARP) adds it, the
                                                  * keys on, and that key already plays in it */
         add_on = 0;
@@ -1068,9 +1089,8 @@ static void player_input(uint32_t pressed, uint32_t keys)
         pressed &= ~(1u << BTN_REC);
     }
     if ((pressed & 1u << BTN_REC) && !play_only()) { rg_settle(); if (ev_run) ev_lost(); rc_arm(sel); }   /* (US-95: a take recorded kept) */
-    if (pressed & 1u << BTN_GLO) {              /* (US-71) a piece composed here: a new take of the part; in a pass (or
-                                                 * another piece) REC's OVERDUB / REPLACE, as before */
-        if (gen_made && !rc.mode) regen();
+    if (pressed & 1u << BTN_GLO) {
+        if (!rc.mode) regen();
         else { rc.replace ^= 1u; rc_label(); }
     }
     if ((d = fm1_enc_take(ENC_ALGORITHM))) { sound_next(d); dirty |= D_STRIPS; }   /* (US-98, decision 125) the sound,
@@ -1211,12 +1231,7 @@ static void player_input(uint32_t pressed, uint32_t keys)
     for (k = 0; k < 8u; k++) {
         if (!(keys >> WHITE_KEY[k] & 1u) || k >= pl_v.nch) continue;
         if (fm1_in.buttons & 1u << BTN_SEL) { solo ^= 1u << k; player_solo(k, (int)(solo >> k & 1u)); }
-        else {
-            static char mb[40];
-            mute ^= 1u << k; player_mute(k, (int)(mute >> k & 1u));
-            ui_fmt(mb, sizeof mb, mute >> k & 1u ? "%s MUTED \xC2\xB7 ARP PLAYS KEYS" : "%s ON", ROLE_NAME[role[k] < ROLE_COUNT ? role[k] : ROLE_OTHER]);
-            set_status(mb);                     /* (US-85) a white key mutes: said, and how to play the keys instead */
-        }
+        else part_mute_toggle(k, 1);
         dirty |= D_STRIPS;
     }
 }
@@ -1804,11 +1819,8 @@ static void again(void)
 /* US-71 (decision 98) PLAYER, a piece composed here: GLO, a new take of the selected part. gen_part composes that
  * part alone (its draws salted by the take) in xf_buf; the piece is then put together there from play_buf's bytes
  * with only that channel's events replaced (every other part note for note as it plays, edits and set-up included),
- * and armed as a live send is, but for the piece's end (player_next_at_end): it takes over where the piece loops,
- * from bar 1, in the interrupt, sample for sample as the loop would (no stop, nothing cut short, the synth untouched:
- * lv_apply). Stopped, or a section looping (SEQ: the end never comes): at once, as an edit is heard. A take with no
- * notes, or the very notes playing, gives way to the next (8 at most). Pressed again while one waits: that take gives
- * way to a new one. An edit while one waits: it is heard first */
+ * and applied at the current playhead, as an edit is heard. The synth keeps sounding and follows the new notes from
+ * there. A take with no notes, or the very notes playing, gives way to the next (8 at most). */
 static void rg_done(void)                       /* the new take is the piece now */
 {
     edit_forget();                              /* (the undo log was the old part's) */
@@ -1846,26 +1858,91 @@ static void rg_settle(void)                     /* an edit comes: a take waiting
     lv_take();                                  /* (switched meanwhile: taken) */
     if (rg_wait) rg_now();
 }
+
+/* Keep the pitches of a recorded or imported part. Bend the timing within each beat and move the accents.
+ * A monotonic warp preserves chord onsets and event order. Explicit step grids and long rest deltas stay put. */
+static uint32_t rg_variation(uint8_t *out, const piece_ch_t *part, uint32_t len, uint32_t take, int kit)
+{
+    uint32_t i, tick = 0, prev = 0, warp = !part->steps;
+    uint32_t pivot = take & 1u ? 60u : 36u;
+    for (i = 0; i < part->nev; i++)
+        if (pc_u16(part->ev + i * PIECE_EV) > 65511u) warp = 0;
+    for (i = 0; i < part->nev; i++, out += PIECE_EV) {
+        const uint8_t *e = part->ev + i * PIECE_EV;
+        uint32_t at, phase, dur = pc_u16(e + 2), vel = e[5] & 127u;
+        tick += pc_u16(e);
+        at = tick;
+        phase = tick % PIECE_PPQ;
+        if (warp) {
+            uint32_t bend = phase < 48u ? phase * pivot / 48u : pivot + (phase - 48u) * (96u - pivot) / 48u;
+            at = tick - phase + bend;
+            if (at >= len) at = len - 1u;
+        }
+        ed_w16(out, at - prev);
+        prev = at;
+        out[4] = e[4];
+        if (e[4] != PIECE_REST) {
+            int32_t accent = 12 + (int32_t)(gs_mix(take ^ tick ^ e[4]) % 17u);
+            int32_t v = clampi((int32_t)vel + ((phase + take) & 1u ? accent : -accent), 1, 127);
+            vel = (uint32_t)(v == (int32_t)vel ? (vel > 64u ? v - accent : v + accent) : v);
+            if (!kit) dur = (take & 1u) ? (dur * 3u + 3u) / 4u : dur + dur / 4u;
+            if (dur > len - at) dur = len - at;
+            if (dur > 65535u) dur = 65535u;
+        }
+        ed_w16(out + 2, dur);
+        out[5] = (uint8_t)((e[5] & 128u) | vel);
+    }
+    return part->nev;
+}
+
 static void regen(void)
 {
     uint8_t *x = xf_buf;
     const uint32_t cap = sizeof xf_buf;
     uint32_t k = sel, len = pl_v.len_ticks, kept = 0, tries, i, j, cnt = 0, eo = 0, off, oe, was, total;
+    uint32_t seed = gen_seed, bars = gen_bars;
     const uint8_t *c = play_buf + PIECE_HDR + k * PIECE_CHREC;
     int n = GEN_EEMPTY;
     gen_opts_t mo;
-    mo_opts(&mo, mo_ad, mo_ac);                 /* (US-77: the song as morphed: its density and chords) */
+    uint8_t recipe[PIECE_CHREC];
+    piece_cur_t cur;
+    piece_note_t first;
+    int empty, use_generator;
+    if (k >= pl_v.nch || play_only()) return;
+    piece_cursor(&pl_v.ch[k], &cur);
+    empty = !piece_next(&cur, &first);
+    use_generator = empty || (gen_made && !(rg_recorded >> k & 1u));
+    if (use_generator && !empty && c[4] == 9u) {    /* both drum and percussion recipes can share the kit MIDI channel */
+        for (j = 0; j < pl_v.nch; j++)
+            if (j != k && pl_v.ch[j].role == c[0] && pl_v.ch[j].src == c[4]) use_generator = 0;
+    }
+    if (gen_made) mo_opts(&mo, mo_ad, mo_ac);    /* the song as morphed: its density and chords */
+    else if (empty) {
+        __builtin_memset(&mo, 0, sizeof mo);
+        bars = (uint32_t)clampi((int32_t)((len + 383u) / 384u), 1, GEN_MAX_BARS);
+        mo.bars = (uint16_t)bars;
+        mo.key = (uint8_t)lk.t.p[P_ROOT];
+        mo.mood = lk_scale() == 2u;
+        mo.tempo = (uint16_t)clampi((int32_t)(tempo_x10 / 10u), GEN_MIN_TEMPO, GEN_MAX_TEMPO);
+        seed = piece_crc32(play_buf, pc_u32(play_buf + 40) - 4u);
+    }
+    if (empty) {
+        __builtin_memcpy(recipe, c, sizeof recipe);
+        recipe[4] = 255u;
+        mo.parts = 1;
+        mo.role[0] = c[0];
+        mo.art[0] = GEN_ART_NORMAL;
+    }
     ev_lost();                                  /* (US-87: xf_buf is the take's) */
     if (rg_wait) { player_next(0, 0, 0, 0); lv_take(); rg_wait = 0; }   /* (one waiting: switched, or it gives way) */
     if (xf_state != XS_IDLE) { set_status("BUSY: A PIECE IS ARRIVING"); return; }   /* (xf_buf is the piece's) */
-    if (k >= pl_v.nch || long_id != LONG_NONE) return;
-    for (tries = 0; tries < 8u; tries++) {
+    for (tries = 0; tries < 8u && use_generator; tries++) {
         const uint8_t *e, *o = pl_v.ch[k].ev;
         uint32_t tk = 0;
-        n = gen_part(&mo, gen_seed, gen_bars, c, ++rg_take, x, cap);
+        n = gen_part(&mo, seed, bars, empty ? recipe : c, ++rg_take, x, cap);
         if (n == GEN_EEMPTY) continue;
         if (n < 0) break;
-        feel_groove(x, gen_seed, len);          /* (US-74: felt as the song is, so "the very notes playing" compares) */
+        feel_groove(x, seed, len);              /* felt as the song is, so "the very notes playing" compares */
         if (gen_form) { song_arc(x, play_buf, gen_seed, cap); song_lift(x, play_buf, gen_o.style); }   /* (US-76, US-83: the song's
                                                  * arc and lift on the take too) */
         cnt = pc_u32(x + PIECE_HDR + 8);
@@ -1878,12 +1955,30 @@ static void regen(void)
         if (i < kept * PIECE_EV) break;
         n = GEN_EEMPTY;                         /* (the notes playing: another) */
     }
+    if (n <= 0 && !empty) {
+        kept = rg_variation(x, &pl_v.ch[k], len, ++rg_take, (int)ch_kit(k));
+        eo = 0;
+        n = (int)(kept * PIECE_EV);
+    }
+    if (n <= 0 && empty) {                     /* a short piece can end before the generated role enters */
+        uint32_t pulse = ch_kit(k) || role[k] == ROLE_ARP ? 48u : 96u, at, prev = 0, i2;
+        uint32_t root = (role[k] == ROLE_BASS || role[k] == ROLE_DRONE ? 36u : 60u) + (uint32_t)lk.t.p[P_ROOT];
+        static const uint8_t KIT[4] = {36, 42, 38, 46};
+        eo = 0;
+        for (i2 = 0; i2 < 4u && (at = i2 * pulse) < len; i2++) {
+            uint8_t *e = x + i2 * PIECE_EV;
+            ed_w16(e, at - prev);
+            ed_w16(e + 2, at + pulse > len ? len - at : pulse);
+            e[4] = (uint8_t)(ch_kit(k) ? KIT[i2] : root + (i2 & 1u ? 7u : 0u));
+            e[5] = (uint8_t)(i2 & 1u ? 72u : 92u);
+            prev = at;
+        }
+        kept = i2;
+        n = (int)(kept * PIECE_EV);
+    }
 #ifdef DINGHY_HOST
     printf("%6u ms  REGEN ch %u take %u: %d\n", fm1_ms, k, rg_take, n);   /* (tests: which take, made or why not) */
 #endif
-    if (n == GEN_ENOPART) { set_status("ONLY FOR PARTS MADE HERE"); return; }
-    if (n == GEN_EEMPTY) { set_status("NO OTHER TAKE OF THIS PART"); return; }
-    if (n < 0) { set_status("TOO MANY NOTES FOR A TAKE"); return; }
     was = pc_u32(play_buf + 40);
     off = pc_u32(c + 12);
     oe = pl_v.ch[k].nev * PIECE_EV;
@@ -1902,20 +1997,14 @@ static void regen(void)
     ed_seal(x);
     if (piece_check(x, total)) { set_status("COULD NOT MAKE A NEW TAKE"); return; }
     ui_fmt(rg_msg, sizeof rg_msg, "NEW %s", ROLE_NAME[role[k] < ROLE_COUNT ? role[k] : ROLE_OTHER]);
-    if (!player_playing() || sloop || gen_form) { rg_now(); return; }   /* (US-76: a SONG never comes round: at once) */
-    rg_big = (fm1_ms + 1500u) | 1u;
-    rg_wait = 1;                                /* (before the arm: the switch reads it) */
-    player_next_at_end(x, tempo_x10, mute, solo);
-    ui_fmt(rg_say, sizeof rg_say, "%s FROM BAR 1", rg_msg);
-    set_status(rg_say);
-    dirty |= D_POS;
+    rg_now();
 }
 
 /* US-77 (decision 104) MORPH: SEL held, a piece composed here, KNOB1 / KNOB2 / PRESETS turn DENSITY / CHORDS /
  * GROOVE. Said large at once (`DENSITY 4/5`); the turns settle (MO_SETTLE: the last setting wins), then the whole song
  * is composed again in xf_buf (gen_morph: gen.c's song for those settings, then feel.c and a SONG's arc, as
  * ns_generate made it), every channel's set-up kept from play_buf (sound, level, pan, voice, glide, tempo), checked and
- * armed for the piece's end as a new take is (player_next_at_end, rg_wait: from bar 1, no stop); stopped, a section
+ * armed for the piece's end (player_next_at_end, rg_wait: from bar 1, no stop); stopped, a section
  * looping or a SONG: at once. The settings as composed give back the song's very bytes. Too big for one 32 KB
  * buffer: said, the setting back to what plays. GLO takes and note edits made since are composed over (a morph is of
  * the song as composed); an unsaved edit as a take is */
@@ -2577,9 +2666,9 @@ static void library_input(uint32_t pressed, uint32_t keys)
 
 /* (US-85) HOME held HELP_MS on any screen: what every control does there, now (tools/tests/test_help.py holds each
  * table to the controls its screen's input code reads). HOME acts when let go, so a hold only shows the help: the music
- * plays on, the screen comes back as it was. Rows by importance; HP_GEN only on a song composed here, HP_STD on others */
+ * plays on, the screen comes back as it was. Rows by importance and by the current mode. */
 #define HELP_MS 600u
-enum { HP_ALL = 0, HP_GEN = 1, HP_STD = 2 };
+enum { HP_ALL = 0, HP_GEN = 1, HP_REC, HP_TAKE };
 typedef struct { const char *ctl, *what; uint8_t when; } hp_row_t;
 static const hp_row_t HP_LIBRARY[] = {
     {"SELECT", "PICK A SONG", 0}, {"PLAY", "OPEN AND PLAY", 0}, {"SAVE", "NEW SONG", 0}, {"ALGORITHM", "PAGE UP / DOWN", 0},
@@ -2593,17 +2682,18 @@ static const hp_row_t HP_NEWSONG[] = {
 static const hp_row_t HP_PLAYER[] = {
     {"PLAY", "PLAY / STOP", 0}, {"+ NEW PART", "SELECT, THEN A KEY", 0}, {"ARP", "PLAY THE KEYS", 0},
     {"SAVE", "KEEP THIS SONG", 0}, {"ENV", "COMPOSE AGAIN", HP_GEN},
-    {"GLO", "NEW TAKE OF PART", HP_GEN}, {"HOLD SEQ", "EVOLVE ON / OFF", 0}, {"SEQ", "LOOP THE SECTION", 0},
-    {"SELECT", "PICK A PART", 0}, {"PRESETS", "SOUND TYPE", 0}, {"ALGORITHM", "THE SOUND", 0},
+    {"GLO", "NEW TAKE OF PART", HP_TAKE}, {"HOLD SEQ", "EVOLVE ON / OFF", 0}, {"SEQ", "LOOP THE SECTION", 0},
+    {"SELECT", "PICK A PART", 0}, {"TAP SEL", "MUTE / UNMUTE PART", 0}, {"PRESETS", "SOUND TYPE", 0}, {"ALGORITHM", "THE SOUND", 0},
     {"WHITE KEYS", "MUTE A PART", 0}, {"SEL + WHITE", "SOLO A PART", 0}, {"BLACK KEYS", "FILL BREAK BUILD", 0},
     {"KNOB2", "TEMPO", 0}, {"KNOB3", "VOICE", 0}, {"KNOB4", "GLIDE, EVOLVE MOOD", 0}, {"FX 5 TIMES", "MORPH THE SONG", 0},
-    {"REC", "RECORD", 0}, {"GLO", "REC: ADD / REPLACE", HP_STD}, {"EDIT", "EDIT NOTES", 0},
+    {"REC", "RECORD", 0}, {"GLO", "REC: ADD / REPLACE", HP_REC}, {"EDIT", "EDIT NOTES", 0},
     {"LFO", "STEPS", 0}, {"FX", "MIX", 0}, {"OCT - / +", "SECTION PAGE", 0}, {"SEL + OCT-", "DROP A PART", 0},
     {"KNOB1", "PICK A PART", 0}, {"HOME", "LIBRARY", 0}};
 static const hp_row_t HP_KEYS[] = {
     {"KEYS", "PLAY NOTES", 0}, {"ARP", "KEYS OFF", 0}, {"ENV", "CHORD, FOLLOW", 0}, {"KNOB3", "SCALE", 0},
     {"KNOB4", "ROOT", 0}, {"OCT - / +", "OCTAVE", 0}, {"PLAY", "PLAY / STOP", 0}, {"REC", "RECORD", 0},
     {"PRESETS", "TYPE; IN REC: GRID", 0}, {"SELECT", "PICK A PART", 0}, {"ALGORITHM", "THE SOUND", 0}, {"SAVE", "KEEP THIS SONG", 0},
+    {"TAP SEL", "MUTE / UNMUTE PART", 0}, {"GLO", "NEW TAKE OF PART", HP_TAKE}, {"GLO", "REC: ADD / REPLACE", HP_REC},
     {"KNOB2", "TEMPO", 0}, {"HOME", "LIBRARY", 0}};
 static const hp_row_t HP_EDIT[] = {
     {"KEYS", "ADD / DROP A NOTE", 0}, {"SELECT", "MOVE THE CURSOR", 0}, {"KNOB1", "GRID", 0}, {"KNOB2", "NOTE LENGTH", 0},
@@ -2611,7 +2701,7 @@ static const hp_row_t HP_EDIT[] = {
     {"PRESETS", "SOUND", 0}, {"PLAY", "PLAY / STOP", 0}, {"SAVE", "KEEP THIS SONG", 0}, {"HOME", "BACK", 0}};
 static const hp_row_t HP_MIX[] = {
     {"KEYS", "HEAR THE PART", 0}, {"KNOB1-4", "SET THIS PAGE", 0}, {"FX", "NEXT PAGE", 0}, {"SELECT", "NEXT CHANNEL", 0}, {"ADSR PAGE", "SHAPE EACH NOTE", 0},
-    {"PRESETS", "GROOVE (SONG)", 0},
+    {"TAP SEL", "MUTE / UNMUTE PART", 0}, {"PRESETS", "GROOVE (SONG)", 0},
     {"HOME", "BACK", 0}};
 static const hp_row_t HP_STEPS[] = {
     {"KEYS", "ADD / DROP A NOTE", 0}, {"SELECT", "PICK A STEP", 0}, {"KNOB1", "PICK A PART", 0}, {"KNOB2", "NOTE LENGTH", 0},
@@ -2629,7 +2719,7 @@ static uint32_t help_rows(ui_help_t *out, const char **title)
     uint32_t s = scr == 1u && lk.on ? 6u : scr < 6u ? scr : 0u, i, n = 0;
     for (i = 0; i < T[s].n; i++) {
         uint8_t w = T[s].r[i].when;
-        if ((w == HP_GEN && !gen_made) || (w == HP_STD && gen_made)) continue;
+        if ((w == HP_GEN && !gen_made) || (w == HP_REC && !rc.mode) || (w == HP_TAKE && rc.mode)) continue;
         out[n].ctl = T[s].r[i].ctl; out[n].what = T[s].r[i].what; n++;
     }
     *title = T[s].t;
@@ -2663,6 +2753,23 @@ static void help_show(void)
     const char *t;
     uint32_t n = help_rows(r, &t);
     ui_help(t, r, n, hp_pg);
+}
+
+/* A standalone tap acts on release. A chord, knob turn or hold uses SEL as a modifier. */
+static void part_mute_tap(uint32_t pressed, uint32_t released, uint32_t keys)
+{
+    static uint32_t down;
+    const uint32_t button = 1u << BTN_SEL;
+    if (hp_t || (scr != 1u && scr != 3u) || add_on || rm_ask || ag_ask ||
+        sel >= pl_v.nch || keys || ((pressed | fm1_in.buttons) & ~button) || fm1_enc_any()) {
+        down = 0;
+        return;
+    }
+    if (pressed & button) down = fm1_ms | 1u;
+    if (down && (released & button)) {
+        if (fm1_ms - (down & ~1u) < 300u) part_mute_toggle(sel, 0);
+        down = 0;
+    }
 }
 
 static void app_main(void)
@@ -2705,6 +2812,7 @@ static void app_main(void)
         keys = fm1_input_note_edges() | (fm1_in.notes & ~held);   /* (also a press shorter than a pass) */
         held = fm1_in.notes;
         help_poll(&pressed, rel, &keys);        /* (US-85) HOME held: the help page; HOME itself when let go */
+        part_mute_tap(pressed, rel, keys);
         if (splash_on) {                        /* 1.2 s, or until a button, a key, a knob or a transfer (before a screen takes them) */
             if (fm1_ms >= SPLASH_MS || pressed || keys || fm1_enc_any()) splash_on = 0;
         }

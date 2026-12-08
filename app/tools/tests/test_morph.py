@@ -2,7 +2,7 @@
 (1/5..5/5, 3/5 as composed), KNOB2 CHORDS (1/N as composed, then the mood's other progressions, flowing on across
 sections), PRESETS GROOVE (1/8 as composed, then a new bass line and lead). Said large at once; the turns settle
 (250 ms: the last setting wins), the whole song is composed again (gen_morph) and takes over where the piece loops
-(bar 1, no stop, no gap), as GLO's new take does; stopped, a section looping or a SONG: at once. The settings as
+(bar 1, no stop, no gap); stopped, a section looping or a SONG: at once. The settings as
 composed give back the song's very bytes. gen_morph itself: tests/morph_test.c (77.1-77.4)."""
 import os, re, subprocess
 from conftest import chips, UI, LEFT
