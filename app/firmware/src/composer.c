@@ -2883,6 +2883,8 @@ static void app_main(void)
         {                                       /* (PLAYER's footer only: the status itself stays for the other screens) */
             uint32_t age = fm1_ms - pf_st, h = scr == 1u && playing && !lk.on && !rc.mode && pf_plain(status)
                 ? (age >= PF_HINT_MS ? 1u : age >= PF_AGAIN_MS && gen_made ? 2u : 0u) : 0u;   /* (2: a composed song only) */   /* (US-109: 2 = the song's line read: ENV AGAIN) */
+            h = 0u; (void)age;                  /* (US-111, the user: the footer only for news: no BLACK / ENV AGAIN hints;
+                                                 * HOLD HOME lists the keys) */
             if (h != pf_hint) { pf_hint = h; dirty |= D_FOOT; }
         }
         if (was_playing && !playing) {
