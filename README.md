@@ -17,7 +17,7 @@ plays so it never gets boring. Change any part's sound, mix it, play along on th
 - **Cheat sheet:** [every control on one page](https://cindulasai.github.io/fm1-composer/cheat.html). On the FM-1,
   **hold HOME** on any screen for the same list.
 
-**Status:** developed and tested in the fm1-emu emulator only; it has not yet run on a real FM-1.
+**New in 2.0.0:** live part muting and new takes, a clearer Library and Player, and mix settings that come back when you reopen your song. [See what's new](docs/RELEASE-2.0.0.md).
 
 ## Your first song
 
@@ -56,7 +56,8 @@ That's it. Every new song is a little different. Want to choose more first? Read
 | **white keys** | mute a part (hold **SEL** for solo) |
 | **black keys** | fill, break, build, key change: live, on the beat |
 | **ENV** | write a new song with the same choices |
-| **GLO** | new notes for the picked part only |
+| **GLO** | a new take for the selected part |
+| **SEL** (tap) | mute or unmute the selected part during playback |
 | **hold SEQ** | EVOLVE on / off |
 | **FX** | the mixer, a page per press: MIX, EFFECTS, FILTER, ADSR (attack, decay, sustain, release), SONG |
 | **ARP** | play the keys yourself, locked to the song's key, with auto-chords |

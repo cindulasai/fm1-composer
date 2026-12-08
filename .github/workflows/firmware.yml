@@ -145,6 +145,10 @@ jobs:
             echo
             echo "Licence: GPL-3.0-only, who made what: https://github.com/$REPO/blob/$TAG/LICENSING.md"
             echo "Source at this release: https://github.com/$REPO/tree/$TAG"
+            if [ -f "docs/RELEASE-$VERSION.md" ]; then
+              echo
+              cat "docs/RELEASE-$VERSION.md"
+            fi
           } > notes.md
           PRE=""; case "$VERSION" in 0.*|*-*) PRE="--prerelease";; esac
           if gh release download "$TAG" --repo "$REPO" -p composer.fwsc -D signed 2>/dev/null; then
