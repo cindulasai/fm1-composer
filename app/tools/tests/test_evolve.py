@@ -201,7 +201,7 @@ def test_88_3_each_move_flashes_on_the_footer_within_a_bar_for_4_s_then_the_foot
         said = [(m, c) for m, c in cs if ms <= m <= ms + 1000]                  # (240 BPM: a bar is a second)
         assert said and said[0][1] == lab, (lab, said[:3])
         later = [c for m, c in cs if ms + 3900 <= m <= ms + 5000]
-        assert ms > t0 + 25000 or [m for m, *_ in mv if ms < m <= ms + 5000] or (later and later[-1] != lab), (lab, later[:2])
+        assert ms > t0 + 25000 or [m for m, *_ in mv if ms < m <= ms + 5000] or not later or later[-1] != lab, (lab, later[:2])   # (US-111: the footer blank after)
     assert not [c for m, c in cs if " IN " in c and "BAR" in c], "no NEXT IN n BARS"
     assert not [t for ms, y, x, c, t in screen_raw(log) if ms > t0 + 300 and y < 2 and t], "nothing above the parts"
     from conftest import knobs

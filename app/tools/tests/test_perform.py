@@ -86,7 +86,7 @@ def test_83_1_build_held_two_bars_rolls_faster_then_drop_crash_and_a_louder_down
     acc = [v for t, p, v in ons(log, 1, drop, drop + bar - 20)]
     plain = [v for t, p, v in ons(log, 1, drop + bar + 20, drop + 2 * bar)]
     assert acc and plain and max(acc) > max(plain)                                                  # +energy for a bar
-    assert HINT in foot(log, t0 + 4300, t0 + 4500)                 # the hint, after the song's line
+    assert HINT not in foot(log, t0 + 300, t0 + 6000)              # (US-111: no hint; HOLD HOME lists the keys)
     assert "ENV AGAIN" not in foot(log, t0 + 4300, t0 + 4500)
 
 

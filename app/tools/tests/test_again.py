@@ -42,13 +42,13 @@ def test_67_1_saved_one_press_a_new_song_same_knobs_saved_one_kept_new_one_unsav
                       (3500, f"btn {BTN['HOME']}"), (3600, f"btn {BTN['HOME']}")]
     log, t0 = run(tmp_path, "again1", steps, 3800, flash=flash)
     a, b = title(log, t0 + 200, t0 + 299), title(log, t0 + 1800, t0 + 1899)
-    assert [t for y, t in at(log, t0 + 200, t0 + 1499) if y == HINT and t.endswith("ENV AGAIN")]   # its meaning on screen
+    assert not [t for y, t in at(log, t0 + 200, t0 + 1499) if y == HINT and t.endswith("ENV AGAIN")]   # (US-111: no hint on the footer)
     # (US-109: on the status line once the song's own line has been read)
     assert (FOOT, "SAVED") in at(log, t0 + 1600, t0 + 1799)
     assert a and b and a != b, (a, b)                                               # a different piece
     assert foot(log, t0 + 1800, t0 + 1899) == [MADE] and (FOOT, MADE) in at(log, t0 + 200, t0 + 299)   # same knobs
     assert parts(log, t0 + 1800, t0 + 1899) == parts(log, t0 + 200, t0 + 299) == sorted(r.upper() for r in ROLES)
-    assert [t for y, t in at(log, t0 + 1800, t0 + 3499) if y == HINT and t.endswith("ENV AGAIN")]
+    assert not [t for y, t in at(log, t0 + 1800, t0 + 3499) if y == HINT and t.endswith("ENV AGAIN")]   # (US-111)
     assert loud("again1", t0 + 2100, t0 + 3400) > 1000                              # it plays
     assert (FOOT, "UNSAVED \xb7 HOME AGAIN: DROP IT") in at(log, t0 + 3500, t0 + 3599)   # the new one: not saved
     assert (UI.RIGHT, "1 PIECE") in at(log, t0 + 3600)

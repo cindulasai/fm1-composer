@@ -172,7 +172,7 @@ def test_25_4_steps_screen_keys_knobs_moving_step_save_reboot_same_pattern(tmp_p
     first = wav_frames(wav)
 
     log2, wav2 = run_host(script(tmp_path, "steps2", ["1300 btn 12"], 4200), env={"HOST_FLASH": flash})   # (after the start screen)
-    assert (UI.lib(0), "> pat") in at(log2, 0, 1299) and (UI.FOOT, "PLAYING") in at(log2, 1300)
+    assert (UI.lib(0), "> pat") in at(log2, 0, 1299) and (re.search(r"^ *\d+ ms  TITLE pat", log2, re.M) or (UI.FOOT, "PLAYING") in at(log2, 1300))   # (US-110: the name flashes first)
     fl = tmp_path / "xflash.bin"
     shutil.copy(flash, fl)
     port = f"exec:{host_bin} {fl}"
