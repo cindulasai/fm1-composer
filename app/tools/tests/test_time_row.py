@@ -37,3 +37,28 @@ def test_100_1_evolve_turned_on_over_the_player_leaves_no_trace(tmp_path):   # U
     im = Image.open(APP / f"build/host/tr4-{t0 + 6000}.ppm").convert("RGB")
     stray = [(x, y) for y in (0, 1) for x in range(240) if max(im.getpixel((x, y))) > 10]
     assert not stray, stray[:10]
+
+
+def test_111_1_the_songs_slider_between_the_parts_and_the_knobs(tmp_path):   # US-111.1
+    """(the user: "the parts to appear from top of the screen and end with the slider / progress of the song and then
+    rest of the bottom content") an amber slider in y 178..187, further along later"""
+    from PIL import Image
+    from conftest import APP
+    log, t0 = run(tmp_path, "sl1", EVOLVE + [(1500, "shot"), (5000, "shot")], 5500)
+
+    def amber_x(ms):
+        im = Image.open(APP / f"build/host/sl1-{t0 + ms}.ppm").convert("RGB")
+        xs = [x for x in range(240) for y in range(178, 188) if (lambda p: p[0] > 200 and 120 < p[1] < 220 and p[2] < 90)(im.getpixel((x, y)))]
+        return max(xs) if xs else None
+    a, b = amber_x(1500), amber_x(5000)
+    assert a is not None and b is not None and b > a, (a, b)
+
+
+def test_111_2_evolve_no_save_keeps_line(tmp_path):   # US-111.2
+    log, t0 = run(tmp_path, "sl2", EVOLVE, 9000)
+    assert not [t for ms, y, x, c, t in screen_raw(log) if y == UI.FOOT and "SAVE KEEPS" in t]
+
+
+def test_111_3_playing_no_hint_lines(tmp_path):   # US-111.3
+    log, t0 = run(tmp_path, "sl3", LOOP, 9000)
+    assert not [t for ms, y, x, c, t in screen_raw(log) if ms > t0 and y == UI.FOOT and ("BLACK:" in t or "ENV AGAIN" in t)]

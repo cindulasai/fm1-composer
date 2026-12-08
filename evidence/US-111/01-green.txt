@@ -1,0 +1,4 @@
+COMMAND: cd app && env -u NODE_OPTIONS ../.venv/bin/python -m pytest -q -p no:cacheprovider tools/tests/test_time_row.py tools/tests/test_perform.py tools/tests/test_evolve.py
+...............................                                          [100%]
+31 passed in 445.76s (0:07:25)
+EXIT_CODE: 0

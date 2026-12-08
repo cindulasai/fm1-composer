@@ -976,8 +976,7 @@ static void sel_let_go(void)
 static const uint8_t PF_KEY[5] = {1, 3, 5, 8, 10};   /* F#3 G#3 A#3 C#4 D#4: fm1_in.notes bits */
 #define PF_HINT "BLACK: FILL BREAK BUILD KEY-+"
 #define PF_AGAIN_MS 1000u                       /* (US-109) then this long: "PLAYING · ENV AGAIN" (a composed song) */
-#define PF_HINT_MS 4000u                        /* a playing piece's plain line ("PLAYING", the song's) this long: the hint */
-static uint32_t pf_sn, pf_st, pf_hint;
+static uint32_t pf_sn, pf_st;
 static char ns_msg[40];                         /* (NEW SONG's line for a song composed, below) */
 static int pf_plain(const char *s)              /* a line that says nothing to act on */
 {
@@ -2880,13 +2879,7 @@ static void app_main(void)
         if (was_playing && !playing) pf_reset();   /* (US-83) a stop: the pads off, the key back to 0 */
         player_pads((scr == 1u && !lk.on && playing ? pf_held() : 0u) | (ev_run && playing ? ev_pads : 0u));   /* (US-87: REMIX's BUILD) */
         if (status_n != pf_sn) { pf_sn = status_n; pf_st = fm1_ms; }   /* (US-83) the black keys shown on a playing piece */
-        {                                       /* (PLAYER's footer only: the status itself stays for the other screens) */
-            uint32_t age = fm1_ms - pf_st, h = scr == 1u && playing && !lk.on && !rc.mode && pf_plain(status)
-                ? (age >= PF_HINT_MS ? 1u : age >= PF_AGAIN_MS && gen_made ? 2u : 0u) : 0u;   /* (2: a composed song only) */   /* (US-109: 2 = the song's line read: ENV AGAIN) */
-            h = 0u; (void)age;                  /* (US-111, the user: the footer only for news: no BLACK / ENV AGAIN hints;
-                                                 * HOLD HOME lists the keys) */
-            if (h != pf_hint) { pf_hint = h; dirty |= D_FOOT; }
-        }
+        /* (US-111, the user: the footer only for news: no BLACK / ENV AGAIN hints there; HOLD HOME lists the keys) */
         if (was_playing && !playing) {
             if (lv_unsaved) save_all();
             else if (scr) set_status("STOPPED");
@@ -3020,9 +3013,7 @@ static void app_main(void)
                     eu.pulse = !on ? 0u : age < 500u ? 2u : age < 1200u ? 1u : 0u;
                     eu.osnd = on ? ev_osnd : 255u; eu.nsnd = ev_mv.snd;
                 }
-                const char *say = pf_hint == 1u ? PF_HINT : status;
-                if (gen_made && !lk.on && pf_plain(status) && (pf_hint == 2u || (status != ns_msg && status[0] && !pf_hint)))
-                    say = "PLAYING \xC2\xB7 ENV AGAIN";   /* (US-67 / US-109: AGAIN said where to press is said) */
+                const char *say = status;       /* (US-111: no hints added: the footer only for news) */
                 if (!rc.mode) {                 /* (US-110) the top line gone: what just happened flashes here */
                     static const char *ev_said;
                     static uint32_t ev_said_at, sec_was = PL_NONE, sec_at;
@@ -3056,7 +3047,7 @@ static void app_main(void)
                     if (title_at && (int32_t)(fm1_ms - title_at) >= (int32_t)EV_CARD_MS) title_at = 0;
                     {                           /* the newest wins: a line set after a flash keeps the footer
                                                  * (SAVED, NEW BASS FROM BAR 1) till something newer happens */
-                        int plain = pf_plain(status) || pf_hint != 0;
+                        int plain = pf_plain(status);
 #define PF_NEWER(t) (plain || (int32_t)((t) - pf_st) > 0)
                         static uint32_t pfb_h, pfb_at;   /* (when what you play last changed its words) */
                         uint32_t ph = 0;
