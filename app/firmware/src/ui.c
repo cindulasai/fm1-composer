@@ -42,6 +42,7 @@ enum { D_ALL = 1, D_LIST = 2, D_HEAD = 4, D_POS = 8, D_FOOT = 16, D_STRIPS = 32,
 #define PL_HEAD_H 22u                           /* (US-109) the PLAYER's slim header: the parts get the room */
 #define PL_SECT_Y 25u                           /* (US-109) the section pills, slim, right under the header */
 #define UI_EVO_H 22u                            /* (US-107) EVOLVE's one thin line: then all 8 parts */
+#define PL_SLIDE_Y 178u                         /* (US-111) the song's slider: under 8 rows of 22 px from y 2 */
 #define PL_ROW 20u                              /* (US-107) a part's row: UI_S, 18 px */
 #define FX_Y 30u
 #define FX_H 26u
@@ -772,7 +773,8 @@ static void ui_player(uint32_t dirty, const ui_player_t *p)
     const ui_evo_t *ev = p->rec ? 0 : p->evo;  /* (US-88) */
     uint32_t ch, r, items = p->nch < PIECE_MAX_CH ? p->nch + 1u : p->nch,
              y0 = p->rec ? PL_SECT_Y + 1u : 2u,  /* (US-110: no top line; recording keeps its red REC header) */
-             pitch = (UI_KB_Y - y0) / (items ? items : 1u), rows = items;   /* (US-109) every part in sight, rows as tall
+             bot = p->rec ? UI_KB_Y : PL_SLIDE_Y,   /* (US-111: the song's slider under the parts) */
+             pitch = (bot - y0) / (items ? items : 1u), rows = items;   /* (US-109) every part in sight, rows as tall
                                                  * as the room gives (20 px at most, 17 with sections and 8 parts) */
     if (pitch > (p->rec ? PL_ROW : 22u)) pitch = p->rec ? PL_ROW : 22u;   /* (US-110: rows taller, the top theirs) */
     if (dirty & D_ALL) u_clear();
@@ -798,8 +800,17 @@ static void ui_player(uint32_t dirty, const ui_player_t *p)
         u_end();
     }
     (void)ui_sections;
+    if (!p->rec && (dirty & (D_ALL | D_HEAD | D_POS | D_STRIPS))) {   /* (US-111, the user: "the parts to appear from top
+                                                 * of the screen and end with the slider / progress of the song and then
+                                                 * rest of the bottom content") */
+        uint32_t el, lf, fr;
+        ui_clock(p, &el, &lf, &fr);
+        u_begin(0, PL_SLIDE_Y, 240, UI_KB_Y - PL_SLIDE_Y, C_BG);
+        ui_slider(10, 230, 3, fr);
+        u_end();
+    }
     if (dirty & (D_ALL | D_STRIPS)) {
-        if (y0 + rows * pitch < UI_KB_Y) { u_begin(0, y0 + rows * pitch, 240, UI_KB_Y - y0 - rows * pitch, C_BG); u_end(); }
+        if (y0 + rows * pitch < bot) { u_begin(0, y0 + rows * pitch, 240, bot - y0 - rows * pitch, C_BG); u_end(); }
         for (r = 0; r < rows; r++) {
             int heard, on;
             int32_t ty = ((int32_t)pitch - 18) / 2;
