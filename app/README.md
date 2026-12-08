@@ -156,7 +156,7 @@ python3 -m http.server -d site 8000 # then open http://127.0.0.1:8000/
 | | SEL held + KNOB3 / KNOB4 | **ENERGY** (−50 to +50: every note plays softer / harder) / **SWING** (0 to 100: every channel swings at least this much, on top of its own). Heard at once and kept with the song by SAVE |
 | | KNOB3 / KNOB4 (KEYS on) | the scale (SLOOP's 16: CHR MAJ MIN DOR MIX PEN MPEN HARM PHRY LYD LOC MEL BLUES WHOLE DIMHW DIMWH, then CHROMATIC: every key as it is) / the root |
 | any but LIBRARY | MIDI IN (USB or the jack) | notes play as sent (no scale): MIDI channel 1 to 8 on channel 1 to 8 in its sound (a channel the piece does not have: the selected one), other MIDI channels on the selected one. Live notes (keys and MIDI) take at most 4 of the 16 voices; while one sounds the piece keeps to 12 and never cuts it. A note-off lost to a full MIDI buffer ends every MIDI note (as SLOOP 2.8.3); leaving the piece ends them too |
-| | SAVE | keeps the current tracks and their sounds, mixer levels, effects, envelopes, mute and solo choices, tempo, Energy, and Swing. While EVOLVE runs, SAVE on PLAYER updates the song if you have pending mix changes. A subsequent press captures the evolved moment as a new `<song> EVO 1` |
+| | SAVE | saves the song you are on (never a second copy): its tracks and their sounds, mixer levels, effects, envelopes, mute and solo choices, tempo, Energy, and Swing. A song not yet in the library is kept once, then saved over. Nothing changed: `ALREADY SAVED`, nothing written. **Hold SAVE** (1 s) to keep a separate copy, a save point (`COPY: <song> COPY 1`, or `EVO 1` while EVOLVE runs) |
 | | HOME | stops and goes back to the library |
 | | EDIT | opens the selected channel in EDIT, at the octave that shows its notes (US-83: the drums' kick, snare and hats at once) |
 | | FX | opens the selected channel's effects |
@@ -350,11 +350,13 @@ sound change shows on its row as `SOFT FLUTE -> FLUTE`. Then the card says what 
 (`BASS`, in its colour), on the same line; under it, the time played, a slider and the seconds left (`1:12`, `-0:48`); in the bar before a change it names the part that change is for. The footer says what to
 press: `SAVE KEEPS THIS · HOLD SEQ STOP` (KNOB4's personality is on the knob bar).
 
-SAVE while it evolves keeps this moment as a new piece in the library: `POP 12 EVO 1` (the next free number for that
-song; saving `POP 12 EVO 1` while it evolves gives `POP 12 EVO 2`), with the notes, sounds and levels as they sound
-now; your song stays as it was and EVOLVE goes on. The footer says `SAVED POP 12 EVO 1`, or `LIBRARY FULL: DELETE A
-SONG` (then nothing is written). Saving writes to flash while the music plays: if the library has to clear a used
-sector first, the sound can stop for a moment (about 50 ms).
+SAVE while it evolves saves this moment over your song: the library keeps one song, whatever you press, and STOP now
+brings back the moment you saved. Pressing SAVE again with nothing changed says `ALREADY SAVED` and writes nothing.
+To keep a moment as a separate song (a save point), **hold SAVE** for a second: `COPY: POP 12 EVO 1` (outside EVOLVE:
+`POP 12 COPY 1`); holding again on the same moment says `COPY ALREADY KEPT`. A new song made on the FM-1 leaves three
+places of the library free, so saving over a song and deleting always work; from five places left the footer says
+`SAVED: ROOM FOR 4 MORE`, and when it is full, `LIBRARY FULL: HOME, FX DELETES`. Saving writes to flash while the music
+plays: if the library has to clear a used sector first, the sound can stop for a moment (about 50 ms).
 
 KNOB4 picks how it grows: GROW (builds up), DREAM (slower, softer, stretched), REMIX (twice as often, chopped, the
 drums in and out, with a build and a drop), JAZZ (extended chords, ornaments, syncopation), CINEMA (big sound changes,
@@ -496,8 +498,11 @@ run the same command again and it finishes.
 
 **First checks, in this order.**
 1. *The rescue, before anything else:* switch off, hold **OCT-** alone and switch on. The screen says
-   `COMPOSER USB RESCUE`, `CONNECT USB`, `OPEN THE INSTALLER`, `AUDIO OFF`, and `fm1_install.py --info` shows
-   `FM-1_000`. Switch off and on (no keys) to leave it. If this does not work, do not keep COMPOSER on the FM-1:
+   `COMPOSER SAFE MODE`, `YOUR SONGS ARE SAFE`, `SWITCH OFF AND ON`, `OR CONNECT USB AND`, `OPEN THE INSTALLER`
+   (audio stays off), and `fm1_install.py --info` shows `FM-1_000`. Switch off and on (no keys) to leave it.
+   COMPOSER also opens SAFE MODE by itself if it restarts twice within 30 seconds of switching on. It writes nothing
+   to flash, so your songs and settings are untouched. A line `CODE W` (watchdog), `CODE C <8 digits>` (a crash and
+   where it happened) or `CODE R` says why: a photo of it helps the bug report. If this does not work, do not keep COMPOSER on the FM-1:
    go back to stock (below) while it still starts.
 2. The start screen, then LIBRARY; push a piece (`./fm1c push song.f1p`), PLAY it, and hear it.
 3. Switch off and on: the piece is still in LIBRARY.

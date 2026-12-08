@@ -49,21 +49,41 @@ static int recovery_key(void)
     return bootguard_manual(fm1_in.buttons);
 }
 
-static void recovery_main(void)
+/* (2.0.2) why it is here, for a photo: W the watchdog, C a crash and where (its pc), R another restart; empty when
+ * OCT- was held at power-on */
+static void recovery_code(char *b, uint32_t automatic)
 {
+    uint32_t k, pc = fm1_crash.pc;
+    b[0] = 0;
+    if (!automatic) return;
+    b[0] = 'C'; b[1] = 'O'; b[2] = 'D'; b[3] = 'E'; b[4] = ' ';
+    b[5] = fm1_boot.p3_rst & 4u ? 'W' : fm1_crash.magic == FM1_CRASH_MAGIC ? 'C' : 'R';
+    b[6] = 0;
+    if (b[5] != 'C') return;
+    b[6] = ' ';
+    for (k = 0; k < 8u; k++) b[7 + k] = "0123456789ABCDEF"[(pc >> (28u - 4u * k)) & 15u];
+    b[15] = 0;
+}
+
+static void recovery_main(uint32_t automatic)
+{
+    static char code[16];
     recovery_active = 1;
     bootguard.pending = 2;                   /* WDT/exception here falls back to ROM */
     recovery_last = recovery_usb_last = fm1_ticks();
     recovery_fraction = fm1_ms = 0;
     /* No persist_boot or OTA cleanup: no flash write just for entering rescue. */
     flash_ok = FL_JEDEC_OK(FL_FAR(fl_jedec_ram)());
+    recovery_code(code, automatic);
     lcd_init();
     lcd_fill(0, 0, 240, 240, C_BLACK);
-    draw_text_box(0, 64, 240, &FONT_S, APP_NAME " USB RESCUE", C_WHITE, 1);
-    draw_text_box(0, 96, 240, &FONT_S, "CONNECT USB", C_WHITE, 1);
-    draw_text_box(0, 124, 240, &FONT_S,
-                  flash_ok ? "OPEN THE INSTALLER" : "UNKNOWN FLASH", C_WHITE, 1);
-    draw_text_box(0, 164, 240, &FONT_S, "AUDIO OFF", C_WHITE, 1);
+    /* (2.0.2) calm words: nothing is lost, nothing is broken; a power cycle starts COMPOSER again */
+    draw_text_box(0, 36, 240, &FONT_S, APP_NAME " SAFE MODE", C_WHITE, 1);
+    draw_text_box(0, 68, 240, &FONT_S, "YOUR SONGS ARE SAFE", C_WHITE, 1);
+    draw_text_box(0, 100, 240, &FONT_S, "SWITCH OFF AND ON", C_WHITE, 1);
+    draw_text_box(0, 140, 240, &FONT_S, flash_ok ? "OR CONNECT USB AND" : "UNKNOWN FLASH", C_WHITE, 1);
+    if (flash_ok) draw_text_box(0, 164, 240, &FONT_S, "OPEN THE INSTALLER", C_WHITE, 1);
+    if (code[0]) draw_text_box(0, 204, 240, &FONT_S, code, C_WHITE, 1);
     lcd_sync();
     usb_start();
     for (;;) recovery_step();

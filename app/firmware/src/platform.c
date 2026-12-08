@@ -500,7 +500,7 @@ void fm1_cstart(void)
     fm1_guard_enable(FM1_GUARD_STACK | FM1_GUARD_WRITE | FM1_GUARD_BUS | FM1_GUARD_PC);
     fm1_boot.p3_rst = (uint8_t)p3;
     if (boot_mode == BOOT_RECOVERY || recovery_key())
-        recovery_main();                        /* OCT- at power-on: the USB rescue */
+        recovery_main(boot_mode == BOOT_RECOVERY);                        /* OCT- at power-on: the USB rescue */
 #if BOARD_SMK37
     smk_jedec = FL_FAR(fl_jedec_ram)();         /* (the panel check shows it: units may carry another part) */
     flash_ok = FL_JEDEC_OK(smk_jedec);

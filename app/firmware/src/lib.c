@@ -34,11 +34,18 @@
 #define LIB_ERASE(off) lib_erase_dev(off)
 #define LIB_WRITE(off, p, n) fl_write(off, (const uint8_t *)(p), n)
 static int lib_erase_dev(uint32_t off) { uint32_t took; fm1_wdt_feed(); return fl_erase4k(off, &took); }
+#define LIB_FEED() fm1_wdt_feed()               /* (2.0.2) the long walks over the library feed the watchdog too */
+#endif
+#ifndef LIB_FEED
+#define LIB_FEED()
 #endif
 
 #define LIB_SECTOR 4096u
 #define LIB_HDR 64u
-#define LIB_MAGIC 0x3142494Cu                   /* "LIB1" */
+#ifndef DATA_EPOCH
+#define DATA_EPOCH 0u                           /* (store.h; the tests that take lib.c alone) */
+#endif
+#define LIB_MAGIC (0x3142494Cu ^ DATA_EPOCH)    /* "LIB1"; (2.0.2) a release's DATA_EPOCH: each version starts empty */
 #define LIB_MAX PIECE_MAX_BYTES
 #define LIB_LONG_MAX (LIB_SECT * LIB_SECTOR - LIB_HDR)   /* (US-47) the longest piece: the whole library */
 enum { LIB_OK = 0, LIB_FULL = -1, LIB_EIO = -2, LIB_BAD = -3, LIB_NONE = -4 };
@@ -89,6 +96,7 @@ static int lib_flash_crc(uint32_t off, uint32_t n, uint32_t *crc)
     uint32_t c = 0;
     while (n) {
         uint32_t k = n > sizeof b ? (uint32_t)sizeof b : n;
+        LIB_FEED();
         if (LIB_READ(off, b, k)) return -1;
         c = lib_crc(c, b, k);
         off += k;
@@ -137,6 +145,7 @@ static void lib_mount(void)
     while (s < LIB_SECT) {
         lib_hdr_t h;
         uint32_t span = 0, dc;
+        LIB_FEED();
         if (!LIB_READ(lib_at(s), &h, sizeof h) && h.magic == LIB_MAGIC && h.hcrc == lib_hcrc(&h) && h.len >= 1u &&
             h.len <= LIB_LONG_MAX) {
             span = (LIB_HDR + h.len + LIB_SECTOR - 1u) / LIB_SECTOR;
@@ -317,6 +326,7 @@ static int lib_move(uint32_t i, uint32_t dst)
     for (k = 0; k < e->span; k++) lib_st[dst + k] = LS_DIRTY;   /* written to from here on */
     for (off = 0; off < e->len; off += n) {
         n = e->len - off < sizeof b ? e->len - off : (uint32_t)sizeof b;
+        LIB_FEED();
         if (LIB_READ(lib_at(e->first) + LIB_HDR + off, b, n) || LIB_WRITE(lib_at(dst) + LIB_HDR + off, b, n)) return LIB_EIO;
     }
     if (lib_flash_crc(lib_at(dst) + LIB_HDR, e->len, &dc) || dc != h.dcrc) return LIB_EIO;   /* read back */

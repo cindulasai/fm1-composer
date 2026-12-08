@@ -17,7 +17,7 @@ plays so it never gets boring. Change any part's sound, mix it, play along on th
 - **Cheat sheet:** [every control on one page](https://cindulasai.github.io/fm1-composer/cheat.html). On the FM-1,
   **hold HOME** on any screen for the same list.
 
-**New in 2.0.1:** SAVE no longer stalls the FM-1 ([what changed](docs/RELEASE-2.0.1.md)). 2.0.0 brought live part muting and new takes, a clearer Library and Player, and mix settings that come back when you reopen your song ([2.0.0](docs/RELEASE-2.0.0.md)).
+**New in 2.0.2:** SAVE always saves over your song (hold SAVE for a copy), room is kept free in the library, the safe-mode screen says your songs are safe, and each release starts with an empty library ([what changed](docs/RELEASE-2.0.2.md)). 2.0.1: SAVE no longer stalls the FM-1 ([2.0.1](docs/RELEASE-2.0.1.md)). 2.0.0 brought live part muting and new takes, a clearer Library and Player, and mix settings that come back when you reopen your song ([2.0.0](docs/RELEASE-2.0.0.md)).
 
 **Status:** tested in the fm1-emu emulator; testing on a real FM-1 has started.
 
@@ -65,7 +65,7 @@ That's it. Every new song is a little different. Want to choose more first? Read
 | **ARP** | play the keys yourself, locked to the song's key, with auto-chords |
 | **REC** | record what you play into a part |
 | **EDIT** / **LFO** | a piano roll / a step sequencer |
-| **SAVE** | keep the song in your library (up to 8 parts, with your sounds and mix) |
+| **SAVE** | save the song you are on (up to 8 parts, with your sounds and mix); hold it to keep a separate copy |
 | **HOME** | your library |
 
 The screen always says where you are: the part, its sound, the position and the **seconds left**, with a slider of
@@ -80,7 +80,7 @@ says what just changed and what comes next.
 - **KNOB4** picks how it grows: GROW (builds up), DREAM (slower, softer), REMIX (chopped, with builds and drops),
   JAZZ (richer chords), CINEMA (big sound changes), MINIMAL (rare, slow changes) or AUTO (moves through them all).
 - **Chapters** (WARM, DREAMY, ELECTRIC, CINEMATIC, BRIGHT) come on their own and slowly change the colour of the sounds.
-- **SAVE** keeps the moment you like as a new song. EVOLVE goes on.
+- **SAVE** saves the moment you like over your song (one song in the library, however often you press). **Hold SAVE** to keep it as a separate copy. EVOLVE goes on.
 - **Hold SEQ** again: your original song comes back exactly as it was.
 
 It is rule-based composing (classic techniques like inversion, call and response, reharmonisation), not AI: the same

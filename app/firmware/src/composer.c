@@ -131,6 +131,8 @@ static void mo_opts(gen_opts_t *o, uint32_t d, uint32_t c);
  * kept: too big, or xf_buf taken); a move made in xf_buf (ev_prep) is heard at the bar line ev_due */
 #define EV_ORIG_MAX 12288u
 #define EV_HOLD_MS 600u
+#define SV_HOLD_MS 1000u                        /* (2.0.2) HOLD SAVE: a copy (a save point) */
+static uint32_t sv_t, sv_used;
 static ev_t ev;
 static ev_move_t ev_mv;
 static uint32_t ev_pads, ev_pos, ev_on, ev_run, ev_pk, ev_bar, ev_since, ev_prep, ev_due, ev_pbar, ev_olen, ev_none, ev_seq_t, ev_seq_used, ev_loop0, ev_ring0;
@@ -848,6 +850,34 @@ static int mix_state_save(uint32_t id)
     return blob_save(5, &mix_states, sizeof mix_states);
 }
 
+/* (2.0.2) a NEW song (EVOLVE's SAVE, NEW SONG, a song not yet in the library) leaves LIB_KEEP sectors free: room to
+ * save an edited song over itself (the new copy goes in before the old one goes) and to tidy, so the library is never
+ * jammed full from the FM-1 itself. A computer's push may still use it all */
+#define LIB_KEEP 3u
+_Static_assert(sizeof prefs <= SECTOR_MAX && sizeof fxprefs <= SECTOR_MAX && sizeof envprefs <= SECTOR_MAX &&
+               sizeof mix_states <= SECTOR_MAX && sizeof devprefs <= SECTOR_MAX && sizeof setl <= SECTOR_MAX,
+               "(2.0.2) every settings blob fits its one sector, or SAVE would always fail");
+static uint32_t lib_left(void)                 /* new songs of one sector the FM-1 still takes */
+{
+    uint32_t f = lib_free() / LIB_SECTOR;
+    return f > LIB_KEEP ? f - LIB_KEEP : 0u;
+}
+static int32_t lib_put_new(const char *name, const uint8_t *buf, uint32_t len)
+{
+    if (len >= 1u && len <= LIB_MAX && (LIB_HDR + len + LIB_SECTOR - 1u) / LIB_SECTOR > lib_left()) return LIB_FULL;
+    return lib_put(name, buf, len);
+}
+#define FULL_SAY "LIBRARY FULL: HOME, FX DELETES"
+/* after a new song is kept: its own words, or (5 or fewer left) how many more fit */
+static const char *saved_say(const char *say)
+{
+    static char m[32];
+    uint32_t n = lib_left();
+    if (n > 5u) return say;
+    ui_fmt(m, sizeof m, n ? "SAVED: ROOM FOR %u MORE" : "SAVED: LIBRARY NOW FULL", n);
+    return m;
+}
+
 static int save_prefs(uint32_t id, uint32_t mutes)
 {
     pref_put(id, tempo_x10, snd, mutes);
@@ -858,12 +888,31 @@ static int save_prefs(uint32_t id, uint32_t mutes)
 }
 
 /* Keep the previous entry while committing an edited piece and its choices under the new ID. */
+/* (2.0.2) what SAVE would keep: the notes, sounds, effects, envelopes, tempo and mutes as heard */
+static uint32_t moment_key(uint32_t mutes)
+{
+    uint32_t c = lib_crc(0, play_buf, pc_u32(play_buf + 40));
+    c = lib_crc(c, snd, sizeof snd);
+    c = lib_crc(c, &fxv[0][0], sizeof fxv);
+    c = lib_crc(c, &envv[0][0], sizeof envv);
+    c = lib_crc(c, (const uint8_t *)&tempo_x10, sizeof tempo_x10);
+    return lib_crc(c, (const uint8_t *)&mutes, sizeof mutes);
+}
+static uint32_t saved_key, saved_for = 0xFFFFFFFFu;   /* (2.0.2) the moment SAVE last kept, and in which song */
+
+/* SAVE (2.0.2, the user: "save button should always save on existing song only"): the song open is saved over (its new
+ * copy written, then the old one deleted: one entry, same name); a song not yet in the library is kept once, then saved
+ * over from then on. Nothing changed since the last SAVE: nothing written. HOLD SAVE (save_point) keeps a copy */
 static void save_all(void)
 {
     uint32_t mutes = mute | (ev_run ? ev.mute : 0u);
+    if (ev_run && !edited && !lv_unsaved && saved_for == loaded_id && lib_find(loaded_id) >= 0 && moment_key(mutes) == saved_key) {
+        set_status("ALREADY SAVED");
+        return;
+    }
     if (edited || lv_unsaved || ev_run) {
         uint32_t len = pc_u32(play_buf + 40);
-        int32_t id = lib_put(title, play_buf, len);
+        int32_t id = lib_find(loaded_id) < 0 ? lib_put_new(title, play_buf, len) : lib_put(title, play_buf, len);
         if (id >= 0 && (save_prefs((uint32_t)id, mutes) || set_relink(loaded_id, (uint32_t)id))) {
             lib_del((uint32_t)id);
             id = LIB_EIO;
@@ -873,7 +922,7 @@ static void save_all(void)
             edited = 1;
             xfer_saved(id);
         }
-        if (id < 0) { set_status(id == LIB_FULL ? "LIBRARY FULL" : "SAVE FAILED"); return; }
+        if (id < 0) { set_status(id == LIB_FULL ? FULL_SAY : "SAVE FAILED"); return; }
 #ifdef DINGHY_HOST
         printf("%6u ms  SAVE %d %u %08X\n", fm1_ms, (int)id, len, pc_u32(play_buf + len - 4u));
 #endif
@@ -887,9 +936,11 @@ static void save_all(void)
         }
         cur = 0;                                /* (newest first: it is the top entry now) */
         dirty |= D_HEAD;
+        saved_key = moment_key(mute | (ev_run ? ev.mute : 0u));
+        saved_for = loaded_id;
     } else if (save_prefs(loaded_id, mutes)) { set_status("SAVE FAILED"); return; }
     fx_dirty = 0;
-    set_status("SAVED");
+    set_status(saved_say("SAVED"));
     {   /* (US-104) a part with no notes: its keys were heard, not recorded */
         static char b[40];
         uint32_t ch;
@@ -1187,8 +1238,12 @@ static void player_input(uint32_t pressed, uint32_t keys)
         if (player_playing()) { player_stop(); set_status("STOPPED"); }
         else { player_play(); set_status(player_gone() ? GONE_SAY : "PLAYING"); }
     }
-    if ((pressed & 1u << BTN_SAVE) && ev_run && !fx_dirty) { ev_save(); pressed &= ~(1u << BTN_SAVE); }
-    if (pressed & 1u << BTN_SAVE) save_all();   /* (US-104) at once, playing or not: a power cut or HOME next loses nothing */
+    if (pressed & 1u << BTN_SAVE) { sv_t = fm1_ms | 1u; sv_used = 0; }   /* (2.0.2) SAVE: the song saved over when let go;
+                                                 * held SV_HOLD_MS, a copy of this moment kept as a new song (a save point) */
+    if (sv_t) {
+        if (!(fm1_in.buttons >> BTN_SAVE & 1u)) { if (!sv_used) save_all(); sv_t = 0; }
+        else if (!sv_used && fm1_ms - (sv_t & ~1u) >= SV_HOLD_MS) { sv_used = 1; ev_save(); }
+    }
     if ((pressed & 1u << BTN_EDIT) && !play_only()) {
         uint32_t g = GRID[ed_gi];
         rg_settle();
@@ -2335,39 +2390,51 @@ static uint32_t ev_bars_left(void)
         if (ev_since + k + 1u >= ev.every && ((b + k + 1u) % pb % ph == 0 || sloop)) break;   /* (round the piece) */
     return k + 1u;
 }
-/* (US-88) SAVE while it evolves: this moment as a new piece, `<the song> EVO <n>` (the first n free; an EVO piece's
+/* (US-88; 2.0.2: HOLD SAVE, on any song, a plain SAVE saves over the song) a save point: this moment as a new piece, `<the song> EVO <n>` (the first n free; an EVO piece's
  * own number dropped first, so it counts on from its song), the notes, sounds and levels as heard; the song itself
  * untouched, EVOLVE going on. The library's own save (lib_put: nothing written when it is full) */
 static EV_NI void ev_save(void)
 {
-    static char say[6 + PIECE_NAME + 1] = "SAVED ";   /* (the footer, the name in it) */
+    static char say[6 + PIECE_NAME + 1] = "COPY: ";   /* (the footer, the name in it) */
     char base[PIECE_NAME + 1], was[PIECE_NAME], *nm = say + 6;
     uint32_t k, n, bl, ch, len = pc_u32(play_buf + 40);
     int32_t id;
+    static uint32_t kept_key, kept_id = 0xFFFFFFFFu;   /* (2.0.2) the moment last kept: SAVE again on the same one */
+    uint32_t key;                                       /* writes nothing (each press used to keep one more copy) */
+    for (ch = 0; ch < pl_v.nch; ch++) play_buf[PIECE_HDR + ch * PIECE_CHREC + 1u] = snd[ch];   /* (the sounds as heard) */
+    key = lib_crc(0, play_buf, len);
+    key = lib_crc(key, &fxv[0][0], sizeof fxv);
+    key = lib_crc(key, &envv[0][0], sizeof envv);
+    key = lib_crc(key, (const uint8_t *)&tempo_x10, sizeof tempo_x10);
+    k = mute | (ev_run ? ev.mute : 0u);
+    key = lib_crc(key, (const uint8_t *)&k, sizeof k);
+    if (key == kept_key && lib_find(kept_id) >= 0) { set_status("COPY ALREADY KEPT"); return; }
     for (k = 0; k < PIECE_NAME; k++) base[k] = (char)(was[k] = play_buf[16 + k]);
     base[PIECE_NAME] = 0;
     for (bl = 0; base[bl]; bl++) {}
     for (k = bl; k && base[k - 1u] >= '0' && base[k - 1u] <= '9'; k--) {}
     if (k < bl && k >= 4u && base[k - 1u] == ' ' && base[k - 2u] == 'O' && base[k - 3u] == 'V' && base[k - 4u] == 'E') bl = k - 4u;
+    else if (k < bl && k >= 5u && base[k - 1u] == ' ' && base[k - 2u] == 'Y' && base[k - 3u] == 'P' && base[k - 4u] == 'O' &&
+             base[k - 5u] == 'C') bl = k - 5u;   /* (2.0.2: a copy of a copy counts on from its song too) */
     while (bl && base[bl - 1u] == ' ') bl--;
     for (n = 1; n < 1000u; n++) {
-        uint32_t room = PIECE_NAME - (n < 10u ? 6u : n < 100u ? 7u : 8u);   /* (" EVO n": the name cut to fit) */
+        const char *w = ev_run ? "EVO" : "COPY";   /* (2.0.2) HOLD SAVE outside EVOLVE: "<song> COPY n" */
+        uint32_t room = PIECE_NAME - (n < 10u ? 3u : n < 100u ? 4u : 5u) - (ev_run ? 3u : 4u);   /* (" EVO n": cut to fit) */
         base[bl < room ? bl : room] = 0;
-        ui_fmt(nm, PIECE_NAME + 1u, "%s EVO %u", base, n);
+        ui_fmt(nm, PIECE_NAME + 1u, "%s %s %u", base, w, n);
         if (!ns_taken(nm)) break;
     }
     for (k = 0, bl = 1; k < PIECE_NAME; k++) { if (!nm[k]) bl = 0; play_buf[16 + k] = (uint8_t)(bl ? nm[k] : 0); }
-    for (ch = 0; ch < pl_v.nch; ch++) play_buf[PIECE_HDR + ch * PIECE_CHREC + 1u] = snd[ch];   /* (the sounds as heard) */
     ed_seal(play_buf);
-    id = lib_put(nm, play_buf, len);
+    id = lib_put_new(nm, play_buf, len);
 #ifdef DINGHY_HOST
     printf("%6u ms  EVOLVE SAVE %d %s %u %08X\n", fm1_ms, (int)id, nm, len, pc_u32(play_buf + len - 4u));
 #endif
     for (k = 0; k < PIECE_NAME; k++) play_buf[16 + k] = was[k];   /* (the song's name again: it plays on as itself) */
     ed_seal(play_buf);
-    if (id < 0) set_status(id == LIB_FULL ? "LIBRARY FULL: DELETE A SONG" : "SAVE FAILED");
-    else if (save_prefs((uint32_t)id, mute | ev.mute)) { lib_del((uint32_t)id); set_status("SAVE FAILED"); }
-    else set_status(say);
+    if (id < 0) set_status(id == LIB_FULL ? FULL_SAY : "SAVE FAILED");
+    else if (save_prefs((uint32_t)id, mute | (ev_run ? ev.mute : 0u))) { lib_del((uint32_t)id); set_status("SAVE FAILED"); }
+    else { kept_key = key; kept_id = (uint32_t)id; set_status(saved_say(say)); }
 }
 static EV_NI void ev_poll(void)                       /* (main loop) */
 {
@@ -2643,8 +2710,8 @@ static void newsong_input(uint32_t pressed, uint32_t keys)
         for (k = 1u; k < 1000u; k++) { ui_fmt(ns_name, sizeof ns_name, "NEW %u", k); if (!ns_taken(ns_name)) break; }
         len = edit_blank(play_buf, ns.n, ns.role, ns.tempo_x10, ns.bars * PIECE_PPQ * 4u, ns_name);
         ns_picks(play_buf);                     /* (US-98) EMPTY too: the sounds picked */
-        id = lib_put(ns_name, play_buf, len);
-        if (id < 0) { set_status(id == LIB_FULL ? "LIBRARY FULL" : "SAVE FAILED"); return; }   /* nothing made */
+        id = lib_put_new(ns_name, play_buf, len);
+        if (id < 0) { set_status(id == LIB_FULL ? FULL_SAY : "SAVE FAILED"); return; }   /* nothing made */
         if ((i = lib_find((uint32_t)id)) < 0 || open_piece((uint32_t)i)) return;
         cur = (uint32_t)i;
         scr = 1;
@@ -2808,7 +2875,7 @@ static const hp_row_t HP_NEWSONG[] = {
     {"ALGORITHM", "THE SOUND", 0}, {"REC", "PLAY YOUR IDEA", 0}, {"HOME", "BACK", 0}};
 static const hp_row_t HP_PLAYER[] = {
     {"PLAY", "PLAY / STOP", 0}, {"+ NEW PART", "SELECT, THEN A KEY", 0}, {"ARP", "PLAY THE KEYS", 0},
-    {"SAVE", "KEEP THIS SONG", 0}, {"ENV", "COMPOSE AGAIN", HP_GEN},
+    {"SAVE", "SAVE THIS SONG", 0}, {"HOLD SAVE", "KEEP A COPY", 0}, {"ENV", "COMPOSE AGAIN", HP_GEN},
     {"GLO", "NEW TAKE OF PART", HP_TAKE}, {"HOLD SEQ", "EVOLVE ON / OFF", 0}, {"SEQ", "LOOP THE SECTION", 0},
     {"SELECT", "PICK A PART", 0}, {"TAP SEL", "MUTE / UNMUTE PART", 0}, {"PRESETS", "SOUND TYPE", 0}, {"ALGORITHM", "THE SOUND", 0},
     {"WHITE KEYS", "MUTE A PART", 0}, {"SEL + WHITE", "SOLO A PART", 0}, {"BLACK KEYS", "FILL BREAK BUILD", 0},
@@ -2819,16 +2886,16 @@ static const hp_row_t HP_PLAYER[] = {
 static const hp_row_t HP_KEYS[] = {
     {"KEYS", "PLAY NOTES", 0}, {"ARP", "KEYS OFF", 0}, {"ENV", "CHORD, FOLLOW", 0}, {"KNOB3", "SCALE", 0},
     {"KNOB4", "ROOT", 0}, {"OCT - / +", "OCTAVE", 0}, {"PLAY", "PLAY / STOP", 0}, {"REC", "RECORD", 0},
-    {"PRESETS", "TYPE; IN REC: GRID", 0}, {"SELECT", "PICK A PART", 0}, {"ALGORITHM", "THE SOUND", 0}, {"SAVE", "KEEP THIS SONG", 0},
+    {"PRESETS", "TYPE; IN REC: GRID", 0}, {"SELECT", "PICK A PART", 0}, {"ALGORITHM", "THE SOUND", 0}, {"SAVE", "SAVE THIS SONG", 0},
     {"TAP SEL", "MUTE / UNMUTE PART", 0}, {"GLO", "NEW TAKE OF PART", HP_TAKE}, {"GLO", "REC: ADD / REPLACE", HP_REC},
     {"KNOB2", "TEMPO", 0}, {"HOME", "LIBRARY", 0}};
 static const hp_row_t HP_EDIT[] = {
     {"KEYS", "ADD / DROP A NOTE", 0}, {"SELECT", "MOVE THE CURSOR", 0}, {"KNOB1", "GRID", 0}, {"KNOB2", "NOTE LENGTH", 0},
     {"KNOB3", "VELOCITY", 0}, {"OCT - / +", "OCTAVE", 0}, {"FX", "UNDO", 0}, {"HOLD EDIT", "SHIFT, TRANSPOSE", 0},
-    {"PRESETS", "SOUND", 0}, {"PLAY", "PLAY / STOP", 0}, {"SAVE", "KEEP THIS SONG", 0}, {"HOME", "BACK", 0}};
+    {"PRESETS", "SOUND", 0}, {"PLAY", "PLAY / STOP", 0}, {"SAVE", "SAVE THIS SONG", 0}, {"HOME", "BACK", 0}};
 static const hp_row_t HP_MIX[] = {
     {"KEYS", "HEAR THE PART", 0}, {"KNOB1-4", "SET THIS PAGE", 0}, {"FX", "NEXT PAGE", 0}, {"SELECT", "NEXT CHANNEL", 0}, {"ADSR PAGE", "SHAPE EACH NOTE", 0},
-    {"TAP SEL", "MUTE / UNMUTE PART", 0}, {"PRESETS", "GROOVE (SONG)", 0}, {"SAVE", "KEEP THIS SONG", 0},
+    {"TAP SEL", "MUTE / UNMUTE PART", 0}, {"PRESETS", "GROOVE (SONG)", 0}, {"SAVE", "SAVE THIS SONG", 0},
     {"HOME", "BACK", 0}};
 static const hp_row_t HP_STEPS[] = {
     {"KEYS", "ADD / DROP A NOTE", 0}, {"SELECT", "PICK A STEP", 0}, {"KNOB1", "PICK A PART", 0}, {"KNOB2", "NOTE LENGTH", 0},

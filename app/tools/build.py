@@ -226,6 +226,9 @@ def build_loader():
 def build_app():
     flags = [*CFLAGS, *BOARD_DEFS[BOARD], "-Ifirmware/hal", "-Ifirmware/src", "-Ifirmware/gen", "-Iengines", f'-DFELUCCA_ID="{PRODUCT}"',
              f'-DAPP_VER="{VERSION or "0.0"}"']
+    if VERSION:                               # (2.0.2) each release starts with an empty library (store.h DATA_EPOCH)
+        import zlib
+        flags.append(f"-DDATA_EPOCH={zlib.crc32(VERSION.encode()) or 1:#010x}u")
     if BOARD == "smk37":
         if not re.fullmatch(r"[A-Z0-9]{1,7}", DATA_FAMILY):
             raise SystemExit("DATA_FAMILY: 1..7 of A-Z 0-9")

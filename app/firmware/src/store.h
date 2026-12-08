@@ -17,8 +17,15 @@
 #pragma once
 #include <stdint.h>
 
+/* (2.0.2, the user: "clear off all existing songs from lib when you publish the firmware .. keep it blankslate always")
+ * a release build's DATA_EPOCH (tools/build.py: the CRC-32 of its version) is folded into the magics: a new version
+ * finds the songs and settings an older one kept foreign and starts with an empty library, erasing nothing at boot
+ * (each sector is erased when a save first needs it, as any foreign store). Host and dev builds: 0, the magics as ever */
+#ifndef DATA_EPOCH
+#define DATA_EPOCH 0u
+#endif
 #ifndef STORE_MAGIC
-#define STORE_MAGIC 0x504D4F43u                 /* "COMP": COMPOSER settings and blobs (slots: "SLOT") */
+#define STORE_MAGIC (0x504D4F43u ^ DATA_EPOCH)  /* "COMP": COMPOSER settings and blobs (slots: "SLOT") */
 #endif
 #define NBLOB 8u                                /* blobs: one 4 KiB sector each */
 #define NSLOT 8u                                /* slots: SLOT_SECT sectors each, for something bigger (samples, songs) */
