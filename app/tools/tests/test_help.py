@@ -120,4 +120,4 @@ def test_85_6_select_past_the_last_part_a_new_part_a_key_adds_it_and_plays_in_it
     assert ("+ NEW PART", UI.ACC) in [(t, c) for ms, y, x, c, t in screen_raw(log) if 3000 <= ms <= 3400], "picked: amber"
     assert re.search(r"^ *35\d\d ms  KEY ON 4 60$", log, re.M), "the key adds part 5 and plays in it"
     assert (UI.FOOT, "PART 5 PAD: KEYS PLAY IT") in at(log, 3500, 3700)
-    assert [y for y, t in raw(3500, 3700) if t == "+ NEW PART" and y > y4[-1]], "the row moves down: a 6th can follow"
+    assert [y for y, t in raw(3500, 3700) if t == "+ NEW PART"], "still offered: a 6th can follow (v2.0.0: its row stays put, the parts share the room above)"

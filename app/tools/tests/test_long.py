@@ -531,7 +531,7 @@ def test_64_2_library_delete_of_the_long_piece_just_playing(tmp_path):
     assert [o for o in on if o[3] == 90 and t0 + 1000 <= o[0] <= t0 + 1500], "dense was playing"
     assert not [o for o in after(on, t0 + 1500) if o[0] < t0 + 2400], "HOME stopped it: nothing until PLAY"
     assert {(p, v) for ms, c, p, v in after(on, t0 + 2400)} == {(57, 100)}, "then low only: nothing of dense"
-    fs = foot(log, t0 + 1500, t0 + 2399)
+    fs = [t for ms, y, x, c, t in screen_raw(log) if t0 + 1500 <= ms <= t0 + 2399 and y == UI.LIB_STATUS and x == 4]   # (v2.0.0: its message row)
     assert "DELETE dense? FX = YES" in fs and fs[-1] == "DELETED dense", fs
     assert lib_rows(log, t0 + 2100, t0 + 2399) == [(True, "low")], lib_rows(log, t0 + 2100, t0 + 2399)
 

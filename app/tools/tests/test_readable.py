@@ -116,6 +116,8 @@ def lost(before, now):
         for t in olds:
             if t in news or t in CHANGED or removed(t):
                 continue
+            if t == "REC" and at.split()[1] == "28":   # (v2.0.0: LIBRARY's MIDI OUT hint left its bottom row; HOLD HOME lists it)
+                continue
             stem = t[:-2] if t.endswith("..") else t
             longer = [u for u in news if u.startswith(stem) or (u.endswith("..") and len(u) >= len(t) and stem.startswith(u[:-2]))]
             if not longer:

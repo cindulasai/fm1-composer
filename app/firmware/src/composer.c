@@ -2828,7 +2828,7 @@ static const hp_row_t HP_EDIT[] = {
     {"PRESETS", "SOUND", 0}, {"PLAY", "PLAY / STOP", 0}, {"SAVE", "KEEP THIS SONG", 0}, {"HOME", "BACK", 0}};
 static const hp_row_t HP_MIX[] = {
     {"KEYS", "HEAR THE PART", 0}, {"KNOB1-4", "SET THIS PAGE", 0}, {"FX", "NEXT PAGE", 0}, {"SELECT", "NEXT CHANNEL", 0}, {"ADSR PAGE", "SHAPE EACH NOTE", 0},
-    {"TAP SEL", "MUTE / UNMUTE PART", 0}, {"PRESETS", "GROOVE (SONG)", 0},
+    {"TAP SEL", "MUTE / UNMUTE PART", 0}, {"PRESETS", "GROOVE (SONG)", 0}, {"SAVE", "KEEP THIS SONG", 0},
     {"HOME", "BACK", 0}};
 static const hp_row_t HP_STEPS[] = {
     {"KEYS", "ADD / DROP A NOTE", 0}, {"SELECT", "PICK A STEP", 0}, {"KNOB1", "PICK A PART", 0}, {"KNOB2", "NOTE LENGTH", 0},

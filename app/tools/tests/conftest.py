@@ -106,14 +106,16 @@ class UI:
         return 45 + 18 * i
 
 
-def knobs(log, t0=0, t1=1 << 30):
-    """the knob bar as last drawn in [t0, t1]: [(label, value)] x 4 ("" for an empty cell)"""
+def knobs(log, t0=0, t1=1 << 30, rows=None):
+    """the knob bar as last drawn in [t0, t1]: [(label, value)] x 4 ("" for an empty cell); rows: (label y, value y),
+    LIBRARY's controls (UI.LIB_CTRL_LAB, UI.LIB_CTRL_VAL) since v2.0.0"""
+    ly, vy = rows or (UI.KB_LAB, UI.KB_VAL)
     lab, val = [""] * 4, [""] * 4
     for ms, y, x, _, txt in screen_raw(log):
-        if t0 <= ms <= t1 and y in (UI.KB_LAB, UI.KB_VAL) and (x - 2) % 60 == 0:
-            if y == UI.KB_LAB and x == 2:      # (every bar begins with cell 1: a new bar, empty cells logged as none)
+        if t0 <= ms <= t1 and y in (ly, vy) and (x - 2) % 60 == 0:
+            if y == ly and x == 2:             # (every bar begins with cell 1: a new bar, empty cells logged as none)
                 lab, val = [""] * 4, [""] * 4
-            (lab if y == UI.KB_LAB else val)[(x - 2) // 60] = txt
+            (lab if y == ly else val)[(x - 2) // 60] = txt
     return list(zip(lab, val))
 
 

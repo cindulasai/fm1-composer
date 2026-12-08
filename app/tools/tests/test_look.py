@@ -80,7 +80,8 @@ def test_55_2_the_knob_bar_names_what_each_knob_sets_and_follows_it(tmp_path):
             "6-keys": [("PART 1", "LEAD"), ("TEMPO", "108"), ("SCALE", "MAJ"), ("ROOT", "D")],
             "7-newsong": [("PARTS", "4"), ("TEMPO", "116"), ("LENGTH", "8"), ("PART", "1")]}
     for shot, k in want.items():
-        assert knobs(log, *window(shots, shot)) == k, (shot, knobs(log, *window(shots, shot)))
+        rows = (UI.LIB_CTRL_LAB, UI.LIB_CTRL_VAL) if shot == "1-library" else None   # (v2.0.0: LIBRARY's own row)
+        assert knobs(log, *window(shots, shot), rows=rows) == k, (shot, knobs(log, *window(shots, shot), rows=rows))
     lines, t = push(100, piece("knobs", 4, 4, 1000))
     lines += [f"{t + 100} btn {BTN['PLAY']}", f"{t + 300} btn {BTN['PLAY']}",                 # opened, then stopped
               f"{t + 500} enc {ENC['KNOB2']} 2", f"{t + 700} enc {ENC['KNOB1']} 1", f"{t + 900} enc {ENC['KNOB3']} 4",

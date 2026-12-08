@@ -168,9 +168,10 @@ def test_88_1_evolves_flash_thumb2_os_is_within_30_kb(tmp_path):
         return sum(int(m[1]) for m in re.finditer(r"^\.(?:text|rodata|data|ARM\.exidx)\S*\s+(\d+)", out, re.M))
     grew = flash(APP) - flash(base / "app")
     print(f"88.1 EVOLVE flash (Thumb-2 -Os): {grew} B")
-    assert 0 < grew <= 41000, grew                               # (decision 116: 28.5 KB with the narration; then US-85's help pages and US-91's
+    assert 0 < grew <= 44000, grew                               # (decision 116: 28.5 KB with the narration; then US-85's help pages and US-91's
                                                                  # SONG page, 33.9 KB, and US-93's drones; US-109's lanes, lights and fitted
-                                                                 # text, 40.0 KB (decision 136): what grew since; >100 KB stays free)
+                                                                 # text, 40.0 KB (decision 136); v2.0.0's mixer state, mute and takes, 43.0 KB
+                                                                 # (decision 139): what grew since; >100 KB stays free)
 
 
 def test_88_2_the_us87_demo_runs_move_exactly_as_they_did(tmp_path):
