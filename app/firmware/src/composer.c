@@ -138,7 +138,7 @@ static uint8_t ev_snd0[PIECE_MAX_CH], ev_vol0[PIECE_MAX_CH];
 /* (US-88) the screen shows the thinking: the move heard at ev_card (fm1_ms, 0: none) said on a card EV_CARD_MS, its
  * part lit, a sound move's OLD -> NEW on its row (ev_osnd, 255: none); the footer says what to press (EV_FOOT) */
 #define EV_CARD_MS 4000u
-static const char EV_FOOT[] = "SAVE KEEPS \xC2\xB7 HOLD SEQ STOPS";   /* (US-107: whole at the larger size) */
+static const char EV_FOOT[] = "";             /* (US-111, the user: "remove SAVE KEEPS THIS completely that line is useless": the footer blank but for the news) */
 static uint32_t ev_card, ev_ph, ev_sn, ev_st;
 static uint8_t ev_osnd = 255;
 static void ev_drop(void) { ev_on = ev_run = ev_prep = ev_pads = 0; }   /* (another piece: nothing to give back) */
