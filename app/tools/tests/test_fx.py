@@ -101,7 +101,7 @@ def test_18_8_v4_prefs_crafted_values_and_mashing(tmp_path):
     s = [f"100 btn {BTN['PLAY']}", f"500 btn {BTN['FX']}", f"550 btn {BTN['FX']}", f"600 btn {BTN['FX']}"]   # (US-89: every page)
     log2, _ = run_host(script(tmp_path, "v4b", s, 900), env={"HOST_FLASH": flash})
     p = at(log2, 100, 499)
-    assert (UI.badge(2), "M") in p, "v4's mute is kept"
+    assert (UI.badge(2), "MUTED") in p, "v4's mute is kept"
     ls, _ = run_host(script(tmp_path, "v4s", [f"100 btn {BTN['PLAY']}", f"300 btn {BTN['FX']}", f"400 enc {ENC['SELECT']} 1"], 600),
                      env={"HOST_FLASH": flash})
     assert [t for y, t in at(ls, 400, 599) if y == UI.FX_SOUND and t][-1:] == [chosen], "v4's sound is kept (on FX)"

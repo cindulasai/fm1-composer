@@ -1,7 +1,6 @@
 """US-99 / US-109, as US-110 leaves them (the user, 2026-12-07: "unneccessary stuff in the top like EVOLVE GROW WARM
 that can be removed completely .. remove NEXT IN 5 BARS line from top .. just flash it for few seconds in the bottom";
-"the top section items can be dynamically shown in the bottom of the screen or on adhoc if required"): nothing is
-drawn above the parts while a song plays; EVOLVE's moves, a new section and the song's name flash on the footer."""
+"the top section items can be dynamically shown in the bottom of the screen or on adhoc if required"): the song progress bar is below the parts; EVOLVE's moves, a new section and the song's name flash on the footer."""
 import re
 from conftest import UI, screen_raw
 from test_new_song import run
@@ -10,8 +9,8 @@ from test_evolve import EVOLVE, LOOP
 
 def test_99_1_evolve_nothing_above_the_parts_its_moves_on_the_footer(tmp_path):   # US-110.1
     log, t0 = run(tmp_path, "tr1", EVOLVE, 14000)
-    top = [t for ms, y, x, c, t in screen_raw(log) if ms > t0 + 300 and y < 2 and t]
-    assert not top, top[:8]
+    progress = [t for ms, y, x, c, t in screen_raw(log) if ms > t0 + 300 and y == UI.PROGRESS_Y + 1 and t]
+    assert progress and all(re.fullmatch(r'-?\d+:\d{2}', t) for t in progress), progress[:8]
     mv = [m for m in re.findall(r"^ *\d+ ms  EVOLVE \d+ \d+ \d+ (.*?) \|", log, re.M)]
     foot = [t for ms, y, x, c, t in screen_raw(log) if ms > t0 + 300 and y == UI.FOOT]
     assert mv and mv[0] in foot, (mv[:2], foot[:8])
@@ -24,18 +23,19 @@ def test_99_2_a_loop_names_itself_on_the_footer_then_gives_it_back(tmp_path):   
     log, t0 = run(tmp_path, "tr2", LOOP, 9000)
     foot = [(ms, t) for ms, y, x, c, t in screen_raw(log) if ms > t0 and y == UI.FOOT and t]
     assert [t for ms, t in foot if re.search(r"\d+ BPM \d+ BARS", t)], foot[:4]
-    assert not [t for ms, y, x, c, t in screen_raw(log) if ms > t0 + 300 and y < 2 and t]
+    assert all(re.fullmatch(r'-?\d+:\d{2}', t) for ms, y, x, c, t in screen_raw(log)
+               if ms > t0 + 300 and y == UI.PROGRESS_Y + 1 and t)
 
 
 def test_100_1_evolve_turned_on_over_the_player_leaves_no_trace(tmp_path):   # US-110.5
-    """the PLAYER's old header under EVOLVE: the top two rows, above the first part, are background (C_BG, black)"""
+    """the PLAYER's old header under EVOLVE: no header remains above the parts"""
     from PIL import Image
     from conftest import APP
     steps = EVOLVE + [(6000, "shot")]
     log, t0 = run(tmp_path, "tr4", steps, 6500)
     assert "EVOLVE START" in log, "EVOLVE on"
     im = Image.open(APP / f"build/host/tr4-{t0 + 6000}.ppm").convert("RGB")
-    stray = [(x, y) for y in (0, 1) for x in range(240) if max(im.getpixel((x, y))) > 10]
+    stray = [(x, y) for y in range(UI.PLAYER_TOP) for x in range(240) if max(im.getpixel((x, y))) > 10]
     assert not stray, stray[:10]
 
 

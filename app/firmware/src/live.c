@@ -429,10 +429,10 @@ static void lk_midi_off(void)
 }
 
 /* "KEYS D DOR TRIAD OCT+1" */
-static void lk_label(char *b, uint32_t max)
+static void lk_label(char *b, uint32_t max, int show_octave)
 {
     static const char *const OCT[7] = {" OCT-3", " OCT-2", " OCT-1", "", " OCT+1", " OCT+2", " OCT+3"};
-    const char *o = OCT[lk.oct + 3];
+    const char *o = show_octave && !lk.oct ? " OCT 0" : OCT[lk.oct + 3];
     uint32_t s = lk_scale();
     const char *cn = lk.follow ? "FOLLOW" : LK_CHORD_NAME[lk.t.p[P_CHORD]];   /* (US-84) */
     if (s == LK_CHROMATIC) ui_fmt(b, max, "KEYS CHROMATIC%s%s%s", cn[0] ? " " : "", cn, o);

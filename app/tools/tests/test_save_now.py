@@ -31,7 +31,7 @@ def test_104_2_save_while_playing_then_home_no_question_nothing_lost(tmp_path, h
     flash = tmp_path / "f.bin"
     log, t0 = run(tmp_path, "save104b", TECHNO + [(1500, f"btn {BTN['SAVE']}"), (1900, f"btn {BTN['HOME']}")], 2600, flash=flash)
     assert not [t for t in foot(log, t0 + 1500, t0 + 2600) if t.startswith("UNSAVED")]
-    assert (UI.RIGHT, "1 PIECE") in at(log, t0 + 1900, t0 + 2600), "HOME went to the library, the song in it"
+    assert (UI.RIGHT, "1 SONG") in at(log, t0 + 1900, t0 + 2600), "HOME went to the library, the song in it"
     assert len(kept(tmp_path, host_bin, flash)) == 1
 
 

@@ -15,7 +15,7 @@ from fm1c.piece import Channel, Note, Piece, encode  # noqa: E402
 
 BTN = {"SEL": 3, "HOME": 8, "PLAY": 12, "REC": 13}
 FPT = 60 * 44100 / (120 * 96)                    # frames a tick at 120 BPM
-LABEL_Y = UI.FOOT                                # the foot's REC meaning: MIDI OUT / MIDI OFF (REC, smaller, beside)
+LABEL_Y = UI.LIB_STATUS                                # the footer's MIDI Out confirmation
 ROLES = ("lead", "bass", "drums", "pad", "chords", "counter", "arp", "fx")
 
 
@@ -44,8 +44,8 @@ def held(evs):
 
 
 def label(log, t0=0, t1=1 << 30):
-    """LIBRARY's foot: what REC does, as last drawn in [t0, t1] (MIDI OUT: on, MIDI OFF: off)"""
-    got = [t for ms, y, x, c, t in screen_raw(log) if t0 <= ms <= t1 and y == LABEL_Y and t in ("MIDI OUT", "MIDI OFF")]
+    """The last MIDI Out confirmation on the Library footer in this interval."""
+    got = [t for ms, y, x, c, t in screen_raw(log) if t0 <= ms <= t1 and y == LABEL_Y and t in ("MIDI OUT ON", "MIDI OUT OFF")]
     return got[-1] if got else None
 
 
@@ -137,17 +137,18 @@ def test_69_3_midi_out_off_sends_nothing_and_the_setting_survives_a_reboot(tmp_p
     flash = tmp_path / "flash.bin"
     env = {"HOST_FLASH": str(flash)}
     home_rec = [(1000, f"btn {BTN['HOME']}"), (1300, f"btn {BTN['REC']}")]
-    (log, _), t0 = run(tmp_path, "mo3a", three("off"), home_rec, 1600, midi=False, env=env)
+    (log, _), t0 = run(tmp_path, "mo3a", three("off"), home_rec, 4800, midi=False, env=env)
     assert events(log) == [] and drops(log) == 0                         # off (the default): nothing at all
-    assert label(log, 0, t0 - 1) == "MIDI OFF" and label(log, t0 + 1300) == "MIDI OUT"   # REC's meaning, then on
+    assert label(log, 0, t0 - 1) is None and label(log, t0 + 1300) == "MIDI OUT ON"
+    assert any(t0 + 4300 <= ms < t0 + 4380 and y == LABEL_Y and not t for ms, y, _, _, t in screen_raw(log))
     assert len(re.findall(r"ms  blob 3 saved", log)) == 1                # kept at once
     lines = ["1500 btn 12", "2500 btn 8", "2800 btn 13"]                 # reboot: play (on, as kept), back, REC: off
     log = run_host(script(tmp_path, "mo3b", lines, 3100), env=env)[0]
-    assert label(log, 0, 1499) == "MIDI OUT" and label(log, 2800) == "MIDI OFF"
+    assert label(log, 0, 1499) is None and label(log, 2800) == "MIDI OUT OFF"
     ev = events(log)
     assert ev and ev[0][1] == 0xFA and all(1500 <= e[0] <= 2600 for e in ev) and held(ev) == set()
     log = run_host(script(tmp_path, "mo3c", ["1500 btn 12"], 2500), env=env)[0]
-    assert label(log, 0, 1499) == "MIDI OFF" and events(log) == [] and drops(log) == 0   # off, kept
+    assert label(log, 0, 1499) is None and events(log) == [] and drops(log) == 0   # off, kept
 
 
 def dense(tempo_x10=3000):

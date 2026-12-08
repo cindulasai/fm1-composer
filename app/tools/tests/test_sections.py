@@ -195,7 +195,7 @@ def test_23_4_player_sections_strip_launch_loop_screen_and_wav(tmp_path):
     assert played[:2] == ["INTRO", "VERSE1"], played[:6]
     assert (UI.FOOT, "NEXT VERSE1") in s and (UI.FOOT, "SECTION LOOP ON") in s and (UI.FOOT, "SECTION LOOP OFF") in s
     assert any(y == UI.FOOT and txt == "SECTION 2 VERSE1" for _, y, _, c, txt in full), "the new section, on the footer"
-    assert (UI.strip(0, True), "LEAD") in s
+    assert (UI.strip(0, True, nch=1), "LEAD") in s
     f = wav_frames(wav)
     base = (t + 50) / 1000
     assert rms(f, base + 0.1, base + 0.9) > 300                         # INTRO
@@ -209,7 +209,7 @@ def test_23_4_a_v1_piece_keeps_its_player_screen(tmp_path):
     lines += [f"{t + 50} btn {BTN['PLAY']}", f"{t + 300} btn 11", *[f"{t + ms} {w}" for ms, w in keys(400, 14)]]
     log, _ = run_host(script(tmp_path, "s23v1", lines, t + 1500))
     s = at(log, t + 50)
-    assert (UI.strip(1), "BASS") in s and not any(y == UI.SECT and txt[:1].isdigit() for y, txt in s) and (UI.FOOT, "NO SECTIONS") in s
+    assert (UI.strip(1, nch=2), "BASS") in s and not any(y == UI.SECT and txt[:1].isdigit() for y, txt in s) and (UI.FOOT, "NO SECTIONS") in s
 
 
 # ---- 23.5: hostile tables ----

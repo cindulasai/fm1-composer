@@ -219,3 +219,30 @@ static void devprefs_reset(void)
 }
 
 static void devprefs_check(void) { if (devprefs.magic != DEV_MAGIC || devprefs.midi_out > 1u) devprefs_reset(); }
+
+/* Song performance settings and streamed mixer levels in blob 5. Existing songs fall back to their defaults. */
+#define MIX_STATE_MAGIC 0x3258494Du
+#define N_MIX_STATE 74u                        /* 73 library sectors and room for a replacement entry */
+typedef struct {
+    uint32_t id;
+    uint8_t levels[PIECE_MAX_CH][2];
+    int8_t energy;
+    uint8_t swing, solo;
+} mix_state_t;
+static struct { uint32_t magic; mix_state_t p[N_MIX_STATE]; } mix_states;
+
+static void mix_states_load(void)
+{
+    uint32_t i;
+    if (!blob_load(5, &mix_states, sizeof mix_states) && mix_states.magic == MIX_STATE_MAGIC) return;
+    mix_states.magic = MIX_STATE_MAGIC;
+    for (i = 0; i < N_MIX_STATE; i++) mix_states.p[i].id = UINT32_MAX;
+}
+
+static mix_state_t *mix_state_find(uint32_t id)
+{
+    uint32_t i;
+    if (id == UINT32_MAX) return 0;
+    for (i = 0; i < N_MIX_STATE; i++) if (mix_states.p[i].id == id) return &mix_states.p[i];
+    return 0;
+}

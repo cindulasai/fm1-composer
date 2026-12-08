@@ -67,7 +67,7 @@ def run(tmp_path, name, lines, end, flash=None, env=None):
 
 
 def foot(log, t0=0, t1=1 << 30):
-    return [t for ms, y, x, c, t in screen_raw(log) if t0 <= ms <= t1 and y == UI.FOOT]
+    return [t for ms, y, x, c, t in screen_raw(log) if t0 <= ms <= t1 and (y, x) == (UI.LIB_STATUS, 4)]
 
 
 def count(log, t0=0, t1=1 << 30):
@@ -118,33 +118,32 @@ def test_68_1_the_picked_pieces_parts_bars_bpm_and_length_match_what_was_pushed(
         raise AssertionError("the composed piece is not in flash")
 
 
-def test_68_2_position_and_free_space_after_push_delete_and_with_0_1_and_a_full_library(tmp_path):
-    log = run(tmp_path, "p0", ["1400 shot"], 1500)                   # 0: no card, all 292 KB free, the bar unlit
-    assert lib_card(log) == {} and foot(log)[-1] == "292 KB FREE" and count(log) is None
+def test_68_2_position_and_footer_after_push_delete_and_with_0_1_and_a_full_library(tmp_path):
+    log = run(tmp_path, "p0", ["1400 shot"], 1500)                   # 0: no card or idle message
+    assert lib_card(log) == {} and foot(log)[-1] == "" and count(log) is None
     lines, t = push(100, tune("one"))                                 # 1: 1/1, one sector used, no page hint
     log = run(tmp_path, "p1", lines, t + 300)
     c = lib_card(log)
-    assert c["pos"] == "1/1" and c["hint"] == "" and foot(log)[-1] == "288 KB FREE" and count(log) == "1 PIECE", c
+    assert c["pos"] == "1/1" and c["hint"] == "" and foot(log)[-1] == "" and count(log) == "1 SONG", c
     lines, t = [], 100
     for n in ("low", "mid", "high"):
         l, t = push(t, tune(n))
         lines += l
     lines += [f"{t + 100} enc {ENC['SELECT']} 2", f"{t + 200} btn {BTN['FX']}", f"{t + 300} btn {BTN['FX']}"]
     l, t2 = push(t + 500, tune("late"))
-    lines += l + [f"{t2 + 100} enc {ENC['SELECT']} 1"]               # (a move clears DELETED low: the free space again)
+    lines += l + [f"{t2 + 100} enc {ENC['SELECT']} 1"]               # (a move clears DELETED low)
     log = run(tmp_path, "p3", lines, t2 + 300)
-    assert lib_card(log, 0, t + 99)["pos"] == "1/3" and foot(log, 0, t + 99)[-1] == "280 KB FREE"
+    assert lib_card(log, 0, t + 99)["pos"] == "1/3" and foot(log, 0, t + 99)[-1] == ""
     assert lib_card(log, t + 100, t + 199)["pos"] == "3/3" and lib_card(log, t + 100, t + 199)["hint"] == "ALGORITHM PAGE"
     assert lib_card(log, t + 300, t + 499)["pos"] == "2/2" and picked(log, t + 300, t + 499) == ["mid"]     # deleted low
     assert foot(log, t + 300, t + 499)[0] == "DELETED low"
     assert lib_card(log, t + 500, t2 + 99)["pos"] == "2/3" and picked(log, t + 500, t2 + 99) == ["high"]             # late: newest, the pick's
-    assert count(log) == "3 PIECES" and lib_card(log, t2 + 100)["pos"] == "3/3"                     # index kept
-    assert foot(log, t2 + 100)[-1] == "280 KB FREE", foot(log, t2 + 100)
-    flash = full_flash(tmp_path / "full.bin")                         # full: 73 pieces, nothing free, the bar all lit
+    assert count(log) == "3 SONGS" and lib_card(log, t2 + 100)["pos"] == "3/3"                     # index kept
+    assert foot(log, t2 + 100)[-1] == "", foot(log, t2 + 100)
+    flash = full_flash(tmp_path / "full.bin")                         # full: 73 pieces
     log = run(tmp_path, "pf", ["1400 shot", f"1500 enc {ENC['SELECT']} 72", "1700 shot"], 1800, flash=flash)
-    assert count(log) == "73 PIECES" and lib_card(log, 0, 1499)["pos"] == "1/73" and foot(log)[-1] == "0 KB FREE"
+    assert count(log) == "73 SONGS" and lib_card(log, 0, 1499)["pos"] == "1/73" and foot(log)[-1] == ""
     assert lib_card(log, 1500)["pos"] == "73/73" and picked(log, 1500) == ["q01"]
-    # (US-107: no bar; the KB FREE line says it, larger)
 
 
 def test_68_3_algorithm_moves_a_page_clamped_and_select_still_moves_one(tmp_path):
@@ -225,7 +224,7 @@ def test_68_4_odd_names_a_corrupt_entry_and_max_pieces_never_crash(tmp_path):
     assert seen[0] == "x" * 24 or (seen[0].startswith("x" * 10) and seen[0].endswith("..")), seen
     assert seen[1:3] == ["tiny", "garbage"] and seen[3:5] == ["untitled", "ab"], seen
     assert seen[5].endswith("..") or seen[5] == odd, seen                                  # the odd one, cut to its box
-    assert seen[6] == "good1" and count(log) == "7 PIECES", (seen, count(log))            # the two bad ones left out
+    assert seen[6] == "good1" and count(log) == "7 SONGS", (seen, count(log))            # the two bad ones left out
     assert not any("bad" in n for rows in names for n in rows)
     cards = [lib_card(log, a, b) for a, b in win]
     assert figures(cards[0]) == want(1, 1, 1200) and figures(cards[6]) == want(2, 4, 900), cards

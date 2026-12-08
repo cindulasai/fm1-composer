@@ -2,7 +2,7 @@
 it: each piece takes over at the end of the one before (a live send, no gap); the last plays once (SET DONE). Kept
 across a power-off (blob 2)."""
 import sys
-from conftest import named, APP, UI, run_host, wav_frames, LEFT
+from conftest import named, APP, UI, run_host, screen_raw, wav_frames, LEFT
 from test_ui import push, script, at
 from test_live import peak_at
 from test_link import host_bin  # noqa: F401  (the fixture)
@@ -34,7 +34,7 @@ def lib(tmp_path, name, steps, end, names=("low", "mid", "high"), flash=None):
 
 
 def foot(log, a, b=10 ** 9):
-    return [txt for y, txt in at(log, a, b) if y == FOOT]                       # (every screen's status line)
+    return [txt for ms, y, x, _, txt in screen_raw(log) if a <= ms <= b and x == 4 and y in (FOOT, UI.LIB_STATUS)]
 
 
 ADD3 = [(0, f"btn {BTN['ARP']}"), (50, f"enc {SELECT} 2"), (100, f"btn {BTN['ARP']}"),     # high, low, mid
@@ -45,7 +45,7 @@ def test_46_1_a_set_plays_back_to_back_and_stops_after_the_last(tmp_path):
     (log, wav), t0 = lib(tmp_path, "set1", ADD3 + [(300, f"btn {BTN['SEQ']}")], 300 + 7500)
     f = foot(log, t0, t0 + 299)
     assert [x for x in f if x.startswith("SET")] == ["SET 1: high", "SET 2: low", "SET 3: mid"], f
-    assert f[-2].endswith("KB FREE")                                       # (moving the selection clears the message)
+    assert f[-2] == ""                                       # (moving the selection clears the message)
     later = foot(log, t0 + 300)
     assert "SET 1/3 high" in later and "SET 2/3 low" in later and "SET 3/3 mid" in later and later[-1] == "SET DONE", later
     w = wav_frames(wav)
@@ -66,6 +66,22 @@ def test_46_2_kept_across_power_off_and_a_deleted_piece_drops_out(tmp_path):
     assert "SET 1/3 high" in foot(log, 200)
     (log, _), _ = run_host(script(tmp_path, "keep3", [f"200 btn {BTN['GLO']}", f"400 btn {BTN['SEQ']}"], 900), env={"HOST_FLASH": str(flash)}), 0
     assert foot(log, 200, 399)[:1] == ["SET CLEARED"] and "SET IS EMPTY" in foot(log, 400)
+
+
+def test_setlist_reopens_the_saved_mix_after_a_volume_edit(tmp_path):
+    from test_fx import fx_page
+    flash = tmp_path / "saved-mix.bin"
+    steps = [(0, "btn 10"), (50, "enc 0 1"), (100, "btn 10"),
+             (150, "btn 12"), (350, "btn 2"), (430, "enc 2 -28"),
+             (500, "btn 2"), (550, "btn 2"), (600, "enc 2 -43"),
+             (650, "btn 9")]
+    lib(tmp_path, "set-save-mix", steps, 850, names=("low", "high"), flash=flash)
+    events = ["500 btn 11", "800 btn 2", "900 btn 2", "1000 btn 2",
+              "2800 btn 2", "2870 btn 2", "2940 btn 2"]
+    log, _ = run_host(script(tmp_path, "set-recall-mix", events, 3400), env={"HOST_FLASH": str(flash)})
+    assert "SET 2/2 low" in foot(log, 2400, 2700)
+    assert fx_page(log, 2400, 2750)[2]["CUTOFF"] == 84
+    assert fx_page(log, 2940, 3299)[2]["VOLUME"] == 72
 
 
 def test_46_3_full_twice_empty_stop_mid_set(tmp_path):

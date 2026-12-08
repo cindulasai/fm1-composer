@@ -92,7 +92,7 @@ def test_66_3_nothing_lost_silently(tmp_path, host_bin):
     refused = at(log, t0 + 200, t0 + 299)
     assert (FOOT, "NOTHING TO PLAY: ADD A PART") in refused and not [t for y, t in refused if y == 4 and not LEFT.fullmatch(t)]   # stays, says why
     assert (FOOT, "UNSAVED \xb7 HOME AGAIN: DROP IT") in at(log, t0 + 900, t0 + 999)               # HOME asks
-    assert (FOOT, "UNSAVED \xb7 HOME AGAIN: DROP IT") not in at(log, t0 + 1100) and (UI.RIGHT, "1 PIECE") in at(log, t0 + 1100)
+    assert (FOOT, "UNSAVED \xb7 HOME AGAIN: DROP IT") not in at(log, t0 + 1100) and (UI.RIGHT, "1 SONG") in at(log, t0 + 1100)
     assert pulled(tmp_path, host_bin, flash) == {"mine": mine}                    # nothing saved unasked
 
 

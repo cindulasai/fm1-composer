@@ -51,7 +51,7 @@ def test_67_1_saved_one_press_a_new_song_same_knobs_saved_one_kept_new_one_unsav
     assert not [t for y, t in at(log, t0 + 1800, t0 + 3499) if y == HINT and t.endswith("ENV AGAIN")]   # (US-111)
     assert loud("again1", t0 + 2100, t0 + 3400) > 1000                              # it plays
     assert (FOOT, "UNSAVED \xb7 HOME AGAIN: DROP IT") in at(log, t0 + 3500, t0 + 3599)   # the new one: not saved
-    assert (UI.RIGHT, "1 PIECE") in at(log, t0 + 3600)
+    assert (UI.RIGHT, "1 SONG") in at(log, t0 + 3600)
     got = pulled(tmp_path, host_bin, flash)
     assert len(got) == 1                                                            # the saved one, still there
     (full, raw), = got.items()
@@ -107,7 +107,7 @@ def test_67_3_pushed_piece_env_unchanged_busy_and_twenty_presses(tmp_path, host_
     assert set(title(log, t0 + 300, t0 + 1299)) <= {"mine"}                        # the same piece throughout
     assert not foot(log, t0 + 300, t0 + 1299)                                      # ENV: nothing, as before
     assert not [t for y, t in at(log, t0) if t.endswith("ENV AGAIN")]              # and no AGAIN shown
-    assert (UI.RIGHT, "1 PIECE") in at(log, t0 + 1300)                             # (no edit: HOME goes at once)
+    assert (UI.RIGHT, "1 SONG") in at(log, t0 + 1300)                             # (no edit: HOME goes at once)
     assert pulled(tmp_path, host_bin, flash) == {"mine": mine}
 
 
@@ -131,7 +131,7 @@ def test_67_3_twenty_presses_on_a_composed_piece_no_crash_no_slot_leaked(tmp_pat
     assert foot(log, t0 + 1300, t0 + 2699).count(MADE) == 10                       # compose, ask, compose, ask, ..
     assert foot(log, t0 + 1300, t0 + 2699).count(ASK) == 10
     assert foot(log, t0 + 2700, t0 + 2899) == ["KEPT THIS SONG", "UNSAVED \xb7 HOME AGAIN: DROP IT"]
-    assert (UI.RIGHT, "2 PIECES") in at(log, t0 + 2900)
+    assert (UI.RIGHT, "2 SONGS") in at(log, t0 + 2900)
     got = pulled(tmp_path, host_bin, flash)
     assert len(got) == 2 and got["mine"] == mine                                   # the saved one, mine: no more
 

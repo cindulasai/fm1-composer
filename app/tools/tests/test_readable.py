@@ -76,7 +76,8 @@ import json  # noqa: E402
 from conftest import run_host  # noqa: E402
 
 LOOK_TEXT = APP / "tests/scripts/look_text"
-CHANGED = {"FX NEXT PAGE \xb7 SELECT CHANNEL", "SAVES WHEN STOPPED"}
+CHANGED = {"FX NEXT PAGE \xb7 SELECT CHANNEL", "SAVES WHEN STOPPED",
+           "LIBRARY EMPTY", "push pieces with fm1c", "or SAVE: NEW SONG"}
 
 
 def drawn(name):
@@ -89,6 +90,7 @@ def drawn(name):
 
 # (US-107 / US-109, decisions 133 and 135: the user asked these off the screen or reworded; each still said elsewhere)
 REMOVED = [re.compile(p) for p in (
+    r"\d+ PIECES?",                   # Library count now says SONG or SONGS
     r"\d+:\d",                        # bar:beat on the position row (the row is gone; the seconds left stay, in the header)
     r"ENV AGAIN",                      # the position row's hint: now `PLAYING \xb7 ENV AGAIN` on the status line
     r"NEXT IN \d+ BARS?", r"THE [A-Z]+",   # EVOLVE's two-part card: now one line, `CHORDS IN 2 BARS`
@@ -108,6 +110,8 @@ def lost(before, now):
     for at, ts in now.items():
         by_ms.setdefault(at.split()[0], []).extend(ts)
     for at, olds in before.items():
+        if any(t.endswith(" KB FREE") for t in olds):   # replaced by an empty Library footer
+            continue
         news = by_ms.get(at.split()[0], [])
         for t in olds:
             if t in news or t in CHANGED or removed(t):

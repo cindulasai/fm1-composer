@@ -51,15 +51,19 @@ class UI:
     CHIP, TITLE, RIGHT = 8, 4, 7               # the header: the screen's name in its chip, what is open, the figure
     KB_LAB, KB_VAL = 189, 203                  # the knob bar: labels over values, cells 60 px wide from x 2
     FOOT = 223                                 # the status line
+    LIB_STATUS = 189                           # Library messages, above the controls
+    LIB_CTRL_LAB, LIB_CTRL_VAL = 207, 221
+    LIB_CTRL_COLOR = rgb565(136, 232, 205)
     POS, SECT = 4, 26                          # PLAYER (US-109): a new take / the pads said in the title's place; the pills
     ACC, TXT, SUB, DIM, REC, PLAY = (rgb565(255, 176, 32), rgb565(255, 255, 255), rgb565(240, 244, 255),
                                      rgb565(160, 215, 255), rgb565(255, 72, 72), rgb565(90, 170, 255))
     # (US-107: no grey text: TXT white, SUB a cool white, DIM = labels / inactive text, sky blue 13.7:1)
     # (US-103: TXT off-white, SUB brighter, DIM = inactive text is C_LAB (7.7:1), was C_DIM2 (86, 92, 104), now marks only)
     INK = rgb565(28, 20, 4)                    # text on an amber chip / pill (the playing section)
-    LIB_ROWS = 4                               # (US-68: four rows, then the picked piece's card)
-    CARD_VAL, CARD_LAB, CARD_POS, CARD_TAG = 130, 149, 164, 166   # LIBRARY's card: figures, their names, N/M + size, hint
-    EMPTY = 74                                 # LIBRARY EMPTY
+    LIB_ROWS = 4                               # four rows below the selected song's card
+    LIB_LIST_Y = 92
+    CARD_VAL, CARD_LAB, CARD_POS, CARD_TAG = 36, 55, 70, 72   # LIBRARY's card: figures, their names, N/M + size, hint
+    EMPTY = 74                                 # MAKE A SONG
     NS_LINE = 25                               # NEW SONG (US-110): one line, `POP · C MAJOR · 0:17`, its LOOP / SONG /
     NS_PILL = 26                               # EVOLVE pill (y 26) at the right
     NS_HINT = 172                              # the parts' hint (fewer than 8 parts)
@@ -68,18 +72,21 @@ class UI:
 
     @staticmethod
     def lib(i):                                # LIBRARY row i (from the top shown): the name at x 18, its size at x 180
-        return 30 + 24 * i
+        return UI.LIB_LIST_Y + 2 + 24 * i
 
     # (US-110) the PLAYER: no header (the user: "the top section items can be dynamically shown in the bottom"): every
-    # part from y 2, rows of 22 px at most; recording keeps the 22 px REC header, the parts from y 26, 20 px at most;
-    # the song's name, a new section and EVOLVE's moves flash on the footer
+    # PLAYER progress bar below the parts; REC keeps its header.
     PCHIP, PSECT, PLEFT = 5, 26, 24
+    PROGRESS_Y = 172
+    ADD_PART_H = 18
+    PLAYER_TOP = 2
 
     @staticmethod
-    def row(ch, sections=False, nch=4, evolve=False, rec=False):   # PLAYER part ch's row: its top, its height
-        y0, cap, bot = (26, 20, 188) if rec else (2, 22, 178)   # (US-111: the song's slider at y 178)
-        items = nch + 1 if nch < 8 else 8
-        return y0 + ch * min(cap, (bot - y0) // items), min(cap, (bot - y0) // items)
+    def row(ch, sections=False, nch=4, evolve=False, rec=False):
+        y0 = 26 if rec else UI.PLAYER_TOP
+        end = UI.PROGRESS_Y - (UI.ADD_PART_H if nch < 8 else 0)
+        top = y0 + (end - y0) * ch // nch
+        return top, y0 + (end - y0) * (ch + 1) // nch - top
 
     @staticmethod
     def strip(ch, sections=False, nch=4, evolve=False):   # PLAYER part ch: role at x 30 (UI_S), its lane from x 100

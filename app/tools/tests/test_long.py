@@ -425,8 +425,8 @@ def test_63_3_library_says_tidying_while_it_moves_pieces(tmp_path, port):
     small = fragment(port)
     lines, t = push(1500, long_piece())
     log, _ = run_host(script(tmp_path, "tidy63b", lines, t + 600), env={"HOST_FLASH": str(tmp_path / "flash.bin")})
-    fs = foot(log, 1500)
-    assert "TIDYING LIBRARY" in fs and fs[-1] == f"{19 * 4} KB FREE", fs        # then the free space again
+    fs = [t for ms, y, _, _, t in screen_raw(log) if ms >= 1500 and y == UI.LIB_STATUS]
+    assert "TIDYING LIBRARY" in fs and fs[-1] == "", fs                         # blank when tidying finishes
     assert lib_rows(log, 1500)[0] == (True, "long"), lib_rows(log, 1500)
     assert all_back(port, small) and "25 pieces, " in fm1c("list", "--port", port).stdout
 

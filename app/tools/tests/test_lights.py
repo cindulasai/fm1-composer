@@ -23,10 +23,10 @@ def turns():
 
 def lit(img, row):
     """the part's light at row: tall (lit) when its colour reaches 4 px from the row's top and bottom"""
-    top = UI.row(row)[0]
+    top, height = UI.row(row)
     px = lambda y: img.getpixel((10, y))
     bright = lambda c: max(c) > 120
-    return bright(px(top + 4)) and bright(px(top + 15))
+    return bright(px(top + 4)) and bright(px(top + height - 5))
 
 
 def shots(tmp_path, name, steps, at):
@@ -49,12 +49,12 @@ def test_108_2_stopped_no_light(tmp_path):
 
 def test_108_3_a_light_changing_draws_no_text(tmp_path):
     (log, _), t0 = run(tmp_path, "lights3", turns(), [], 2 * BAR + 900, play=True)
-    rows = [t for ms, y, x, c, t in screen_raw(log) if t0 + 300 <= ms <= t0 + 2 * BAR - 100 and UI.row(0)[0] <= y < 188]
+    rows = [t for ms, y, x, c, t in screen_raw(log) if t0 + 300 <= ms <= t0 + 2 * BAR - 100 and UI.row(0)[0] <= y < UI.PROGRESS_Y]
     assert not rows, rows[:5]                       # (bar 1 to 2: lights change, the rows' words are not drawn again)
 
 
 def test_108_4_evolve_nothing_on_top_all_eight_parts_from_the_top_style_on_knob4(tmp_path):   # US-110.2
-    """(US-110) EVOLVE on an 8-part TECHNO: nothing above the parts (no EVOLVE line, no title, no time); every part's
+    """(US-110) EVOLVE on an 8-part TECHNO: row list begins at the top; every part's
     row drawn, the first from the top; KNOB4's cell says STYLE"""
     from conftest import knobs, UI
     from test_evolve import SONG
@@ -65,11 +65,11 @@ def test_108_4_evolve_nothing_on_top_all_eight_parts_from_the_top_style_on_knob4
     assert not top, top[:10]
     nums = {t.lstrip(">").strip(): y for ms, y, x, c, t in screen_raw(log) if ms > t0 + 400 and y < 188 and x == 16}
     assert set(nums) == {str(k) for k in range(1, 9)}, nums     # (each part's number; two parts may share a role)
-    assert min(nums.values()) < 12, ("the first part at the top", nums)
+    assert UI.PLAYER_TOP <= min(nums.values()) < UI.PLAYER_TOP + 8, ("the first part at the top", nums)
     assert [l for l, v in knobs(log, t0 + 400) if l == "STYLE"], knobs(log, t0 + 400)
 
 
 def test_108_5_evolve_over_the_player_leaves_no_trace(tmp_path):
-    """EVOLVE turned on over the PLAYER: the top two rows, above the first part, are background"""
+    """EVOLVE turned on over the PLAYER: the progress bar is below the parts"""
     from test_time_row import test_100_1_evolve_turned_on_over_the_player_leaves_no_trace as same
     same(tmp_path)

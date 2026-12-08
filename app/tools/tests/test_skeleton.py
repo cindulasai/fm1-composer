@@ -2,11 +2,12 @@ import re, subprocess
 from conftest import APP, run_host, screen, wav_frames
 
 
-def test_1_1_boot_screen_shows_name_and_empty_library():
+def test_1_1_boot_screen_shows_name_and_how_to_make_a_song():
     log, _ = run_host("boot")
     texts = [t for _, _, t in screen(log)]
     assert "COMPOSER" in texts
-    assert "LIBRARY EMPTY" in texts
+    assert {"MAKE A SONG", "Press SAVE to start", "Then PLAY to compose"} <= set(texts)
+    assert not any("fm1c" in t for t in texts)
 
 
 def test_1_2_boot_audio_is_silent_stereo_44k():

@@ -57,7 +57,7 @@ def window(shots, name):
 def test_55_1_every_screen_opens_with_its_header(tmp_path):
     log, shots = tour(tmp_path)
     left = None                                 # (US-110: the PLAYER has no header: nothing above its parts)
-    want = {"1-library": ("LIBRARY", None, "3 PIECES"),
+    want = {"1-library": ("LIBRARY", None, "3 SONGS"),
             "3-fx": ("FX", "MIX \u00b7 1 LEAD", "1/5"), "4-edit": ("EDIT", "1 LEAD", "BAR 1  1/16"), "5-steps": ("STEPS", "1 LEAD", "1-16"),
             "7-newsong": ("NEW SONG", None, "116 BPM")}
     for shot in ("2-player-playing", "2b-player-stopped"):
@@ -165,7 +165,7 @@ def test_55_5_long_names_are_cut_to_their_boxes_and_a_scroll_bar_shows_where_you
     assert len(rows) == 4 and rows[0] == (True, long[:len(rows[0][1]) - 2] + "..") and rows[0][1].endswith(".."), rows
     assert text_w("UI_M", rows[0][1]) <= 206 < text_w("UI_M", long)                         # (US-68: no size on the row)
     im = ppm("long", t + 200)                                                                 # 7 pieces, 4 shown: the bar
-    bar = [im.getpixel((234, y)) for y in range(28, 28 + 4 * 24 - 2)]                         # (US-68: four rows)
+    bar = [im.getpixel((234, y)) for y in range(UI.LIB_LIST_Y, UI.LIB_LIST_Y + UI.LIB_ROWS * 24 - 2)]                         # (US-68: four rows)
     lit = [near(p, (240, 244, 255)) for p in bar]   # (US-107: C_SUB, brighter)
     assert lit[0] and not lit[-1] and 0.5 < sum(lit) / len(lit) < 0.65, sum(lit) / len(lit)  # the top 4 of 7
     named = [(x, txt) for ms, y, x, c, txt in screen_full(log) if t + 401 <= ms <= t + 1400 and y == UI.FOOT and txt.startswith("A VERY")]

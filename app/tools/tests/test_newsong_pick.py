@@ -63,4 +63,5 @@ def test_98_4_the_key_and_mood_on_oct(tmp_path):
     keys = [t.split(" \xb7 ")[1] for y, x, t in raw(log, 200) if y == UI.NS_LINE and " \xb7 " in t]   # (US-110: on the one line)
     keys = [k for i, k in enumerate(keys) if not i or k != keys[i - 1]]
     assert keys[:4] == ["C MAJOR", "C MINOR", "C MAJOR", "B MINOR"], keys
-    # (US-110: the control names left the one line; the help, HOLD HOME, says OCT - / + sets KEY AND MOOD)
+    for ms, key in ((500, "C MINOR"), (800, "C MAJOR"), (1100, "B MINOR")):
+        assert (UI.FOOT, f"KEY: {key}") in at(log, ms, ms + 100)

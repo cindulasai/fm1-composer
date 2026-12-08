@@ -1,6 +1,6 @@
 """US-45: ENERGY and SWING macros in PLAYER (host mode): SEL held + KNOB3 = ENERGY (−50..+50, every note's velocity),
-SEL held + KNOB4 = SWING (0..100, every channel at least this). Performance only: never saved, back to 0 on another
-piece. The arithmetic: tests/steps_test.c (45.1)."""
+SEL held + KNOB4 = SWING (0..100, every channel at least this). SAVE keeps both settings by song.
+The arithmetic: tests/steps_test.c (45.1)."""
 import sys
 from conftest import APP, wav_frames
 from test_ui import at
@@ -78,7 +78,8 @@ def test_45_3_ends_save_untouched_new_piece_resets_set_while_stopped(tmp_path, h
     assert (FOOT, "ENERGY -50") in at(log, t0, t0 + 99)
     assert rms(wav_frames(wav), (t0 + 600) / 1000, (t0 + 3000) / 1000) < 0.8 * rms(wav_frames(wav2), (t1 + 600) / 1000, (t1 + 3000) / 1000)
     # another piece opened (HOME, then PLAY on the library's piece): the macros start again from 0
-    steps = macro(0, KNOB3, 20) + [(200, f"btn {BTN['HOME']}"), (400, f"btn {BTN['PLAY']}")] + macro(700, KNOB3, 1)
+    steps = macro(0, KNOB3, 20) + [(200, f"btn {BTN['HOME']}"), (250, f"btn {BTN['HOME']}"),
+                                  (400, f"btn {BTN['PLAY']}")] + macro(700, KNOB3, 1)
     (log, _), t0 = run(tmp_path, "reopen", lead(), steps, 900)
     assert (FOOT, "ENERGY +20") in at(log, t0, t0 + 199)
     assert (FOOT, "ENERGY +1") in at(log, t0 + 700, t0 + 899)

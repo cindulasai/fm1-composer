@@ -110,9 +110,10 @@ def test_11_4_save_replaces_the_piece_and_keeps_the_choices(tmp_path, host_bin):
     same = members(cs)[cs[names.index(first)][0]]                       # (US-72: PRESETS walks the sound's category)
     assert turned == names[same[(same.index(names.index(first)) + 1) % len(same)]]
     (log2, _) = run_host(script(tmp_path, "esave2", ["1300 btn 12", "1500 btn 2"], 1800), env={"HOST_FLASH": flash})   # (FX: the sound)   # (after the start screen)
-    assert (UI.RIGHT, "1 PIECE") in at(log2, 0, 1299) and (UI.lib(0), "> song") in at(log2, 0, 1299)
+    assert (UI.RIGHT, "1 SONG") in at(log2, 0, 1299) and (UI.lib(0), "> song") in at(log2, 0, 1299)
     assert [txt for ms, y, x, c, txt in screen_full(log2) if ms >= 1500 and y == UI.FX_SOUND and txt][-1] == turned
-    assert [txt for ms, y, x, c, txt in screen_full(log2) if ms >= 1300 and y == UI.badge(0) and x >= 224][-1] == "M"   # mute kept
+    assert any(1300 <= ms < 1500 and y == UI.badge(0) and txt == "MUTED"
+               for ms, y, _, _, txt in screen_full(log2))  # mute kept
     fl = tmp_path / "xflash.bin"
     shutil.copy(flash, fl)
     port = f"exec:{host_bin} {fl}"
@@ -151,7 +152,7 @@ def test_11_6_piece_full_and_library_full(tmp_path, host_bin):
     flash = tmp_path / "full.bin"
     (log, _), t0 = run(tmp_path, big, steps, 700, name="elibfull", env={"HOST_FLASH": str(flash)})
     assert (UI.FOOT, "LIBRARY FULL") in at(log, t0 + 300, t0 + 399)
-    assert (UI.RIGHT, "9 PIECES") in at(log, t0 + 500) and (UI.lib(0), "> big8") in at(log, t0 + 500)
+    assert (UI.RIGHT, "9 SONGS") in at(log, t0 + 500) and (UI.lib(0), "> big8") in at(log, t0 + 500)
     port = f"exec:{host_bin} {flash}"
     pid = [ln.split()[0].lstrip("#") for ln in fm1c("list", "--port", port).stdout.splitlines() if "big8" in ln][0]
     assert fm1c("pull", pid, "-o", tmp_path / "b8.f1p", "--port", port).returncode == 0
@@ -189,4 +190,5 @@ def test_11_2_oct_down_moves_the_keys_down(tmp_path):
     (log, _), t0 = run(tmp_path, [song()], steps, 500)
     img = shot(tmp_path.name, t0 + 400)
     assert amber(cell(img, 0, 41, low=41))                              # F3 key an octave down: F2
+    assert (UI.FOOT, "OCTAVE -1") in at(log, t0 + 100, t0 + 199)
     assert "F2  LEN 1/16  VEL 100" in info(log, t0 + 200)

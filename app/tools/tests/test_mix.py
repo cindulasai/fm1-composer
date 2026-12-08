@@ -6,11 +6,12 @@ The shelves, the cost and the knobs spun in the synth: tests/fx_test.c (89.1, 89
 blob made over: tests/prefs_test.c (89.7)."""
 import re, subprocess
 from pathlib import Path
+import pytest
 from conftest import APP, UI, run_host, wav_frames
 from test_ui import push, script
 from test_fx import fx_page
 from test_new_song import run
-from fm1c.piece import Piece, Channel, Note, encode, decode
+from fm1c.piece import LONG_MAX, Piece, Channel, Note, encode, decode
 from test_gen import gen_host  # noqa: F401  (a fixture)
 
 BTN = {"FX": 2, "SEL": 3, "LFO": 5, "HOME": 8, "SAVE": 9, "PLAY": 12, "REC": 13}
@@ -83,6 +84,92 @@ def test_89_5_pushed_pieces_keep_their_volume_pan_and_no_eq(tmp_path):
     assert (v["VOLUME"], v["PAN"], v["BASS"], v["TREBLE"]) == (70, "L34", 0, 0), v
     _, wav0, _ = session(tmp_path, "mix5ref", [p], [(50, f"btn {BTN['PLAY']}")], 1500)
     assert wav_frames(wav) == wav_frames(wav0)
+
+
+def fx_round(start, edit=False):
+    """Visit the four per-part pages in each of the eight parts, keeping distinct edits."""
+    events, windows = [], []
+    t = start
+    for part in range(8):
+        for page, changes in enumerate(((-12, 5, 2, -4), (9, 11, 13, 17), (-21, 2), (5, -7, -8, 10))):
+            events.append((t, "btn 2"))
+            if edit:
+                for knob, value in enumerate(changes):
+                    events.append((t + 15 + knob * 10, f"enc {2 + knob} {value + part}"))
+            windows.append((part, page, t, t + 69))
+            t += 70
+        events += [(t, "btn 2"), (t + 20, "btn 8"), (t + 30, f"enc 0 {1 if part < 7 else -7}")]
+        t += 60
+    return events, windows, t
+
+
+FX_VALUES = [("VOLUME", "PAN", "BASS", "TREBLE"), ("SPACE", "ECHO", "WIDTH", "DRIVE"),
+             ("CUTOFF", "RESONANCE"), ("ATTACK", "DECAY", "SUSTAIN", "RELEASE")]
+
+
+def fx_values(log, t0, windows):
+    out = {}
+    for part, page, first, last in windows:
+        head, label, values = fx_page(log, t0 + first, t0 + last)
+        assert head.startswith(f"FX {part + 1} "), (part, page, head)
+        out[(part, label)] = tuple(values[k] for k in FX_VALUES[page])
+    return out
+
+
+@pytest.mark.parametrize("save_mode", ["fx", "player", "snapshot"])
+def test_fx_on_eight_parts_survives_stop_and_power_cycle(tmp_path, save_mode):
+    flash = tmp_path / "fx-all.bin"
+    edits, windows, after = fx_round(950, edit=True)
+    if save_mode == "fx":
+        edits.append((after, "btn 2"))
+    stop_round, stop_windows, end = fx_round(after + 540)
+    mid = [(after + 150, "btn 9"), (after + 250, "btn 12")]
+    if save_mode == "snapshot":
+        mid.insert(1, (after + 200, "btn 9"))
+    if save_mode == "fx":
+        mid.append((after + 350, "btn 8"))
+    log, _, t0 = session(tmp_path, "effects-eight", [], [(100, "btn 9"), (160, "enc 2 4"), (450, "btn 12")]
+                         + edits + mid + stop_round, end + 150, flash)
+    expected = fx_values(log, t0, windows)
+    if save_mode == "snapshot":
+        assert "EVOLVE SAVE" in log
+    assert len(expected) == 32 and len({expected[(i, "FILTER")] for i in range(8)}) == 8
+    reopen, reopened, end = fx_round(900)
+    log2, _, t1 = session(tmp_path, "effects-eight-reboot", [], [(500, "btn 12")] + reopen, end + 50, flash)
+    assert fx_values(log2, t1, reopened) == expected
+    assert fx_values(log, t0, stop_windows) == expected
+
+
+def test_streamed_song_remembers_each_parts_mix(tmp_path):
+    flash = tmp_path / "long-mix.bin"
+    notes = [Note(i * 48, 60 + i % 5, 36, 100) for i in range(3000)]
+    piece = encode(Piece("streamed mix", 1200, 150000, [Channel("lead", notes), Channel("bass", notes)]), LONG_MAX)
+    steps = [(40, "btn 12"), (250, "btn 2"), (350, "enc 2 -24"), (450, "enc 3 -10"),
+             (550, "enc 0 1"), (650, "enc 2 -37"), (750, "enc 3 15"), (850, "enc 0 -1"),
+             (950, "btn 9")]
+    log, _, t0 = session(tmp_path, "streamed-mix-save", [piece], steps, 1150, flash)
+    expected = [(76, "L10"), (63, "R15")]
+    reopened = [(500, "btn 12"), (750, "btn 2"), (950, "enc 0 1")]
+    log2, _, t1 = session(tmp_path, "streamed-mix-reboot", [], reopened, 1150, flash)
+    for log_, start in ((log, t0 + 850), (log2, t1 + 750)):
+        one = fx_page(log_, start, start + 99)[2]
+        assert (one["VOLUME"], one["PAN"]) == expected[0]
+    two = fx_page(log2, t1 + 950, t1 + 1100)[2]
+    assert (two["VOLUME"], two["PAN"]) == expected[1]
+
+
+def test_song_energy_swing_and_part_solo_survive_reboot(tmp_path):
+    flash = tmp_path / "song-mix.bin"
+    song_page = [(600 + i * 30, "btn 2") for i in range(5)]
+    actions = [(100, "btn 12"), (230, "btndown 3"), (245, "keys 4"), (260, "keys 0"),
+               (280, "btnup 3"), *song_page,
+               (800, "enc 4 -31"), (850, "enc 5 43"), (950, "btn 9")]
+    session(tmp_path, "mix-song-save", [held("mix-state", 2)], actions, 1150, flash)
+    log, _, t = session(tmp_path, "mix-song-reboot", [], [(100, "btn 12"), *song_page], 1000, flash)
+    from conftest import screen_raw
+    assert any(t + 100 <= ms < t + 600 and s == "S" for ms, _, _, _, s in screen_raw(log))
+    state = fx_page(log, t + 720)[2]
+    assert (state["ENERGY"], state["SWING"]) == (-31, 43)
 
 
 def test_89_6_auto_mix_on_a_composed_pop_and_cinema_by_role_and_style_no_clip(tmp_path, gen_host):

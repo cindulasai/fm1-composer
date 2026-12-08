@@ -1,7 +1,7 @@
 """US-8: COMPOSER's screens through host mode: pieces pushed over SysEx (the real transfer path), buttons, encoders
 and keys from a script; asserted on the screen text the firmware draws and the sound it makes."""
 import re, struct, sys
-from conftest import named, APP, UI, LEFT, lib_card, run_host, screen, screen_full, wav_frames
+from conftest import screen_raw, named, APP, UI, LEFT, lib_card, run_host, screen, screen_full, wav_frames
 
 sys.path.insert(0, str(APP / "tools"))
 from fm1c import link  # noqa: E402
@@ -63,8 +63,14 @@ def test_8_1_library_lists_newest_first_and_play_opens(tmp_path):
     (log, wav), t = library_with(tmp_path, ["alpha", "beta", "gamma"],
                                  [(50, f"enc {ENC['SELECT']} 1"), (100, f"btn {BTN['PLAY']}")], 4000)
     s = at(log, 0, t + 40)
-    assert (UI.RIGHT, "3 PIECES") in s and (UI.lib(0), "> gamma") in s and (UI.lib(1), "  beta") in s and (UI.lib(2), "  alpha") in s
-    assert any(txt.endswith("KB FREE") for _, txt in s)
+    assert (UI.RIGHT, "3 SONGS") in s and (UI.lib(0), "> gamma") in s and (UI.lib(1), "  beta") in s and (UI.lib(2), "  alpha") in s
+    messages = [txt for ms, y, x, _, txt in screen_raw(log) if ms <= t + 40 and (y, x) == (UI.LIB_STATUS, 4)]
+    assert messages and set(messages) == {""}
+    labels = {txt for ms, y, _, c, txt in screen_raw(log) if ms <= t + 40 and y == UI.LIB_CTRL_LAB and c == UI.LIB_CTRL_COLOR}
+    assert labels == {"SELECT", "PLAY", "SAVE", "FX"}
+    assert {txt for y, txt in s if y == UI.LIB_CTRL_VAL} >= {"PICK", "OPEN", "NEW", "DELETE"}
+    assert {txt for y, txt in s if y == UI.CARD_LAB} >= {"PARTS", "BARS", "BPM", "TIME"}
+    assert UI.CARD_LAB < UI.lib(0) < UI.lib(3) < UI.LIB_STATUS < UI.LIB_CTRL_LAB < UI.LIB_CTRL_VAL
     assert (UI.lib(1), "> beta") in at(log, t + 50, t + 90)
     after = at(log, t + 100)
     assert named(log, "beta", t + 100, t + 4200)       # (US-110: no header: its name flashes on the footer)
@@ -101,7 +107,7 @@ def test_8_3_sound_change_heard_and_saved_across_reboot(tmp_path):
                          env={"HOST_FLASH": flash})
     back = at(log2, 100, 499)
     assert (UI.FX_SOUND, new[-1]) in at(log2, 500), "the saved sound comes back after a power cycle (part 2, on FX)"
-    assert (UI.badge(2, nch=8), "M") in back and (UI.badge(3, nch=8), "M") not in back, "so does the mute"
+    assert (UI.badge(2, nch=8), "MUTED") in back and (UI.badge(3, nch=8), "MUTED") not in back, "so does the mute"
 
 
 def test_8_4_mute_solo_and_home(tmp_path):
@@ -110,9 +116,9 @@ def test_8_4_mute_solo_and_home(tmp_path):
             (1000, f"btn {BTN['HOME']}")]
     (log, wav), t = library_with(tmp_path, ["mix"], keys, 2500)
     s = at(log, t + 300, t + 450)
-    assert (UI.badge(0, nch=8), "M") in s
+    assert (UI.badge(0, nch=8), "MUTED") in s
     s = at(log, t + 550, t + 900)
-    assert (UI.badge(1, nch=8), "S") in s and (UI.badge(0, nch=8), "M") in s
+    assert (UI.badge(1, nch=8), "S") in s and (UI.badge(0, nch=8), "MUTED") in s
     s = at(log, t + 1000)
     assert (UI.CHIP, "LIBRARY") in s and (UI.lib(0), "> mix") in s
     f = wav_frames(wav)
@@ -122,7 +128,7 @@ def test_8_4_mute_solo_and_home(tmp_path):
 def test_8_5_mashing_and_deleting_the_playing_piece(tmp_path):
     mash = [(i * 3, f"btn {BTN[b]}") for i, b in enumerate(["PLAY", "HOME", "PLAY"] * 10)]
     log, _ = run_host(script(tmp_path, "empty", [f"{100 + ms} {w}" for ms, w in mash], 800))
-    assert all(txt != "PLAYING" for _, txt in at(log, 0)) and (UI.EMPTY, "LIBRARY EMPTY") in at(log, 0)
+    assert all(txt != "PLAYING" for _, txt in at(log, 0)) and (UI.EMPTY, "MAKE A SONG") in at(log, 0)
     mash = [(i * 3, f"btn {BTN[b]}") for i, b in enumerate(["PLAY", "HOME", "SAVE", "PLAY"] * 10)]   # (US-38: SAVE
     log, _ = run_host(script(tmp_path, "emptysave", [f"{100 + ms} {w}" for ms, w in mash], 800))      # is NEW SONG)
     made = set(re.findall(r"^ *\d+ ms  TITLE (.*)$", log, re.M))   # (US-70: POP; US-110: host mode logs each opened)
@@ -136,7 +142,7 @@ def test_8_5_mashing_and_deleting_the_playing_piece(tmp_path):
     f = wav_frames(wav)
     assert rms(f, (t + 600) / 1000, (t + 1400) / 1000) > 300  # still playing from RAM
     s = at(log, t + 1500)
-    assert (UI.RIGHT, "1 PIECE") in s and (UI.lib(0), "> other") in s and all("doomed" not in txt for _, txt in s)
+    assert (UI.RIGHT, "1 SONG") in s and (UI.lib(0), "> other") in s and all("doomed" not in txt for _, txt in s)
 
 
 def test_8_1_long_library_scrolls_with_the_cursor(tmp_path):
@@ -227,9 +233,9 @@ def test_8_5_library_emptied_while_open_is_cleared(tmp_path):
     lines, t = push(100, piece("only"))
     lines += [f"{t + 50} sysex {link.frame(6, struct.pack('<I', 0)).hex()}", f"{t + 150} shot"]
     log, _ = run_host(script(tmp_path, "emptied", lines, t + 250))
-    assert (UI.EMPTY, "LIBRARY EMPTY") in at(log, t + 50)
+    assert (UI.EMPTY, "MAKE A SONG") in at(log, t + 50)
     im = shot("emptied", t + 150)
-    assert all(im.getpixel((x, y)) == BG_PX for y in range(30, 62) for x in range(240)), "the old row is gone"
+    assert all(im.getpixel((x, y)) == BG_PX for y in range(30, 62) for x in range(240)), "the old song details are gone"
 
 
 def test_8_4_footer_survives_a_strip_redraw(tmp_path):

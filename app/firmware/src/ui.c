@@ -23,6 +23,7 @@
 #define C_SUB RGB(240, 244, 255)                /* (US-107) a cool white, 19:1: secondary by size, not by grey */
 #define C_DIM2 RGB(86, 92, 104)                 /* marks only, never text (2.9:1) */
 #define C_LAB RGB(160, 215, 255)                /* (US-107) labels: a bright sky blue, 13.7:1 (was a grey, 7.7:1) */
+#define C_LIB_CTRL RGB(136, 232, 205)           /* Library button labels */
 #define C_ACC RGB(255, 176, 32)                 /* amber: where you are */
 #define C_INK RGB(28, 20, 4)                    /* text on amber */
 #define C_REC RGB(255, 72, 72)                  /* REC's red: fills (dark text on it, 5.6:1) */
@@ -34,16 +35,19 @@ enum { D_ALL = 1, D_LIST = 2, D_HEAD = 4, D_POS = 8, D_FOOT = 16, D_STRIPS = 32,
 #define UI_KB_Y 188u                            /* the knob bar */
 #define UI_FOOT_Y 222u                          /* the status line */
 #define LIB_ROWS 4u                             /* (also ALGORITHM's page) */
-#define LIB_Y 28u
-#define LIB_H 24u
-#define LIB_INFO_Y 124u                         /* (US-68) the picked piece's card: from the rows to the knob bar */
+#define LIB_INFO_Y UI_HEAD_H                    /* the selected song's details, below the header */
 #define LIB_INFO_H 62u
+#define LIB_Y (LIB_INFO_Y + LIB_INFO_H)         /* scrollable song list */
+#define LIB_H 24u
+#define LIB_STATUS_Y 188u                       /* messages above the Library controls */
+#define LIB_CTRL_Y 206u
 #define PL_POS_Y 30u
 #define PL_HEAD_H 22u                           /* (US-109) the PLAYER's slim header: the parts get the room */
-#define PL_SECT_Y 25u                           /* (US-109) the section pills, slim, right under the header */
 #define UI_EVO_H 22u                            /* (US-107) EVOLVE's one thin line: then all 8 parts */
-#define PL_SLIDE_Y 178u                         /* (US-111) the song's slider: under 8 rows of 22 px from y 2 */
-#define PL_ROW 20u                              /* (US-107) a part's row: UI_S, 18 px */
+#define PL_PROGRESS_H 16u                        /* song progress below the parts */
+#define PL_PROGRESS_Y (UI_KB_Y - PL_PROGRESS_H)
+#define PL_ADD_H 18u                            /* + NEW PART takes one compact row below the lanes */
+#define PL_BAND_H (CV_MAX / 240u)               /* draw taller rows in bands within the existing canvas */
 #define FX_Y 30u
 #define FX_H 26u
 #define NS_Y 44u                                /* (US-110) NEW SONG's parts: one column of up to 8, 18 px rows */
@@ -189,27 +193,29 @@ static void u_head_slim(const char *chip, uint16_t chip_c, uint16_t chip_t, cons
 }
 
 /* the knob bar: what KNOB 1..4 (or the buttons named) do here, a label over a value; "" leaves a cell empty */
-static void u_knobs(const char *const lab[4], const char *const val[4])
+static void u_knobs(uint32_t y, const char *const lab[4], const char *const val[4], uint16_t label_color)
 {
     uint32_t i;
-    u_begin(0, UI_KB_Y, 240, UI_FOOT_Y - UI_KB_Y, C_BG);
+    u_begin(0, y, 240, UI_FOOT_Y - UI_KB_Y, C_BG);
     cv_rect(8, 0, 224, 1, C_LINE2);
     for (i = 0; i < 4u; i++) {
         if (!lab[i][0]) continue;
         if (i) cv_rect((int32_t)(i * 60u), 6, 1, 24, C_CARD);
-        u_text((int32_t)(i * 60u) + 2, 1, 58, u_fit(lab[i], 58, 0), lab[i], C_LAB, 1);   /* (US-103: 58, up to the next rule) */
+        u_text((int32_t)(i * 60u) + 2, 1, 58, u_fit(lab[i], 58, 0), lab[i], label_color, 1);   /* (US-103: 58, up to the next rule) */
         u_text((int32_t)(i * 60u) + 2, 15, 58, u_fit(val[i], 58, 1), val[i], C_TXT, 1);   /* (a long one, smaller;
                                                  * US-106: 58, as the label) */
     }
     u_end();
 }
 
-static void u_foot(const char *s, uint16_t c)
+static void u_status(uint32_t y, const char *s, uint16_t c)
 {
-    u_begin(0, UI_FOOT_Y, 240, 240u - UI_FOOT_Y, C_BG);
+    u_begin(0, y, 240, 240u - UI_FOOT_Y, C_BG);
     u_text(4, 1, 232, u_fit(s, 232, 1), s, c, 1);   /* (a long one smaller, so it stays whole) */
     u_end();
 }
+
+static void u_foot(const char *s, uint16_t c) { u_status(UI_FOOT_Y, s, c); }
 
 static void u_clear(void) { lcd_fill(0, 0, 240, 240, C_BG); }
 
@@ -379,7 +385,7 @@ static void ui_newsong(uint32_t dirty, const ns_t *s)
         ui_fmt(pt, sizeof pt, "%u", s->sel + 1u);
         {
             const char *const lab[4] = {"PARTS", "TEMPO", "LENGTH", "PART"}, *const val[4] = {nn, t, br, pt};
-            u_knobs(lab, val);
+            u_knobs(UI_KB_Y, lab, val, C_LAB);
         }
     }
     if (dirty & (D_ALL | D_FOOT)) u_foot(s->status, C_SUB);
@@ -466,14 +472,13 @@ static void ui_lib_card(uint32_t cur, uint32_t n)
     u_end();
 }
 
-static void ui_library(uint32_t dirty, uint32_t cur, uint32_t *top, const char *msg, uint32_t mo)   /* msg: the footer (US-46), else
-                                                 * the space free and REC's meaning, MIDI OUT (on) or MIDI OFF (mo: on) */
+static void ui_library(uint32_t dirty, uint32_t cur, uint32_t *top, const char *msg)
 {
     char b[40];
     uint32_t i, n = lib_count();
     if (dirty & D_ALL) u_clear();
     if (dirty & (D_ALL | D_HEAD | D_LIST)) {
-        ui_fmt(b, sizeof b, "%u PIECE%s", n, n == 1u ? "" : "S");
+        ui_fmt(b, sizeof b, "%u SONG%s", n, n == 1u ? "" : "S");
         u_head("LIBRARY", C_ACC, C_INK, "", n ? b : "", 0);   /* (US-107: no app name: the count, whole, at the larger size) */
     }
     if (dirty & (D_ALL | D_LIST)) {
@@ -481,12 +486,12 @@ static void ui_library(uint32_t dirty, uint32_t cur, uint32_t *top, const char *
         if (cur >= *top + LIB_ROWS) *top = cur - LIB_ROWS + 1u;
         if (*top + LIB_ROWS > n) *top = n > LIB_ROWS ? n - LIB_ROWS : 0u;   /* (no empty rows while there are more) */
         if (!n) {
-            lcd_fill(0, LIB_Y, 240, LIB_INFO_Y + LIB_INFO_H - LIB_Y, C_BG);
-            u_begin(0, 64, 240, 76, C_BG);
-            cv_rrect(20, 0, 200, 76, 12, C_CARD);
-            u_text(20, 10, 200, &UI_M, "LIBRARY EMPTY", C_TXT, 1);
-            u_text(20, 34, 200, &UI_S, "push pieces with fm1c", C_SUB, 1);
-            u_text(20, 52, 200, &UI_S, "or SAVE: NEW SONG", C_SUB, 1);
+            lcd_fill(0, LIB_INFO_Y, 240, LIB_STATUS_Y - LIB_INFO_Y, C_BG);
+            u_begin(0, 64, 240, 64, C_BG);
+            cv_rrect(8, 0, 224, 64, 12, C_CARD);
+            u_text(14, 10, 212, &UI_M, "MAKE A SONG", C_TXT, 1);
+            u_text(14, 31, 212, &UI_S, "Press SAVE to start", C_ACC, 1);
+            u_text(14, 46, 212, &UI_S, "Then PLAY to compose", C_SUB, 1);
             u_end();
         } else {
             uint32_t th = LIB_ROWS * LIB_H - 2u, t0 = th * *top / n, t1 = th * (*top + LIB_ROWS < n ? *top + LIB_ROWS : n) / n;
@@ -521,26 +526,10 @@ static void ui_library(uint32_t dirty, uint32_t cur, uint32_t *top, const char *
         {
             const char *const lab[4] = {"SELECT", "PLAY", "SAVE", n ? "FX" : ""},
                               *const val[4] = {n ? "PICK" : "-", n ? "OPEN" : "-", "NEW", n ? "DELETE" : ""};
-            u_knobs(lab, val);
+            u_knobs(LIB_CTRL_Y, lab, val, C_LIB_CTRL);
         }
     }
-    if (dirty & (D_ALL | D_LIST | D_FOOT)) {
-        if (msg && msg[0]) u_foot(msg, C_TXT);
-        else {                                  /* (US-68) the space: a bar of the library (used lit), then KB free;
-                                                 * (US-69) at the right REC's meaning: MIDI OUT (on) / MIDI OFF */
-            uint32_t fr = lib_free();
-            const char *ms = mo ? "MIDI OUT" : "MIDI OFF";
-            int32_t tw, x = 8, mw = text_w(&UI_S, ms), rw = text_w(&UI_XS, "REC");
-            ui_fmt(b, sizeof b, "%u KB FREE", fr / 1024u);
-            tw = text_w(&UI_S, b);
-            u_begin(0, UI_FOOT_Y, 240, 240u - UI_FOOT_Y, C_BG);
-            u_text(232 - mw - 5 - rw, 2, rw, &UI_XS, "REC", C_LAB, 0);   /* (the control, as the knob bar names one) */
-            u_text(232 - mw, 1, mw, &UI_S, ms, C_TXT, 0);   /* (what it is now: the knob bar's value size, bright) */
-                                                /* (US-107: the bar went: the KB, larger, takes its room) */
-            u_text(x - 2, 1, tw, &UI_S, b, C_SUB, 0);
-            u_end();
-        }
-    }
+    if (dirty & (D_ALL | D_LIST | D_FOOT)) u_status(LIB_STATUS_Y, msg ? msg : "", C_ACC);
 }
 
 /* (US-88) EVOLVE's thinking, drawn in the PLAYER while it evolves (ui_player_t.evo; 0: not evolving) */
@@ -614,8 +603,10 @@ static void ui_clock(const ui_player_t *p, uint32_t *el, uint32_t *lf, uint32_t 
     if (pos > e) pos = e;
     *el = (pos - a) * 25u / t;                  /* (ticks to seconds: 60 / 96 PPQ = 25 / 4, over the tempo) */
     *lf = ((e - pos) * 25u + t - 1u) / t;
-    *frac = e > a ? (pos - a) / ((e - a) / 256u + 1u) : 0u;
-    if (*frac > 256u) *frac = 256u;
+    if (e > a) {
+        uint32_t shift = e - a > 0xFFFFFFu ? 8u : 0u;
+        *frac = ((pos - a) >> shift) * 256u / ((e - a) >> shift);
+    } else *frac = 0;
 }
 static void ui_mmss(char *b, uint32_t n, const char *pre, uint32_t s) { ui_fmt(b, n, "%s%u:%u%u", pre, s / 60u, s % 60u / 10u, s % 10u); }
 static void ui_slider(int32_t x0, int32_t x1, int32_t y, uint32_t frac)   /* a 4 px track, amber to here, a knob */
@@ -625,18 +616,20 @@ static void ui_slider(int32_t x0, int32_t x1, int32_t y, uint32_t frac)   /* a 4
     if (k > x0 + 1) cv_rrect(x0, y, k - x0, 4, 2, C_ACC);
     cv_rrect(k - 3 < 0 ? 0 : k - 3, y - 1, 6, 6, 3, C_TXT);   /* (US-107: 6 px, under the slim position row) */
 }
-static void ui_time(uint32_t y, const ui_player_t *p)   /* (EVOLVE) 1:12 ---o------ -2:40 */
+static void ui_time(uint32_t elapsed, uint32_t remaining, uint32_t frac)
 {
-    char l[12], r[12];
-    uint32_t el, lf, fr;
+    char left[12], right[12];
     int32_t lw, rw;
-    ui_clock(p, &el, &lf, &fr);
-    ui_mmss(l, sizeof l, "", el); ui_mmss(r, sizeof r, "-", lf);
-    lw = text_w(&UI_S, l); rw = text_w(&UI_S, r);
-    u_begin(0, y, 240, 20, C_BG);
-    u_text(6, 2, lw + 2, &UI_S, l, C_SUB, 0);
-    u_text(234 - rw, 2, rw + 2, &UI_S, r, C_TXT, 0);
-    ui_slider(14 + lw, 226 - rw, 8, fr);
+    ui_mmss(left, sizeof left, "", elapsed);
+    ui_mmss(right, sizeof right, "-", remaining);
+    lw = text_w(&UI_XS, left);
+    rw = text_w(&UI_XS, right);
+    if (lw < 42) lw = 42;
+    if (rw < 42) rw = 42;
+    u_begin(0, PL_PROGRESS_Y, 240, PL_PROGRESS_H, C_BG);
+    u_text(6, 1, lw, &UI_XS, left, C_SUB, 0);
+    u_text(234 - rw, 1, rw, &UI_XS, right, C_SUB, 2);
+    ui_slider(12 + lw, 228 - rw, 6, frac);
     u_end();
 }
 static EV_NI void ui_evo_top(uint32_t dirty, const ui_player_t *p)
@@ -730,18 +723,12 @@ static void ui_lane(const ui_player_t *p, uint32_t ch, uint32_t y, uint32_t h, u
     const piece_ch_t *c = &p->v->ch[ch];
     piece_cur_t cur;
     piece_note_t n;
-    uint32_t lo = 127, hi = 0, k, nv = 0, t = p->local[ch], w0 = t > LN_TICKS / 4u ? t - LN_TICKS / 4u : 0u;
+    uint32_t lo = 127, hi = 0, k, band, nv = 0, t = p->local[ch], w0 = t > LN_TICKS / 4u ? t - LN_TICKS / 4u : 0u;
     struct { uint16_t x0, x1; uint8_t pitch, when; } vis[40];
     uint16_t col = p->rec == 2u && ch == p->sel ? C_REC : role_c(p->role[ch]);
     int heard = p->solo ? (int)(p->solo >> ch & 1u) : !(p->mute >> ch & 1u);
-    u_begin(LN_X, y, LN_W, h, bg);
-    if (!heard && (p->mute >> ch & 1u)) {
-        u_text(4, ((int32_t)h - 14) / 2, LN_W - 8, &UI_XS, "MUTED", C_LAB, 0);
-        u_end();
-        return;
-    }
-    cv_rect(LN_HEAD, 1, 1, (int32_t)h - 2, C_LINE2);   /* the playhead */
-    if (c->ev) {
+    int muted = !heard && (p->mute >> ch & 1u);
+    if (!muted && c->ev) {
         piece_cursor(c, &cur);
         while (piece_next(&cur, &n)) {          /* (one pass: the part's range, and the notes in the window) */
             uint32_t e = n.tick + (n.dur ? n.dur : 1u);
@@ -756,117 +743,104 @@ static void ui_lane(const ui_player_t *p, uint32_t ch, uint32_t y, uint32_t h, u
         }
     }
     if (hi < lo) { lo = 60u; hi = 60u; }
-    for (k = 0; k < nv; k++) {
-        int32_t x0 = vis[k].x0, x1 = vis[k].x1, room = (int32_t)h - 8,
-                yy = 2 + (hi > lo ? (int32_t)((hi - vis[k].pitch) * (uint32_t)room / (hi - lo)) : room / 2);
-        uint16_t cc = !heard ? C_DIM2 : vis[k].when == 0u ? ui_mix(col, 6u) : vis[k].when == 1u ? col : ui_mix(col, 12u);
-        if (x1 > LN_W) x1 = LN_W;
-        if (x1 - x0 < 2) x1 = x0 + 2;
-        if (x1 > x0) cv_rect(x0, vis[k].when == 1u ? yy - 1 : yy, x1 - x0 - 1 > 0 ? x1 - x0 - 1 : 1, vis[k].when == 1u ? 6 : 4, cc);
+    for (band = 0; band < h; band += PL_BAND_H) {
+        uint32_t bh = h - band < PL_BAND_H ? h - band : PL_BAND_H;
+        int32_t oy = -(int32_t)band;
+        u_begin(LN_X, y + band, LN_W, bh, bg);
+        if (muted) {
+            int32_t ty = ((int32_t)h - 18) / 2 + 2 + oy;
+            if (ty >= 0 && ty < (int32_t)bh) u_text(4, ty, LN_W - 8, &UI_XS, "MUTED", C_LAB, 0);
+        } else {
+            cv_rect(LN_HEAD, 1 + oy, 1, (int32_t)h - 2, C_LINE2);
+            for (k = 0; k < nv; k++) {
+                int32_t x0 = vis[k].x0, x1 = vis[k].x1;
+                int32_t note_h = h >= 40u ? 6 : 4, room = (int32_t)h - note_h - 4;
+                int32_t yy = oy + 2 + (hi > lo ? (int32_t)((hi - vis[k].pitch) * (uint32_t)room / (hi - lo)) : room / 2);
+                uint16_t cc = !heard ? C_DIM2 : vis[k].when == 0u ? ui_mix(col, 6u) : vis[k].when == 1u ? col : ui_mix(col, 12u);
+                if (x1 > LN_W) x1 = LN_W;
+                if (x1 - x0 < 2) x1 = x0 + 2;
+                if (x1 > x0) cv_rect(x0, vis[k].when == 1u ? yy - 1 : yy, x1 - x0 - 1, note_h + (vis[k].when == 1u ? 2 : 0), cc);
+            }
+        }
+        u_end();
     }
-    u_end();
+}
+
+static void ui_part_row(const ui_player_t *p, const ui_evo_t *ev, uint32_t ch, uint32_t top, uint32_t h,
+                        uint16_t bg, int on, int heard)
+{
+    uint16_t color = role_c(p->role[ch]);
+    int lit = (int)(p->act >> ch & 1u);
+    char number[8];
+    ui_fmt(number, sizeof number, "%u", ch + 1u);
+    /* A tall part can be larger than the LCD's scratch canvas. */
+    for (uint32_t band = 0; band < h; band += PL_BAND_H) {
+        uint32_t bh = h - band < PL_BAND_H ? h - band : PL_BAND_H;
+        int32_t y = -(int32_t)band, ty = ((int32_t)h - 18) / 2 + y;
+        u_begin(0, top + band, 240, bh, C_BG);
+        if (on || bg != C_BG) cv_rrect(4, y, 232, (int32_t)h, 5, bg);
+        ui_light(8, y, h, color, heard, lit);
+        if (ty > -18 && ty < (int32_t)bh) {
+            u_text(16, ty + 2, 12, &UI_XS, number, on ? C_ACC : C_LAB, 0);
+            if (ev) {
+                const char *old = sound_name(ev->osnd), *new = sound_name(ev->nsnd);
+                const felucca_font_t *f = text_w(&UI_S, old) + text_w(&UI_S, new) + 20 <= 180 ? &UI_S : &UI_XS;
+                int32_t x = 32 + text_w(f, old), mid = (int32_t)h / 2 + y;
+                u_text(28, ty, 120, f, old, C_TXT, 0);
+                if (x > 150) x = 150;
+                cv_rect(x, mid - 1, 9, 2, C_ACC);
+                for (int32_t k = 0; k < 4; k++) cv_rect(x + 8 + k, mid - 4 + k, 1, 8 - 2 * k, C_ACC);
+                u_text(x + 16, ty, 196 - x, f, new, C_ACC, 0);
+            } else {
+                const char *name = ROLE_NAME[p->role[ch]];
+                const felucca_font_t *f = text_w(&UI_S, name) <= 68 ? &UI_S : &UI_XS;
+                u_text(30, ty + (f == &UI_XS ? 2 : 0), 68, f, name, on ? C_ACC : heard ? C_TXT : C_LAB, 0);
+                if (p->solo >> ch & 1u) u_text(LN_X + LN_W, ty + 2, 240 - LN_X - LN_W, &UI_XS, "S", C_ACC, 1);
+            }
+        }
+        u_end();
+    }
 }
 
 static void ui_player(uint32_t dirty, const ui_player_t *p)
 {
-    char b[40], t[8], pt[16];
-    const ui_evo_t *ev = p->rec ? 0 : p->evo;  /* (US-88) */
-    uint32_t ch, r, items = p->nch < PIECE_MAX_CH ? p->nch + 1u : p->nch,
-             y0 = p->rec ? PL_SECT_Y + 1u : 2u,  /* (US-110: no top line; recording keeps its red REC header) */
-             bot = p->rec ? UI_KB_Y : PL_SLIDE_Y,   /* (US-111: the song's slider under the parts) */
-             pitch = (bot - y0) / (items ? items : 1u), rows = items;   /* (US-109) every part in sight, rows as tall
-                                                 * as the room gives (20 px at most, 17 with sections and 8 parts) */
-    if (pitch > (p->rec ? PL_ROW : 22u)) pitch = p->rec ? PL_ROW : 22u;   /* (US-110: rows taller, the top theirs) */
+    char t[8], pt[16];
+    const ui_evo_t *ev = p->rec ? 0 : p->evo;
+    uint32_t y0 = p->rec ? PL_HEAD_H + 4u : 2u,
+             end = PL_PROGRESS_Y - (p->nch < PIECE_MAX_CH ? PL_ADD_H : 0u);
+    int redraw = (dirty & (D_ALL | D_STRIPS)) != 0;
     if (dirty & D_ALL) u_clear();
-    /* (US-110, the user: "unneccessary stuff in the top like EVOLVE GROW WARM that can be removed completely .. remove
-     * NEXT IN 5 BARS line from top .. just flash it for few seconds in the bottom"): EVOLVE draws no top line; the
-     * move just made flashes on the footer (composer.c) and the parts take the whole screen */
     (void)ui_evo_top;
-    if (p->rec && (dirty & (D_ALL | D_HEAD | D_POS))) {   /* (US-110, the user: "the top section items can be dynamically
-                                                 * shown in the bottom of the screen or on adhoc if required": only
-                                                 * recording keeps the header; the section flashes on the footer) */   /* the header: the song, what is left of it (the tempo is on the knob bar) */
-        uint32_t el, lf, fr;
-        char tm[12];
-        ui_clock(p, &el, &lf, &fr);
-        ui_mmss(tm, sizeof tm, "-", lf);
-        if (p->tag) ui_fmt(b, sizeof b, tm[0] ? "%s  %s" : "%s", p->tag, tm);
-        else ui_fmt(b, sizeof b, "%s", tm);
-        if (p->rec) u_head_slim(p->rec == 1u ? "IN" : "REC", C_REC, C_INK, p->big ? p->big : p->name, b);   /* (US-109: no
-                                                 * triangle: the chip says PLAY / STOP; the name gets the room) */
-        else u_head_slim(p->playing ? p->loop == 3u ? "EVOLVE" : p->loop == 2u ? "SONG" : p->loop ? "LOOP" : "PLAY" : "STOP",   /* (US-87: 3) */ p->playing ? C_ACC : C_LIFT, p->playing ? C_INK : C_SUB,
-                    p->big ? p->big : p->name, b);   /* (US-71: a new take said in the title's place) */
-        u_begin(6, PL_HEAD_H, 228, 2, C_LINE2); /* the song's progress: a thin line under the header */
-        cv_rect(0, 0, (int32_t)(fr * 228u / 256u), 2, C_ACC);
-        u_end();
-    }
     (void)ui_sections;
-    if (!p->rec && (dirty & (D_ALL | D_HEAD | D_POS | D_STRIPS))) {   /* (US-111, the user: "the parts to appear from top
-                                                 * of the screen and end with the slider / progress of the song and then
-                                                 * rest of the bottom content") */
+    if (p->rec && (dirty & (D_ALL | D_HEAD | D_POS)))
+        u_head_slim(p->rec == 1u ? "IN" : "REC", C_REC, C_INK, p->big ? p->big : p->name, p->tag);
+    if (dirty & (D_ALL | D_HEAD | D_POS | D_SECT)) {
         uint32_t el, lf, fr;
         ui_clock(p, &el, &lf, &fr);
-        u_begin(0, PL_SLIDE_Y, 240, UI_KB_Y - PL_SLIDE_Y, C_BG);
-        ui_slider(10, 230, 3, fr);
-        u_end();
+        ui_time(el, lf, fr);
     }
-    if (dirty & (D_ALL | D_STRIPS)) {
-        if (y0 + rows * pitch < bot) { u_begin(0, y0 + rows * pitch, 240, bot - y0 - rows * pitch, C_BG); u_end(); }
-        for (r = 0; r < rows; r++) {
-            int heard, on;
-            int32_t ty = ((int32_t)pitch - 18) / 2;
-            ch = r;
-            heard = p->solo ? (int)(p->solo >> ch & 1u) : !(p->mute >> ch & 1u), on = ch == p->sel && !p->add;
-            u_begin(0, y0 + r * pitch, 240, pitch, C_BG);
-            if (ch < p->nch) {
-                uint16_t bg = on ? C_LIFT : C_BG;
-                if (on) cv_rrect(4, 0, 232, (int32_t)pitch, 5, C_LIFT);
-                if (ev && ch == ev->ch && ev->pulse)   /* (US-88) the part that just changed, lit in its colour */
-                    cv_rrect(4, 0, 232, (int32_t)pitch, 5, bg = ui_mix(role_c(p->role[ch]), ev->pulse == 2u ? 9u : 5u));
-                ui_light(8, 0, pitch, role_c(p->role[ch]), heard, (int)(p->act >> ch & 1u));
-                ui_fmt(b, sizeof b, "%u", ch + 1u);
-                u_text(16, ty + 2, 12, &UI_XS, b, on ? C_ACC : C_LAB, 0);
-                if (ev && ch == ev->ch && ev->osnd < 255u && !(p->mute >> ch & 1u)) {   /* (US-88) a sound move: OLD -> NEW, a while */
-                    const char *o = sound_name(ev->osnd), *n2 = sound_name(ev->nsnd);
-                    const felucca_font_t *f = text_w(&UI_S, o) + text_w(&UI_S, n2) + 20 <= 180 ? &UI_S : &UI_XS;
-                    int32_t x = 28 + text_w(f, o) + 4, k;
-                    u_text(28, f == &UI_S ? ty : ty + 1, 120, f, o, C_TXT, 0);
-                    if (x > 150) x = 150;
-                    cv_rect(x, (int32_t)pitch / 2 - 1, 9, 2, C_ACC);   /* (an arrow: the font has none) */
-                    for (k = 0; k < 4; k++) cv_rect(x + 8 + k, (int32_t)pitch / 2 - 4 + k, 1, 8 - 2 * k, C_ACC);
-                    u_text(x + 16, f == &UI_S ? ty : ty + 1, 196 - x, f, n2, C_ACC, 0);
-                    u_end();
-                    continue;
-                }
-                {                               /* (COUNTER in UI_XS: whole) */
-                    const felucca_font_t *rf = text_w(&UI_S, ROLE_NAME[p->role[ch]]) > 68 ? &UI_XS : &UI_S;
-                    u_text(30, rf == &UI_S ? ty : ty + 2, 68, rf, ROLE_NAME[p->role[ch]], on ? C_ACC : heard ? C_TXT : C_LAB, 0);
-                }
+    if (redraw || (dirty & (D_LANE | D_ACT))) {
+        for (uint32_t ch = 0; ch < p->nch; ch++) {
+            uint32_t top = y0 + (end - y0) * ch / p->nch,
+                     h = y0 + (end - y0) * (ch + 1u) / p->nch - top;
+            int heard = p->solo ? (int)(p->solo >> ch & 1u) : !(p->mute >> ch & 1u),
+                on = ch == p->sel && !p->add;
+            const ui_evo_t *move = ev && ch == ev->ch && ev->osnd < 255u && !(p->mute >> ch & 1u) ? ev : 0;
+            uint16_t color = role_c(p->role[ch]), bg = on ? C_LIFT : C_BG;
+            if (ev && ch == ev->ch && ev->pulse) bg = ui_mix(color, ev->pulse == 2u ? 9u : 5u);
+            if (redraw) ui_part_row(p, move, ch, top, h, bg, on, heard);
+            else if (!move && (dirty & D_ACT)) {
+                u_begin(8, top + 2u, 6, h - 4u, bg);
+                ui_light(0, -2, h, color, heard, (int)(p->act >> ch & 1u));
                 u_end();
-                ui_lane(p, ch, y0 + r * pitch, pitch, bg);
-                if (p->solo >> ch & 1u) {
-                    u_begin(LN_X + LN_W, y0 + r * pitch, 240 - LN_X - LN_W, pitch, bg);
-                    u_text(0, ty + 2, 240 - LN_X - LN_W, &UI_XS, "S", C_ACC, 1);
-                    u_end();
-                }
-                continue;
-            } else if (ch == p->nch) {          /* (US-85) one more part, always in sight: SELECT on to it, then a key */
-                if (p->add) cv_rrect(4, 0, 232, (int32_t)pitch, 5, C_LIFT);
-                u_text(16, ty, 200, &UI_S, "+ NEW PART", p->add ? C_ACC : C_LAB, 0);
             }
-            u_end();
+            if (!move && (redraw || (dirty & D_LANE))) ui_lane(p, ch, top, h, bg);
         }
-    } else if (dirty & (D_LANE | D_ACT)) {      /* (US-108 / US-109) the lights, the lanes as the song moves: only they */
-        for (r = 0; r < rows && r < p->nch; r++) {
-            int heard = p->solo ? (int)(p->solo >> r & 1u) : !(p->mute >> r & 1u), on = r == p->sel && !p->add,
-                ev_lit = ev && r == ev->ch && ev->pulse;
-            uint16_t bg = ev_lit ? ui_mix(role_c(p->role[r]), ev->pulse == 2u ? 9u : 5u) : on ? C_LIFT : C_BG;
-            if (ev && r == ev->ch && ev->osnd < 255u && !(p->mute >> r & 1u)) continue;   /* (the sound move's row stays as it is) */
-            if (dirty & D_ACT) {
-                u_begin(8, y0 + r * pitch + 2u, 6, pitch - 4u, bg);
-                ui_light(0, -2, pitch, role_c(p->role[r]), heard, (int)(p->act >> r & 1u));
-                u_end();
-            }
-            if (dirty & D_LANE) ui_lane(p, r, y0 + r * pitch, pitch, bg);
+        if (redraw && p->nch < PIECE_MAX_CH) {
+            u_begin(0, end, 240, PL_ADD_H, C_BG);
+            if (p->add) cv_rrect(4, 0, 232, PL_ADD_H, 5, C_LIFT);
+            u_text(16, 0, 200, &UI_S, "+ NEW PART", p->add ? C_ACC : C_LAB, 0);
+            u_end();
         }
     }
     if (p->br && (dirty & (D_ALL | D_STRIPS | D_HEAD | D_FOOT))) {   /* (US-72) the browser: category, then the sound */
@@ -883,7 +857,7 @@ static void ui_player(uint32_t dirty, const ui_player_t *p)
         {
             const char *const lab[4] = {p->k1l ? p->k1l : pt, p->k2l ? p->k2l : "TEMPO", p->k3l, p->k4l},
                               *const val[4] = {p->k1l ? p->k1v : ROLE_NAME[p->role[p->sel]], p->k2l ? p->k2v : t, p->k3v, p->k4v};
-            u_knobs(lab, val);
+            u_knobs(UI_KB_Y, lab, val, C_LAB);
         }
     }
     if (dirty & (D_ALL | D_FOOT)) u_foot(p->status, ev ? C_TXT : C_SUB);   /* (US-88: what to press, white) */
@@ -1070,7 +1044,7 @@ static void ui_edit(uint32_t dirty, const ui_edit_t *e)
         else ui_fmt(nt, sizeof nt, "NEW");
         {
             const char *const lab[4] = {"GRID", "LENGTH", "VEL", "NOTE"}, *const val[4] = {GRID_NAME[e->gi], l, v, nt};
-            u_knobs(lab, val);
+            u_knobs(UI_KB_Y, lab, val, C_LAB);
         }
         u_foot(e->status, C_SUB);
     }
@@ -1159,7 +1133,7 @@ static void ui_steps(uint32_t dirty, const ui_steps_t *s)
         ui_fmt(b, sizeof b, "PART %u", s->ch + 1u);
         {
             const char *const lab[4] = {b, "LENGTH", "VEL", "LOOP"}, *const val[4] = {ROLE_NAME[s->role[s->ch]], ln, vl, lp};
-            u_knobs(lab, val);
+            u_knobs(UI_KB_Y, lab, val, C_LAB);
         }
     }
     if (dirty & (D_ALL | D_FOOT)) u_foot(s->status, C_SUB);

@@ -83,7 +83,7 @@ def test_38_2_filled_with_steps_saved_newest_first_one_format(tmp_path, host_bin
     said = [t for y, t in at(log, t0 + 700, t0 + 799) if y == FOOT]
     assert "SAVED \xb7 PART 2 EMPTY: USE REC" in said, said    # (US-104: kept, and the empty parts said)
     lib = at(log, t0 + 800)
-    assert (UI.lib(0), "> NEW 1") in lib and (UI.RIGHT, "2 PIECES") in lib                  # newest first
+    assert (UI.lib(0), "> NEW 1") in lib and (UI.RIGHT, "2 SONGS") in lib                  # newest first
     raw = pulled(tmp_path, host_bin, flash)["NEW 1"]
     back = decode(raw)
     assert encode(back) == raw and len(back.channels) == 4
@@ -98,7 +98,7 @@ def test_38_3_one_and_eight_channels_clashing_names_and_cancel(tmp_path, host_bi
              (700, f"btn {BTN['SAVE']}"), (750, f"enc {ENC['SELECT']} -1"), (800, f"enc {ENC['KNOB1']} 9"), (850, f"enc {ENC['PART']} 9"),
              (900, f"btn {BTN['PLAY']}")]
     log, t0 = run(tmp_path, "ns3", steps, 1100, pieces=[song(name="NEW 1")], flash=flash)
-    assert (UI.RIGHT, "1 PIECE") in at(log, t0 + 100, t0 + 199)                     # HOME: back, the library as it was
+    assert (UI.RIGHT, "1 SONG") in at(log, t0 + 100, t0 + 199)                     # HOME: back, the library as it was
     assert knobs(log, t0 + 300, t0 + 349)[0] == ("PARTS", "1") and (UI.NS_COUNT, "A BLANK GRID") in ns_at(log, t0 + 250, t0 + 399) and (UI.ns(0), "> 1 DRUMS") in ns_at(log, t0 + 350, t0 + 399)
     assert named(log, "NEW 2", t0 + 400, t0 + 599)                        # NEW 1 taken: the next free
     assert knobs(log, t0 + 800, t0 + 849)[0] == ("PARTS", "8") and (UI.ns(7), "> 8 PERC") in at(log, t0 + 850, t0 + 899)
@@ -115,7 +115,7 @@ def test_38_3_library_full_makes_nothing(tmp_path, host_bin):
     steps = [(0, f"btn {BTN['SAVE']}"), (50, f"enc {ENC['SELECT']} -1"), (100, f"btn {BTN['PLAY']}"), (200, f"btn {BTN['HOME']}")]
     log, t0 = run(tmp_path, "nsfull", steps, 300, pieces=[*big, small], flash=flash)
     assert (FOOT, "LIBRARY FULL") in at(log, t0 + 100, t0 + 199)
-    assert not any(txt.startswith("NEW ") for _, txt in at(log, t0 + 100, t0 + 199)) and (UI.RIGHT, "10 PIECES") in at(log, t0 + 200)
+    assert not any(txt.startswith("NEW ") for _, txt in at(log, t0 + 100, t0 + 199)) and (UI.RIGHT, "10 SONGS") in at(log, t0 + 200)
     got = pulled(tmp_path, host_bin, flash)
     assert sorted(got) == sorted([f"big{k}" for k in range(9)] + ["small"])
     for p in [*big, small]:                                                  # the library untouched: byte for byte

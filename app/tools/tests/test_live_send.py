@@ -34,13 +34,15 @@ def foot(log, ms0, ms1=10 ** 9):
     return [(ms, txt) for ms, y, txt in __import__("conftest").screen(log) if y == FOOT and ms0 <= ms <= ms1]
 
 
-def strip(log, ms0, ms1, ch):
+def strip(log, ms0, ms1, ch, nch=3):
     """the texts drawn on channel ch's strip (0-based) between ms0 and ms1"""
-    return [txt for y, txt in at(log, ms0, ms1) if y in (UI.strip(ch), UI.badge(ch))]   # role, sound; M / S
+    if ch >= nch:
+        return []
+    return [txt for y, txt in at(log, ms0, ms1) if y in (UI.strip(ch, nch=nch), UI.badge(ch, nch=nch))]
 
 
 def sound_of(log, ms0, ms1, ch, role):
-    names = [t for t in strip(log, ms0, ms1, ch) if t and t not in (role, f" {ch + 1}", f">{ch + 1}", "M", "S")]
+    names = [t for t in strip(log, ms0, ms1, ch) if t and t not in (role, f" {ch + 1}", f">{ch + 1}", "MUTED", "S")]
     return names[-1] if names else None
 
 
@@ -69,13 +71,15 @@ def test_34_3_switch_at_the_next_bar_footer_next_then_live_saved_once_stopped(tm
     assert live and play0 + BAR_MS - 5 <= live[0] <= play0 + BAR_MS + 15, f"LIVE: beta at alpha's bar 2 ({live}, {play0 + BAR_MS})"
     assert nxt[0] < live[0]
     assert named(log, "beta", live[0], live[0] + 50), "the header names it"
-    assert not [x for x in strip(log, live[0], t + 2990, 3) if "NEW PART" not in x] and strip(log, live[0], t + 2990, 2), "3 strips now (US-85: then `+ NEW PART`)"
+    assert strip(log, live[0], t + 2990, 2), "the third part is visible"
+    add_y = UI.PROGRESS_Y - UI.ADD_PART_H
+    assert any(y == add_y and txt.lstrip("> ") == "+ NEW PART" for y, txt in at(log, live[0], t + 2990))
     assert not [ms for ms in replies(log, 0x45) if t < ms < t + 3000], "never saved while playing"
     saved = [ms for ms in replies(log, 0x45) if ms >= t + 3000]
     assert len(saved) == 1 and saved[0] < t + 3100, "saved once stopped, told unasked"
     assert (FOOT, "SAVED") in at(log, t + 3000, t + 3290)
     lib = at(log, t + 3300)
-    assert (UI.RIGHT, "2 PIECES") in lib and (UI.lib(0), "> beta") in lib and (UI.lib(1), "  alpha") in lib, "newest first"
+    assert (UI.RIGHT, "2 SONGS") in lib and (UI.lib(0), "> beta") in lib and (UI.lib(1), "  alpha") in lib, "newest first"
     f = wav_frames(wav)
     sw = (play0 + BAR_MS) / 1000
     assert rms(f, sw - 0.2, sw) > 300 and rms(f, sw, sw + 0.2) > 300, "sound on both sides of the switch"
@@ -103,7 +107,7 @@ def test_34_2_device_changes_carry_over_others_take_the_new_pieces_own(tmp_path)
     assert fxs(lfx, t2 + 2600, t2 + 2699) == own, "channel 1's sound unchanged here: beta's own"
     assert fxs(lfx, t2 + 2700, t2 + 2899) == chosen, "channel 2's chosen sound carries over (melodic to melodic)"
     after = (live, t + 2590)
-    assert "M" in strip(log, *after, 2), "channel 3's mute carries over"
+    assert "MUTED" in strip(log, *after, 2), "channel 3's mute carries over"
     assert "S" not in [x for c in range(3) for x in strip(log, *after, c)], "the solo on channel 5 (beta has none) is dropped"
     head, _, v = fx_page(log, t + 2600, t + 2790)
     assert head == "FX 1 PAD" and v["REVERB"] == rev, f"channel 1's changed reverb carries over ({v}, {rev})"
@@ -136,7 +140,7 @@ def test_34_4_newer_wins_corrupt_refused_stopped_saved_as_today(tmp_path):
     assert [txt for ms, txt in foot(log, t + 2100, t + 4990) if txt.startswith(("LIVE", "NEXT"))] == [], \
         "the playing piece untouched by it"
     lib = at(log, t + 5300)
-    assert (UI.RIGHT, "2 PIECES") in lib and (UI.lib(0), "> gamma") in lib and all("beta" not in x for _, x in lib)
+    assert (UI.RIGHT, "2 SONGS") in lib and (UI.lib(0), "> gamma") in lib and all("beta" not in x for _, x in lib)
     lines, t2 = push(100, piece("alpha"))              # sent while stopped: saved at once, top of LIBRARY (as before)
     l2, t3 = push(t2 + 100, beta())
     log2, _ = run_host(script(tmp_path, "live3b", lines + l2, t3 + 300))
@@ -160,7 +164,7 @@ def test_34_4_chained_live_sends_switch_at_the_next_bar_replaced_live_piece_not_
     assert not [ms for ms in replies(log, 0x45) if t < ms < t + 7000], "never saved while playing"
     assert len([ms for ms in replies(log, 0x45) if ms >= t + 7000]) == 1, "one save once stopped: gamma"
     lib = at(log, t + 7300)
-    assert (UI.RIGHT, "2 PIECES") in lib and (UI.lib(0), "> gamma") in lib and (UI.lib(1), "  alpha") in lib, lib
+    assert (UI.RIGHT, "2 SONGS") in lib and (UI.lib(0), "> gamma") in lib and (UI.lib(1), "  alpha") in lib, lib
     assert all("beta" not in x for _, x in lib), "beta was replaced before it was saved"
 
 
@@ -174,7 +178,7 @@ def test_34_4_a_live_piece_edited_on_the_device_holds_the_next_until_stop(tmp_pa
     texts = [txt for ms, txt in foot(log, t + 2400, t + 6990)]
     assert "NEXT AT STOP: gamma" in texts and "LIVE: gamma" not in texts and "NEXT: gamma" not in texts, texts
     lib = at(log, t + 7300)
-    assert (UI.RIGHT, "3 PIECES") in lib and (UI.lib(0), "> gamma") in lib and (UI.lib(1), "  beta") in lib, lib
+    assert (UI.RIGHT, "3 SONGS") in lib and (UI.lib(0), "> gamma") in lib and (UI.lib(1), "  beta") in lib, lib
 
 
 def test_34_4_library_full_plays_live_then_says_so_and_keeps_it(tmp_path):
@@ -210,7 +214,7 @@ def test_34_7_saved_edits_switch_at_the_bar_old_edits_intact(tmp_path):
     texts = [txt for ms, txt in foot(log, t + 600, t + 4490)]
     assert "LIVE: beta" in texts and "NEXT AT STOP: beta" not in texts, texts   # (saved: nothing to hold the switch)
     lib = at(log, t + 4800)
-    assert (UI.RIGHT, "2 PIECES") in lib and (UI.lib(0), "> beta") in lib and (UI.lib(1), "  alpha") in lib, "both kept, beta newest"
+    assert (UI.RIGHT, "2 SONGS") in lib and (UI.lib(0), "> beta") in lib and (UI.lib(1), "  alpha") in lib, "both kept, beta newest"
     log2, _ = run_host(script(tmp_path, "live6b", [f"100 enc {ENC['SELECT']} 1", f"200 btn {BTN['PLAY']}",
                                                      f"500 enc {ENC['KNOB3']} 1"], 900), env={"HOST_FLASH": flash})
     assert named(log2, "alpha", 200, 490)
