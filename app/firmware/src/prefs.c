@@ -33,9 +33,10 @@ static void pref_put(uint32_t id, uint32_t tempo_x10, const uint8_t *sound, uint
             if (prefs.p[i].stamp < p->stamp) p = &prefs.p[i];
         }
     }
+    if (!p->used || p->id != id || p->stamp != prefs.stamp) p->stamp = ++prefs.stamp;   /* (hotfix 2.0.1: the newest
+                                                 * already keeps its stamp: a SAVE that changes nothing writes nothing) */
     p->id = id;
     p->used = 1;
-    p->stamp = ++prefs.stamp;
     p->tempo_x10 = (uint16_t)tempo_x10;
     p->mute = (uint8_t)mute;
     for (ch = 0; ch < PIECE_MAX_CH; ch++) p->sound[ch] = sound[ch];
@@ -137,8 +138,8 @@ static void fxpref_put(uint32_t id, const uint8_t (*v)[PREF_FXN])
         fxprefs.stamp = 0;
         for (k = 0; k < NFXP; k++) if (fxprefs.p[k].stamp > fxprefs.stamp) fxprefs.stamp = fxprefs.p[k].stamp;
     }
-    p->id = id;
-    p->stamp = (uint16_t)++fxprefs.stamp;
+    if (!p->stamp || p->stamp != fxprefs.stamp || p->id != id) p->stamp = (uint16_t)++fxprefs.stamp;
+    p->id = id;   /* (the newest already: kept) */
     p->tb = 0;
     for (ch = 0; ch < PIECE_MAX_CH; ch++) {
         const uint8_t *u = v[ch];
@@ -201,8 +202,8 @@ static void envpref_put(uint32_t id, const uint8_t (*v)[4])
         envprefs.stamp = 0;
         for (k = 0; k < NENVP; k++) if (envprefs.p[k].stamp > envprefs.stamp) envprefs.stamp = envprefs.p[k].stamp;
     }
-    p->id = id;
-    p->stamp = (uint16_t)++envprefs.stamp;
+    if (!p->stamp || p->stamp != envprefs.stamp || p->id != id) p->stamp = (uint16_t)++envprefs.stamp;
+    p->id = id;   /* (the newest already: kept) */
     for (i = 0; i < PIECE_MAX_CH; i++) for (k = 0; k < 4u; k++) p->v[i][k] = v[i][k] > 128u ? 128u : v[i][k];
     envprefs.magic = ENVP_MAGIC;
 }
