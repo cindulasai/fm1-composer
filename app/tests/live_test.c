@@ -232,18 +232,20 @@ static void test_24_1_label(void)
     char b[40];
     memset(&lk, 0, sizeof lk);
     lk_key(2, 3); lk.t.p[P_CHORD] = 1; lk.oct = 1;
-    lk_label(b, sizeof b);
+    lk_label(b, sizeof b, 0);
     CHECK(!strcmp(b, "KEYS D DOR TRIAD OCT+1"), "%s", b);
     lk_key(0, LK_CHROMATIC); lk.t.p[P_CHORD] = 0; lk.oct = -2;
-    lk_label(b, sizeof b);
+    lk_label(b, sizeof b, 0);
     CHECK(!strcmp(b, "KEYS CHROMATIC OCT-2"), "%s", b);
     lk_key(11, 12); lk.oct = 0; lk.t.p[P_CHORD] = 5;
-    lk_label(b, sizeof b);
+    lk_label(b, sizeof b, 0);
     CHECK(!strcmp(b, "KEYS B BLUES POWER"), "%s", b);
-    lk.oct = 3; lk_label(b, sizeof b);
+    lk.oct = 3; lk_label(b, sizeof b, 0);
     CHECK(!strcmp(b, "KEYS B BLUES POWER OCT+3"), "%s", b);
-    lk.oct = -3; lk.t.p[P_CHORD] = 0; lk_label(b, sizeof b);
+    lk.oct = -3; lk.t.p[P_CHORD] = 0; lk_label(b, sizeof b, 0);
     CHECK(!strcmp(b, "KEYS B BLUES OCT-3"), "%s", b);
+    lk.oct = 0; lk_label(b, sizeof b, 1);                        /* (OCTAVE held: the octave shown, 0 too) */
+    CHECK(!strcmp(b, "KEYS B BLUES OCT 0"), "%s", b);
 }
 
 /* ------------------------------------------------------------------ 24.2 --- */

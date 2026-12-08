@@ -200,8 +200,8 @@ static void test_68_details_and_made_here(void)
     }
 }
 
-/* (US-70, as US-110 leaves it) the PLAYER while playing draws no header: no name, no LOOP chip, no seconds left
- * (the name flashes on the footer as it opens; the mode too) */
+/* (US-70, as US-110 leaves it) the PLAYER while playing draws no header: no name, no LOOP chip
+ * (the name flashes on the footer as it opens; the mode too); the time left is on the slider under the parts */
 static void test_70_7_header_name_whole(void)
 {
     static const char *const names[] = {"BOOMBAP 1234", "CINEMA 99999", "BOOMBAP 99999", "POP 3"};
@@ -226,7 +226,8 @@ static void test_70_7_header_name_whole(void)
         ui_player(D_HEAD, &p);
         CHECK(!was_drawn(names[i]), "%s: no header while playing", names[i]);
         CHECK(!was_drawn("LOOP"), "%s: no LOOP chip", names[i]);
-        for (k = 0; k < ndrawn; k++) CHECK(!(drawn[k][0] == '-' && strchr(drawn[k], ':')), "no seconds left: %s", drawn[k]);
+        for (k = 0; k < ndrawn && !(drawn[k][0] == '-' && strchr(drawn[k], ':')); k++) {}
+        CHECK(k < ndrawn, "%s: the time left, on the slider under the parts (v2.0.0)", names[i]);
     }
 }
 

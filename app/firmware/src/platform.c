@@ -217,6 +217,24 @@ static int area_load(uint32_t at, uint32_t max, uint32_t magic, void *p, uint32_
         return -1;
     return crc32(p, n) == h[2] ? 0 : -1;
 }
+/* the flash at `at` holds header h and the n bytes at p already: 1 */
+static int area_same(uint32_t at, const uint32_t h[3], const void *p, uint32_t n)
+{
+    static uint8_t b[256];
+    const uint8_t *q = p;
+    uint32_t o[3], k, i;
+    if (st_read(at, o, sizeof o) || o[0] != h[0] || o[1] != h[1] || o[2] != h[2])
+        return 0;
+    for (k = 0; k < n; k += i) {
+        uint32_t c = n - k < sizeof b ? n - k : (uint32_t)sizeof b;
+        if (st_read(at + 12u + k, b, c))
+            return 0;
+        for (i = 0; i < c; i++)
+            if (b[i] != q[k + i])
+                return 0;
+    }
+    return 1;
+}
 static int area_save(uint32_t at, uint32_t sectors, uint32_t magic, const void *p, uint32_t n)   /* p in RAM */
 {
     uint32_t h[3] = {magic, n, 0}, k, took;
@@ -224,6 +242,9 @@ static int area_save(uint32_t at, uint32_t sectors, uint32_t magic, const void *
     if (!flash_ok || n > sectors * 0x1000u - sizeof h)
         return -1;
     h[2] = crc32(p, n);
+    if (area_same(at, h, p, n))                 /* (hotfix 2.0.1) already there: no erase. SAVE wrote every settings
+                                                 * sector each press, each erase ~50 ms with the interrupts off */
+        return 0;
     for (k = 0; k < sectors; k++) {
         fm1_wdt_feed();                         /* (~50 ms an erase) */
         if ((rc = fl_erase4k(at + k * 0x1000u, &took)) != 0)

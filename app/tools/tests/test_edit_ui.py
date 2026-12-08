@@ -112,8 +112,9 @@ def test_11_4_save_replaces_the_piece_and_keeps_the_choices(tmp_path, host_bin):
     (log2, _) = run_host(script(tmp_path, "esave2", ["1300 btn 12", "1500 btn 2"], 1800), env={"HOST_FLASH": flash})   # (FX: the sound)   # (after the start screen)
     assert (UI.RIGHT, "1 SONG") in at(log2, 0, 1299) and (UI.lib(0), "> song") in at(log2, 0, 1299)
     assert [txt for ms, y, x, c, txt in screen_full(log2) if ms >= 1500 and y == UI.FX_SOUND and txt][-1] == turned
-    assert any(1300 <= ms < 1500 and y == UI.badge(0) and txt == "MUTED"
-               for ms, y, _, _, txt in screen_full(log2))  # mute kept
+    lead = [y for ms, y, _, _, txt in screen_full(log2) if 1300 <= ms < 1500 and txt == "LEAD" and y < UI.PROGRESS_Y]
+    assert lead and any(1300 <= ms < 1500 and abs(y - lead[0]) <= 4 and txt == "MUTED"
+               for ms, y, _, _, txt in screen_full(log2))  # mute kept (its lane says MUTED)
     fl = tmp_path / "xflash.bin"
     shutil.copy(flash, fl)
     port = f"exec:{host_bin} {fl}"
