@@ -24,7 +24,7 @@ def test_1_3_identity_is_our_own():
     assert 'IDENTITY_FILE = SRC / "IDENTITY"' in build             # US-62: the identity's one place
     assert re.search(r"^FM-1_\d+$", (APP / "IDENTITY").read_text(), re.M)
     store = (APP / "firmware/src/store.h").read_text()
-    m = re.search(r"#define STORE_MAGIC (0x[0-9A-F]+)u", store)
+    m = re.search(r"#define STORE_MAGIC \(?(0x[0-9A-F]+)u", store)   # (2.0.2: "(0x...u ^ DATA_EPOCH)")
     assert m and m.group(1) != "0x59474E44"
 
 

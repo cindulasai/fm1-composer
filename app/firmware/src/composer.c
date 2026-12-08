@@ -2875,7 +2875,7 @@ static const hp_row_t HP_NEWSONG[] = {
     {"ALGORITHM", "THE SOUND", 0}, {"REC", "PLAY YOUR IDEA", 0}, {"HOME", "BACK", 0}};
 static const hp_row_t HP_PLAYER[] = {
     {"PLAY", "PLAY / STOP", 0}, {"+ NEW PART", "SELECT, THEN A KEY", 0}, {"ARP", "PLAY THE KEYS", 0},
-    {"SAVE", "SAVE THIS SONG", 0}, {"HOLD SAVE", "KEEP A COPY", 0}, {"ENV", "COMPOSE AGAIN", HP_GEN},
+    {"SAVE", "SAVE, HOLD: A COPY", 0}, {"ENV", "COMPOSE AGAIN", HP_GEN},
     {"GLO", "NEW TAKE OF PART", HP_TAKE}, {"HOLD SEQ", "EVOLVE ON / OFF", 0}, {"SEQ", "LOOP THE SECTION", 0},
     {"SELECT", "PICK A PART", 0}, {"TAP SEL", "MUTE / UNMUTE PART", 0}, {"PRESETS", "SOUND TYPE", 0}, {"ALGORITHM", "THE SOUND", 0},
     {"WHITE KEYS", "MUTE A PART", 0}, {"SEL + WHITE", "SOLO A PART", 0}, {"BLACK KEYS", "FILL BREAK BUILD", 0},

@@ -193,7 +193,7 @@ def test_34_4_library_full_plays_live_then_says_so_and_keeps_it(tmp_path):
     log, _ = run_host(script(tmp_path, "live4", lines, t + 3800))
     assert len(replies(log, 0x45)) == 73
     assert [txt for ms, txt in foot(log, t + 400) if txt.startswith("LIVE")] == ["LIVE: beta"], "plays live"
-    assert (FOOT, "LIBRARY FULL") in at(log, t + 3000, t + 3290)
+    assert (FOOT, "LIBRARY FULL: HOME, FX DELETES") in at(log, t + 3000, t + 3290)
     full = re.findall(r"^ *(\d+) ms  SYSEX out F07D46317F", log, re.M)
     assert [int(ms) for ms in full if int(ms) >= t + 3000], "the sender is told: full"
     assert (FOOT, "UNSAVED \xb7 HOME AGAIN: DROP IT") in at(log, t + 3300), "kept, playing-only (not in LIBRARY)"

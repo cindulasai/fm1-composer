@@ -114,7 +114,7 @@ def test_38_3_library_full_makes_nothing(tmp_path, host_bin):
     flash = tmp_path / "f.bin"
     steps = [(0, f"btn {BTN['SAVE']}"), (50, f"enc {ENC['SELECT']} -1"), (100, f"btn {BTN['PLAY']}"), (200, f"btn {BTN['HOME']}")]
     log, t0 = run(tmp_path, "nsfull", steps, 300, pieces=[*big, small], flash=flash)
-    assert (FOOT, "LIBRARY FULL") in at(log, t0 + 100, t0 + 199)
+    assert (FOOT, "LIBRARY FULL: HOME, FX DELETES") in at(log, t0 + 100, t0 + 199)
     assert not any(txt.startswith("NEW ") for _, txt in at(log, t0 + 100, t0 + 199)) and (UI.RIGHT, "10 SONGS") in at(log, t0 + 200)
     got = pulled(tmp_path, host_bin, flash)
     assert sorted(got) == sorted([f"big{k}" for k in range(9)] + ["small"])

@@ -152,7 +152,7 @@ def test_11_6_piece_full_and_library_full(tmp_path, host_bin):
              (600, f"btn {BTN['HOME']}")]
     flash = tmp_path / "full.bin"
     (log, _), t0 = run(tmp_path, big, steps, 700, name="elibfull", env={"HOST_FLASH": str(flash)})
-    assert (UI.FOOT, "LIBRARY FULL") in at(log, t0 + 300, t0 + 399)
+    assert (UI.FOOT, "LIBRARY FULL: HOME, FX DELETES") in at(log, t0 + 300, t0 + 399)
     assert (UI.RIGHT, "9 SONGS") in at(log, t0 + 500) and (UI.lib(0), "> big8") in at(log, t0 + 500)
     port = f"exec:{host_bin} {flash}"
     pid = [ln.split()[0].lstrip("#") for ln in fm1c("list", "--port", port).stdout.splitlines() if "big8" in ln][0]

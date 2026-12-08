@@ -65,7 +65,7 @@ def test_85_2_hold_home_shows_the_help_the_music_plays_on_the_screen_comes_back(
     assert help_at and 3590 <= help_at[0][0] <= 3700, "the help 0.6 s into the hold, not before"
     got = at(log, 3590, 3990)
     assert (4, "PLAYER") in got and (UI.FOOT, "SELECT MORE · LET GO OF HOME") in got, got
-    assert ("PLAY / STOP", UI.TXT) in rows(log, 3590, 3990) and ("KEEP THIS SONG", UI.TXT) in rows(log, 3590, 3990)
+    assert ("PLAY / STOP", UI.TXT) in rows(log, 3590, 3990) and ("SAVE, HOLD: A COPY", UI.TXT) in rows(log, 3590, 3990)
     assert ("COMPOSE AGAIN", UI.TXT) in rows(log, 3590, 3990), "a song composed here: ENV's row"
     assert not [t for _, t in got if t.endswith("..")], "nothing cut short"
     f = wav_frames(wav)

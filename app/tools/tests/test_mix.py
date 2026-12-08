@@ -132,7 +132,7 @@ def test_fx_on_eight_parts_survives_stop_and_power_cycle(tmp_path, save_mode):
                          + edits + mid + stop_round, end + 150, flash)
     expected = fx_values(log, t0, windows)
     if save_mode == "snapshot":
-        assert "EVOLVE SAVE" in log
+        assert re.search(r"ms  SAVE \d", log) and ("ALREADY SAVED" in log or "EVOLVE SAVE" in log), "(2.0.2) saved over the song, then nothing new to write"
     assert len(expected) == 32 and len({expected[(i, "FILTER")] for i in range(8)}) == 8
     reopen, reopened, end = fx_round(900)
     log2, _, t1 = session(tmp_path, "effects-eight-reboot", [], [(500, "btn 12")] + reopen, end + 50, flash)

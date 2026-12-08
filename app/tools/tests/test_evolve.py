@@ -17,6 +17,10 @@ SONG = [(0, f"btn {BTN['SAVE']}"), (100, f"enc {ENC['STYLE']} 3"), (150, f"enc {
         (200, f"enc {ENC['KNOB3']} 4")]
 EVOLVE = SONG + [(300, f"btn {BTN['PLAY']}")]
 LOOP = SONG + [(250, f"btn {BTN['SEQ']}"), (300, f"btn {BTN['PLAY']}")]
+def hold_save(t):   # (2.0.2: SAVE saves over the song; HOLD SAVE, 1 s, keeps a copy: the EVO piece)
+    return [(t, f"btndown {BTN['SAVE']}"), (t + 1100, f"btnup {BTN['SAVE']}")]
+
+
 MOVE = re.compile(r"^ *(\d+) ms  EVOLVE (\d+) (\d+) (\d+) (.*?) \| (\w+) \| tick (\d+)$", re.M)
 
 
@@ -168,10 +172,11 @@ def test_88_1_evolves_flash_thumb2_os_is_within_30_kb(tmp_path):
         return sum(int(m[1]) for m in re.finditer(r"^\.(?:text|rodata|data|ARM\.exidx)\S*\s+(\d+)", out, re.M))
     grew = flash(APP) - flash(base / "app")
     print(f"88.1 EVOLVE flash (Thumb-2 -Os): {grew} B")
-    assert 0 < grew <= 44000, grew                               # (decision 116: 28.5 KB with the narration; then US-85's help pages and US-91's
+    assert 0 < grew <= 46000, grew                               # (decision 116: 28.5 KB with the narration; then US-85's help pages and US-91's
                                                                  # SONG page, 33.9 KB, and US-93's drones; US-109's lanes, lights and fitted
                                                                  # text, 40.0 KB (decision 136); v2.0.0's mixer state, mute and takes, 43.0 KB
-                                                                 # (decision 139): what grew since; >100 KB stays free)
+                                                                 # (decision 139); 2.0.2's SAVE over the song, HOLD SAVE, the reserve, 44.5 KB
+                                                                 # (decisions 140, 141): what grew since; >100 KB stays free)
 
 
 def test_88_2_the_us87_demo_runs_move_exactly_as_they_did(tmp_path):
@@ -253,13 +258,13 @@ def test_88_5_save_while_evolving_keeps_the_moment_as_a_new_song_the_song_untouc
     not the song's; SEED byte for byte as pushed; EVOLVE goes on (a move after the saves); a piece named EVO n counts
     on from its song (SEED EVO 2 evolving, SAVE: SEED EVO 3); a 24-letter name is cut so EVO n fits"""
     s = seed()
-    steps = [(9000, f"btn {BTN['SAVE']}"), (10000, f"btn {BTN['SAVE']}"), (17000, f"btn {BTN['PLAY']}")]
+    steps = hold_save(9000) + hold_save(11000) + [(17000, f"btn {BTN['PLAY']}")]
     log, t0, flash = pulled_after(tmp_path, "evo88v", steps, 17500, [s])
     mv = moves(log)
-    assert mv and mv[0][0] < t0 + 9000 and any(m[0] > t0 + 10000 for m in mv), mv
+    assert mv and mv[0][0] < t0 + 9000 and any(m[0] > t0 + 12100 for m in mv), mv
     sv = SAVE_LINE.findall(log)
     assert [x[2] for x in sv] == ["SEED EVO 1", "SEED EVO 2"] and all(int(x[1]) >= 0 for x in sv), sv
-    assert "SAVED SEED EVO 1" in foot(log, t0 + 9000, t0 + 9900) and "SAVED SEED EVO 2" in foot(log, t0 + 10000, t0 + 10900)
+    assert "COPY: SEED EVO 1" in foot(log, t0 + 10000, t0 + 10900) and "COPY: SEED EVO 2" in foot(log, t0 + 12000, t0 + 12900)
     got = pulled(tmp_path, host_bin, flash)
     assert got["SEED"] == s                                                       # the song untouched
     for _, _, name, ln, crc in sv:
@@ -268,25 +273,25 @@ def test_88_5_save_while_evolving_keeps_the_moment_as_a_new_song_the_song_untouc
         e, o = decode(b), decode(s)
         assert [c.notes for c in e.channels] != [c.notes for c in o.channels], name       # evolved
         assert e.name == name and all(c.sound != 255 for c in e.channels)              # the sounds as heard
-    log2, t2, _ = pulled_after(tmp_path, "evo88w", [(9000, f"btn {BTN['SAVE']}")], 9500, [s, got["SEED EVO 2"]])
+    log2, t2, _ = pulled_after(tmp_path, "evo88w", hold_save(9000), 10500, [s, got["SEED EVO 2"]])
     assert [x[2] for x in SAVE_LINE.findall(log2)] == ["SEED EVO 1"]               # (a new library: EVO 1 is free)
-    log3, t3, _ = pulled_after(tmp_path, "evo88x", [(9000, f"btn {BTN['SAVE']}")], 9500,
+    log3, t3, _ = pulled_after(tmp_path, "evo88x", hold_save(9000), 10500,
                                [s, got["SEED EVO 1"], got["SEED EVO 2"]])
     assert [x[2] for x in SAVE_LINE.findall(log3)] == ["SEED EVO 3"]               # (its song's next number)
-    log4, t4, _ = pulled_after(tmp_path, "evo88y", [(9000, f"btn {BTN['SAVE']}")], 9500, [seed("ABCDEFGHIJKLMNOPQRSTUVWX")])
+    log4, t4, _ = pulled_after(tmp_path, "evo88y", hold_save(9000), 10500, [seed("ABCDEFGHIJKLMNOPQRSTUVWX")])
     assert [x[2] for x in SAVE_LINE.findall(log4)] == ["ABCDEFGHIJKLMNOPQR EVO 1"]
 
 
 def test_88_6_library_full_says_so_and_writes_nothing(tmp_path, host_bin):  # noqa: F811
-    """9 pieces of 32 KB and SEED fill the library; SEED evolving, SAVE: `LIBRARY FULL: DELETE A SONG`, nothing written
+    """9 pieces of 32 KB and SEED fill the library; SEED evolving, SAVE: `LIBRARY FULL: HOME, FX DELETES`, nothing written
     (every piece byte for byte as pushed, no EVO piece), EVOLVE goes on"""
     from test_edit_ui import song
     big = [song([Note(i * 24, 60 + i % 12, 10, 90) for i in range(5322)], f"big{k}", bars=999) for k in range(9)]
     s = seed()
-    log, t0, flash = pulled_after(tmp_path, "evo88f", [(9000, f"btn {BTN['SAVE']}")], 17000, [*big, s])
-    assert "LIBRARY FULL: DELETE A SONG" in foot(log, t0 + 9000, t0 + 9900)
+    log, t0, flash = pulled_after(tmp_path, "evo88f", hold_save(9000), 17000, [*big, s])
+    assert "LIBRARY FULL: HOME, FX DELETES" in foot(log, t0 + 10000, t0 + 10900)
     assert [x[1] for x in SAVE_LINE.findall(log)] == ["-1"]
-    assert any(m[0] > t0 + 9000 for m in moves(log))
+    assert any(m[0] > t0 + 10100 for m in moves(log))
     got = pulled(tmp_path, host_bin, flash)
     assert sorted(got) == sorted([f"big{k}" for k in range(9)] + ["SEED"])
     for p in [*big, s]:

@@ -103,7 +103,7 @@ def test_66_3_library_full_the_piece_stays_unsaved(tmp_path, host_bin):
     steps = [(0, f"btn {BTN['SAVE']}"), (50, "btn 11"), (100, f"enc {ENC['STYLE']} 0"), (200, f"btn {BTN['PLAY']}"),
              (300, f"btn {BTN['PLAY']}"), (400, f"btn {BTN['SAVE']}"), (500, f"btn {BTN['HOME']}")]
     log, t0 = run(tmp_path, "gen4", steps, 700, pieces=big, flash=flash)
-    assert (FOOT, "LIBRARY FULL") in at(log, t0 + 400, t0 + 499)
+    assert (FOOT, "LIBRARY FULL: HOME, FX DELETES") in at(log, t0 + 400, t0 + 499)
     assert (FOOT, "UNSAVED \xb7 HOME AGAIN: DROP IT") in at(log, t0 + 500)        # still an edit: HOME asks
     got = pulled(tmp_path, host_bin, flash)
     assert sorted(got) == sorted([f"big{k}" for k in range(9)] + ["small"]) and all(got[decode(p).name] == p for p in big)
