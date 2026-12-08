@@ -107,8 +107,9 @@ def test_83_2_fill_rolls_into_a_crash_break_leaves_drums_and_bass_mutes_come_bac
     assert {p for t, p, v in ons(log, 9, b0 + 20, b1 - 20)} <= {35, 36, 42, 44, 46}       # kick + hats
     assert ons(log, 2, b1 + 20, b1 + 2 * bar)                                            # chords back
     assert not ons(log, 3, b1 + 20, b1 + 2 * bar)                                        # the lead stays muted, as set
-    strips = [t for y, t in at(log, t0 + 5000, t0 + 12000) if y in (UI.badge(3, True), UI.badge(3, True) + 1) and t == "M"]   # (C's -1 / 2: 0)
-    assert strips, "the lead's M kept"
+    r0, h = UI.row(3)                                                                    # (the 4th row: the lead)
+    strips = [t for y, t in at(log, t0 + 5000, t0 + 12000) if r0 <= y < r0 + h and t == "MUTED"]   # (its lane says MUTED)
+    assert strips, "the lead's MUTED kept"
 
 
 def test_83_3_key_up_from_the_next_bar_drums_never_clamps_at_six_stop_resets(tmp_path):

@@ -77,9 +77,9 @@ class UI:
 
     @staticmethod
     def row(ch, sections=False, nch=4, evolve=False, rec=False):   # PLAYER part ch's row: its top, its height
-        y0, cap = (26, 20) if rec else (2, 22)
+        y0, cap, bot = (26, 20, 188) if rec else (2, 22, 178)   # (US-111: the song's slider at y 178)
         items = nch + 1 if nch < 8 else 8
-        return y0 + ch * min(cap, (188 - y0) // items), min(cap, (188 - y0) // items)
+        return y0 + ch * min(cap, (bot - y0) // items), min(cap, (bot - y0) // items)
 
     @staticmethod
     def strip(ch, sections=False, nch=4, evolve=False):   # PLAYER part ch: role at x 30 (UI_S), its lane from x 100

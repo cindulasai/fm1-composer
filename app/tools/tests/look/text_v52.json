@@ -775,49 +775,49 @@
 "HELP"
 ],
 "2800 10": [
-"WHITE KEYS"
+"ALGORITHM"
 ],
 "2800 12": [
+"WHITE KEYS",
+"MUTE A PART"
+],
+"2800 15": [
 "SEL + WHITE",
 "SOLO A PART"
 ],
-"2800 15": [
-"BLACK KEYS",
+"2800 17": [
 "FILL BREAK BUILD"
 ],
-"2800 17": [
-"TEMPO"
-],
 "2800 18": [
-"KNOB2"
+"BLACK KEYS"
 ],
 "2800 20": [
-"KNOB3",
-"VOICE"
+"KNOB2",
+"TEMPO"
 ],
 "2800 22": [
-"GLIDE, EVOLVE MOOD"
+"VOICE"
 ],
 "2800 23": [
-"KNOB4"
+"KNOB3"
 ],
 "2800 25": [
-"FX 5 TIMES",
-"MORPH THE SONG"
+"KNOB4",
+"GLIDE, EVOLVE MOOD"
 ],
 "2800 27": [
 "SELECT MORE \u00b7 LET GO OF HOME"
 ],
 "2800 4": [
+"TAP SEL",
+"MUTE / UNMUTE PART"
+],
+"2800 7": [
 "PRESETS",
 "SOUND TYPE"
 ],
-"2800 7": [
-"ALGORITHM",
-"THE SOUND"
-],
 "2800 9": [
-"MUTE A PART"
+"THE SOUND"
 ],
 "3200 0": [
 "3/3",
@@ -827,45 +827,49 @@
 "HELP"
 ],
 "3200 10": [
-"LFO"
+"EDIT"
 ],
 "3200 12": [
+"LFO",
+"STEPS"
+],
+"3200 15": [
 "FX",
 "MIX"
 ],
-"3200 15": [
-"OCT - / +",
+"3200 17": [
 "SECTION PAGE"
 ],
-"3200 17": [
-"DROP A PART"
-],
 "3200 18": [
-"SEL + OCT-"
+"OCT - / +"
 ],
 "3200 20": [
-"KNOB1",
-"PICK A PART"
+"SEL + OCT-",
+"DROP A PART"
 ],
 "3200 22": [
-"LIBRARY"
+"PICK A PART"
 ],
 "3200 23": [
-"HOME"
+"KNOB1"
+],
+"3200 25": [
+"HOME",
+"LIBRARY"
 ],
 "3200 27": [
 "SELECT MORE \u00b7 LET GO OF HOME"
 ],
 "3200 4": [
+"FX 5 TIMES",
+"MORPH THE SONG"
+],
+"3200 7": [
 "REC",
 "RECORD"
 ],
-"3200 7": [
-"EDIT",
-"EDIT NOTES"
-],
 "3200 9": [
-"STEPS"
+"EDIT NOTES"
 ],
 "4000 0": [
 "1",
