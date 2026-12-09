@@ -3,7 +3,6 @@ power cut at every flash write of a save, strict on-chip timing. Screens are com
 with host mode running the same steps. Run by tests/emu_e2e.sh (FM1_EMU_RUN=1); the SKIP and `fm1c emu` checks
 run in the plain gate."""
 import os, re, struct, subprocess, sys
-from collections import Counter
 from pathlib import Path
 import pytest
 from conftest import APP, UI, run_host
@@ -52,6 +51,27 @@ def usb_script(pieces, t=1500, gap=100):
             t += gap
         t += 200
     return ";".join(out), t
+
+
+def said(lcd, text):
+    """the footer (rows 223..239) shows `text` exactly as ui.c draws it (test_live_send.footer_px)"""
+    from test_live_send import footer_px, lcd16, FOOT_ROWS
+    return lcd16(lcd)[FOOT_ROWS] == footer_px(text)
+
+
+def lit_rows(im):
+    """(2.0.0, US-108/111) EVOLVE's move lights one part's row: per row of parts 1-4, the strongly coloured pixels
+    (a lit row about 7600, a row with notes alone under 1600)"""
+    out = []
+    for y0 in (4, 42, 80, 118):
+        n = 0
+        for y in range(y0, y0 + 34):
+            for x in range(4, 236):
+                r, g, b = im[(y * 240 + x) * 3:(y * 240 + x) * 3 + 3]
+                r, g, b = r << 3, g << 2, b << 3
+                n += max(r, g, b) - min(r, g, b) > 60
+        out.append(n)
+    return out
 
 
 def emu(tmp, ms, usb=None, keys=None, flash=None, cut=None, strict=False, wav=False, chip=None):
@@ -299,8 +319,11 @@ def test_70_6_the_real_firmware_save_then_play_composes_a_song_heard_on_usb(tmp_
     keys = keys or "1600:SAVE,1650:SAVE^,1900:PLAY,1950:PLAY^"
     report, lcd, s = emu(tmp_path, 6000, keys=keys, wav=True)
     assert rms(s, len(s) // 2 - 44100) > 300, "a composed song, heard"
-    px = lcd[(13 * 240 + 9) * 3:(13 * 240 + 9) * 3 + 3]
-    assert tuple(px) == (255 >> 3, 176 >> 2, 32 >> 3), ("the PLAYER, playing: an amber chip", tuple(px))
+    amber = (255 >> 3, 176 >> 2, 32 >> 3)
+    at = lambda x, y: tuple(lcd[(y * 240 + x) * 3:(y * 240 + x) * 3 + 3])
+    # (2.0.0's PLAYER, US-107..111: no header chip; amber is the picked part's name and the song slider's played part)
+    assert at(20, 20) == amber, ("the PLAYER: part 1 picked, its name amber", at(20, 20))
+    assert at(62, 179) == amber, ("playing: the song's slider moved on, amber", at(62, 179))
 
 
 @emu_only
@@ -309,9 +332,7 @@ def test_71_8_the_real_firmware_glo_gives_a_part_a_new_take_said_large_still_hea
     new take: `NEW DRUMS` large and amber where the position is, and the song plays on, heard on the USB audio"""
     keys = "1600:SAVE,1650:SAVE^,1750:SEQ,1780:SEQ^,1900:PLAY,1950:PLAY^,4500:GLO,4550:GLO^"
     report, lcd, s = emu(tmp_path, 5200, keys=keys, wav=True)
-    amber = sum(1 for y in range(28, 56) for x in range(4, 236)
-                if tuple(lcd[(y * 240 + x) * 3:(y * 240 + x) * 3 + 3]) == (255 >> 3, 176 >> 2, 32 >> 3))
-    assert amber > 300, ("NEW DRUMS, amber, in the position's place", amber)
+    assert said(lcd, "NEW DRUMS PLAYING"), "NEW DRUMS PLAYING on the footer (2.0.0: US-110, the news on the footer)"
     assert rms(s, len(s) // 2 - 22050) > 300, "the song plays on"
 
 
@@ -336,9 +357,7 @@ def test_77_13_the_real_firmware_sel_knob1_morphs_density_said_large_still_heard
     large and amber where the position is, the song composed again (gen_morph) and still heard on the USB audio"""
     keys = "1600:SAVE,1650:SAVE^,1750:SEQ,1780:SEQ^,1900:PLAY,1950:PLAY^,4000:SCL,4050:e2:2,4150:SCL^"
     report, lcd, s = emu(tmp_path, 5000, keys=keys, wav=True)
-    amber = sum(1 for y in range(28, 56) for x in range(4, 236)
-                if tuple(lcd[(y * 240 + x) * 3:(y * 240 + x) * 3 + 3]) == (255 >> 3, 176 >> 2, 32 >> 3))
-    assert amber > 300, ("DENSITY 5/5, amber, in the position's place", amber)
+    assert said(lcd, "DENSITY 5/5 FROM BAR 1"), "DENSITY 5/5 on the footer (2.0.0: US-110)"
     assert rms(s, len(s) // 2 - 22050) > 300, "the song plays on"
 
 
@@ -373,34 +392,28 @@ def test_87_12_the_real_firmware_evolves_a_pop_song_six_minutes_never_silent_fla
 
 @emu_only
 def test_88_8_the_real_firmware_shows_evolves_thinking_as_host_mode_draws_it(tmp_path):
-    """US-88: on the CI-built firmware, POP evolving (SAVE, PLAY: US-90): at 10.5 s a move card (the card across
-    the top, one part's row lit in its colour), at 16 s NEXT IN n BARS (no card, its words in the accent); the header
-    (chip, personality, chapter), the knob bar and the footer pixel for pixel as host mode draws them after the same
-    steps. (The card's words and the parts' sounds follow the seed, whose salt is the clock at the first compose
-    (decision 97): fm1-emu's clock is not host mode's, so those are host-tested: test_evolve 88.x; CI a13c7f2)"""
+    """US-88: on the CI-built firmware, POP evolving (SAVE, PLAY: US-90): at 10.5 s a move: one part's row lit in its
+    colour and the move's words on the footer; at 16 s no row lit. The knob bar pixel for pixel as host mode draws it
+    after the same steps. (2.0.0's PLAYER: no header; which move and its words follow the seed, whose salt is the clock
+    at the first compose (decision 97): fm1-emu's clock is not host mode's, so those are host-tested: test_evolve 88.x)"""
     keys = "1600:SAVE,1650:SAVE^,1900:PLAY,1950:PLAY^"                       # (US-90: EVOLVE, the first time)
     p = tmp_path / "evo88.txt"
     p.write_text("1600 btn 9\n1900 btn 12\n10500 shot\n16000 shot\n16100 end\n")
     log = run_host(p)[0]
     assert re.search(r"^ *\d+ ms  EVOLVE 1 \d+ \d+ \S", log, re.M), "host mode: the first move"
-    edge = [(y * 240 + x) * 3 for y in list(range(0, 24)) + list(range(182, 238)) for x in range(0, 240)]
-    at = lambda im, x, y: im[(y * 240 + x) * 3:(y * 240 + x) * 3 + 3]
-    card = at(rgb565(APP / "build/host/evo88-10500.ppm"), 120, 30)              # (the move card's fill, host mode's)
-    px = lambda im, ys: [im[(y * 240 + x) * 3:(y * 240 + x) * 3 + 3] for y in ys for x in range(4, 236)]
+    knobs = [(y * 240 + x) * 3 for y in range(186, 221) for x in range(0, 240)]
     for ms in (10500, 16000):
         (tmp_path / str(ms)).mkdir()
         _, lcd, _ = emu(tmp_path / str(ms), ms, keys=keys)
         ref = rgb565(APP / f"build/host/evo88-{ms}.ppm")
-        assert all(lcd[i:i + 3] == ref[i:i + 3] for i in edge), f"the header, knob bar and footer at {ms} ms, as host mode"
-        bg = at(ref, 120, 239)
-        top = px(lcd, range(28, 78))
+        assert all(lcd[i:i + 3] == ref[i:i + 3] for i in knobs), f"the knob bar at {ms} ms, as host mode"
+        rows, host_rows = lit_rows(lcd), lit_rows(ref)
         if ms == 10500:
-            assert top.count(card) > 4500, ("the move card (US-99: one line, 28 px)", top.count(card))
-            band = lambda y0: Counter(c for c in px(lcd, range(y0 + 2, y0 + 11)) if c not in (bg, card)).most_common(1)
-            lit = [y0 for y0 in range(80, 132, 13) if band(y0) and band(y0)[0][1] > 1200]   # (a row: 13 px, its fill)
-            assert len(lit) == 1, ("one part lit", lit)
+            assert sum(n > 5000 for n in rows) == 1 and sum(n > 5000 for n in host_rows) == 1, ("one part lit", rows, host_rows)
+            foot = sum(1 for y in range(223, 240) for x in range(240) if max(lcd[(y * 240 + x) * 3:(y * 240 + x) * 3 + 3]) >= 24)
+            assert foot > 150, ("the move's words on the footer", foot)
         else:
-            assert top.count(bg) > 8000 and top.count(card) < 1000, ("NEXT IN: no card", top.count(bg), top.count(card))
+            assert max(rows) < 5000 and max(host_rows) < 5000, ("no move now: no row lit", rows, host_rows)
 
 
 @emu_only
@@ -410,9 +423,7 @@ def test_83_11_the_real_firmware_build_rises_then_drops_louder(tmp_path):
     louder than the build's start; `DROP!` / `BUILD n/4` amber, large, where the position is"""
     keys = "1600:SAVE,1650:SAVE^,1750:SEQ,1780:SEQ^,1900:PLAY,1950:PLAY^,4000:A#3,8600:A#3^"
     report, lcd, s = emu(tmp_path, 8000, keys=keys)               # (held: BUILD n/4 on screen)
-    amber = sum(1 for y in range(28, 56) for x in range(4, 236)
-                if tuple(lcd[(y * 240 + x) * 3:(y * 240 + x) * 3 + 3]) == (255 >> 3, 176 >> 2, 32 >> 3))
-    assert amber > 200, ("BUILD n/4, amber, large", amber)
+    assert any(said(lcd, f"BUILD {n}/4") for n in range(1, 5)), "BUILD n/4 on the footer (2.0.0: US-110)"
     report, lcd, s = emu(tmp_path, 12000, keys=keys, wav=True)
     r, w = 44100, s[-12 * 44100 * 2:]                                # (12 s from about the boot)
     early, late = rms(w, int(4.1 * r), int(5.0 * r)), rms(w, int(7.4 * r), int(8.5 * r))

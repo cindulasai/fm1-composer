@@ -359,9 +359,10 @@ def test_34_6_strict_timing_live_switch_on_the_densest_piece(tmp_path):
     p2 = decode(d)
     p2.name = "dense two"
     d2 = encode(p2)
-    usb, t = usb_script([d], gap=60)
+    usb, t = usb_script([d], gap=60)                     # (the 2nd while the densest plays: a frame every 120 ms, not 60:
+    # the FM-1 answers each 256-byte frame about 50 ms later then, and this script does not wait for answers as fm1c does)
     keys = [f"{t + 200}:PLAY", f"{t + 250}:PLAY^"]                                   # open it: it plays
-    usb2, t2 = usb_script([d2], t=t + 1000, gap=60)
+    usb2, t2 = usb_script([d2], t=t + 1000, gap=120)
     end = t2 + 4000                                                                  # (a bar at 140 BPM: 1.7 s)
     report, lcd, s = emu(tmp_path, end, usb=usb + ";" + usb2, keys=",".join(keys), strict=True, wav=True)
     assert 0x4F in replies(report), "staged while playing"
