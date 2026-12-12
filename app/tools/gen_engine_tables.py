@@ -27,8 +27,13 @@ FS_MIN = 32000                   # below ~26.5 kHz the top note (13.2 kHz) passe
 FS_MAX = 192000
 
 
+# (perf) read every sample by the oscillators and the soft clip: not const, so in RAM (.data). On the FM-1 a table in
+# flash misses the small cache on most reads (the render's code fills it), costing several times a RAM read
+HOT = {"SINE", "TANH_Q15"}
+
+
 def arr(name, ctype, vals, per=12):
-    out = [f"static const {ctype} {name}[{len(vals)}] = {{"]
+    out = [f"static {'' if name in HOT else 'const '}{ctype} {name}[{len(vals)}] = {{"]
     for i in range(0, len(vals), per):
         out.append("    " + ", ".join(str(v) for v in vals[i:i + per]) + ",")
     out.append("};")

@@ -1126,20 +1126,31 @@ static void synth_render(int32_t *out, uint32_t n)
             const uint8_t *p = fxp[ch];
             int32_t cg = p[FX_CHO] * 258, dg = p[FX_DLY] * 258, rg = p[FX_REV] * 258, vg = VOL_Q15[c->vol];
             if (c->trim && c->trim != 32768u) vg = (int32_t)((int64_t)vg * c->trim >> 15);   /* (US-86) the sends too */
-            for (i = 0; i < n; i++) {
-                int64_t x = (int64_t)buf[i] * vg >> 15;   /* (the sends: mulq15 stays in 32 bits) */
-                int32_t xs = (int32_t)(x < -65535 ? -65535 : x > 65535 ? 65535 : x);
-                int32_t gl = c->gl, gr = c->gr;
-                if (mx_gl >> ch & 1u) {         /* (US-89) MIX turned: from the gains before, over this block */
-                    int32_t ol = mx_og[ch][0] * 4, orr = mx_og[ch][1] * 4;
-                    gl = ol + (int32_t)((int64_t)(c->gl - ol) * (int32_t)(i + 1u) / (int32_t)n);
-                    gr = orr + (int32_t)((int64_t)(c->gr - orr) * (int32_t)(i + 1u) / (int32_t)n);
+            /* (perf, 8 parts) the same sums as one loop doing all of it a sample, split: the gains read once, the
+             * MIX glide's division only while it glides, a send at 0 skipped (mulq15(x, 0) adds 0) */
+            if (mx_gl >> ch & 1u) {             /* (US-89) MIX turned: from the gains before, over this block */
+                int32_t ol = mx_og[ch][0] * 4, orr = mx_og[ch][1] * 4, gl1 = c->gl, gr1 = c->gr;
+                for (i = 0; i < n; i++) {
+                    int32_t gl = ol + (int32_t)((int64_t)(gl1 - ol) * (int32_t)(i + 1u) / (int32_t)n);
+                    int32_t gr = orr + (int32_t)((int64_t)(gr1 - orr) * (int32_t)(i + 1u) / (int32_t)n);
+                    mixl[i] += (int32_t)((int64_t)buf[i] * gl >> 15);
+                    mixr[i] += (int32_t)((int64_t)buf[i] * gr >> 15);
                 }
-                mixl[i] += (int32_t)((int64_t)buf[i] * gl >> 15);   /* (64-bit: a loud part, many hits, past 2^31) */
-                mixr[i] += (int32_t)((int64_t)buf[i] * gr >> 15);
-                sc[i] += mulq15(xs, cg);
-                sd[i] += mulq15(xs, dg);
-                sr[i] += mulq15(xs, rg);
+            } else {
+                const int32_t gl = c->gl, gr = c->gr;
+                for (i = 0; i < n; i++) {
+                    mixl[i] += (int32_t)((int64_t)buf[i] * gl >> 15);   /* (64-bit: a loud part, many hits, past 2^31) */
+                    mixr[i] += (int32_t)((int64_t)buf[i] * gr >> 15);
+                }
+            }
+            if (cg | dg | rg) {
+                for (i = 0; i < n; i++) {       /* the send level (buf is done with: it holds it now) */
+                    int64_t x = (int64_t)buf[i] * vg >> 15;   /* (the sends: mulq15 stays in 32 bits) */
+                    buf[i] = (int32_t)(x < -65535 ? -65535 : x > 65535 ? 65535 : x);
+                }
+                if (cg) for (i = 0; i < n; i++) sc[i] += mulq15(buf[i], cg);
+                if (dg) for (i = 0; i < n; i++) sd[i] += mulq15(buf[i], dg);
+                if (rg) for (i = 0; i < n; i++) sr[i] += mulq15(buf[i], rg);
             }
             mx_gl &= (uint8_t)~(1u << ch);
         }
