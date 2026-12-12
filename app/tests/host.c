@@ -94,22 +94,36 @@ static void fm1_led_key_glow(uint32_t id, int on) { if (on) host_glow |= (uint64
 /* the screen: 240 x 240 RGB565, as the ST7789 gets it (gfx.c sends the bytes swapped) */
 static uint16_t fb[240 * 240];
 static void lcd_sync(void) {}
+static void host_blit_log(uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint32_t changed);
 static void lcd_fill(uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint16_t c)
 {
-    uint32_t i, j;
+    uint32_t i, j, changed = 0;
     for (j = y; j < y + h && j < 240u; j++)
-        for (i = x; i < x + w && i < 240u; i++)
+        for (i = x; i < x + w && i < 240u; i++) {
+            changed += fb[j * 240u + i] != c;
             fb[j * 240u + i] = c;
+        }
+    host_blit_log(x, y, w, h, changed);
+}
+/* (perf) HOST_BLITS=1: each pixel transfer, "BLIT x y w h <pixels that changed>" (what an FM-1's 12 MHz LCD link spends) */
+static void host_blit_log(uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint32_t changed)
+{
+    static int on = -1;
+    if (on < 0) on = getenv("HOST_BLITS") != 0;
+    if (on) printf("%6u ms  BLIT %u %u %u %u %u\n", fm1_ms, x, y, w, h, changed);
 }
 static void lcd_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint16_t *px)
 {
-    uint32_t i, j;
+    uint32_t i, j, changed = 0;
     for (j = 0; j < h; j++)
         for (i = 0; i < w; i++)
             if (x + i < 240u && y + j < 240u) {
                 uint16_t c = px[j * w + i];
-                fb[(y + j) * 240u + x + i] = (uint16_t)(c >> 8 | c << 8);
+                c = (uint16_t)(c >> 8 | c << 8);
+                changed += fb[(y + j) * 240u + x + i] != c;
+                fb[(y + j) * 240u + x + i] = c;
             }
+    host_blit_log(x, y, w, h, changed);
 }
 #ifndef CV_MAX
 #define CV_MAX (240u * 64u)
