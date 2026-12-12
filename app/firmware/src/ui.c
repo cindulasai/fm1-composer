@@ -726,7 +726,29 @@ static void ui_sections(const ui_player_t *p, uint32_t y)
 static uint32_t ln_sum[PIECE_MAX_CH][LN_W] POOL;
 static uint8_t ln_rows[PIECE_MAX_CH][LN_W][2] POOL;   /* each column's first and last row not the background (0, 0: none) */
 static uint32_t ln_at[PIECE_MAX_CH];            /* the y, h and bg the sums are for; 0: none */
-static void ln_forget(void) { uint32_t k; for (k = 0; k < PIECE_MAX_CH; k++) ln_at[k] = 0; }
+static uint32_t rw_sum[PIECE_MAX_CH][2], rw_at[PIECE_MAX_CH];   /* a part row's two sides beside its lane, as last sent */
+static void ln_forget(void) { uint32_t k; for (k = 0; k < PIECE_MAX_CH; k++) ln_at[k] = rw_at[k] = 0; }
+/* the part row in the canvas (240 wide) beside its lane: its left (light, number, name) and right (S) sides, each only
+ * when its pixels changed; the lane's own pixels are ui_lane's (ln_send) */
+static void rw_send(uint32_t ch, uint32_t y)
+{
+    static const uint16_t X0[2] = {0, LN_X + LN_W}, W[2] = {LN_X, 240 - LN_X - LN_W};
+    uint32_t key = y << 16 | cv_h, k, r, x, n = 240u * cv_h;
+    uint16_t *st = cv_px + n;
+    if (ch >= PIECE_MAX_CH || cv_w != 240u || n + LN_X * cv_h > CV_MAX) { cv_blit(0, y); return; }
+    for (k = 0; k < 2u; k++) {
+        uint32_t hsh = 2166136261u;
+        for (r = 0; r < cv_h; r++)
+            for (x = X0[k]; x < X0[k] + W[k]; x++) hsh = (hsh ^ cv_px[r * 240u + x]) * 16777619u;
+        if (rw_at[ch] != key || hsh != rw_sum[ch][k]) {
+            lcd_sync();                         /* (the last side may still be going out of st) */
+            for (r = 0; r < cv_h; r++) memcpy(st + r * W[k], cv_px + r * 240u + X0[k], W[k] * 2u);
+            lcd_blit(X0[k], y, W[k], cv_h, st);
+        }
+        rw_sum[ch][k] = hsh;
+    }
+    rw_at[ch] = key;
+}
 static void ln_send(uint32_t ch, uint32_t y, uint32_t bg)
 {
     uint32_t key = y << 24 | cv_h << 16 | bg, x, r, x0 = LN_W, x1 = 0, r0 = 0, r1 = 0, n = LN_W * cv_h, fresh;
@@ -850,7 +872,8 @@ static void ui_part_row(const ui_player_t *p, const ui_evo_t *ev, uint32_t ch, u
                 if (p->solo >> ch & 1u) u_text(LN_X + LN_W, ty + 2, 240 - LN_X - LN_W, &UI_XS, "S", C_ACC, 1);
             }
         }
-        u_end();
+        if (!ev && bh == h) rw_send(ch, top);  /* (the lane drawn by ui_lane: this row's own sides, as they changed) */
+        else u_end();
     }
 }
 
@@ -861,8 +884,9 @@ static void ui_player(uint32_t dirty, const ui_player_t *p)
     uint32_t y0 = p->rec ? PL_HEAD_H + 4u : 2u,
              end = PL_PROGRESS_Y - (p->nch < PIECE_MAX_CH ? PL_ADD_H : 0u);
     int redraw = (dirty & (D_ALL | D_STRIPS)) != 0;
+    static uint32_t layout;                     /* (the rows' places: changed, everything there goes out whole) */
     if (dirty & D_ALL) u_clear();
-    if (redraw) ln_forget();                    /* (the rows are drawn whole: the lanes go out whole) */
+    if (layout != (y0 | end << 8 | p->nch << 16)) { layout = y0 | end << 8 | p->nch << 16; ln_forget(); }
     (void)ui_evo_top;
     (void)ui_sections;
     if (p->rec && (dirty & (D_ALL | D_HEAD | D_POS)))
@@ -882,12 +906,13 @@ static void ui_player(uint32_t dirty, const ui_player_t *p)
             uint16_t color = role_c(p->role[ch]), bg = on ? C_LIFT : C_BG;
             if (ev && ch == ev->ch && ev->pulse) bg = ui_mix(color, ev->pulse == 2u ? 9u : 5u);
             if (redraw) ui_part_row(p, move, ch, top, h, bg, on, heard);
-            if (move && ch < PIECE_MAX_CH) ln_at[ch] = 0;   /* (its card covers the lane) */
             else if (!move && (dirty & D_ACT)) {
                 u_begin(8, top + 2u, 6, h - 4u, bg);
                 ui_light(0, -2, h, color, heard, (int)(p->act >> ch & 1u));
                 u_end();
+                if (ch < PIECE_MAX_CH) rw_at[ch] = 0;   /* (the light drawn over the row's left side: it goes out whole next) */
             }
+            if (move && ch < PIECE_MAX_CH) ln_at[ch] = rw_at[ch] = 0;   /* (its card covers the lane) */
             if (!move && (redraw || (dirty & D_LANE))) ui_lane(p, ch, top, h, bg);
         }
         if (redraw && p->nch < PIECE_MAX_CH) {
