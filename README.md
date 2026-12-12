@@ -17,7 +17,7 @@ plays so it never gets boring. Change any part's sound, mix it, play along on th
 - **Cheat sheet:** [every control on one page](https://cindulasai.github.io/fm1-composer/cheat.html). On the FM-1,
   **hold HOME** on any screen for the same list.
 
-**New in 2.0.2:** SAVE always saves over your song (hold SAVE for a copy), room is kept free in the library, the safe-mode screen says your songs are safe, and each release starts with an empty library ([what changed](docs/RELEASE-2.0.2.md)). 2.0.1: SAVE no longer stalls the FM-1 ([2.0.1](docs/RELEASE-2.0.1.md)). 2.0.0 brought live part muting and new takes, a clearer Library and Player, and mix settings that come back when you reopen your song ([2.0.0](docs/RELEASE-2.0.0.md)).
+**New in 2.0.3:** a smoother Player with 8 parts: the screen sends only what changed, so knobs and buttons answer faster ([what changed](docs/RELEASE-2.0.3.md)). 2.0.2: SAVE always saves over your song (hold SAVE for a copy), room is kept free in the library, the safe-mode screen says your songs are safe, and each release starts with an empty library ([2.0.2](docs/RELEASE-2.0.2.md)). 2.0.1: SAVE no longer stalls the FM-1 ([2.0.1](docs/RELEASE-2.0.1.md)). 2.0.0 brought live part muting and new takes, a clearer Library and Player, and mix settings that come back when you reopen your song ([2.0.0](docs/RELEASE-2.0.0.md)).
 
 **Status:** tested in the fm1-emu emulator; testing on a real FM-1 has started.
 
