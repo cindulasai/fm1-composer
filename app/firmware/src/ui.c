@@ -100,7 +100,11 @@ static uint16_t role_c(uint32_t r) { return ROLE_C[r < ROLE_COUNT ? r : ROLE_OTH
 
 /* the canvas a piece of the screen is drawn in: begin, draw (canvas coordinates), end blits it */
 static uint32_t u_x, u_y;
-static void u_begin(uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint16_t bg) { cv_begin(w, h, bg); u_x = x; u_y = y; }
+static void u_guard(uint32_t y, uint32_t h);
+static void u_own(uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint16_t bg) { cv_begin(w, h, bg); u_x = x; u_y = y; }
+/* (perf) anything drawn over a region that sends only what changed (the PLAYER's lanes and rows, the knob bar) makes it go
+ * out whole next time: what is on the LCD there is no longer what its sums say */
+static void u_begin(uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint16_t bg) { u_guard(y, h); u_own(x, y, w, h, bg); }
 static void u_end(void) { cv_blit(u_x, u_y); }
 
 /* every line of text goes through here, cut to its box (".." at the end); host builds log it, so tests read the
@@ -193,10 +197,60 @@ static void u_head_slim(const char *chip, uint16_t chip_c, uint16_t chip_t, cons
 }
 
 /* the knob bar: what KNOB 1..4 (or the buttons named) do here, a label over a value; "" leaves a cell empty */
+/* (perf, the user: lag with 8 parts) the LCD link (12 MHz, ~13 full screens a second) was the PLAYER's bottleneck: its
+ * lanes, rows and knob bar went out whole, most pixels as they already were. cs_send sends the canvas (cv_w x cv_h, at
+ * x, y) by columns: each column's 32-bit FNV-1a and its first and last row not the background are kept, and a changed
+ * column's rows that may differ (old and new) go out, near columns in one transfer. key: where and on what it was sent
+ * (another one: all of it goes out); *at 0: forgotten */
+static void cs_send(uint32_t *sum, uint8_t (*rows)[2], uint32_t *at, uint32_t key, uint32_t x, uint32_t y, uint16_t bg)
+{
+    uint32_t c, r, x0 = cv_w, x1 = 0, r0 = 0, r1 = 0, n = cv_w * cv_h, fresh = *at != key;
+    uint16_t *st = cv_px + n, sbg = swap16(bg);   /* (the canvas beyond what is drawn: room for the pixels to send) */
+    if (2u * n > CV_MAX || cv_h > 255u) { cv_blit(x, y); *at = 0; return; }
+    *at = key;
+    for (c = 0; c <= cv_w; c++) {
+        if (c < cv_w) {
+            uint32_t hsh = 2166136261u, lo = 255, hi = 0;
+            for (r = 0; r < cv_h; r++) {
+                uint16_t v = cv_px[r * cv_w + c];
+                hsh = (hsh ^ v) * 16777619u;
+                if (v != sbg) { if (lo == 255u) lo = r; hi = r; }
+            }
+            if (fresh || hsh != sum[c]) {       /* a changed column: the rows that may differ, the old ones too */
+                uint32_t a = lo, b = hi;
+                if (fresh) { a = 0; b = cv_h - 1u; }
+                else if (rows[c][0] <= rows[c][1]) {
+                    if (rows[c][0] < a) a = rows[c][0];
+                    if (rows[c][1] > b) b = rows[c][1];
+                }
+                if (a <= b) {
+                    if (x0 == cv_w) { x0 = c; r0 = a; r1 = b; }
+                    if (a < r0) r0 = a;
+                    if (b > r1) r1 = b;
+                    x1 = c;
+                }
+            }
+            sum[c] = hsh;
+            rows[c][0] = (uint8_t)lo;           /* (none: 255, 0) */
+            rows[c][1] = (uint8_t)hi;
+        }
+        if (x0 != cv_w && (c == cv_w || c > x1 + 8u)) {   /* (a gap of 8 unchanged: cheaper to send than a new window) */
+            uint32_t w = x1 - x0 + 1u, h = r1 - r0 + 1u;
+            lcd_sync();                         /* (the last span may still be going out of st) */
+            for (r = 0; r < h; r++) memcpy(st + r * w, cv_px + (r0 + r) * cv_w + x0, w * 2u);
+            lcd_blit(x + x0, y + r0, w, h, st);
+            x0 = cv_w;
+        }
+    }
+}
+static uint32_t kb_sum[240] POOL, kb_at;
+static uint8_t kb_rows[240][2] POOL;
 static void u_knobs(uint32_t y, const char *const lab[4], const char *const val[4], uint16_t label_color)
 {
-    uint32_t i;
-    u_begin(0, y, 240, UI_FOOT_Y - UI_KB_Y, C_BG);
+    uint32_t i, kb = kb_at;
+    u_guard(y, UI_FOOT_Y - UI_KB_Y);            /* (on another one's place, it forgets: not its own sums) */
+    kb_at = kb;
+    u_own(0, y, 240, UI_FOOT_Y - UI_KB_Y, C_BG);
     cv_rect(8, 0, 224, 1, C_LINE2);
     for (i = 0; i < 4u; i++) {
         if (!lab[i][0]) continue;
@@ -205,7 +259,7 @@ static void u_knobs(uint32_t y, const char *const lab[4], const char *const val[
         u_text((int32_t)(i * 60u) + 2, 15, 58, u_fit(val[i], 58, 1), val[i], C_TXT, 1);   /* (a long one, smaller;
                                                  * US-106: 58, as the label) */
     }
-    u_end();
+    cs_send(kb_sum, kb_rows, &kb_at, y << 16 | cv_h, 0, y, C_BG);
 }
 
 static void u_status(uint32_t y, const char *s, uint16_t c)
@@ -724,10 +778,24 @@ static void ui_sections(const ui_player_t *p, uint32_t y)
  * 32-bit FNV-1a of the column's pixels, and only the columns that changed go out (near ones in one transfer). Anything
  * that draws over the lanes (a row redrawn, the screen cleared, a move's card) forgets them: the next lane goes out whole */
 static uint32_t ln_sum[PIECE_MAX_CH][LN_W] POOL;
-static uint8_t ln_rows[PIECE_MAX_CH][LN_W][2] POOL;   /* each column's first and last row not the background (0, 0: none) */
-static uint32_t ln_at[PIECE_MAX_CH];            /* the y, h and bg the sums are for; 0: none */
-static uint32_t rw_sum[PIECE_MAX_CH][2], rw_at[PIECE_MAX_CH];   /* a part row's two sides beside its lane, as last sent */
-static void ln_forget(void) { uint32_t k; for (k = 0; k < PIECE_MAX_CH; k++) ln_at[k] = rw_at[k] = 0; }
+static uint8_t ln_rows[PIECE_MAX_CH][LN_W][2] POOL;
+static uint32_t ln_at[PIECE_MAX_CH];            /* a lane's sums: y << 24 | h << 16 | bg; 0: none */
+static uint32_t rw_sum[PIECE_MAX_CH][2], rw_at[PIECE_MAX_CH];   /* a part row's two sides beside its lane: y << 16 | h */
+static void ln_forget(void) { uint32_t k; for (k = 0; k < PIECE_MAX_CH; k++) ln_at[k] = rw_at[k] = 0; kb_at = 0; }
+static void u_guard(uint32_t y, uint32_t h)
+{
+    uint32_t k;
+    for (k = 0; k < PIECE_MAX_CH; k++) {
+        if (ln_at[k] && y < (ln_at[k] >> 24) + (ln_at[k] >> 16 & 255u) && y + h > (ln_at[k] >> 24)) ln_at[k] = 0;
+        if (rw_at[k] && y < (rw_at[k] >> 16) + (rw_at[k] & 0xFFFFu) && y + h > (rw_at[k] >> 16)) rw_at[k] = 0;
+    }
+    if (y < UI_FOOT_Y && y + h > UI_KB_Y) kb_at = 0;
+}
+static void ln_send(uint32_t ch, uint32_t y, uint32_t bg)
+{
+    if (ch >= PIECE_MAX_CH || cv_w != LN_W) { cv_blit(LN_X, y); return; }
+    cs_send(ln_sum[ch], ln_rows[ch], &ln_at[ch], y << 24 | cv_h << 16 | bg, LN_X, y, (uint16_t)bg);
+}
 /* the part row in the canvas (240 wide) beside its lane: its left (light, number, name) and right (S) sides, each only
  * when its pixels changed; the lane's own pixels are ui_lane's (ln_send) */
 static void rw_send(uint32_t ch, uint32_t y)
@@ -748,48 +816,6 @@ static void rw_send(uint32_t ch, uint32_t y)
         rw_sum[ch][k] = hsh;
     }
     rw_at[ch] = key;
-}
-static void ln_send(uint32_t ch, uint32_t y, uint32_t bg)
-{
-    uint32_t key = y << 24 | cv_h << 16 | bg, x, r, x0 = LN_W, x1 = 0, r0 = 0, r1 = 0, n = LN_W * cv_h, fresh;
-    uint16_t *st = cv_px + n, sbg = swap16(bg);   /* (the canvas beyond the lane: room for the pixels to send) */
-    if (ch >= PIECE_MAX_CH || cv_w != LN_W || 2u * n > CV_MAX || cv_h > 255u) { cv_blit(LN_X, y); return; }
-    fresh = ln_at[ch] != key;
-    ln_at[ch] = key;
-    for (x = 0; x <= LN_W; x++) {
-        if (x < LN_W) {
-            uint32_t hsh = 2166136261u, lo = 255, hi = 0;
-            for (r = 0; r < cv_h; r++) {
-                uint16_t c = cv_px[r * LN_W + x];
-                hsh = (hsh ^ c) * 16777619u;
-                if (c != sbg) { if (lo == 255u) lo = r; hi = r; }
-            }
-            if (fresh || hsh != ln_sum[ch][x]) {  /* a changed column: the rows that may differ, the old ones too */
-                uint32_t a = lo, b = hi;
-                if (fresh) { a = 0; b = cv_h - 1u; }
-                else if (ln_rows[ch][x][0] <= ln_rows[ch][x][1]) {
-                    if (ln_rows[ch][x][0] < a) a = ln_rows[ch][x][0];
-                    if (ln_rows[ch][x][1] > b) b = ln_rows[ch][x][1];
-                }
-                if (a <= b) {
-                    if (x0 == LN_W) { x0 = x; r0 = a; r1 = b; }
-                    if (a < r0) r0 = a;
-                    if (b > r1) r1 = b;
-                    x1 = x;
-                }
-            }
-            ln_sum[ch][x] = hsh;
-            ln_rows[ch][x][0] = (uint8_t)lo;     /* (none: 255, 0) */
-            ln_rows[ch][x][1] = (uint8_t)hi;
-        }
-        if (x0 != LN_W && (x == LN_W || x > x1 + 8u)) {   /* (a gap of 8 unchanged: cheaper to send than a new window) */
-            uint32_t w = x1 - x0 + 1u, h = r1 - r0 + 1u;
-            lcd_sync();                         /* (the last span may still be going out of st) */
-            for (r = 0; r < h; r++) memcpy(st + r * w, cv_px + (r0 + r) * LN_W + x0, w * 2u);
-            lcd_blit(LN_X + x0, y + r0, w, h, st);
-            x0 = LN_W;
-        }
-    }
 }
 static void ui_lane(const ui_player_t *p, uint32_t ch, uint32_t y, uint32_t h, uint16_t bg)
 {
@@ -819,7 +845,7 @@ static void ui_lane(const ui_player_t *p, uint32_t ch, uint32_t y, uint32_t h, u
     for (band = 0; band < h; band += PL_BAND_H) {
         uint32_t bh = h - band < PL_BAND_H ? h - band : PL_BAND_H;
         int32_t oy = -(int32_t)band;
-        u_begin(LN_X, y + band, LN_W, bh, bg);
+        u_own(LN_X, y + band, LN_W, bh, bg);    /* (the lane's own place) */
         if (muted) {
             int32_t ty = ((int32_t)h - 18) / 2 + 2 + oy;
             if (ty >= 0 && ty < (int32_t)bh) u_text(4, ty, LN_W - 8, &UI_XS, "MUTED", C_LAB, 0);
@@ -851,7 +877,7 @@ static void ui_part_row(const ui_player_t *p, const ui_evo_t *ev, uint32_t ch, u
     for (uint32_t band = 0; band < h; band += PL_BAND_H) {
         uint32_t bh = h - band < PL_BAND_H ? h - band : PL_BAND_H;
         int32_t y = -(int32_t)band, ty = ((int32_t)h - 18) / 2 + y;
-        u_begin(0, top + band, 240, bh, C_BG);
+        u_own(0, top + band, 240, bh, C_BG);    /* (the row's own place; its lane: ui_lane) */
         if (on || bg != C_BG) cv_rrect(4, y, 232, (int32_t)h, 5, bg);
         ui_light(8, y, h, color, heard, lit);
         if (ty > -18 && ty < (int32_t)bh) {
@@ -907,7 +933,7 @@ static void ui_player(uint32_t dirty, const ui_player_t *p)
             if (ev && ch == ev->ch && ev->pulse) bg = ui_mix(color, ev->pulse == 2u ? 9u : 5u);
             if (redraw) ui_part_row(p, move, ch, top, h, bg, on, heard);
             else if (!move && (dirty & D_ACT)) {
-                u_begin(8, top + 2u, 6, h - 4u, bg);
+                u_own(8, top + 2u, 6, h - 4u, bg);
                 ui_light(0, -2, h, color, heard, (int)(p->act >> ch & 1u));
                 u_end();
                 if (ch < PIECE_MAX_CH) rw_at[ch] = 0;   /* (the light drawn over the row's left side: it goes out whole next) */
