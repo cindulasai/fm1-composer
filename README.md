@@ -1,5 +1,7 @@
 # fm1-composer
 
+Free, open-source hobby project. No affiliation. Made with ❤️ for the love of music.
+
 ### ▶ Try it now: **[COMPOSER Studio, live in your browser](https://cindulasai.github.io/fm1-composer/)**: no install, no device
 
 **COMPOSER** is free firmware that turns the M-VAVE FM-1 into a song-writing synth. Press two buttons and it writes
